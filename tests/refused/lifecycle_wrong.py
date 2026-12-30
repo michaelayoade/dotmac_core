@@ -2,7 +2,7 @@ from enum import Enum
 
 from dotmac_core.choice_field import ChoiceField
 from dotmac_core.declared import Declared, field
-from dotmac_core.doctype import DocType
+from dotmac_core.doctype import define
 from dotmac_core.lifecycle import Life, Lifecycle, Move, NoLifecycle
 from dotmac_core.nullable import Nullable
 from dotmac_core.schema import Record
@@ -25,7 +25,7 @@ class Node(Record):
     )
 
 
-NODE = DocType("sample.node", 1, Node)
+NODE = define("sample.node", 1, Node).doctype
 GOOD = Move("good", State.NEW, State.READY)
 BOTH = Move("both", Other.NEW, Other.READY)
 BEFORE = Move("before", Other.NEW, State.READY)

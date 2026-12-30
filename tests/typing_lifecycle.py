@@ -5,7 +5,7 @@ from typing import assert_type
 
 from dotmac_core.choice_field import ChoiceField
 from dotmac_core.declared import Declared, field
-from dotmac_core.doctype import AnyDocType, DocType
+from dotmac_core.doctype import AnyDocType, define
 from dotmac_core.fields import Accepted, Rejected
 from dotmac_core.lifecycle import (
     Blocked,
@@ -44,7 +44,7 @@ class Tag(Record):
     state: Declared[Other] = field(ChoiceField(choices=Other), default=Other.NEW)
 
 
-NODE = DocType("sample.node", 1, Node)
+NODE = define("sample.node", 1, Node).doctype
 READY = Move("ready", State.NEW, State.READY, needs=("has_items",))
 assert_type(READY, Move[State, State])
 assert_type(READY.before, State)
@@ -73,7 +73,7 @@ else:
 
 # DocType and moves made in the call, and several kinds side by side.
 TAGS = Lifecycle(
-    DocType("sample.tag", 1, Tag),
+    define("sample.tag", 1, Tag).doctype,
     Tag.state,
     start=Other.NEW,
     moves=(Move("ready", Other.NEW, Other.READY),),

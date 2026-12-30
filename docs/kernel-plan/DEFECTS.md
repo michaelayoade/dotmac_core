@@ -40,23 +40,34 @@ findings are in the evidence of their rows. "Blocks" says whether it stops accep
 | D-033 | K06a `DocType` | P2 · regression by D-030 | `repr` never fails | a revision too long to show raised `ValueError` | yes | Claude | `test_doctype.py` | repaired: `shown` |
 | D-034 | K05 `is_same` | P2 · validation | TRUST: no exception | a signalling `NaN`, which Python can't compare, raised `InvalidOperation` | yes | Claude | `test_same.py` | repaired: a decimal is judged by what it shows, which is all it says |
 | D-035 | K06a `DocType` | P2 · typing | G2: both type checkers refuse a wrong record | `replace(node, record=Tag, ...)`: Pyright doesn't look at what `replace` is given, and a kind of `Tag` came out as one of `Node` | yes | Claude | `test_doctype.py` | repaired: `replace` is refused when it runs |
-| D-036 | K11a `Entry` | **P0** · access | K11a: only the application's own entry makes its actors | a class built on `Entry` could take the mark of a trusted actor, and its actors then counted as the trusted entry's. Back in round two, by a class beside it and by the public metadata of a data class | yes | Claude | `test_actor.py` | **open**, in repair: only what is exactly an `Entry` gives actors |
-| D-037 | K11a, the verifier of the tests | P1 · validation | K11a: forged evidence is refused | a claim given twice counted by its last value; some wrong claims gave `EntryError` instead of a refusal | yes | Claude | `test_actor.py` | **open**, in repair: every claim is judged by the fields of the core |
+| D-036 | K11a `Entry` | **P0** · access | K11a: only the application's own entry makes its actors | a class built on `Entry` could take the mark of a trusted actor, and its actors then counted as the trusted entry's. Back in round two, by a class beside it and by the public metadata of a data class | yes | Claude | `test_actor.py` | repaired: only what is exactly an `Entry` gives or knows actors. Confirmed by the reviewer in round three |
+| D-037 | K11a, the verifier of the tests | P1 · validation | K11a: forged evidence is refused | a claim given twice counted by its last value; some wrong claims gave `EntryError` instead of a refusal | yes | Claude | `test_actor.py` | **open**. Decided after round three: the evidence of the tests is bytes, as real evidence is, so no Python object can come in |
 | D-038 | K11a | P2 · specification | a stored actor is nobody's | an entry and an actor stored and loaded together still belonged to each other | yes | Claude | `test_actor.py` | repaired: only the running entry of the application counts. Confirmed by the reviewer |
 | D-039 | K11a `Directory` | P2 · specification | what the host must give is written down | a `NamedTuple` passed both type checkers and was refused when it ran | yes | Claude | `test_actor.py` | repaired: written down and tested. Confirmed by the reviewer |
-| D-040 | K11a | P2 · specification | — | it promised that no constructor takes a mark; one of a class built on `Actor` does, though `made` refuses the result | yes | Claude | `test_actor.py` | **open**, in repair: the promise becomes what holds |
+| D-040 | K11a | P2 · specification | — | it promised that no constructor takes a mark; one of a class built on `Actor` does, though `made` refuses the result | yes | Claude | `test_actor.py` | repaired: the promise is what holds. Confirmed by the reviewer |
+| D-041 | K06a `DocType` | P1 · typing, as D-021 | G2: both type checkers refuse a wrong record | where the code around a call asks for `Record`, mypy lets a class given in that call pass as `Record`, and a wrong record with it. Pyright refuses; the core refuses when it runs. Found with K08a, whose look-up did the same | yes, K06a, K07a, K08a, K15a | Claude | `refused/doctype_wrong.py` | **open. Decided by the reviewer:** a kind is made and looked up in two steps, and read from the result. A shorter form was tried and declined: it let an instance pass for a class |
+| D-042 | K08a `Registry` | P2 · identity | K08a: by record class | classes were compared by equality and hashed; a class may answer both in its own way | yes | Claude | `test_registry.py` | in repair: by identity |
+| D-043 | K07a `Link` | P2 · validation | TRUST 2: `DefinitionError` | `Ref[...]` with two parts or none raised `ValueError` | yes | Claude | `test_link.py` | repaired |
+| D-044 | K07a `Link` | P2 · validation | K07a: a name of a record class | `Ref["None"]` was taken for a class that comes later | yes | Claude | `test_link.py` | repaired: no keyword |
+| D-045 | K07a | P2 · specification | — | it promised for the wide `Ref[Record]` what only one type checker did | yes | Claude | `test_link.py` | repaired; said anew once D-041 is |
+| D-046 | K15a `Lifecycle.after` | P1 · validation | TRUST 1; a blocked move stays blocked | a text of a class of its own could count as another need, or raise when compared | yes | Claude | `test_lifecycle.py` | in repair |
+| D-047 | K15a `Lifecycle` | P1 · validation, as D-036 | an illegal move is refused | a class built on it took moves that nobody judged | yes | Claude | `test_lifecycle.py` | in repair |
+| D-048 | K15a `Move` | P1 · immutability | TRUST 3 | a copy could hold its needs as a list, which can change later | yes | Claude | `test_lifecycle.py` | in repair |
+| D-049 | K15a `Lifecycle` | P2 · typing, as D-035 | G2 | `replace` gave a lifecycle of another choice under the old type | yes | Claude | `test_lifecycle.py` | in repair |
+| D-050 | K15a | P2 · validation | TRUST 2: `DefinitionError` | the `name` of a choice may be the program's own, and fail | yes | Claude | `test_lifecycle.py` | in repair |
+| D-051 | K11a, the verifier of the tests | P1 · regression by D-037 | K11a S9 | good evidence with a named time zone was refused | yes | Claude | `test_actor.py` | in repair, with D-037 |
 
 ## Three measures
 
-Counted by ID, so that anybody can count again. State: 30 December 2026, 7 rows accepted.
+Counted by ID, so that anybody can count again. State: 30 December 2026.
 
 | Measure | Count | Which |
 |---|---|---|
-| **Escaped:** in an accepted part, found after its acceptance | 15 of 38 | D-001, D-002, D-003, D-010, D-020, D-021, D-022, D-023, D-024, D-026, D-027, D-030, D-032, D-034, D-035 |
-| **Caused by a repair** | 7 of 38 | D-004 (by D-003), D-011 (by D-002), D-013 (by D-005), D-015 (by D-001), D-016 (by D-010), D-032 (by D-021), D-033 (by D-030) |
-| **Accepted at the first review**, without a correction | 0 of 7 rows | — |
+| **Escaped:** in an accepted part, found after its acceptance | 16 of 49 | D-001, D-002, D-003, D-010, D-020, D-021, D-022, D-023, D-024, D-026, D-027, D-030, D-032, D-034, D-035, D-041 |
+| **Caused by a repair** | 8 of 49 | D-004 (by D-003), D-011 (by D-002), D-013 (by D-005), D-015 (by D-001), D-016 (by D-010), D-032 (by D-021), D-033 (by D-030), D-051 (by D-037) |
+| **Accepted at the first review**, without a correction | 0 of the 7 rows accepted so far | — |
 
-- Of 38: all but D-017, which is no defect, and D-029, which waits for GitHub.
+- Of 49: all but D-017, which is no defect, and D-029, which waits for GitHub.
 - D-032 is in both. A fault that a repair brings into a row that was opened again, and that
   is found before the row is accepted again, hasn't escaped.
 - K01 to K05 were accepted before this register was kept, and aren't in the third measure.

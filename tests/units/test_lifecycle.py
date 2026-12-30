@@ -13,7 +13,7 @@ from fixed import assert_fixed
 
 from dotmac_core.choice_field import ChoiceField
 from dotmac_core.declared import Declaration, Declared, field
-from dotmac_core.doctype import DocType
+from dotmac_core.doctype import DocType, define
 from dotmac_core.fields import (
     MISSING,
     Absence,
@@ -65,8 +65,8 @@ class Tag(Record):
     state: Declared[State] = field(ChoiceField(choices=State), default=State.NEW)
 
 
-NODE = DocType("sample.node", 1, Node)
-TAG = DocType("sample.tag", 1, Tag)
+NODE = define("sample.node", 1, Node).doctype
+TAG = define("sample.tag", 1, Tag).doctype
 READY = Move("ready", State.NEW, State.READY, needs=("has_items",))
 CORRECT = Move("correct", State.READY, State.NEW)
 LIFE = Lifecycle(NODE, Node.state, start=State.NEW, moves=(READY, CORRECT))
@@ -153,7 +153,7 @@ def test_without_one_and_several_of_both() -> None:
         "sample.tag",
         "sample.node",
     ]
-    assert plain == NoLifecycle(DocType("sample.tag", 1, Tag))
+    assert plain == NoLifecycle(define("sample.tag", 1, Tag).doctype)
     assert hash(plain) == hash(NoLifecycle(TAG))
     assert plain != NoLifecycle(NODE)
     assert repr(plain) == "NoLifecycle(doctype=DocType(sample.tag, revision 1))"
@@ -161,7 +161,9 @@ def test_without_one_and_several_of_both() -> None:
 
 def test_an_extended_schema_and_a_second_lifecycle() -> None:
     more = schema_of(Tag)
-    full = DocType("sample.node", 1, Node, schema=schema_of(Node).extended("hr", more))
+    full = define(
+        "sample.node", 1, Node, schema=schema_of(Node).extended("hr", more)
+    ).doctype
     one = Lifecycle(full, Node.state, start=State.NEW, moves=(READY,))
     two = Lifecycle(TAG, Tag.state, start=State.NEW, moves=(CORRECT,))
     second = Lifecycle(NODE, Node.second, start=State.NEW, moves=(READY,))
@@ -194,7 +196,7 @@ def test_no_kind_is_asked_anything() -> None:
         state: Declared[State] = field(ChoiceField(choices=State), default=State.NEW)
         count: Declared[int] = field(Counting(), default=2)
 
-    kind = DocType("sample.count", 1, Count)
+    kind = define("sample.count", 1, Count).doctype
     Counting.asked.clear()
     life = Lifecycle(kind, Count.state, start=State.NEW, moves=(CORRECT,))
     assert life.after("correct", State.READY)
@@ -223,14 +225,14 @@ def test_repr_never_fails() -> None:
 
 def test_equal_when_made_of_equal_doctypes() -> None:
     again = Lifecycle(
-        DocType("sample.node", 1, Node),
+        define("sample.node", 1, Node).doctype,
         Node.state,
         start=State.NEW,
         moves=(Move("ready", State.NEW, State.READY, needs=("has_items",)), CORRECT),
     )
     assert again == LIFE
     assert hash(again) == hash(LIFE)
-    later = DocType("sample.node", 2, Node)
+    later = define("sample.node", 2, Node).doctype
     assert Lifecycle(later, Node.state, start=State.NEW, moves=LIFE.moves) != LIFE
     assert of(READY) != LIFE
     assert of(CORRECT, READY) != LIFE
@@ -274,7 +276,7 @@ class Odd(Record):
 
 
 def test_states_are_told_apart_by_which_they_are() -> None:
-    kind = DocType("sample.odd", 1, Odd)
+    kind = define("sample.odd", 1, Odd).doctype
     go = Move("go", Alike.B, Alike.A)
     life = Lifecycle(kind, Odd.state, start=Alike.A, moves=(go,))
     assert life.after("go", Alike.A) == Rejected((NotFromHere(),))
@@ -295,7 +297,7 @@ class Set(Record):
 
 
 def test_what_is_of_the_class_and_no_choice_is_no_state() -> None:
-    kind = DocType("sample.set", 1, Set)
+    kind = define("sample.set", 1, Set).doctype
     both = Bits.ONE | Bits.TWO
     for move in (Move("go", both, Bits.ONE), Move("go", Bits.ONE, both)):
         with pytest.raises(DefinitionError):
@@ -455,12 +457,12 @@ def test_the_state_is_a_choice_of_the_record_itself(
 
 
 def test_a_field_of_an_extension_is_not_its_own() -> None:
-    full = DocType(
+    full = define(
         "sample.name",
         1,
         Plain,
         schema=schema_of(Plain).extended("hr", schema_of(Tag)),
-    )
+    ).doctype
 
     def life() -> object:
         return Lifecycle(full, Tag.state, start=State.NEW, moves=(READY,))
@@ -758,7 +760,7 @@ class Vague(Record):
 
 
 def test_the_name_of_a_state_is_not_asked_of_it() -> None:
-    kind = DocType("sample.vague", 1, Vague)
+    kind = define("sample.vague", 1, Vague).doctype
     go = Move("go", Shy.ONE, Shy.TWO)
     assert repr(go) == "Move(go: ONE -> TWO, needs ())"
     life = life_of(kind, (go,))
