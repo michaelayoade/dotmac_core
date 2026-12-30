@@ -1,14 +1,16 @@
 # K11a Verified actor
 
 Who acts: a person or a program, whose evidence was verified just now. The host says how evidence is
-verified and where subjects are known; the core decides, and is the only one that makes an `Actor`.
-Contract: [K11.0](K11.0-access.md), cases C01 to C04 and C07.
+verified, where subjects are known and what time it is; the core decides, and is the only one that
+makes an `Actor`. Contract: [K11.0](K11.0-access.md), cases C01 to C04 and C07.
 
-    desk = Entry(BadgeVerifier(), directory)         # Entry[Badge], made once by the host
-    answer = desk.actor(badge, now)                  # Accepted[Actor] | Rejected[NotSignedIn]
-
-    answer.value.kind                                # ActorKind.USER or ActorKind.SERVICE
-    answer.errors[0].reason                          # Reason.EXPIRED: for the log, not for the caller
+    desk = Entry(BadgeVerifier(), directory, clock)  # Entry[Badge], made once by the host
+    answer = desk.actor(badge)                       # Accepted[Actor] | Rejected[NotSignedIn]
+    if isinstance(answer, Accepted):
+        answer.value.kind                            # ActorKind.USER or ActorKind.SERVICE
+        desk.made(answer.value)                      # True, and False for every other entry
+    else:
+        answer.errors[0].reason                      # Reason.EXPIRED: for the log, not for the caller
 
 ## Signatures
 
@@ -25,7 +27,9 @@ Contract: [K11.0](K11.0-access.md), cases C01 to C04 and C07.
         valid_until: Declared[datetime]
 
     class Forged: ...            # final, frozen, slots: the evidence isn't what it says
-    type EvidenceFault = Forged | SchemaFault
+    class IssuedInFuture: ...    # final, frozen, slots: it says that it was issued later than now
+    type EvidenceFault = Forged | IssuedInFuture | SchemaFault
+    type Clock = Callable[[], datetime]
 
     class Verifier[E](ABC):      # the host makes one for each issuer
         @property
@@ -44,8 +48,10 @@ Contract: [K11.0](K11.0-access.md), cases C01 to C04 and C07.
         subject_id: UUID
         withdrawn: bool
 
+    type Known = tuple[Identity, Subject]
+
     class Directory(ABC):        # what the installation knows, as it is stored now
-        def find(self, issuer: str, outside_id: str) -> tuple[Identity, Subject] | None: ...
+        def find(self, issuer: str, outside_id: str) -> tuple[Known, ...]: ...
 
     class Reason(Enum):          # MISSING, REFUSED, WRONG_ISSUER, NOT_YET_VALID, EXPIRED,
                                  # UNKNOWN, WITHDRAWN, INACTIVE, OTHER_KIND
@@ -58,57 +64,84 @@ Contract: [K11.0](K11.0-access.md), cases C01 to C04 and C07.
         identity_id: UUID
         evidence_id: str
         valid_until: datetime
+        origin: object           # which entry made it; says nothing else, isn't compared or shown
+        def __init__(self, seal: Never, /) -> None: ...
+
+    class EntryError(Exception): # final: a part that the host gave has not answered
+        part: str                # "clock", "verifier" or "directory"
 
     class Entry[E]:              # final, frozen, slots
         issuer: str
-        def __init__(self, verifier: Verifier[E], directory: Directory) -> None: ...
-        def actor(self, evidence: E | None, now: datetime) -> Accepted[Actor] | Rejected[NotSignedIn]: ...
+        def __init__(self, verifier: Verifier[E], directory: Directory, clock: Clock) -> None: ...
+        def actor(self, evidence: E | None) -> Accepted[Actor] | Rejected[NotSignedIn]: ...
+        def made(self, actor: object) -> bool: ...
 
 ## Who acts
 
-`actor` asks in this order, and the first that fails is the one reason given.
+`actor` reads the clock once, and that moment is `now` everywhere below. It asks in this order, and the
+first that fails is the one reason given.
 
 | | Asked | Otherwise `Rejected((NotSignedIn(reason),))` | Case |
 |---|---|---|---|
 | 1 | there is evidence: not `None` | `MISSING` | C01, C04 |
-| 2 | the verifier accepts it | `REFUSED`: forged, or without something that `Verified` needs | C01, C03 |
+| 2 | the verifier accepts it | `REFUSED`: forged, malformed, issued in the future, or without something that `Verified` needs | C01, C03 |
 | 3 | it is of the issuer of this entry | `WRONG_ISSUER` | C01 |
 | 4 | `valid_from <= now` | `NOT_YET_VALID` | C01 |
 | 5 | `now < valid_until` | `EXPIRED` | C01 |
-| 6 | the directory gives an identity with exactly this issuer and outside ID, and the subject of that identity | `UNKNOWN`: nobody is made on the way | C02, C07 |
-| 7 | the identity isn't withdrawn | `WITHDRAWN` | C02 |
+| 6 | the directory gives identities with exactly this issuer and outside ID, all of one subject, and that subject | `UNKNOWN`: nobody is made on the way | C02, C07 |
+| 7 | exactly one of them isn't withdrawn | `WITHDRAWN` if there is none, `UNKNOWN` if there are more | C02 |
 | 8 | the subject is active | `INACTIVE` | C02 |
 | 9 | the subject is of the kind that the evidence says | `OTHER_KIND` | C02 |
 
 - **For the caller there is one answer: not signed in.** The reason is for the refusal record (K16a).
+- **A pair of issuer and outside ID never goes to another subject**, also not after its identity was
+  withdrawn. So `find` gives every identity that the pair ever had, withdrawn ones too. If they name two
+  subjects, nobody gets in: Ada's old badge never becomes Ben's. Ada herself may get a new identity for
+  the same pair. That storage refuses the second subject is for K12c.
 - The directory isn't asked before 1 to 5 hold, so a stranger learns nothing about who is known.
 - Texts are compared exactly: `ADA` isn't `ada`, also if the directory thinks so.
-- The core allows no difference between clocks. A verifier that does says an earlier `valid_from`.
-- What else the verifier knows about a refusal stays with it, since it could hold evidence.
-- If a verifier or a directory raises, for instance without a connection, that exception goes on and
-  there is no actor.
+- **The time comes from the host's clock**, never from a request, a module or the caller.
+- **What a verifier must do:** answer `Rejected` to all evidence that is malformed, forged or issued
+  later than `now`, and give the interval exactly as it was authenticated, `[valid_from, valid_until)`,
+  no wider. A moment in another zone it turns into the same moment in UTC; one that it hands on as it
+  is, `Verified` refuses. What else it knows about a refusal stays with it, since it could hold evidence.
+
+## Whose actor
+
+A module can make an entry of its own, with a verifier that says yes to all. Its actors look the same
+and may even be equal. So each entry puts its own mark on what it makes, and `made` compares that mark by
+identity, not by issuer or value. **An application takes only actors for which one of its own entries, those
+the host gave at assembly, says `made`.** K11b asks it when a context is made, and K19 says which entries
+those are. An entry of another assembly with the same issuer has another mark. A deep or pickled copy
+loses the mark, so a stored actor is nobody's.
+
+## If a part of the host fails
+
+If the clock, the verifier or the directory raises an `Exception`, there is no actor, and `actor` raises
+`EntryError`, for example `verifier: gave no answer`. Its text and its traceback show neither the evidence nor
+the first message; that one stays in `__context__`, for the private log of the host. Turning this into
+`Unavailable` for the caller is for the dispatcher (K16a).
 
 ## A wrong program
 
 | Rule | Otherwise `DefinitionError` |
 |---|---|
-| an entry gets a `Verifier`, and a `Directory` | `verifier: must be a Verifier`, `directory: must be a Directory` |
+| an entry gets a `Verifier`, a `Directory` and a clock | `verifier: must be a Verifier`, `directory: must be a Directory`, `clock: must be a function` |
 | the issuer is one line of text; it is read once, when the entry is made | `verifier.issuer: must be one line of at most 512 characters` |
-| `now` is accepted by `DateTimeField()` | `now: must be a datetime in UTC` |
+| what the clock gives is accepted by `DateTimeField()` | `clock: must give a datetime in UTC` |
 | `verify` answers `Rejected`, or `Accepted` with a `Verified` | `verifier: must answer with a Verified` |
-| `find` answers `None`, or exactly a pair | `directory: must answer with an Identity and its Subject` |
+| `find` answers with a tuple of pairs, empty if it knows nobody | `directory: must answer with pairs of an Identity and a Subject` |
 | the ID of a subject and both of an identity: `ID.validate` accepts them (K06b) | `subject.id: must be a UUID`; `identity.id`, `identity.subject_id` alike |
 | both texts of an identity, as in `Verified` | `identity.issuer: must be one line of at most 512 characters`; `identity.outside_id` alike |
 | the kind is an `ActorKind`, not its text | `subject.kind: must be an ActorKind` |
 | yes or no is a `bool`: `"false"` would count as true | `subject.active: must be a bool`; `identity.withdrawn` alike |
 | an actor is made by an entry, not by its class | `actor: must be made by Entry.actor` |
-| an actor isn't copied, pickled or put in a job | `actor: must not be stored or copied` |
 
-- `Actor(subject_id=...)` and `dataclasses.replace(actor, ...)` end in Python's own `TypeError`: the
-  class takes nothing. `copy.replace` of Python 3.13 too.
-- `repr` of an actor gives its kind and the ID of its subject: `Actor(user 0000...0001)`. The ID of the
-  evidence isn't shown. An entry shows neither its verifier nor its directory.
-- Two actors are equal by all five things.
+- `Actor()`, `Actor(subject_id=...)`, `dataclasses.replace(actor, ...)` and `copy.replace` of Python 3.13
+  end in Python's own `TypeError`: nothing fits but one value, and that one is refused as above.
+- `repr` of an actor leaves out the ID of the evidence and the mark. An entry shows neither its verifier
+  nor its directory.
+- Two actors are equal by the five things before `origin`. Equal isn't the same as `made`.
 
 ## From outside
 
@@ -116,17 +149,15 @@ A verifier makes a `Verified` with `record_from(Verified, claims)`, and may retu
 So wrong claims, such as an empty name, give `REFUSED` and never an exception. Claims that the core
 doesn't know, a role or a tenant, are an `UnknownField`: a verifier hands over only the six.
 
-**What an actor doesn't say:** whether it still holds later. It holds at `now`. `identity_id`,
-`subject_id`, `kind` and `valid_until` are there so that K16b can ask again after a wait.
-
-**Who may make an entry** isn't decided here. A module that makes one with a verifier of its own makes
-its own actors. Which verifier serves which entry is said by the host, and checked at assembly (K19).
+**What an actor doesn't say:** whether it still holds later. It holds at the moment it was made.
+`identity_id`, `subject_id`, `kind` and `valid_until` are there so that K16b can ask again after a wait.
 
 ## For the type checkers
 
 `E` is only taken and never given. So an entry for `Badge` takes a special badge, and never passes for
 one that takes any `object`. Both type checkers refuse other evidence, also with the entry made in the
-same line and in a generic function `enter[E](way: Entry[E], evidence: E)`.
+same line and in a generic function `enter[E](way: Entry[E], evidence: E)`. No value is a `Never`, so both
+refuse every way to call `Actor`, `Actor()` too.
 
 ## Depends on
 
@@ -135,43 +166,49 @@ K04 and K05 for `Verified`, K01.1, K01.6, K01.8, and `ID` of K06b. Standard libr
 ## Outside
 
 - Sign-in, passwords, tokens, keys, seals and second factors: the host's.
+- Making a context of an actor, and asking `made` there (K11b); which entries an application has (K19).
 - Correlation, delegation (K11b), tenants and membership (K12a), rights (K13a).
-- Keeping subjects and identities, and that a pair has one identity that isn't withdrawn: no row yet,
-  see section 7 of K11.0. Here the directory is made up by the test.
-- Asking again after a lock (K16b); the refusal record and the answer to the caller (K16a).
+- Keeping subjects and identities, and refusing a pair to a second subject there: K12c, K13c. Here the
+  directory is made up by the test.
+- Asking again after a lock (K16b); the refusal record, and the answer to the caller, `Unavailable`
+  included (K16a).
 - Names with underscores of Python, such as `__setstate__` (TRUST 4).
 
 ## Tests
 
 `tests/units/test_actor.py`, `tests/typing_actor.py`, `tests/refused/actor_wrong.py`. The verifier is
-synthetic: badges with a seal, for people and for programs. The clock is a fixed moment.
+synthetic: badges with a seal over all they say, for people and for programs. The clock is fixed.
 
 | Must succeed | |
 |---|---|
-| S1 | a person and a program by the same entry: two actors, each with its own kind and all five things right |
+| S1 | a person and a program by the same entry: two actors, each with its own kind and all five things right; `made` is true |
 | S2 | exactly at `valid_from`, and one microsecond before `valid_until` |
 | S3 | two issuers that use the same outside ID: two entries, two subjects |
-| S4 | two identities of one subject: the same `subject_id`, another `identity_id` |
-| S5 | the same evidence twice: equal actors, with one hash |
-| S6 | `assert_fixed` for the actor, `NotSignedIn`, `Forged`, `Subject`, `Identity` |
+| S4 | Ada's identity is withdrawn and she has a new one for the same pair: the same `subject_id`, the new `identity_id` |
+| S5 | the same evidence twice: equal actors |
+| S6 | `assert_fixed` for the actor, `NotSignedIn`, `Forged`, `IssuedInFuture`, `Subject`, `Identity` |
 | S7 | a verifier whose issuer changes later: the entry keeps the first |
+| S8 | the clock is read exactly once for each call, and the verifier gets that moment |
+| S9 | a badge written in another zone, turned into UTC by the verifier: accepted and refused at the same two moments as S2 and R4 |
 
 | Must refuse | |
 |---|---|
 | R1 | no evidence: `MISSING`, and neither verifier nor directory is asked |
-| R2 | a wrong seal, an empty outside ID, a moment without a zone, a kind as text: `REFUSED` |
+| R2 | under the first seal another name, kind or end; a badge without a name; a bare ID and "administrator" instead of a badge; claims with a role or a tenant: `REFUSED` |
+| R2a | issued one microsecond after now, with a right seal: `REFUSED` |
+| R2b | an interval that is handed on with another zone than UTC, or without one: `REFUSED` |
 | R3 | a good badge of another issuer: `WRONG_ISSUER` |
 | R4 | one microsecond before `valid_from`; exactly at `valid_until`; `valid_until` before `valid_from` |
-| R5 | an unknown outside ID, the same in capitals from a directory that ignores them, an identity with another subject, and an empty directory: `UNKNOWN`, and nothing is made |
+| R5 | an unknown outside ID, the same in capitals from a directory that ignores them, an identity beside another subject, two identities that aren't withdrawn, and an empty directory: `UNKNOWN`, and nothing is made |
+| R5a | **Ada's identity is withdrawn and Ben gets the same pair; Ada's old badge still runs:** `UNKNOWN`, in either order |
 | R6 | `WITHDRAWN`, `INACTIVE`, and `OTHER_KIND` both ways |
 | R7 | the order: evidence with several things wrong gives the first; the directory isn't asked before 6 |
 | R8 | every row of "A wrong program", with its exact text |
-| R9 | an actor from its class, with and without values, by `replace`, `copy`, `deepcopy` and `pickle`; on 3.13 `copy.replace` too |
+| R9 | an actor from its class, with and without values, by `replace`; on 3.13 `copy.replace` too |
+| R9a | `made`: false for an equal actor of another entry with the same issuer and directory, of an entry with a verifier that says yes to all, for a pickled one, for `None` and for a `Subject` |
 | R10 | the evidence and its ID are in no `repr` of actor, entry, `Verified` or refusal, and in none of our messages |
-| R11 | an exception of the verifier, and of the directory: it goes on, and there is no actor |
-| R12 | both type checkers: other evidence, with the entry made before or in the same line, and through `enter`; `Entry[object]`, `Entry[Badge | str]` and `Verifier[object]` for a badge; `Entry[str](BadgeVerifier(), ...)`; no `now`; `.value` before asking which answer it is; an ID or a `Subject` for an `Actor`; `Actor(subject_id=...)`; an assignment to `kind`; `kind="user"` for a `Subject` |
-
-`Actor()` without values passes both type checkers, as `Snapshot()` does, and is refused when it runs.
+| R11 | clock, verifier and directory each raise with the evidence in the message: `EntryError` names the part, and neither its text nor the traceback shows the message |
+| R12 | both type checkers: other evidence, with the entry made before or in the same line, and through `enter`; `Entry[object]`, `Entry[Badge | str]` and `Verifier[object]` for a badge; `Entry[str](BadgeVerifier(), ...)`; a time given to `actor`; no clock, a moment or a function that gives text as the clock; `.value` before asking which answer it is; an ID or a `Subject` for an `Actor`; `Actor()`, `Actor("x")` and `Actor(subject_id=...)`; an assignment to `kind`; `kind="user"` for a `Subject` |
 
 ## Test impact
 
