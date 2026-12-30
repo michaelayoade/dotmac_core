@@ -278,7 +278,7 @@ class Kinds:
     def __post_init__(self) -> None:
         """Refuse a definition that makes no sense."""
         if type(self.kinds) is not tuple or not all(
-            isinstance(one, (ReadyKind, KindWithSettings)) for one in self.kinds
+            issubclass(type(one), (ReadyKind, KindWithSettings)) for one in self.kinds
         ):
             raise DefinitionError(setting="kinds", rule="must be a tuple of kinds")
         seen: set[str] = set()

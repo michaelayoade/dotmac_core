@@ -103,8 +103,8 @@ class DefinitionError(ValueError):
         self.rule: Final = rule
 
 
-def _is_text(name: object) -> TypeGuard[str]:
-    # By its class: a stand-in for a text says that it is one.
+def is_text(name: object) -> TypeGuard[str]:
+    """Judge by the class: a stand-in for a text says that it is one."""
     return issubclass(type(name), str)
 
 
@@ -113,7 +113,7 @@ def shown(name: object) -> str:
 
     Any other object may fail when it is asked for its text.
     """
-    if _is_text(name):
+    if is_text(name):
         return str.__str__(name)
     if name is None or type(name) is int:
         try:

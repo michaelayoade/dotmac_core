@@ -248,6 +248,7 @@ UNITS: Final[dict[str, frozenset[str]]] = {
     "dotmac_core.schema": frozenset(
         {
             "collections.abc",
+            "contextlib",
             "dataclasses",
             "types",
             "typing",

@@ -1,6 +1,7 @@
 """Several fields together: the description of a record."""
 
 from collections.abc import Iterator, Mapping, MutableMapping
+from contextlib import suppress
 from dataclasses import KW_ONLY, dataclass, replace
 from types import MappingProxyType
 from typing import (
@@ -26,6 +27,7 @@ from dotmac_core.fields import (
     before_brackets,
     derives,
     in_brackets,
+    is_text,
     needs_brackets,
     shown,
 )
@@ -247,7 +249,14 @@ def _are_types(written: object) -> TypeGuard[Mapping[str, object]]:
 
 
 def _is_written_as(written: object, member: Member) -> bool:
-    if isinstance(written, str):  # what is between the brackets can't be known
+    try:
+        return _says(written, member)
+    except ReferenceError:  # what is written holds something that is gone
+        return False
+
+
+def _says(written: object, member: Member) -> bool:
+    if is_text(written):  # what is between the brackets can't be known
         before, _, after = written.partition("[")
         return before.rpartition(".")[2] == "Declared" and after.endswith("]")
     if before_brackets(written) is not Declared:
@@ -266,8 +275,13 @@ def _is_written_as(written: object, member: Member) -> bool:
     return is_same_type(said, member.written_type)
 
 
-def _name(written: type[object]) -> str:
-    return written.__name__ if before_brackets(written) is None else str(written)
+def _name(member: Member) -> str:
+    written = member.written_type
+    if before_brackets(written) is None:
+        return written.__name__
+    with suppress(Exception):  # it shows what the program put there, which may fail
+        return str(written)
+    return f"{member.field.value_type.__name__}[...]"
 
 
 def _members(body: dict[str, object]) -> Iterator[Member]:
@@ -293,7 +307,7 @@ def _members(body: dict[str, object]) -> Iterator[Member]:
         member = Member(name, one.field, default=one.default)
         if not _is_written_as(written.get(name), member):
             null = " | None" if member.takes_null else ""
-            type_ = f"Declared[{_name(member.written_type)}{null}]"
+            type_ = f"Declared[{_name(member)}{null}]"
             raise DefinitionError(name, f"must have its type written as {type_}")
         yield member
 

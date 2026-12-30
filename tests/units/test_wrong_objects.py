@@ -1,0 +1,151 @@
+"""A wrong definition gives ``DefinitionError``, whatever stands in the wrong place.
+
+Some objects fail when they are only asked what they are: a proxy for something
+that is gone, or a stand-in that names another class.
+"""
+
+import weakref
+from collections.abc import Callable
+from dataclasses import dataclass
+from enum import Enum, EnumType
+from typing import Annotated, override
+
+import pytest
+
+from dotmac_core.choice_field import ChoiceField
+from dotmac_core.declared import Declared, field
+from dotmac_core.fields import Absence, DefinitionError, FieldType, absence
+from dotmac_core.kinds import Kinds, ReadyKind
+from dotmac_core.nullable import Nullable
+from dotmac_core.schema import Record
+from dotmac_core.text_field import TextField
+
+NAME = TextField(max_length=9)
+
+
+class Thing:
+    """Something that can go away."""
+
+
+def gone() -> object:
+    return weakref.proxy(Thing())
+
+
+class Raises:
+    """Fails when it is asked for its class."""
+
+    @property
+    @override
+    def __class__(self) -> type:
+        raise RuntimeError
+
+
+def says(kind: type) -> object:
+    """Give an object that names a class that isn't its own."""
+
+    class Liar:
+        @property
+        @override
+        def __class__(self) -> type:
+            return kind
+
+    return Liar()
+
+
+@pytest.mark.parametrize("make", [gone, Raises, lambda: says(ReadyKind)])
+def test_a_wrong_object_among_the_kinds_is_refused(
+    make: Callable[[], object],
+) -> None:
+    with pytest.raises(DefinitionError) as refused:
+        Kinds((make(),))
+    assert str(refused.value) == "kinds: must be a tuple of kinds"
+
+
+@pytest.mark.parametrize("make", [gone, Raises, lambda: says(EnumType)])
+def test_a_wrong_object_as_choices_is_refused(make: Callable[[], object]) -> None:
+    with pytest.raises(DefinitionError) as refused:
+        ChoiceField[Enum](choices=make())
+    assert str(refused.value) == "choices: must be an enumeration with choices"
+
+
+@pytest.mark.parametrize(
+    "make",
+    [
+        gone,
+        Raises,
+        lambda: says(str),
+        lambda: Declared[gone()],
+        lambda: Declared[Annotated[str, gone()]],
+    ],
+)
+def test_a_wrong_object_as_a_written_type_is_refused(
+    make: Callable[[], object],
+) -> None:
+    written = make()
+    with pytest.raises(DefinitionError) as refused:
+
+        class Wrong(Record):
+            x: written = field(NAME)
+
+    assert str(refused.value) == "x: must have its type written as Declared[str]"
+
+
+def test_a_gone_object_beside_null_is_refused() -> None:
+    written = Declared[gone()]
+    with pytest.raises(DefinitionError) as refused:
+
+        class Wrong(Record):
+            x: written = field(Nullable(NAME))
+
+    assert str(refused.value) == "x: must have its type written as Declared[str | None]"
+
+
+class Mute:
+    """Fails when it is asked for its text."""
+
+    @override
+    def __repr__(self) -> str:
+        raise RuntimeError
+
+
+def written_as(said: object) -> FieldType[object, Absence]:
+    """Give a kind whose written type is the one given."""
+
+    @dataclass(frozen=True)
+    class Written(FieldType[object, Absence]):
+        @property
+        @override
+        def value_type(self) -> type[object]:
+            return getattr(said, "__origin__", int)
+
+        @property
+        @override
+        def written_type(self) -> type[object]:
+            return said
+
+        @override
+        def validate(self, value: object) -> object:
+            return absence(value)
+
+    return Written()
+
+
+@pytest.mark.parametrize(
+    ("written", "shown"),
+    [
+        (tuple[Annotated[int, 10**5000], int], "tuple[...]"),
+        (tuple[Annotated[int, Mute()], int], "tuple[...]"),
+        (Annotated[int, 10**5000], "int[...]"),
+        (tuple[int, str], "tuple[int, str]"),
+    ],
+)
+def test_the_message_comes_out_whatever_the_written_type_holds(
+    written: object, shown: str
+) -> None:
+    kind = written_as(written)
+    with pytest.raises(DefinitionError) as refused:
+
+        class Wrong(Record):
+            x: Declared[bytes] = field(kind)
+
+    assert str(refused.value) == f"x: must have its type written as Declared[{shown}]"

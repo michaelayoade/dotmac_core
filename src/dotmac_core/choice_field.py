@@ -36,7 +36,7 @@ class ChoiceField[E: Enum](FieldType[E, ChoiceFault]):
 
     def __post_init__(self) -> None:
         """Refuse a definition that makes no sense."""
-        genuine = isinstance(self.choices, _MAKER)
+        genuine = issubclass(type(self.choices), _MAKER)
         kept = tuple(self.choices.__members__.values()) if genuine else ()
         if not kept or self.choices is Missing:
             raise DefinitionError(
