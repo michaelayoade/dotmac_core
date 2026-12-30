@@ -63,3 +63,5 @@ be taken as a class with other types; the schema of another record was accepted 
 the fields were the same; equality saw the order in which a schema was extended; and
 in K04, a wrong second base of Python gave a `TypeError`. Declined: `Value` and
 `Values` are imported from `dotmac_core.values` now, because nothing was released yet.
+
+Accepted on 30 December 2026 at `8b1b583`, together with K01.8 and K04.
