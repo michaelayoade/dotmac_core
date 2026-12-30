@@ -5,9 +5,9 @@ from dataclasses import dataclass
 from datetime import date
 
 import pytest
-from dotmac_core.conformance import problems
 from outside import Point, PointField
 
+from dotmac_core.conformance import problems
 from dotmac_core.date_field import DateField
 from dotmac_core.fields import (
     MISSING,
@@ -29,7 +29,9 @@ class Kind(FieldType[object, object]):
 
     of: type[object]
     judge: type[object]
-    written: type[object] | None = None
+    #: What stands in its brackets; with ``many``, any number of it.
+    brackets: tuple[object, ...] = ()
+    many: bool = False
 
     @property
     def value_type(self) -> type[object]:
@@ -37,7 +39,9 @@ class Kind(FieldType[object, object]):
 
     @property
     def written_type(self) -> type[object]:
-        return self.written or self.of
+        if self.many:
+            return self.of[(*self.brackets, ...)]
+        return self.of[self.brackets] if self.brackets else self.of
 
     def validate(self, value: object) -> Accepted[object] | Rejected[object]:
         return self.judge.judge(value)
@@ -59,9 +63,16 @@ def texts(value: object) -> Accepted[object] | Rejected[object]:
     return Accepted(value) if value else Rejected(("empty",))
 
 
-PAIR = tuple[int, int]
-ANY = tuple[int, ...]
-TEXTS = frozenset[str]
+PAIR = (int, int)
+
+
+def truths(value: object) -> Accepted[object] | Rejected[object]:
+    if type(value) is not tuple or [type(one) for one in value] != [bool]:
+        return absence(value)
+    return Accepted(value) if value[0] else Rejected(("no",))
+
+
+TEXTS = (str,)
 
 
 def several(value: object) -> Accepted[object] | Rejected[object]:
@@ -95,7 +106,8 @@ def checked(value: object) -> Accepted[object] | Rejected[object]:
         (DateField(maximum=date(2026, 1, 1)), (date(2026, 1, 1),), (date.max,)),
         (PointField(), (Point(1, 2), Point(0, 9)), (Point(10, 1), (1, 2))),
         (Kind(tuple, judging(pair), PAIR), ((1, 2),), ((-1, 2),)),
-        (Kind(tuple, judging(several), ANY), ((1, 2), (1,)), ((),)),
+        (Kind(tuple, judging(truths), (bool,)), ((True,),), ((False,),)),
+        (Kind(tuple, judging(several), (int,), many=True), ((1, 2), (1,)), ((),)),
         (Kind(frozenset, judging(texts), TEXTS), (frozenset({"a"}),), (frozenset(),)),
         (Kind(Checked, judging(checked)), (Checked(1),), (Checked(0),)),
     ],
@@ -130,7 +142,10 @@ INSIDE = "good value 1: accepted with something else inside"
 @pytest.mark.parametrize(
     ("judge", "found"),
     [
-        (rather(Accepted((3, 4)), lambda v: v == (1, 2)), ("good value 1: changed",)),
+        (
+            rather(Accepted((3, 4)), lambda v: repr(v) == "(1, 2)"),
+            ("good value 1: changed",),
+        ),
         (rather(Rejected(("no",)), lambda v: v == (1, 2)), ("good value 1: refused",)),
         (rather(absence(None), lambda v: v is MISSING), ("nothing given: IsMissing",)),
         (rather(absence(MISSING), lambda v: v is None), ("null: IsNull",)),
@@ -170,6 +185,12 @@ def test_each_length_and_part_counts() -> None:
     for one in ((1,), (1, 2, 2)):
         kind = Kind(tuple, judging(but(one)), PAIR)
         assert problems(kind, good=((1, 2),), wrong=((-1, 2),)) == (INSIDE,)
+
+
+def test_the_first_part_counts_by_itself() -> None:
+    judge = rather(Accepted(None), lambda given: repr(given) == "(True, 2)")
+    kind = Kind(tuple, judging(judge), PAIR)
+    assert problems(kind, good=((1, 2),), wrong=((-1, 2),)) == (INSIDE,)
 
 
 def test_a_part_of_a_data_class_and_of_a_set_counts() -> None:

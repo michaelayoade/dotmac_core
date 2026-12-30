@@ -6,14 +6,6 @@ from decimal import Decimal
 from enum import Enum
 
 import pytest
-from dotmac_core.kinds import (
-    BUILT_IN,
-    Kinds,
-    KindWithSettings,
-    ReadyKind,
-    UnknownKind,
-    WrongSetting,
-)
 from fixed import assert_fixed
 from outside import Point, PointField
 
@@ -21,7 +13,7 @@ from dotmac_core.boolean_field import BooleanField
 from dotmac_core.choice_field import ChoiceField
 from dotmac_core.date_field import DateField
 from dotmac_core.datetime_field import DateTimeField
-from dotmac_core.decimal_field import DecimalField
+from dotmac_core.decimal_field import DecimalField, TooManyPlaces, TooManyWholeDigits
 from dotmac_core.declared import Declared, field
 from dotmac_core.fields import (
     Accepted,
@@ -32,6 +24,14 @@ from dotmac_core.fields import (
     WrongType,
 )
 from dotmac_core.integer_field import HIGHEST, LOWEST, IntegerField
+from dotmac_core.kinds import (
+    BUILT_IN,
+    Kinds,
+    KindWithSettings,
+    ReadyKind,
+    UnknownKind,
+    WrongSetting,
+)
 from dotmac_core.nullable import Nullable
 from dotmac_core.schema import Member, Record, Refused, Schema, UnknownField
 from dotmac_core.text_field import TextField
@@ -146,6 +146,24 @@ def test_f10_a_wrong_choice_gets_a_typed_answer(
 ) -> None:
     answer = Kinds((*BUILT_IN, HOME)).build(code, settings)
     assert answer == Rejected(errors or (UnknownKind(code),))
+
+
+def test_a_limit_of_a_decimal_may_have_500_digits_on_either_side() -> None:
+    def errors(text: str) -> object:
+        said = {"max_digits": 1000, "decimal_places": 500, "maximum": Decimal(text)}
+        answer = Kinds(BUILT_IN).build("decimal", said)
+        return isinstance(answer, Accepted)
+
+    assert errors("9" * 500 + "." + "9" * 500)
+    said = {"max_digits": 1000, "decimal_places": 0, "maximum": Decimal("9" * 501)}
+    assert Kinds(BUILT_IN).build("decimal", said) == Rejected(
+        (Refused("maximum", (TooManyWholeDigits(maximum=500, actual=501),)),)
+    )
+    said = {"max_digits": 1000, "decimal_places": 501}
+    small = Decimal("0." + "9" * 501)
+    assert Kinds(BUILT_IN).build("decimal", {**said, "maximum": small}) == Rejected(
+        (Refused("maximum", (TooManyPlaces(maximum=500, actual=501),)),)
+    )
 
 
 def test_f10_two_applications_know_nothing_of_each_other() -> None:

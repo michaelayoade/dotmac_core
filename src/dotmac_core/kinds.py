@@ -1,0 +1,243 @@
+"""The kinds of field that data may choose in one application."""
+
+from abc import abstractmethod
+from collections.abc import Callable, Mapping
+from dataclasses import dataclass
+from datetime import date, datetime
+from decimal import Decimal
+from typing import Final, Protocol, final
+
+from dotmac_core.boolean_field import BooleanField
+from dotmac_core.date_field import DateField
+from dotmac_core.datetime_field import DateTimeField
+from dotmac_core.decimal_field import DecimalField
+from dotmac_core.declared import Declared, check_name, field
+from dotmac_core.fields import Accepted, DefinitionError, Field, FieldType, Rejected
+from dotmac_core.integer_field import HIGHEST, LOWEST, IntegerField
+from dotmac_core.nullable import Nullable
+from dotmac_core.record import record_from
+from dotmac_core.schema import (
+    Record,
+    Schema,
+    SchemaFault,
+    UnknownField,
+    check_kind,
+    schema_of,
+)
+from dotmac_core.text_field import TextField
+from dotmac_core.uuid_field import UuidField
+
+
+@final
+@dataclass(frozen=True, slots=True)
+class UnknownKind:
+    """The application doesn't have this kind, or doesn't allow it."""
+
+    code: object
+
+
+@final
+@dataclass(frozen=True, slots=True)
+class WrongSetting:
+    """The settings don't go together, or break a rule of the kind."""
+
+    setting: str
+    rule: str
+
+
+type KindFault = UnknownKind | WrongSetting | SchemaFault
+type Built = Accepted[Field[object, object]] | Rejected[KindFault]
+
+#: A source and a name.
+_PARTS: Final = 2
+
+
+def _check_code(code: object) -> None:
+    parts = code.split(".") if isinstance(code, str) else []
+    if not 1 <= len(parts) <= _PARTS:
+        raise DefinitionError(str(code), "must be a name, or a source and a name")
+    for part in parts:
+        check_name(part)
+
+
+def _wrapped[T, F](made: FieldType[T, F], *, null: bool) -> Built:
+    return Accepted(Nullable(made) if null else made)
+
+
+class Kind(Protocol):
+    """What ``ReadyKind`` and ``KindWithSettings`` have in common."""
+
+    @property
+    @abstractmethod
+    def code(self) -> str:
+        """What data calls it: ``map.point``, or ``text`` for one of our own."""
+
+    @property
+    @abstractmethod
+    def settings(self) -> Schema | None:
+        """What data may say about it, if anything."""
+
+    @abstractmethod
+    def build(self, given: Mapping[str, object], *, null: bool) -> Built:
+        """Make the field, or say everything that is wrong with the settings."""
+
+
+@final
+@dataclass(frozen=True, slots=True)
+class ReadyKind[T, F]:
+    """A field that is ready for use; data can't say anything about it."""
+
+    code: str
+    ready: FieldType[T, F]
+
+    def __post_init__(self) -> None:
+        """Refuse a definition that makes no sense."""
+        _check_code(self.code)
+        check_kind(self.code, self.ready)
+
+    @property
+    def settings(self) -> Schema | None:
+        """None at all."""
+        return None
+
+    def build(self, given: Mapping[str, object], *, null: bool) -> Built:
+        """Give the field; any setting is one too many."""
+        if given:
+            return Rejected(tuple(UnknownField(name) for name in given))
+        return _wrapped(self.ready, null=null)
+
+
+@final
+@dataclass(frozen=True, slots=True)
+class KindWithSettings[R: Record, T, F]:
+    """A kind that data may say something about: what stands in a record."""
+
+    code: str
+    record: type[R]
+    make: Callable[[R], FieldType[T, F]]
+
+    def __post_init__(self) -> None:
+        """Refuse a definition that makes no sense."""
+        _check_code(self.code)
+        schema_of(self.record)
+
+    @property
+    def settings(self) -> Schema | None:
+        """What data may say."""
+        return schema_of(self.record)
+
+    def build(self, given: Mapping[str, object], *, null: bool) -> Built:
+        """Judge the settings by their schema, and then by the kind itself."""
+        answer = record_from(self.record, given)
+        if isinstance(answer, Rejected):
+            return Rejected(answer.errors)
+        try:
+            made = self.make(answer.value)
+        except DefinitionError as wrong:
+            return Rejected((WrongSetting(wrong.setting, wrong.rule),))
+        check_kind(self.code, made)
+        return _wrapped(made, null=null)
+
+
+class _Text(Record):
+    max_length: Declared[int] = field(IntegerField())
+    min_length: Declared[int] = field(IntegerField(), default=1)
+
+
+class _Integer(Record):
+    minimum: Declared[int] = field(IntegerField(), default=LOWEST)
+    maximum: Declared[int] = field(IntegerField(), default=HIGHEST)
+
+
+_LIMIT: Final = Nullable(DecimalField(max_digits=1000, decimal_places=500))
+
+
+class _Decimal(Record):
+    max_digits: Declared[int] = field(IntegerField())
+    decimal_places: Declared[int] = field(IntegerField())
+    minimum: Declared[Decimal | None] = field(_LIMIT, default=None)
+    maximum: Declared[Decimal | None] = field(_LIMIT, default=None)
+
+
+class _Date(Record):
+    minimum: Declared[date | None] = field(Nullable(DateField()), default=None)
+    maximum: Declared[date | None] = field(Nullable(DateField()), default=None)
+
+
+class _DateTime(Record):
+    minimum: Declared[datetime | None] = field(Nullable(DateTimeField()), default=None)
+    maximum: Declared[datetime | None] = field(Nullable(DateTimeField()), default=None)
+
+
+def _text(said: _Text) -> TextField:
+    return TextField(max_length=said.max_length, min_length=said.min_length)
+
+
+def _integer(said: _Integer) -> IntegerField:
+    return IntegerField(minimum=said.minimum, maximum=said.maximum)
+
+
+def _decimal(said: _Decimal) -> DecimalField:
+    return DecimalField(
+        max_digits=said.max_digits,
+        decimal_places=said.decimal_places,
+        minimum=said.minimum,
+        maximum=said.maximum,
+    )
+
+
+def _date(said: _Date) -> DateField:
+    return DateField(minimum=said.minimum, maximum=said.maximum)
+
+
+def _datetime(said: _DateTime) -> DateTimeField:
+    return DateTimeField(minimum=said.minimum, maximum=said.maximum)
+
+
+#: Our own kinds, made as every other; an application takes them or leaves them.
+BUILT_IN: Final[tuple[Kind, ...]] = (
+    KindWithSettings("text", _Text, _text),
+    KindWithSettings("integer", _Integer, _integer),
+    KindWithSettings("decimal", _Decimal, _decimal),
+    ReadyKind("boolean", BooleanField()),
+    KindWithSettings("date", _Date, _date),
+    KindWithSettings("datetime", _DateTime, _datetime),
+    ReadyKind("uuid", UuidField()),
+)
+
+
+@final
+@dataclass(frozen=True, slots=True)
+class Kinds:
+    """The kinds of one application. There is no other list anywhere."""
+
+    kinds: tuple[Kind, ...]
+
+    def __post_init__(self) -> None:
+        """Refuse a definition that makes no sense."""
+        if type(self.kinds) is not tuple or not all(
+            isinstance(one, (ReadyKind, KindWithSettings)) for one in self.kinds
+        ):
+            raise DefinitionError(setting="kinds", rule="must be a tuple of kinds")
+        seen: set[str] = set()
+        for one in self.kinds:
+            if one.code in seen:
+                raise DefinitionError(one.code, "must be there once")
+            if "." not in one.code and not any(one is ours for ours in BUILT_IN):
+                rule = "only our own kinds have a code without a source"
+                raise DefinitionError(one.code, rule)
+            seen.add(one.code)
+
+    @property
+    def codes(self) -> tuple[str, ...]:
+        """What data may choose from."""
+        return tuple(one.code for one in self.kinds)
+
+    def build(
+        self, code: object, settings: Mapping[str, object], *, null: bool = False
+    ) -> Built:
+        """Make the field that data asks for, or say everything that is wrong."""
+        for one in self.kinds:
+            if one.code == code:
+                return one.build(settings, null=null)
+        return Rejected((UnknownKind(code),))

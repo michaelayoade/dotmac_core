@@ -131,7 +131,7 @@ customer is; it only knows a source.
   `schema.part("hr")` gives exactly the members that the module declared.
 
 **Reading a value whose type only shows when the program runs:**
-`values.read("custom.shade", str)` gives `str | None` to the type checkers. It
+For the classes of our own kinds, `values.read("custom.shade", str)` gives `str | None` to the type checkers. It
 raises `TypeError` if the value is of another type, `True` for a number too, and
 `KeyError` for an unknown name. Nothing is converted.
 

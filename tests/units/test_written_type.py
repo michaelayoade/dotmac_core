@@ -1,8 +1,10 @@
 """Kinds whose values have a type with brackets."""
 
+import typing
 from copy import copy, deepcopy
 from dataclasses import dataclass
 from functools import cache
+from typing import Annotated
 
 import pytest
 
@@ -24,6 +26,7 @@ from dotmac_core.nullable import Nullable
 from dotmac_core.record import part_of, record_from, values_of
 from dotmac_core.schema import Member, Record, Refused, Schema, schema_of
 from dotmac_core.text_field import TextField
+from dotmac_core.values import Value, Values
 
 
 @dataclass(frozen=True, slots=True)
@@ -48,23 +51,23 @@ class Range[T]:
     high: T
 
 
-@dataclass(frozen=True)
-class Written(FieldType[object, Absence]):
-    """Says whatever it is told about its type."""
+def written(of: object, said: object) -> FieldType[object, Absence]:
+    """Make a kind that says whatever it is told about its type."""
 
-    of: type[object]
-    written: type[object]
+    @dataclass(frozen=True)
+    class Written(FieldType[object, Absence]):
+        @property
+        def value_type(self) -> type[object]:
+            return of
 
-    @property
-    def value_type(self) -> type[object]:
-        return self.of
+        @property
+        def written_type(self) -> type[object]:
+            return said
 
-    @property
-    def written_type(self) -> type[object]:
-        return self.written
+        def validate(self, value: object) -> Accepted[object] | Rejected[Absence]:
+            return Accepted(value) if type(value) is of else absence(value)
 
-    def validate(self, value: object) -> Accepted[object] | Rejected[Absence]:
-        return Accepted(value) if type(value) is self.of else absence(value)
+    return Written()
 
 
 @cache
@@ -156,30 +159,30 @@ def test_f07_the_declaration_says_the_exact_type(define: object, null: str) -> N
 
 
 @pytest.mark.parametrize(
-    ("of", "written"),
+    ("of", "said"),
     [
         (tuple, tuple),
         (frozenset, frozenset),
         (Range, Range),
         (tuple, frozenset[int]),
+        (tuple, getattr(typing, "Tuple")),  # noqa: B009
+        (frozenset, getattr(typing, "FrozenSet")),  # noqa: B009
         (str, tuple[str]),
         (tuple, str),
         (str, int),
         (str, "str"),
     ],
 )
-def test_a_kind_that_writes_another_type_is_refused(
-    of: object, written: object
-) -> None:
-    for kind in (Written(of, written), Nullable(Written(of, written))):
+def test_a_kind_that_writes_another_type_is_refused(of: object, said: object) -> None:
+    for kind in (written(of, said), Nullable(written(of, said))):
         with pytest.raises(DefinitionError) as refused:
             Member("a", kind)
         assert str(refused.value) == "a: must be written as its own type"
 
 
 def test_other_types_with_brackets_work_too() -> None:
-    whole = Written(Range, Range[int])
-    several = Written(frozenset, frozenset[int])
+    whole = written(Range, Range[int])
+    several = written(frozenset, frozenset[int])
     assert Member("a", whole).validate(Range(1, 2)) == Accepted(Range(1, 2))
     assert Member("a", several).validate(frozenset({1})) == Accepted(frozenset({1}))
     assert Member("a", several).written_type == frozenset[int]
@@ -236,6 +239,84 @@ class Odd(FieldType[object, tuple[str, str]]):
 
     def validate(self, value: object) -> Accepted[object] | Rejected[tuple[str, str]]:
         return Accepted(value)
+
+
+@dataclass(frozen=True)
+class Torn(FieldType[tuple[int, int], Absence]):
+    """Says one type to the type checkers and another to the program."""
+
+    of: type[object] = str
+
+    @property
+    def value_type(self) -> type[object]:
+        return self.of
+
+    def validate(self, value: object) -> Accepted[tuple[int, int]] | Rejected[Absence]:
+        return absence(value)
+
+
+@dataclass(frozen=True)
+class TornToo(FieldType[int, Absence]):
+    @property
+    def value_type(self) -> type[object]:
+        return str
+
+    def validate(self, value: object) -> Accepted[int] | Rejected[Absence]:
+        return absence(value)
+
+
+@pytest.mark.parametrize("kind", [Torn(), Torn(frozenset), TornToo()], ids=repr)
+def test_a_kind_that_contradicts_itself_is_refused(kind: object) -> None:
+    with pytest.raises(DefinitionError) as refused:
+        Member("a", kind)
+    assert str(refused.value) == "a: must be written as its own type"
+
+
+class Labelled[T]:
+    """Something else with brackets, before the kind itself."""
+
+
+@dataclass(frozen=True)
+class Mixture(Labelled[tuple[str, str]], FieldType[tuple[int, int], Absence]):
+    @property
+    def value_type(self) -> type[object]:
+        return tuple
+
+    def validate(self, value: object) -> Accepted[tuple[int, int]] | Rejected[Absence]:
+        return absence(value)
+
+
+def test_only_the_brackets_of_a_kind_count() -> None:
+    assert Member("a", Mixture()).written_type == tuple[int, int]
+
+
+def test_a_type_with_something_changeable_on_it_is_no_setting() -> None:
+    @dataclass(frozen=True)
+    class Holding(PairField):
+        of: object = None
+
+    for held in (Annotated[int, []], tuple[int, int]):
+        with pytest.raises(DefinitionError, match="must be a field that can't change"):
+            Member("a", Holding(held))
+
+
+@dataclass(frozen=True)
+class Loose(FieldType[float, Absence]):
+    """Takes a whole number for a float, as Python does."""
+
+    @property
+    def value_type(self) -> type[object]:
+        return float
+
+    def validate(self, value: object) -> Accepted[float] | Rejected[Absence]:
+        return Accepted(value) if isinstance(value, float | int) else absence(value)
+
+
+def test_f08_a_reader_gives_the_exact_type_too() -> None:
+    values = Values((Value("a", 42, given=True), Value("b", 4.5, given=True)))
+    assert values.read_by("b", Loose()) == 4.5
+    with pytest.raises(TypeError, match=r"^a is refused by Loose$"):
+        values.read_by("a", Loose())
 
 
 def test_the_type_of_the_faults_is_not_taken_for_that_of_the_values() -> None:

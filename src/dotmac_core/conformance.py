@@ -1,0 +1,117 @@
+"""What a kind of field has to prove, for the tests of the package that makes it."""
+
+from collections.abc import Callable, Iterator
+from dataclasses import Field, dataclass, fields, is_dataclass, replace
+from typing import Final, TypeGuard
+
+from dotmac_core.fields import (
+    MISSING,
+    Accepted,
+    DefinitionError,
+    FieldType,
+    IsMissing,
+    IsNull,
+    Rejected,
+    WrongType,
+    in_brackets,
+)
+from dotmac_core.schema import check_kind
+from dotmac_core.unchangeable import cannot_change
+
+_part_of: Final[Callable[[object, str], object]] = getattr
+
+#: What every kind says before it looks at a value.
+_NOT_THERE: Final = (
+    ("nothing given", MISSING, IsMissing()),
+    ("null", None, IsNull()),
+    ("another type", object(), WrongType()),
+)
+
+
+@dataclass
+class _Data:
+    """Stands for any data class."""
+
+
+def _is_data(value: object) -> TypeGuard[_Data]:
+    return is_dataclass(value)
+
+
+def _is_tuple(value: object) -> TypeGuard[tuple[object, ...]]:
+    return type(value) is tuple
+
+
+def _is_set(value: object) -> TypeGuard[frozenset[object]]:
+    return type(value) is frozenset
+
+
+def _other(part: object) -> object:
+    # Python takes ``True`` for a number, and a careless kind does so too.
+    return bool(part) if type(part) is int else object()
+
+
+def _broken(value: object, *, any_length: bool) -> Iterator[object]:
+    """Give the value with something else inside, in every place."""
+    if _is_tuple(value):
+        for place, part in enumerate(value):
+            yield (*value[:place], _other(part), *value[place + 1 :])
+        if not any_length:
+            yield value[:-1]
+            yield (*value, *value[-1:])
+    elif _is_set(value):
+        yield value | {object()}
+    elif _is_data(value):
+        parts: tuple[Field[object], ...] = fields(value)
+        for one in parts:
+            other = _other(_part_of(value, one.name))
+            try:
+                yield replace(value, **{one.name: other})
+            except (TypeError, ValueError):
+                continue  # the class refuses it itself
+
+
+def _good_problems[T, F](kind: FieldType[T, F], value: T) -> Iterator[str]:
+    answer = kind.validate(value)
+    if isinstance(answer, Rejected):
+        yield "refused"
+    elif answer.value != value:
+        yield "changed"
+    any_length = ... in in_brackets(kind.written_type)
+    others = _broken(value, any_length=any_length)
+    if any(isinstance(kind.validate(one), Accepted) for one in others):
+        yield "accepted with something else inside"
+
+
+def _wrong_problem[T, F](kind: FieldType[T, F], value: object) -> str:
+    answer = kind.validate(value)
+    if isinstance(answer, Accepted):
+        return "accepted"
+    if not answer.errors:
+        return "refused without a fault"
+    return "" if cannot_change(answer.errors) else "a fault that can change"
+
+
+def problems[T, F](
+    kind: FieldType[T, F], *, good: tuple[T, ...], wrong: tuple[object, ...]
+) -> tuple[str, ...]:
+    """Name every rule that the kind breaks; an honest one gives nothing."""
+    try:
+        check_kind("value", kind)
+    except DefinitionError as refused:
+        return (str(refused),)
+    found = [
+        f"no {name} value is shown"
+        for name, shown in (("good", good), ("wrong", wrong))
+        if not shown
+    ]
+    found += [
+        f"{name}: {type(fault).__name__} is expected"
+        for name, value, fault in _NOT_THERE
+        if kind.validate(value) != Rejected((fault,))
+    ]
+    for number, one in enumerate(good, 1):
+        found += [f"good value {number}: {said}" for said in _good_problems(kind, one)]
+    for number, bad in enumerate(wrong, 1):
+        said = _wrong_problem(kind, bad)
+        found += [f"wrong value {number}: {said}"] if said else []
+    return tuple(found)

@@ -1,6 +1,9 @@
 """Records, as both type checkers see them."""
 
+from datetime import date, datetime
+from decimal import Decimal
 from typing import assert_type
+from uuid import UUID
 
 from dotmac_core.declared import Declared, field
 from dotmac_core.fields import Accepted, Rejected
@@ -40,7 +43,15 @@ if isinstance(answer, Accepted):
     assert_type(part_of(answer.value, "hr", Grading), Grading)
     assert_type(part_of(answer.value, "hr", Grading).grade, str)
     assert_type(values_of(answer.value), Values)
-    assert_type(values_of(answer.value).read("custom.shade", str), str | None)
+    held = values_of(answer.value)
+    assert_type(held.read("custom.shade", str), str | None)
+    assert_type(held.read("custom.size", int), int | None)
+    assert_type(held.read("custom.price", Decimal), Decimal | None)
+    assert_type(held.read("custom.yes", bool), bool | None)
+    assert_type(held.read("custom.day", date), date | None)
+    assert_type(held.read("custom.moment", datetime), datetime | None)
+    assert_type(held.read("custom.key", UUID), UUID | None)
+    assert_type(held.read("custom.other", Example), object)
 
 try:
     Example(name="a", note=None)

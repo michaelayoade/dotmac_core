@@ -51,7 +51,7 @@ def _is_field(kind: object) -> TypeGuard[Field[object, object]]:
     return isinstance(kind, FieldType)
 
 
-def _check_kind(name: str, kind: object) -> None:
+def check_kind(name: str, kind: object) -> None:
     """Refuse what is no field, or could change afterwards; for every kind alike."""
     if not _is_field(kind):
         raise DefinitionError(name, "must be a field")
@@ -117,7 +117,7 @@ class Member:
         check_name(self.name)
         if type(self.source) is not str or self.source != "":
             check_name(self.source)
-        _check_kind(self.name, self.field)
+        check_kind(self.name, self.field)
         if self.default is not MISSING and (
             isinstance(self.validate(self.default), Rejected)
             or not self._may_hold(self.default)

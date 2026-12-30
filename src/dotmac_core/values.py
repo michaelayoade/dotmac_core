@@ -1,13 +1,12 @@
 """Accepted values, and what holds them."""
 
 from dataclasses import dataclass
-from typing import TypeGuard, final
+from datetime import date, datetime
+from decimal import Decimal
+from typing import final, overload
+from uuid import UUID
 
 from dotmac_core.fields import Accepted, FieldType, needs_brackets
-
-
-def _is_exactly[T](value: object, kind: type[T]) -> TypeGuard[T]:
-    return type(value) is kind
 
 
 @final
@@ -34,13 +33,49 @@ class Values:
                 return item.value
         raise KeyError(name)
 
-    def read[T](self, name: str, kind: type[T]) -> T | None:
-        """Give a value of a field that the type checkers don't know."""
+    @overload
+    def read(self, name: str, kind: type[bool]) -> bool | None:
+        """Yes or no."""
+
+    @overload
+    def read(self, name: str, kind: type[int]) -> int | None:
+        """A whole number."""
+
+    @overload
+    def read(self, name: str, kind: type[str]) -> str | None:
+        """Text."""
+
+    @overload
+    def read(self, name: str, kind: type[Decimal]) -> Decimal | None:
+        """A decimal number."""
+
+    @overload
+    def read(self, name: str, kind: type[datetime]) -> datetime | None:
+        """A moment."""
+
+    @overload
+    def read(self, name: str, kind: type[date]) -> date | None:
+        """A day."""
+
+    @overload
+    def read(self, name: str, kind: type[UUID]) -> UUID | None:
+        """A key."""
+
+    @overload
+    def read(self, name: str, kind: type[object]) -> object:
+        """Of any other class."""
+
+    def read(self, name: str, kind: type[object]) -> object:
+        """Give a value of exactly this class, or null.
+
+        The type checkers know the classes of our own kinds. Of any other they are
+        promised nothing: ``read_by`` proves its type.
+        """
         if needs_brackets(kind):
             msg = f"{kind.__name__} doesn't say what is inside: use read_by"
             raise TypeError(msg)
         value = self.of(name)
-        if value is None or _is_exactly(value, kind):
+        if value is None or type(value) is kind:
             return value
         msg = f"{name} is not of type {kind.__name__}"
         raise TypeError(msg)
@@ -51,7 +86,7 @@ class Values:
         if value is None:
             return None
         answer = kind.validate(value)
-        if isinstance(answer, Accepted):
+        if isinstance(answer, Accepted) and type(answer.value) is kind.value_type:
             return answer.value
         msg = f"{name} is refused by {type(kind).__name__}"
         raise TypeError(msg)

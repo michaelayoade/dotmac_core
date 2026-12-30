@@ -8,8 +8,6 @@ from enum import Enum
 from typing import Final, Protocol, TypeGuard, runtime_checkable
 from uuid import UUID
 
-from dotmac_core.fields import before_brackets
-
 #: Python's types whose values never change, and hold nothing else.
 _FIXED: Final[tuple[type[object], ...]] = (
     type(None),
@@ -59,10 +57,6 @@ def _is_class(value: object) -> TypeGuard[type[object]]:
     return isinstance(value, _CLASS)
 
 
-def _is_type(value: object) -> bool:
-    return _is_class(value) or _is_class(before_brackets(value))
-
-
 def _is_fixed(value: object) -> bool:
     """Judge what a choice holds; another choice in it is not looked into."""
     waiting = [value]
@@ -106,7 +100,7 @@ def _inside(value: object) -> tuple[object, ...] | None:
     """Give what a value holds; ``None`` if it can change itself."""
     if isinstance(value, Enum):
         return (_held_by(value).get("_value_"),)
-    if _is_one_of(type(value), _FIXED + _FIXED_TOO) or _is_type(value):
+    if _is_one_of(type(value), _FIXED + _FIXED_TOO) or _is_class(value):
         return ()
     if type(value) is datetime or type(value) is time:
         return () if _is_one_of(type(value.tzinfo), _ZONES) else None

@@ -80,10 +80,12 @@ class DefinitionError(ValueError):
         """Name the setting and the rule that it breaks."""
         super().__init__(f"{setting}: {rule}")
         self.setting: Final = setting
+        self.rule: Final = rule
 
 
 # The same function, with a result that has to be looked at before it is used.
 _part_of: Final[Callable[[object, str, object], object]] = getattr
+_CLASS: Final[type[object]] = type
 _types: Final[Callable[[object, str, tuple[()]], tuple[object, ...]]] = getattr
 
 
@@ -99,12 +101,21 @@ def in_brackets(written: object) -> tuple[object, ...]:
 
 def needs_brackets(kind: object) -> bool:
     """Say whether a type doesn't tell what is inside its values."""
-    bare = kind is tuple or kind is frozenset
-    return bare or _types(kind, "__parameters__", ()) != ()
+    # ``typing.Tuple`` says ``tuple`` in another way, and nothing more.
+    bare = kind if before_brackets(kind) is None else before_brackets(kind)
+    if (bare is tuple or bare is frozenset) and not in_brackets(kind):
+        return True
+    return _types(kind, "__parameters__", ()) != ()
 
 
-def _is_said_of(written: object, kind: type[object]) -> TypeGuard[type[object]]:
-    return before_brackets(written) is kind
+def _is_class(value: object) -> TypeGuard[type[object]]:
+    return isinstance(value, _CLASS)
+
+
+def _is_known(written: object) -> TypeGuard[type[object]]:
+    """Say whether it is a class, with brackets or without, and not just any."""
+    before = before_brackets(written)
+    return _is_class(written if before is None else before) and written is not object
 
 
 class Field[T, F](Protocol):
@@ -151,9 +162,10 @@ class FieldType[T, F](ABC):
         A kind that is made in another way, and has brackets, says it itself.
         """
         for base in _types(type(self), "__orig_bases__", ()):
-            for written in in_brackets(base)[:1]:
-                if _is_said_of(written, self.value_type):
-                    return written
+            if _is_kind(before_brackets(base)):
+                for written in in_brackets(base)[:1]:
+                    if _is_known(written):
+                        return written
         return self.value_type
 
     @property
@@ -168,6 +180,13 @@ class FieldType[T, F](ABC):
     def accepts(self, value: T) -> bool:
         """Say whether a value of the right type obeys."""
         return isinstance(self.validate(value), Accepted)
+
+
+_KIND: Final[type[object]] = FieldType
+
+
+def _is_kind(kind: object) -> bool:
+    return _is_class(kind) and issubclass(kind, _KIND)
 
 
 def absence(value: object) -> Rejected[Absence]:
