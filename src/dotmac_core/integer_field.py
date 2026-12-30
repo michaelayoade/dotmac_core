@@ -8,6 +8,8 @@ from dotmac_core.fields import (
     Accepted,
     DefinitionError,
     Rejected,
+    TooLarge,
+    TooSmall,
     absence,
     check_required,
     check_whole,
@@ -18,23 +20,7 @@ LOWEST: Final = -(2**63)
 HIGHEST: Final = 2**63 - 1
 
 
-@final
-@dataclass(frozen=True, slots=True)
-class TooSmall:
-    """The number is below the lowest allowed."""
-
-    minimum: int
-
-
-@final
-@dataclass(frozen=True, slots=True)
-class TooLarge:
-    """The number is above the highest allowed."""
-
-    maximum: int
-
-
-type IntegerFault = Absence | TooSmall | TooLarge
+type IntegerFault = Absence | TooSmall[int] | TooLarge[int]
 
 
 @final

@@ -8,7 +8,7 @@ It grows one accepted unit at a time.
 | K00 | Engineering enforcement | accepted locally; enforcement by GitHub waits for the repository there |
 | K01.1 | [Text field](docs/K01.1-text-field.md) | accepted |
 | K01.2 | [Integer field](docs/K01.2-integer-field.md) | accepted |
-| K01.3 | [Decimal field](docs/K01.3-decimal-field.md) | in progress |
+| K01.3 | [Decimal field](docs/K01.3-decimal-field.md) | in review |
 
     uv sync
     uv run python tools/check.py

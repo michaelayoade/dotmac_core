@@ -40,6 +40,22 @@ type Absence = IsMissing | IsNull | WrongType
 
 @final
 @dataclass(frozen=True, slots=True)
+class TooSmall[T]:
+    """The value is below the lowest allowed."""
+
+    minimum: T
+
+
+@final
+@dataclass(frozen=True, slots=True)
+class TooLarge[T]:
+    """The value is above the highest allowed."""
+
+    maximum: T
+
+
+@final
+@dataclass(frozen=True, slots=True)
 class Accepted[T]:
     """The value obeys the field, and has its type."""
 

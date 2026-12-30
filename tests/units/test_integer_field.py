@@ -10,9 +10,11 @@ from dotmac_core.fields import (
     IsMissing,
     IsNull,
     Rejected,
+    TooLarge,
+    TooSmall,
     WrongType,
 )
-from dotmac_core.integer_field import IntegerField, TooLarge, TooSmall
+from dotmac_core.integer_field import IntegerField
 
 LOWEST = -9223372036854775808
 HIGHEST = 9223372036854775807

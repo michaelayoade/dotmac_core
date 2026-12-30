@@ -1,6 +1,7 @@
 from decimal import Decimal, localcontext
 
 import pytest
+from fixed import assert_fixed
 
 from dotmac_core.decimal_field import (
     DecimalField,
@@ -19,7 +20,6 @@ from dotmac_core.fields import (
     TooSmall,
     WrongType,
 )
-from fixed import assert_fixed
 
 
 class Loud(Decimal):
@@ -43,8 +43,26 @@ def plain() -> DecimalField:
 
 @pytest.mark.parametrize(
     "written",
-    ["0", "-0", "0.00", "0E+9", "0E-9", "1", "1.5", "1.500", "0.05", "0.01"]
-    + ["-1.5", "-1.50", "499.99", "500", "5E+2", "1E+1", "100", "10.10"],
+    [
+        "0",
+        "-0",
+        "0.00",
+        "0E+9",
+        "0E-9",
+        "1",
+        "1.5",
+        "1.500",
+        "0.05",
+        "0.01",
+        "-1.5",
+        "-1.50",
+        "499.99",
+        "500",
+        "5E+2",
+        "1E+1",
+        "100",
+        "10.10",
+    ],
 )
 def test_a_number_that_fits_is_accepted_as_it_was_written(written: str) -> None:
     value = Decimal(written)
@@ -68,6 +86,7 @@ def test_a_number_that_fits_is_accepted_as_it_was_written(written: str) -> None:
         (Decimal("Infinity"), (NotFinite(),)),
         (Decimal("-Infinity"), (NotFinite(),)),
         (Decimal("1.005"), (TooManyPlaces(maximum=2, actual=3),)),
+        (Decimal("1.0050"), (TooManyPlaces(maximum=2, actual=3),)),
         (Decimal("1E-9"), (TooManyPlaces(maximum=2, actual=9),)),
         (Decimal("-1.51"), (TooSmall(minimum=Decimal("-1.5")),)),
         (Decimal("500.01"), (TooLarge(maximum=Decimal(500)),)),

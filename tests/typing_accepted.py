@@ -1,20 +1,28 @@
 """What the type checkers must accept. Read by them, never run."""
 
+from decimal import Decimal
 from typing import assert_never, assert_type
 
+from dotmac_core.decimal_field import (
+    DecimalFault,
+    DecimalField,
+    NotFinite,
+    TooManyPlaces,
+    TooManyWholeDigits,
+)
 from dotmac_core.fields import (
     MISSING,
     Accepted,
     IsMissing,
     IsNull,
     Rejected,
+    TooLarge,
+    TooSmall,
     WrongType,
 )
 from dotmac_core.integer_field import (
     IntegerFault,
     IntegerField,
-    TooLarge,
-    TooSmall,
 )
 from dotmac_core.text_field import (
     ForbiddenCharacter,
@@ -33,6 +41,9 @@ assert_type(name.validate(MISSING), Accepted[str] | Rejected[TextFault])
 
 quantity = IntegerField(required=True, minimum=0)
 assert_type(quantity.validate(3), Accepted[int] | Rejected[IntegerFault])
+
+rate = DecimalField(required=True, max_digits=5, decimal_places=2)
+assert_type(rate.validate(Decimal(1)), Accepted[Decimal] | Rejected[DecimalFault])
 
 
 def shout(value: object) -> str:
@@ -74,6 +85,21 @@ def limit(error: IntegerFault) -> int:
             return 0
         case TooSmall(minimum=end) | TooLarge(maximum=end):
             assert_type(end, int)
+            return end
+        case _:
+            assert_never(error)
+
+
+def nearest(error: DecimalFault) -> Decimal | int:
+    """Handle every fault of a decimal number, each with its own type."""
+    match error:
+        case IsMissing() | IsNull() | WrongType() | NotFinite():
+            return 0
+        case TooManyWholeDigits(maximum=digits) | TooManyPlaces(maximum=digits):
+            assert_type(digits, int)
+            return digits
+        case TooSmall(minimum=end) | TooLarge(maximum=end):
+            assert_type(end, Decimal)
             return end
         case _:
             assert_never(error)
