@@ -14,6 +14,7 @@ sys.path.insert(0, str(ROOT / "tools"))
 import architecture  # noqa: E402
 import check  # noqa: E402
 import declarations  # noqa: E402
+import faults  # noqa: E402
 
 REFUSED = sorted((ROOT / "tests" / "refused").glob("*.py"))
 PROJECT = (ROOT / "pyproject.toml").read_text(encoding="utf-8")
@@ -229,3 +230,42 @@ def test_the_project_file_is_accepted_as_it_is() -> None:
 def test_a_weaker_project_file_is_refused(old: str, new: str) -> None:
     assert old in PROJECT
     assert architecture.setting_refusals(PROJECT.replace(old, new, 1))
+
+
+WRONG_ON_PURPOSE = """
+class Colour(Enum):
+    RED = 1
+
+class Pair:
+    one: UUID
+    other: UUID
+    colour: Colour
+
+def use(pair: Pair, first: UUID, x: object) -> None:
+    pair.one == first
+    pair.colour == Colour.RED
+    len(x) != 2
+    type(x) == Pair
+    type(x) is Pair
+    type(x) is not bool
+    type(x) is Colour
+"""
+
+
+def test_the_faults_that_reviewers_found_by_hand() -> None:
+    made = {said.partition(": ")[2] for said, _ in faults.faults(WRONG_ON_PURPOSE)}
+    assert {
+        "pair.one == first -> pair.one is first",
+        "pair.one -> pair.other",
+        "type(x) is Pair -> isinstance(x, Pair)",
+    } <= made
+    assert (
+        not {
+            "pair.colour == Colour.RED -> pair.colour is Colour.RED",
+            "len(x) != 2 -> len(x) is not 2",
+            "type(x) == Pair -> type(x) is Pair",
+            "type(x) is not bool -> not isinstance(x, bool)",
+            "type(x) is Colour -> isinstance(x, Colour)",
+        }
+        & made
+    )
