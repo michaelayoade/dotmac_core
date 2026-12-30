@@ -21,6 +21,7 @@ from zoneinfo import ZoneInfo
 
 import pytest
 from fixed import assert_fixed
+from pickled import assert_not_pickled, assert_refused
 
 from dotmac_core.actor import (
     Actor,
@@ -216,7 +217,8 @@ class Clock:
 def subject(
     one: UUID = ADA, kind: ActorKind = ActorKind.USER, *, active: bool = True
 ) -> Subject:
-    return Subject(id=one, kind=kind, active=active)
+    # An object of its own, as storage gives one: equal IDs, never the same.
+    return Subject(id=UUID(int=one.int), kind=kind, active=active)
 
 
 def identity(
@@ -231,7 +233,7 @@ def identity(
         id=UUID(int=number),
         issuer=issuer,
         outside_id=name,
-        subject_id=of,
+        subject_id=UUID(int=of.int),
         withdrawn=withdrawn,
     )
 
@@ -378,6 +380,24 @@ def test_the_entry_keeps_the_issuer_that_it_read() -> None:
     verifier.name = OTHER_ISSUER
     assert way.issuer == ISSUER
     assert actor_of(way).subject_id == ADA
+
+
+class Changing(BadgeVerifier):
+    """Says another issuer each time that it is asked."""
+
+    reads = 0
+
+    @property
+    @override
+    def issuer(self) -> str:
+        self.reads += 1
+        return ISSUER if self.reads == 1 else OTHER_ISSUER
+
+
+def test_the_issuer_is_asked_for_once() -> None:
+    verifier = Changing()
+    way = entry(verifier=verifier)
+    assert (way.issuer, verifier.reads) == (ISSUER, 1)
 
 
 def test_the_clock_is_read_once_for_each_call() -> None:
@@ -613,6 +633,22 @@ def test_unknown(records: Records, name: str) -> None:
     assert records.asked == [(ISSUER, name)]
 
 
+@pytest.mark.parametrize(
+    "beside",
+    [
+        (identity(14, "ADA", withdrawn=True), subject()),
+        (identity(14, of=BEN, withdrawn=True), subject()),
+        (identity(14, withdrawn=True), subject(kind=ActorKind.SERVICE)),
+    ],
+    ids=["another outside ID", "another subject named", "said with another kind"],
+)
+def test_every_pair_of_an_answer_is_judged(beside: Known) -> None:
+    for known in ((beside, ADAS), (ADAS, beside)):
+        records = Records(*known, ignores_case=True)
+        way = Entry(BadgeVerifier(), records, Clock())
+        assert refused(way, badge()) is Reason.UNKNOWN
+
+
 def test_an_old_badge_never_becomes_somebody_else() -> None:
     adas = (identity(withdrawn=True), subject())
     bens = (identity(14, "ada", BEN), subject(BEN))
@@ -760,6 +796,26 @@ class Finding(Directory):
         return self.answer
 
 
+class Answers(tuple[Known, ...]):
+    """A tuple of its own class, which is not exactly a tuple."""
+
+    __slots__ = ()
+
+
+class MoreIdentity(Identity):
+    """An honest subclass, which is not exactly an ``Identity``."""
+
+
+class MoreSubject(Subject):
+    """The same of a ``Subject``."""
+
+
+MORE_IDENTITY = MoreIdentity(
+    id=UUID(int=11), issuer=ISSUER, outside_id="ada", subject_id=ADA, withdrawn=False
+)
+MORE_SUBJECT = MoreSubject(id=ADA, kind=ActorKind.USER, active=True)
+
+
 class Pair(NamedTuple):
     identity: Identity
     subject: Subject
@@ -770,11 +826,14 @@ class Pair(NamedTuple):
     [
         None,
         [ADAS],
+        Answers((ADAS,)),
         ADAS,
         (list(ADAS),),
         (Pair(*ADAS),),
         ((identity(),),),
         ((identity(), subject(), subject()),),
+        ((MORE_IDENTITY, subject()),),
+        ((identity(), MORE_SUBJECT),),
         ((subject(), identity()),),
         ((identity(), identity()),),
         ((subject(), subject()),),
@@ -901,9 +960,7 @@ def test_whose_actor() -> None:
         assert way.made(foreign)
         assert not trusted.made(foreign)
         assert not way.made(actor)
-    stored = pickle.loads(pickle.dumps(actor))  # noqa: S301
-    assert stored == actor
-    assert not trusted.made(stored)
+    assert_refused("actor", lambda: pickle.dumps(actor))
 
 
 @pytest.mark.parametrize("value", [None, subject(), ADA, BIG, GONE, Unshown()])
@@ -911,15 +968,20 @@ def test_what_is_no_actor_was_not_made(value: object) -> None:
     assert entry().made(value) is False
 
 
-def test_an_entry_loaded_from_storage_is_another_one() -> None:
+def test_an_entry_is_not_stored() -> None:
     trusted = entry()
-    stored: tuple[Entry[bytes], Actor] = pickle.loads(  # noqa: S301
-        pickle.dumps((trusted, actor_of(trusted)))
-    )
-    loaded, actor = stored
-    assert loaded.made(actor)
-    assert not trusted.made(actor)
-    assert not loaded.made(actor_of(trusted))
+    assert_refused("entry", lambda: pickle.dumps((trusted, actor_of(trusted))))
+
+
+@pytest.mark.parametrize("word", ["actor", "entry"])
+def test_r9e_no_road_of_pickle(word: str, monkeypatch: pytest.MonkeyPatch) -> None:
+    trusted, other = entry(), entry()
+    foreign = actor_of(other)
+    one: object = {"actor": foreign, "entry": other}[word]
+    mark = actor_of(trusted).origin
+    assert_not_pickled(word, one, foreign.origin, mark, monkeypatch)
+    assert not trusted.made(one)
+    assert not trusted.made(actor_of(other))
 
 
 def built_on(base: type) -> list[Callable[[], object]]:

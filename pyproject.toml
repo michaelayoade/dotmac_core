@@ -16,7 +16,6 @@ build-backend = "hatchling.build"
 packages = ["src/dotmac_core"]
 
 [tool.mypy]
-python_version = "3.12"
 strict = true
 warn_unreachable = true
 disallow_any_explicit = true
@@ -27,7 +26,6 @@ enable_error_code = ["exhaustive-match", "ignore-without-code", "possibly-undefi
 
 [tool.pyright]
 include = ["src"]
-pythonVersion = "3.12"
 typeCheckingMode = "strict"
 enableTypeIgnoreComments = false
 reportUnnecessaryTypeIgnoreComment = "error"
@@ -35,6 +33,7 @@ reportImplicitOverride = "error"
 
 [tool.ruff]
 extend-exclude = ["tests/refused", "tests/outside/*/wrong.py"]
+# The lowest supported version: the code may use nothing newer.
 target-version = "py312"
 
 [tool.ruff.lint]

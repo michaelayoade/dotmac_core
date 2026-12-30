@@ -2,11 +2,22 @@
 
 A fault that no test notices is reported. It means that a test is missing, or
 that the code does something nobody asked for.
+
+Three faults are mistakes that reviewers found by hand:
+
+- ``==`` becomes ``is`` and ``!=`` becomes ``is not``, between two values: not
+  beside something written out, ``type(...)``, ``len(...)`` or an enum value;
+- an attribute becomes another of its class that is written with the same type;
+  the class is that of the name before the point as its function writes it, or
+  else the only one of the package with such an attribute;
+- ``type(x) is C`` becomes ``isinstance(x, C)``, unless Python lets no class be
+  built on ``C``: an enum of the package, or a built-in that refuses it.
 """
 
 from __future__ import annotations
 
 import ast
+import builtins
 import copy
 import os
 import shutil
@@ -14,11 +25,12 @@ import subprocess
 import sys
 import tempfile
 from concurrent.futures import ThreadPoolExecutor
+from functools import cache
 from pathlib import Path
 from typing import TYPE_CHECKING, Final
 
 if TYPE_CHECKING:
-    from collections.abc import Iterator
+    from collections.abc import Iterable, Iterator
 
 ROOT: Final = Path(__file__).resolve().parent.parent
 SOURCE: Final = ROOT / "src"
@@ -41,6 +53,113 @@ OTHER: Final[dict[type[ast.cmpop], type[ast.cmpop]]] = {
     ast.In: ast.NotIn,
     ast.NotIn: ast.In,
 }
+
+
+#: The written types of names: of a class its fields, of a function its arguments.
+type Names = dict[str, str]
+
+
+def _written(annotation: ast.expr) -> str:
+    return ast.unparse(annotation).removeprefix("Declared[").removesuffix("]")
+
+
+@cache
+def _package() -> tuple[str, ...]:
+    return tuple(path.read_text(encoding="utf-8") for path in SOURCE.rglob("*.py"))
+
+
+def _classes(texts: Iterable[str]) -> tuple[dict[str, Names], set[str]]:
+    """Give the fields of each class as written, and which classes are enums."""
+    fields: dict[str, Names] = {}
+    enums: set[str] = set()
+    for node in (one for text in texts for one in ast.walk(ast.parse(text))):
+        if isinstance(node, ast.ClassDef):
+            fields[node.name] = {
+                one.target.id: _written(one.annotation)
+                for one in node.body
+                if isinstance(one, ast.AnnAssign) and isinstance(one.target, ast.Name)
+            }
+            if any(ast.unparse(base).endswith("Enum") for base in node.bases):
+                enums.add(node.name)
+    return fields, enums
+
+
+def _scopes(tree: ast.Module) -> dict[int, Names]:
+    """Say for every piece of a function how its arguments are written."""
+    found: dict[int, Names] = {}
+    owners: dict[int, str] = {}
+    for node in ast.walk(tree):
+        if isinstance(node, ast.ClassDef):
+            owners |= {id(one): node.name for one in node.body}
+        if isinstance(node, ast.FunctionDef):
+            names = {"self": owners[id(node)]} if id(node) in owners else {}
+            names |= {
+                one.arg: _written(one.annotation)
+                for one in ast.walk(node.args)
+                if isinstance(one, ast.arg) and one.annotation
+            }
+            found |= {id(inner): names for inner in ast.walk(node)}
+    return found
+
+
+def _takes_a_subclass(name: str) -> bool:
+    try:
+        type("Beside", (getattr(builtins, name, object),), {})
+    except TypeError:
+        return False
+    return True
+
+
+class _Reviewed:
+    """The faults that need to know what is written about a name."""
+
+    def __init__(self, text: str, tree: ast.Module) -> None:
+        self.fields, self.enums = _classes((*_package(), text))
+        self.scopes = _scopes(tree)
+
+    def _class_of(self, node: ast.Attribute) -> str:
+        names = self.scopes.get(id(node), {})
+        owner = node.value.id if isinstance(node.value, ast.Name) else ""
+        if names.get(owner, "") in self.fields:
+            return names[owner]
+        declaring = [name for name, has in self.fields.items() if node.attr in has]
+        return declaring[0] if len(declaring) == 1 else ""
+
+    def _is_value(self, node: ast.expr) -> bool:
+        """Say whether this can be another object that is equal."""
+        match node:
+            case ast.Constant() | ast.Call(func=ast.Name(id="type" | "len")):
+                return False
+            case ast.Attribute(value=ast.Name(id=name)) if name in self.enums:
+                return False
+            case ast.Attribute(attr=name):
+                has = self.fields.get(self._class_of(node), {})
+                return has.get(name) not in self.enums
+            case ast.Name(id=name):
+                return self.scopes.get(id(node), {}).get(name) not in self.enums
+            case _:
+                return True
+
+    def variants(self, node: ast.AST) -> Iterator[ast.AST]:
+        match node:
+            case ast.Compare(left=left, ops=[ast.Eq() | ast.NotEq() as op]) if all(
+                map(self._is_value, (left, *node.comparators))
+            ):
+                same = ast.Is() if isinstance(op, ast.Eq) else ast.IsNot()
+                yield ast.Compare(left, [same], node.comparators)
+            case ast.Compare(
+                left=ast.Call(func=ast.Name(id="type"), args=[one]),
+                ops=[ast.Is() | ast.IsNot() as op],
+                comparators=[ast.Name(id=kind) as of],
+            ) if kind not in self.enums and _takes_a_subclass(kind):
+                test = ast.Call(ast.Name("isinstance"), [one, of], [])
+                negated = isinstance(op, ast.IsNot)
+                yield ast.UnaryOp(ast.Not(), test) if negated else test
+            case ast.Attribute(value=owner, attr=name, ctx=ast.Load()):
+                has = self.fields.get(self._class_of(node), {})
+                for other, written in has.items():
+                    if other != name and written == has.get(name):
+                        yield ast.Attribute(owner, other, ast.Load())
 
 
 def _variants(node: ast.AST) -> Iterator[ast.AST | None]:
@@ -99,11 +218,12 @@ def faults(text: str) -> Iterator[tuple[str, str]]:
     """Give every faulty version of a module, with a description."""
     tree = ast.parse(text)
     skipped = _skipped(tree)
+    reviewed = _Reviewed(text, tree)
     places = list(ast.walk(tree))
     for index, node in enumerate(places):
         if id(node) in skipped:
             continue
-        for wrong in _variants(node):
+        for wrong in (*_variants(node), *reviewed.variants(node)):
             fresh = copy.deepcopy(tree)
             target = list(ast.walk(fresh))[index]
             changed = ast.fix_missing_locations(_Put(target, wrong).visit(fresh))

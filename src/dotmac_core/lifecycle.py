@@ -74,8 +74,15 @@ class Move[B: Enum, A: Enum]:
     after: A
     needs: tuple[str, ...] = ()
 
-    def __post_init__(self) -> None:
+    # Written out for the type checkers, as the answers in ``fields.py`` are.
+    def __init__(
+        self, code: str, before: B, after: A, needs: tuple[str, ...] = ()
+    ) -> None:
         """Refuse a definition that makes no sense; the states are judged later."""
+        object.__setattr__(self, "code", code)
+        object.__setattr__(self, "before", before)
+        object.__setattr__(self, "after", after)
+        object.__setattr__(self, "needs", needs)
         _check_move(self)
 
     @override

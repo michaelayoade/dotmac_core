@@ -20,6 +20,7 @@ from dotmac_core.decimal_field import (
 from dotmac_core.fields import (
     MISSING,
     Accepted,
+    Field,
     IsMissing,
     IsNull,
     Rejected,
@@ -147,3 +148,36 @@ def when(error: DateTimeFault | DateFault) -> date:
             return end
         case _:
             assert_never(error)
+
+
+class Parent:
+    """Something wide."""
+
+
+class Child(Parent):
+    """Something narrow."""
+
+
+# An answer is only read, so a narrow one is taken where a wide one is asked. This
+# has to hold on every version of Python: each gives a data class other methods.
+def wider_answer(answer: Accepted[Child]) -> Accepted[Parent]:
+    """Take the answer as a wider one."""
+    return answer
+
+
+def wider_refusal(answer: Rejected[Child]) -> Rejected[Parent]:
+    """Take the refusal as a wider one."""
+    return answer
+
+
+def wider_low(fault: TooSmall[Child]) -> TooSmall[Parent]:
+    """Take the lower limit as a wider one."""
+    return fault
+
+
+def wider_high(fault: TooLarge[Child]) -> TooLarge[Parent]:
+    """Take the upper limit as a wider one."""
+    return fault
+
+
+kinds: tuple[Field[object, object], ...] = (name, quantity, nickname, state)

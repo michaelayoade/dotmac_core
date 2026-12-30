@@ -27,6 +27,11 @@ OUTSIDE: Final = ROOT / "tests" / "outside"
 PACKAGES: Final = ("points", "pairs")
 PROVED: Final = re.compile(r"Ran (\d+) tests? in .*\n\nOK\n$")
 TESTS: Final = 9
+#: What Pyright is told for a package from outside: judge for the Python that runs.
+SETTINGS: Final = {
+    "typeCheckingMode": "strict",
+    "pythonVersion": f"{sys.version_info[0]}.{sys.version_info[1]}",
+}
 #: Nothing from outside may say where Python or a type checker looks.
 CLEAN: Final = {
     name: value
@@ -115,8 +120,7 @@ def check_package(name: str, python: Path, made: Path) -> None:
     for file in ("app.py", "wrong.py"):
         shutil.copy(OUTSIDE / name / file, work)
     shutil.copy(OUTSIDE / "prove.py", made)
-    settings = {"typeCheckingMode": "strict", "pythonVersion": "3.12"}
-    (work / "pyrightconfig.json").write_text(json.dumps(settings))
+    (work / "pyrightconfig.json").write_text(json.dumps(SETTINGS))
     script = (made / "prove.py", f"outside_{name}", work, made / "env")
     _, said = run(python, "-I", *script, cwd=work)
     ran = PROVED.search(said)

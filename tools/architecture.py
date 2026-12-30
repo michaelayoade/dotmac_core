@@ -25,16 +25,38 @@ UNITS: Final[dict[str, frozenset[str]]] = {
     "dotmac_core.text_field": frozenset(
         {"dataclasses", "typing", "unicodedata", "dotmac_core.fields"}
     ),
-    "dotmac_core.actor": frozenset(
+    "dotmac_core._asking": frozenset({"collections.abc", "contextlib"}),
+    "dotmac_core._unpicklable": frozenset({"typing"}),
+    "dotmac_core.context": frozenset(
         {
             "abc",
-            "collections.abc",
-            "contextlib",
             "dataclasses",
             "datetime",
             "enum",
             "typing",
             "uuid",
+            "dotmac_core._asking",
+            "dotmac_core._unpicklable",
+            "dotmac_core.actor",
+            "dotmac_core.datetime_field",
+            "dotmac_core.declared",
+            "dotmac_core.doctype",
+            "dotmac_core.fields",
+            "dotmac_core.same",
+            "dotmac_core.snapshot",
+        }
+    ),
+    "dotmac_core.actor": frozenset(
+        {
+            "abc",
+            "collections.abc",
+            "dataclasses",
+            "datetime",
+            "enum",
+            "typing",
+            "uuid",
+            "dotmac_core._asking",
+            "dotmac_core._unpicklable",
             "dotmac_core.choice_field",
             "dotmac_core.datetime_field",
             "dotmac_core.declared",
@@ -268,7 +290,6 @@ SUPPRESSION: Final = re.compile(
 #: The settings of each tool, exactly: one more, less or other is refused.
 SETTINGS: Final[dict[str, object]] = {
     "mypy": {
-        "python_version": "3.12",
         "strict": True,
         "warn_unreachable": True,
         "disallow_any_explicit": True,
@@ -285,7 +306,6 @@ SETTINGS: Final[dict[str, object]] = {
     },
     "pyright": {
         "include": ["src"],
-        "pythonVersion": "3.12",
         "typeCheckingMode": "strict",
         "enableTypeIgnoreComments": False,
         "reportUnnecessaryTypeIgnoreComment": "error",
