@@ -5,6 +5,7 @@ from dataclasses import Field, dataclass, fields
 from datetime import date, datetime, time, timedelta, timezone
 from decimal import Decimal
 from enum import Enum
+from functools import cached_property
 from types import MemberDescriptorType
 from typing import Final, Protocol, TypeGuard, runtime_checkable
 from uuid import UUID
@@ -28,6 +29,8 @@ _FIXED_TOO: Final[tuple[type[object], ...]] = (complex, timedelta)
 
 # The same functions, with a result that has to be looked at before it is used.
 _held_by: Final[Callable[[object], Mapping[str, object]]] = vars
+#: What computes something once, and keeps it.
+_LATER: Final[type[object]] = cached_property
 _part_of: Final[Callable[[object, str, object], object]] = getattr
 _names_in: Final[Callable[[object, str, dict[str, object]], dict[str, object]]] = (
     getattr
@@ -71,7 +74,9 @@ def _in_time(value: object) -> tuple[object, ...] | None:
     if type(value) is timezone:
         return value.utcoffset(None), value.tzname(None)
     if type(value) is datetime or type(value) is time:
-        return (value.tzinfo,)
+        # Another zone, a class too, may answer in its own way each time.
+        fixed = value.tzinfo is None or type(value.tzinfo) is timezone
+        return (value.tzinfo,) if fixed else None
     return None
 
 
@@ -87,9 +92,15 @@ def _is_fixed(value: object) -> bool:
     return True
 
 
+def _remembers(kind: type[object]) -> bool:
+    """Say whether a value of this class keeps a result on itself later."""
+    held = (one for base in kind.__mro__ for one in _held_by(base).values())
+    return any(isinstance(one, _LATER) for one in held)
+
+
 def holds_only_fixed(choice: Enum) -> bool:
     """Look at the value of a choice, and at what ``__init__`` put on it."""
-    return all(
+    return not _remembers(type(choice)) and all(
         _is_fixed(value)
         for name, value in _held_by(choice).items()
         if name == "_value_" or not name.startswith("_")
@@ -107,43 +118,58 @@ def _parts(kind: type[object]) -> tuple[str, ...] | None:
     # On a list, for instance, it is made by the list, and can change as one.
     if not _is_made_frozen(kind) or kind.__new__ is not object.__new__:
         return None
+    if _remembers(kind):
+        return None
     parts: tuple[Field[object], ...] = fields(kind)
     if all(part.compare or part.name.startswith("_") for part in parts):
         return tuple(part.name for part in parts)
     return None
 
 
-def _has_itself(value: object, part: str) -> bool:
+def _slots_of(value: object) -> dict[str, object]:
+    slots = [
+        name
+        for base in type(value).__mro__
+        for name, one in _held_by(base).items()
+        if isinstance(one, MemberDescriptorType) and hasattr(value, name)
+    ]
+    return {name: _part_of(value, name, None) for name in slots}
+
+
+def _carried_by(value: object, parts: tuple[str, ...]) -> tuple[object, ...] | None:
+    """Give all that is on the value; ``None`` if a part is only on its class."""
     # A part that is only on the class can be changed there.
-    slot = _part_of(type(value), part, None)
-    if isinstance(slot, MemberDescriptorType):
-        return hasattr(value, part)
-    return part in _names_in(value, "__dict__", {})
+    carried = _slots_of(value) | _names_in(value, "__dict__", {})
+    return tuple(carried.values()) if carried.keys() >= {*parts} else None
 
 
 def _inside(value: object) -> tuple[object, ...] | None:
     """Give what a value holds; ``None`` if it can change itself."""
     if isinstance(value, Enum):
-        return (_held_by(value).get("_value_"),)
+        # What the program puts on a choice afterwards is its own.
+        fixed = not _remembers(type(value))
+        return (_held_by(value).get("_value_"),) if fixed else None
     if _is_one_of(type(value), _FIXED_TOO) or is_class(value):
         return ()
     for look in (_in_python, _in_time):
         inside = look(value)
         if inside is not None:
             return inside
-    names = _parts(type(value))
-    if names is None or not all(_has_itself(value, one) for one in names):
-        return None
-    return tuple(_part_of(value, one, None) for one in names)
+    parts = _parts(type(value))
+    return None if parts is None else _carried_by(value, parts)
 
 
 def cannot_change(value: object) -> bool:
     """Say whether a value, and everything inside it, stays as it is."""
     waiting = [value]
+    # Kept with the values themselves: a number is used again once one is gone.
+    seen: dict[int, object] = {}
     while waiting:
-        inside = _inside(waiting.pop())
+        one = waiting.pop()
+        inside = () if id(one) in seen else _inside(one)
         if inside is None:
             return False
+        seen[id(one)] = one
         waiting += inside
     return True
 

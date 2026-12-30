@@ -1,0 +1,184 @@
+"""A value is judged by all that it carries, not only by its declared parts."""
+
+from dataclasses import dataclass, field
+from enum import Enum
+from functools import cached_property
+from typing import ClassVar
+
+import pytest
+
+from dotmac_core.choice_field import ChoiceField
+from dotmac_core.fields import (
+    Absence,
+    Accepted,
+    DefinitionError,
+    FieldType,
+    Rejected,
+    WrongType,
+    absence,
+)
+from dotmac_core.schema import Member
+from dotmac_core.unchangeable import cannot_change, makes_unchangeable
+
+
+@dataclass(frozen=True)
+class Plain:
+    x: int = 1
+
+    @property
+    def seen(self) -> list[int]:
+        """Is new each time, and stays outside."""
+        return []
+
+
+@dataclass(frozen=True)
+class Remembers:
+    x: int = 1
+
+    @cached_property
+    def seen(self) -> list[int]:
+        return []
+
+
+@dataclass(frozen=True)
+class Inherits(Remembers):
+    y: int = 1
+
+
+class Remembered(cached_property):
+    """Another one of the same sort."""
+
+
+@dataclass(frozen=True)
+class RemembersToo:
+    seen = Remembered(lambda _: [])
+
+
+@dataclass(frozen=True)
+class Adds:
+    """Puts something on itself that isn't declared."""
+
+    more: object = field(default=(), repr=False)
+
+    def __post_init__(self) -> None:
+        object.__setattr__(self, "extra", self.more)
+        object.__setattr__(self, "more", ())
+
+
+class Slot:
+    __slots__ = ("_kept",)
+
+
+@dataclass(frozen=True, slots=True)
+class AddsInSlot(Slot):
+    """The same, in a slot of its base; it may be left empty."""
+
+    more: object = ()
+
+    def __post_init__(self) -> None:
+        if self.more:
+            object.__setattr__(self, "_kept", self.more)
+            object.__setattr__(self, "more", ())
+
+
+PATIENCE = 1000
+
+
+@dataclass(frozen=True)
+class Itself:
+    """Knows itself, and says so when it is asked for ever."""
+
+    asked: ClassVar[list[str]] = []
+
+    def __post_init__(self) -> None:
+        object.__setattr__(self, "me", self)
+
+    def __getattribute__(self, name: str) -> object:
+        Itself.asked.append(name)
+        if len(Itself.asked) > PATIENCE:
+            raise RuntimeError(name)
+        return super().__getattribute__(name)
+
+
+class Late(Enum):
+    A = 1
+
+    @cached_property
+    def seen(self) -> list[int]:
+        return []
+
+
+class Fine(Enum):
+    A = 1
+
+    def __init__(self, number: int) -> None:
+        self.extra = (number,)
+        self.me = self
+
+
+@dataclass(frozen=True)
+class Of(FieldType[object, Absence]):
+    kind: type[object]
+
+    @property
+    def value_type(self) -> type[object]:
+        return self.kind
+
+    def validate(self, value: object) -> Accepted[object] | Rejected[Absence]:
+        return Accepted(value) if type(value) is self.kind else absence(value)
+
+
+@dataclass(frozen=True)
+class KindThatRemembers(Of):
+    @cached_property
+    def seen(self) -> list[int]:
+        return []
+
+
+@pytest.mark.parametrize(
+    "kind",
+    [Remembers, Inherits, RemembersToo, Late],
+    ids=lambda one: one.__name__,
+)
+def test_a_class_that_changes_later_makes_no_values(kind: type[object]) -> None:
+    assert not makes_unchangeable(kind)
+    with pytest.raises(DefinitionError) as refused:
+        Member("a", Of(kind))
+    assert str(refused.value) == "a: must have values that can't change"
+
+
+@pytest.mark.parametrize(
+    "value",
+    [Remembers(), Late.A, Adds([]), Adds(([],)), AddsInSlot([1])],
+    ids=str,
+)
+def test_what_is_carried_can_change(value: object) -> None:
+    assert not cannot_change(value)
+    assert not cannot_change((value,))
+
+
+@pytest.mark.parametrize(
+    "value",
+    [Plain(), Adds((1,)), AddsInSlot(), AddsInSlot((1,)), Itself(), Fine.A],
+    ids=str,
+)
+def test_what_is_carried_cannot_change(value: object) -> None:
+    assert cannot_change(value)
+    assert Member("a", Of(type(value))).validate(value) == Accepted(value)
+
+
+def test_a_record_refuses_what_carries_a_list() -> None:
+    member = Member("a", Of(Adds))
+    assert member.validate(Adds([])) == Rejected((WrongType(),))
+
+
+def test_a_kind_that_remembers_is_refused() -> None:
+    with pytest.raises(DefinitionError) as refused:
+        Member("a", KindThatRemembers(int))
+    assert str(refused.value) == "a: must be a field that can't change"
+
+
+def test_a_choice_that_remembers_is_refused() -> None:
+    with pytest.raises(DefinitionError) as refused:
+        ChoiceField(choices=Late)
+    assert str(refused.value) == "choices: must hold only what can't change"

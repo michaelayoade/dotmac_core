@@ -1,9 +1,9 @@
 """What a kind of field has to prove, for the tests of the package that makes it."""
 
-from collections import Counter
 from collections.abc import Callable, Iterator
 from dataclasses import Field, dataclass, fields, is_dataclass, replace
 from functools import partial
+from itertools import zip_longest
 from typing import Final, TypeGuard
 
 from dotmac_core.fields import (
@@ -21,7 +21,6 @@ from dotmac_core.unchangeable import cannot_change
 
 _part_of: Final[Callable[[object, str], object]] = getattr
 _CLASS: Final[type[object]] = type
-_class_of: Final[Callable[[object], type[object]]] = type
 #: How a class says no to a part; anything else is a fault of the class, and is seen.
 _ORDINARY: Final = (
     ArithmeticError,
@@ -38,8 +37,12 @@ _NOT_THERE: Final = (
     ("null", None, IsNull()),
 )
 #: Of other classes, those too that Python takes for one another.
-_FOREIGN: Final = tuple(
-    kind() for kind in (object, bool, int, float, str, bytes, tuple[object])
+_FOREIGN: Final[tuple[object, ...]] = (
+    object(),
+    *(kind(number) for kind in (bool, int, float) for number in (0, 1)),
+    "",
+    b"",
+    (),
 )
 
 
@@ -82,7 +85,8 @@ def _places(value: object) -> list[_Place]:
         found = enumerate((*value, None))
         return [(part, partial(_in_tuple, value, at)) for at, part in found]
     if _is_set(value):
-        return [(part, partial(_in_set, value, part)) for part in (*value, None)]
+        inside = [(part, partial(_in_set, value, part)) for part in value]
+        return [*inside, (None, partial(_in_set, value, MISSING))]
     if _is_data(value):
         parts: tuple[Field[object], ...] = fields(value)
         return [
@@ -126,10 +130,35 @@ def _broken(value: object) -> Iterator[object]:
                 yield made
 
 
+def _pairs(one: object, other: object) -> list[tuple[object, object]] | None:
+    """Give what has to be the same inside two values; ``None`` for simple ones."""
+    if _is_tuple(one) and _is_tuple(other):
+        return list(zip_longest(one, other, fillvalue=MISSING))
+    if _is_set(one) and _is_set(other):
+        same = {part: part for part in other}
+        inside = [(part, same.get(part, MISSING)) for part in one]
+        return [(len(one), len(other)), *inside]
+    if _is_data(one):
+        parts: tuple[Field[object], ...] = fields(one)
+        names = [part.name for part in parts if part.compare]
+        return [(_part_of(one, name), _part_of(other, name)) for name in names]
+    return None
+
+
 def _is_same(one: object, other: object) -> bool:
     # ``True == 1``, and a number that is none isn't equal to itself.
-    classes = [Counter(map(_class_of, _all_in(each))) for each in (one, other)]
-    return one is other or (one == other and classes[0] == classes[1])
+    waiting = [(one, other)]
+    while waiting:
+        first, second = waiting.pop()
+        if first is second:
+            continue
+        if type(first) is not type(second):
+            return False
+        pairs = _pairs(first, second)
+        if pairs is None and first != second:
+            return False
+        waiting += pairs or ()
+    return True
 
 
 def _good_problems[T, F](kind: FieldType[T, F], value: T) -> Iterator[str]:
@@ -183,4 +212,4 @@ def problems[T, F](
     for number, bad in enumerate(wrong, 1):
         said = _wrong_problem(kind, bad)
         found += [f"wrong value {number}: {said}"] if said else []
-    return tuple(found)
+    return tuple(one for at, one in enumerate(found) if one not in found[:at])

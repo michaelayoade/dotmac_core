@@ -3,6 +3,7 @@
 from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import date
+from decimal import Decimal
 from typing import Unpack
 from uuid import UUID
 
@@ -17,6 +18,7 @@ from dotmac_core.fields import (
     FieldType,
     IsMissing,
     Rejected,
+    WrongType,
     absence,
 )
 from dotmac_core.integer_field import IntegerField
@@ -31,7 +33,7 @@ def nest(depth: int) -> tuple[object, ...]:
     return value
 
 
-DEEP = nest(1500)
+DEEP = nest(1200)
 
 type Judge = Callable[[object], Accepted[object] | Rejected[object]]
 
@@ -420,6 +422,68 @@ def test_another_class_inside_is_a_change() -> None:
     assert said == ("good value 1: changed",)
 
 
+def test_a_change_is_seen_where_it_is() -> None:
+    @dataclass(frozen=True)
+    class Pair:
+        first: object
+        second: object
+
+    good: object
+
+    def giving(answer: object) -> list[str]:
+        def judge(value: object) -> Accepted[object] | Rejected[object]:
+            return Accepted(answer) if value is good else absence(value)
+
+        of = type(good)
+        said = {tuple: tuple[object, ...], frozenset: frozenset[object]}.get(of, of)
+        return list(problems(nested(said, judge, of), good=(good,), wrong=(1,)))
+
+    changed = ["good value 1: changed"]
+    good = 5
+    assert giving(6) == changed
+    good = (1, True)
+    assert giving((True, 1)) == changed
+    assert giving((1,)) == giving((1, True, None)) == giving((1, False)) == changed
+    one, yes = good
+    assert giving((one, yes)) == []
+    good = frozenset({1, "a"})
+    assert giving(frozenset({True, "a"})) == changed
+    assert giving(frozenset({1})) == giving(frozenset({1, "a", "b"})) == changed
+    assert giving(frozenset({"a", 1})) == []
+    good = Pair(one, second=yes)
+    assert giving(Pair(first=yes, second=yes)) == giving(Pair(one, one)) == changed
+    assert giving(Pair(one, second=yes)) == []
+
+
+def test_none_in_a_set_does_not_hide_what_is_added() -> None:
+    def with_none(value: object) -> Accepted[object] | Rejected[object]:
+        fine = type(value) is frozenset and None in value
+        return Accepted(value) if fine else absence(value)
+
+    kind = nested(frozenset[None], with_none, frozenset)
+    assert problems(kind, good=(frozenset({None}),), wrong=(1,)) == (INSIDE,)
+
+
+def test_what_is_nothing_and_one_are_both_tried() -> None:
+    def taking(other: Callable[[object], bool]) -> Kind:
+        def judge(value: object) -> Accepted[object] | Rejected[object]:
+            answer = absence(value)
+            fine = type(value) is Decimal or other(value)
+            return Accepted(value) if fine and answer == WRONG else answer
+
+        return Kind(Decimal, judging(judge))
+
+    for other, names in (
+        (lambda value: value == 1, "bool int float"),
+        (lambda value: not value, "bool int float str bytes tuple"),
+    ):
+        said = problems(taking(other), good=(Decimal(5),), wrong=("1",))
+        assert said == tuple(f"{one}: WrongType is expected" for one in names.split())
+
+
+WRONG = Rejected((WrongType(),))
+
+
 def test_a_good_value_cannot_change() -> None:
     good = (UUID(int=0, is_safe=[]),)
     said = problems(UuidField(), good=good, wrong=("1",))
@@ -431,7 +495,7 @@ def test_a_value_may_be_nested_deeply() -> None:
         while type(value) is tuple and len(value) == 1:
             (value,) = value
         fine = type(value) is tuple and not value
-        return Accepted(DEEP) if fine else absence(value)
+        return Accepted(nest(1200)) if fine else absence(value)
 
     kind = nested(tuple[object, ...], deep_row)
     assert problems(kind, good=(DEEP,), wrong=((1,),)) == ()

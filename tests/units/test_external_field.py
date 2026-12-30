@@ -254,6 +254,17 @@ class Fixed(Enum):
     OTHER = State.OPEN
 
 
+class ZoneKind(type, tzinfo):
+    """Makes classes that are zones themselves."""
+
+    def utcoffset(cls, when: datetime | None) -> timedelta:
+        return timedelta(hours=2 if when and when.month == 7 else 1)
+
+
+class ClassAsZone(metaclass=ZoneKind):
+    """A class doesn't change, but as a zone it answers in its own way."""
+
+
 class Hours(timedelta):
     """A length of time that can hold more."""
 
@@ -300,6 +311,8 @@ CHANGES = "must be a field that can't change"
         Holding((Payload.LOOSE,)),
         Holding(time(1, tzinfo=Shifting())),
         Holding(datetime(2026, 1, 1, tzinfo=Shifting())),
+        Holding(datetime(2026, 1, 1, tzinfo=ClassAsZone)),
+        Holding(time(1, tzinfo=ClassAsZone)),
         Holding(timezone(Hours(hours=1))),
         Holding(timezone(timedelta(hours=1), Label("a"))),
         Holding(time(1, tzinfo=timezone(Hours(hours=1)))),

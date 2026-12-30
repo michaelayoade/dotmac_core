@@ -45,6 +45,7 @@ UNITS: Final[dict[str, frozenset[str]]] = {
             "datetime",
             "decimal",
             "enum",
+            "functools",
             "types",
             "typing",
             "uuid",
@@ -73,10 +74,10 @@ UNITS: Final[dict[str, frozenset[str]]] = {
     ),
     "dotmac_core.conformance": frozenset(
         {
-            "collections",
             "collections.abc",
             "dataclasses",
             "functools",
+            "itertools",
             "typing",
             "dotmac_core.fields",
             "dotmac_core.schema",
