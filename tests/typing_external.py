@@ -93,12 +93,6 @@ class PairField(FieldType[tuple[int, int], Absence]):
         """The class of an accepted value."""
         return tuple
 
-    @property
-    @override
-    def written_type(self) -> type[tuple[int, int]]:
-        """The type as it is written."""
-        return tuple[int, int]
-
     @override
     def validate(self, value: object) -> Accepted[tuple[int, int]] | Rejected[Absence]:
         """Say whether the value may be used, and if not, why."""

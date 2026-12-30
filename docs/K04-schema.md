@@ -196,11 +196,8 @@ nothing about it, and this check refuses exactly the marked lines.
 
 - **Which kinds an application allows** is not asked yet: every kind that obeys
   [the rules](K05.1a-outside-field.md) is taken. Choosing them is K05.1c.
-- **A kind whose type has brackets,** such as `tuple[int, int]`, needs a written
-  type apart from the type of its values. No kind of K01 does. That belongs to
-  the contract that K05.1 has to settle; it is one more property of `FieldType`.
-- Making a record raises `TypeError` before K05, and reading or setting a
-  declaration through an object raises `AttributeError`.
+- Reading or setting a declaration through an object that is no record raises
+  `AttributeError`.
 - A field named `date` or `field` hides that name for the lines below it in the
   same class. That is Python: choose another name.
 - With `from __future__ import annotations` the written type is only text. Then

@@ -5,12 +5,10 @@ from dataclasses import KW_ONLY, dataclass, replace
 from types import MappingProxyType
 from typing import (
     Final,
-    Protocol,
     TypeGuard,
     dataclass_transform,
     final,
     override,
-    runtime_checkable,
 )
 
 from dotmac_core.declared import Body, Declared, check_name, field, is_declared
@@ -24,6 +22,9 @@ from dotmac_core.fields import (
     Missing,
     Rejected,
     WrongType,
+    before_brackets,
+    in_brackets,
+    needs_brackets,
 )
 from dotmac_core.unchangeable import cannot_change, makes_unchangeable
 from dotmac_core.values import Holder, Value, Values
@@ -58,6 +59,11 @@ def _check_kind(name: str, kind: object) -> None:
         raise DefinitionError(name, "must be a field that can't change")
     if not makes_unchangeable(kind.value_type):
         raise DefinitionError(name, "must have values that can't change")
+    written = kind.written_type
+    if needs_brackets(written) or not (
+        written is kind.value_type or before_brackets(written) is kind.value_type
+    ):
+        raise DefinitionError(name, "must be written as its own type")
 
 
 @final
@@ -128,6 +134,11 @@ class Member:
     def value_type(self) -> type[object]:
         """The type of a value that is there."""
         return self.field.value_type
+
+    @property
+    def written_type(self) -> type[object]:
+        """The type as a declaration says it, before ``| None``."""
+        return self.field.written_type
 
     @property
     def basic(self) -> Field[object, object]:
@@ -220,12 +231,6 @@ class Schema:
         return Rejected(tuple(faults)) if faults else Accepted(Values(tuple(values)))
 
 
-@runtime_checkable
-class _WithBrackets(Protocol):
-    __origin__: object
-    __args__: tuple[object, ...]
-
-
 def _are_types(written: object) -> TypeGuard[Mapping[str, object]]:
     return type(written) is dict
 
@@ -234,11 +239,15 @@ def _is_written_as(written: object, member: Member) -> bool:
     if isinstance(written, str):  # what is between the brackets can't be known
         before, _, after = written.partition("[")
         return before.rpartition(".")[2] == "Declared" and after.endswith("]")
-    if not isinstance(written, _WithBrackets) or written.__origin__ is not Declared:
+    if before_brackets(written) is not Declared:
         return False
     if member.takes_null:
-        return written.__args__ == (member.value_type | None,)
-    return written.__args__ == (member.value_type,)
+        return in_brackets(written) == (member.written_type | None,)
+    return in_brackets(written) == (member.written_type,)
+
+
+def _name(written: type[object]) -> str:
+    return written.__name__ if before_brackets(written) is None else str(written)
 
 
 def _members(body: dict[str, object]) -> Iterator[Member]:
@@ -264,7 +273,7 @@ def _members(body: dict[str, object]) -> Iterator[Member]:
         member = Member(name, one.field, default=one.default)
         if not _is_written_as(written.get(name), member):
             null = " | None" if member.takes_null else ""
-            type_ = f"Declared[{member.value_type.__name__}{null}]"
+            type_ = f"Declared[{_name(member.written_type)}{null}]"
             raise DefinitionError(name, f"must have its type written as {type_}")
         yield member
 

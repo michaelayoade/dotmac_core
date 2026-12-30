@@ -19,7 +19,9 @@ ROOT: Final = Path(__file__).resolve().parent.parent
 #: Module of the package: everything it may import.
 UNITS: Final[dict[str, frozenset[str]]] = {
     "dotmac_core": frozenset(),
-    "dotmac_core.fields": frozenset({"abc", "dataclasses", "enum", "typing"}),
+    "dotmac_core.fields": frozenset(
+        {"abc", "collections.abc", "dataclasses", "enum", "typing"}
+    ),
     "dotmac_core.text_field": frozenset(
         {"dataclasses", "typing", "unicodedata", "dotmac_core.fields"}
     ),
@@ -45,6 +47,7 @@ UNITS: Final[dict[str, frozenset[str]]] = {
             "enum",
             "typing",
             "uuid",
+            "dotmac_core.fields",
         }
     ),
     "dotmac_core.date_field": frozenset(
@@ -64,7 +67,7 @@ UNITS: Final[dict[str, frozenset[str]]] = {
             "dotmac_core.values",
         }
     ),
-    "dotmac_core.values": frozenset({"dataclasses", "typing"}),
+    "dotmac_core.values": frozenset({"dataclasses", "typing", "dotmac_core.fields"}),
     "dotmac_core.record": frozenset(
         {
             "collections.abc",

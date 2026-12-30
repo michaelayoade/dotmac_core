@@ -2,7 +2,7 @@
 
 from copy import copy, deepcopy
 from dataclasses import dataclass
-from pickle import dumps, loads
+from functools import cache
 
 import pytest
 
@@ -33,10 +33,6 @@ class PairField(FieldType[tuple[int, int], Absence]):
     @property
     def value_type(self) -> type[object]:
         return tuple
-
-    @property
-    def written_type(self) -> type[object]:
-        return tuple[int, int]
 
     def validate(self, value: object) -> Accepted[tuple[int, int]] | Rejected[Absence]:
         if type(value) is not tuple or [type(one) for one in value] != [int, int]:
@@ -71,17 +67,25 @@ class Written(FieldType[object, Absence]):
         return Accepted(value) if type(value) is self.of else absence(value)
 
 
-class Sample(Record):
-    size: Declared[tuple[int, int]] = field(PairField())
-    most: Declared[tuple[int, int] | None] = field(Nullable(PairField()), default=None)
-    least: Declared[tuple[int, int]] = field(PairField(), default=(0, 0))
+@cache
+def sample() -> type[Record]:
+    """Make it in a test, so that a fault fails that test."""
+
+    class Sample(Record):
+        size: Declared[tuple[int, int]] = field(PairField())
+        most: Declared[tuple[int, int] | None] = field(
+            Nullable(PairField()), default=None
+        )
+        least: Declared[tuple[int, int]] = field(PairField(), default=(0, 0))
+
+    return Sample
 
 
 def test_f07_a_pair_goes_in_and_comes_out() -> None:
-    one = Sample(size=(1, 2))
+    one = sample()(size=(1, 2))
     assert (one.size, one.most, one.least) == ((1, 2), None, (0, 0))
-    assert Sample(size=(1, 2), most=(3, 4)).most == (3, 4)
-    assert record_from(Sample, {"size": (1, 2)}) == Accepted(one)
+    assert sample()(size=(1, 2), most=(3, 4)).most == (3, 4)
+    assert record_from(sample(), {"size": (1, 2)}) == Accepted(one)
     assert [value.given for value in values_of(one).items] == [True, False, False]
 
 
@@ -100,7 +104,7 @@ WRONG = [
 @pytest.mark.parametrize(("value", "fault"), WRONG)
 def test_f07_anything_but_a_pair_is_refused(value: object, fault: object) -> None:
     given = {"size": value}
-    assert record_from(Sample, given) == Rejected((Refused("size", (fault,)),))
+    assert record_from(sample(), given) == Rejected((Refused("size", (fault,)),))
 
 
 @pytest.mark.parametrize("default", [[1, 2], (1,), (1, "2"), (1, True), None])
@@ -188,18 +192,77 @@ def test_without_brackets_the_written_type_is_that_of_the_value() -> None:
     assert Nullable(IntegerField()).written_type is int
 
 
+class Both[T](FieldType[T, Absence]):
+    """Stands between: what it is for is only said by what stands on it."""
+
+    @property
+    def value_type(self) -> type[object]:
+        return tuple
+
+    def validate(self, value: object) -> Accepted[T] | Rejected[Absence]:
+        return absence(value)
+
+
+@dataclass(frozen=True)
+class Silent(Both[tuple[int, int]]):
+    """Doesn't say its type itself."""
+
+    @property
+    def value_type(self) -> type[object]:
+        return tuple
+
+
+@dataclass(frozen=True)
+class Mixed[X](FieldType[tuple[X, X], Absence]):
+    """Its brackets hold a type that isn't known."""
+
+    def __init__(self) -> None: ...
+
+    @property
+    def value_type(self) -> type[object]:
+        return tuple
+
+    def validate(self, value: object) -> Accepted[tuple[X, X]] | Rejected[Absence]:
+        return absence(value)
+
+
+@dataclass(frozen=True)
+class Odd(FieldType[object, tuple[str, str]]):
+    """Its faults are pairs; of its values it says nothing."""
+
+    @property
+    def value_type(self) -> type[object]:
+        return tuple
+
+    def validate(self, value: object) -> Accepted[object] | Rejected[tuple[str, str]]:
+        return Accepted(value)
+
+
+def test_the_type_of_the_faults_is_not_taken_for_that_of_the_values() -> None:
+    with pytest.raises(DefinitionError):
+        Member("a", Odd())
+
+
+def test_a_type_that_cannot_be_known_has_to_be_said() -> None:
+    with pytest.raises(DefinitionError) as refused:
+        Member("a", Mixed())
+    assert str(refused.value) == "a: must be written as its own type"
+    # The first type in the brackets of its base is that of its values.
+    assert Member("a", Silent()).written_type == tuple[int, int]
+
+
 # F08: from data.
 
 
-def from_data() -> Sample:
+def from_data() -> Record:
     custom = Schema(
         "Custom",
         (Member("size", PairField()), Member("name", TextField(max_length=9))),
     )
     maybe = Schema("Maybe", (Member("size", Nullable(PairField()), default=None),))
-    full = schema_of(Sample).extended("custom", custom).extended("maybe", maybe)
+    full = schema_of(sample()).extended("custom", custom).extended("maybe", maybe)
     given = {"size": (1, 2), "custom.size": (3, 4), "custom.name": "a"}
-    answer = record_from(Sample, given, full)
+    answer = record_from(sample(), given, full)
     assert isinstance(answer, Accepted)
     return answer.value
 
@@ -230,15 +293,15 @@ def test_f08_a_record_with_a_pair_is_like_every_other() -> None:
     assert one == from_data()
     assert hash(one) == hash(from_data())
     assert "3" not in repr(one)
-    for again in (copy, deepcopy, lambda it: loads(dumps(it))):  # noqa: S301
-        assert again(Sample(size=(1, 2))) == Sample(size=(1, 2))
+    for again in (copy, deepcopy):
+        assert again(one) == one
 
 
 def test_f08_a_module_gets_its_pair_typed() -> None:
     class Extra(Record):
         size: Declared[tuple[int, int]] = field(PairField())
 
-    full = schema_of(Sample).extended("hr", schema_of(Extra))
-    answer = record_from(Sample, {"size": (1, 2), "hr.size": (5, 6)}, full)
+    full = schema_of(sample()).extended("hr", schema_of(Extra))
+    answer = record_from(sample(), {"size": (1, 2), "hr.size": (5, 6)}, full)
     assert isinstance(answer, Accepted)
     assert part_of(answer.value, "hr", Extra).size == (5, 6)

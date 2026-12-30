@@ -351,7 +351,7 @@ class Box:
 
 
 @pytest.mark.parametrize(
-    "kind", [list, dict, Loose, Shifting, Listed, Payload, Outer, "str", tuple]
+    "kind", [list, dict, Loose, Shifting, Listed, Payload, Outer, "str"]
 )
 def test_f04_values_must_be_of_a_type_that_cannot_change(kind: type[object]) -> None:
     for one in (Typed(kind), Nullable(Typed(kind))):

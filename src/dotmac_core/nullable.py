@@ -38,6 +38,12 @@ class Nullable[T, F](FieldType[T | None, F]):
 
     @property
     @override
+    def written_type(self) -> type[object]:
+        """The type as a declaration says it, before ``| None``."""
+        return self.field.written_type
+
+    @property
+    @override
     def basic(self) -> Field[object, object]:
         """The field without this part around it."""
         return self.field.basic

@@ -1,9 +1,10 @@
 """What every field shares: the answers to a value, and a wrong definition."""
 
 from abc import ABC, abstractmethod
+from collections.abc import Callable
 from dataclasses import dataclass
 from enum import Enum, auto
-from typing import Final, Protocol, Self, final
+from typing import Final, Protocol, Self, TypeGuard, final
 
 
 @final
@@ -81,6 +82,31 @@ class DefinitionError(ValueError):
         self.setting: Final = setting
 
 
+# The same function, with a result that has to be looked at before it is used.
+_part_of: Final[Callable[[object, str, object], object]] = getattr
+_types: Final[Callable[[object, str, tuple[()]], tuple[object, ...]]] = getattr
+
+
+def before_brackets(written: object) -> object:
+    """Give the class before the brackets, if there are any."""
+    return _part_of(written, "__origin__", None)
+
+
+def in_brackets(written: object) -> tuple[object, ...]:
+    """Give the types between the brackets."""
+    return _types(written, "__args__", ())
+
+
+def needs_brackets(kind: object) -> bool:
+    """Say whether a type doesn't tell what is inside its values."""
+    bare = kind is tuple or kind is frozenset
+    return bare or _types(kind, "__parameters__", ()) != ()
+
+
+def _is_said_of(written: object, kind: type[object]) -> TypeGuard[type[object]]:
+    return before_brackets(written) is kind
+
+
 class Field[T, F](Protocol):
     """What a field is to everything that is built with it."""
 
@@ -88,6 +114,11 @@ class Field[T, F](Protocol):
     @abstractmethod
     def value_type(self) -> type[object]:
         """The type of a value that is there."""
+
+    @property
+    @abstractmethod
+    def written_type(self) -> type[object]:
+        """The type as a declaration says it, with its brackets if it has any."""
 
     @property
     @abstractmethod
@@ -112,6 +143,18 @@ class FieldType[T, F](ABC):
     @abstractmethod
     def value_type(self) -> type[object]:
         """The type of a value that is there."""
+
+    @property
+    def written_type(self) -> type[object]:
+        """The type as a declaration says it, taken from ``FieldType[...]``.
+
+        A kind that is made in another way, and has brackets, says it itself.
+        """
+        for base in _types(type(self), "__orig_bases__", ()):
+            for written in in_brackets(base)[:1]:
+                if _is_said_of(written, self.value_type):
+                    return written
+        return self.value_type
 
     @property
     def basic(self) -> Field[object, object]:
