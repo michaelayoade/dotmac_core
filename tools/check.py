@@ -18,6 +18,7 @@ TYPED: Final = (
     "tests/typing_doctype.py",
     "tests/typing_snapshot.py",
     "tests/typing_external.py",
+    "tests/typing_actor.py",
 )
 CHECKS: Final[dict[str, tuple[tuple[str, ...], ...]]] = {
     "format": ((*PYTHON, "ruff", "format", "--check", "."),),
@@ -30,6 +31,7 @@ CHECKS: Final[dict[str, tuple[tuple[str, ...], ...]]] = {
             sys.executable,
             "tools/declarations.py",
             *TYPED,
+            "src/dotmac_core/actor.py",
             "src/dotmac_core/kinds.py",
             "tests/units/test_external_field.py",
             "tests/units/test_kinds.py",
