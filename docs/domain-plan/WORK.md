@@ -14,7 +14,7 @@ The coordinator owns the queue, shared files and acceptance decisions. One row c
 
 | Row | After | Deliverable and exit check | State |
 |---|---|---|---|
-| CAL-01.D | None | An independent reader can reproduce the historical difference and identify its scope. Unknown intent stays explicit. | Open |
+| CAL-01.D | None | An independent reader can reproduce the historical difference and identify its scope. Unknown intent stays explicit. | Assigned 30 December 2026, workspace `dotmac_domain` |
 | CAL-01.S | CAL-01.D reviewed | Sections 4–6. Agree on the rule, its exclusions and the exact cases. Record who resolved material choices. | Waiting |
 | CAL-01.T | CAL-01.S approved, delivery workspace assigned | Fresh behavioural and typing cases, independently derived expectations, and proof that a plausible wrong answer fails. | Waiting |
 | CAL-01.I | CAL-01.T verified | Minimal implementation and strict checks for the exact contract. Review the diff and all exposed behaviours. | Waiting |
