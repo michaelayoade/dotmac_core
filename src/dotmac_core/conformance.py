@@ -2,7 +2,7 @@
 
 from collections.abc import Callable, Iterator
 from dataclasses import Field, dataclass, fields, is_dataclass, replace
-from typing import Final, TypeGuard, Unpack
+from typing import Final, TypeGuard
 
 from dotmac_core.fields import (
     MISSING,
@@ -13,13 +13,11 @@ from dotmac_core.fields import (
     IsNull,
     Rejected,
     WrongType,
-    before_brackets,
-    in_brackets,
 )
 from dotmac_core.schema import check_kind
 from dotmac_core.unchangeable import cannot_change
 
-_part_of: Final[Callable[[object, str, object], object]] = getattr
+_part_of: Final[Callable[[object, str], object]] = getattr
 
 #: What every kind says before it looks at its own rule.
 _NOT_THERE: Final = (
@@ -56,75 +54,27 @@ def _with(value: _Data, name: str, other: object) -> tuple[object, ...]:
         return ()  # the class refuses it itself
 
 
-def _in_data(value: _Data) -> Iterator[object]:
-    parts: tuple[Field[object], ...] = fields(value)
-    for one in parts:
-        written: object = one.type
-        for other in _instead(_part_of(value, one.name, None), written):
-            yield from _with(value, one.name, other)
-
-
-def _only(written: object, kind: type[object]) -> object:
-    """Give ``tuple[int]`` for ``tuple[int] | None``; ``None`` if it isn't clear."""
-    if before_brackets(written) is kind:
-        return written
-    found = [one for one in in_brackets(written) if before_brackets(one) is kind]
-    return found.pop() if len(found) == 1 else None
-
-
-def _types(written: object) -> tuple[object, ...]:
-    """Give the types in a tuple; ``...`` is one if there may be more of them."""
-    types: list[object] = []
-    for one in in_brackets(written):
-        if before_brackets(one) is Unpack:
-            (inner,) = in_brackets(one)
-        elif _part_of(one, "__unpacked__", None):
-            inner = one
-        else:
-            types.append(one)
-            continue
-        types += _types(inner)
-    return tuple(types)
-
-
-def _in_tuple(value: tuple[object, ...], written: object) -> Iterator[object]:
-    said = _only(written, tuple)
-    types = _types(said)
-    any_length = said is None or ... in types
-    if types[1:] == (...,):
-        types = types[:1] * len(value)
-    for place, part in enumerate(value):
-        one = types[place] if place < len(types) else None
-        for other in _instead(part, one):
-            yield (*value[:place], other, *value[place + 1 :])
-    if not any_length:
-        yield (*value, *(value[-1:] or (object(),)))
-        if value:
-            yield value[:-1]
-
-
-def _in_set(value: frozenset[object], written: object) -> Iterator[object]:
-    yield value | {object()}
-    for part in value:
-        for one in in_brackets(_only(written, frozenset)):
-            for other in _broken(part, one):
-                yield (value - {part}) | {other}
-
-
-def _broken(value: object, written: object) -> Iterator[object]:
-    """Give the value with something unknown inside, in every place."""
+def _broken(value: object) -> Iterator[object]:
+    """Give the value with an unknown object inside, in every place."""
     if _is_tuple(value):
-        yield from _in_tuple(value, written)
+        for place, part in enumerate(value):
+            for other in _instead(part):
+                yield (*value[:place], other, *value[place + 1 :])
     elif _is_set(value):
-        yield from _in_set(value, written)
+        for part in value:
+            for other in _instead(part):
+                yield (value - {part}) | {other}
     elif _is_data(value):
-        yield from _in_data(value)
+        parts: tuple[Field[object], ...] = fields(value)
+        for one in parts:
+            for other in _instead(_part_of(value, one.name)):
+                yield from _with(value, one.name, other)
 
 
-def _instead(part: object, written: object) -> Iterator[object]:
+def _instead(part: object) -> Iterator[object]:
     """Give what may not stand in the place of a part, however deep."""
     yield object()
-    yield from _broken(part, written)
+    yield from _broken(part)
 
 
 def _good_problems[T, F](kind: FieldType[T, F], value: T) -> Iterator[str]:
@@ -133,7 +83,7 @@ def _good_problems[T, F](kind: FieldType[T, F], value: T) -> Iterator[str]:
         yield "refused"
     elif answer.value is not value and answer.value != value:
         yield "changed"
-    others = _broken(value, kind.written_type)
+    others = _broken(value)
     if any(isinstance(kind.validate(one), Accepted) for one in others):
         yield "accepted with something else inside"
 
