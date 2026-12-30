@@ -1,6 +1,7 @@
 """Records: made of accepted values only, typed, and never changed."""
 
 from copy import copy, deepcopy
+from enum import StrEnum
 from pickle import dumps, loads
 
 import pytest
@@ -249,6 +250,19 @@ def test_the_schema_of_something_else_is_refused() -> None:
         )
 
 
+class Source(StrEnum):
+    HR = "hr"
+
+
+@pytest.mark.parametrize("source", ["", Source.HR, None])
+def test_a_part_is_asked_for_by_the_name_of_a_source(source: object) -> None:
+    for one, part in ((full(), Grading), (example(), Example)):
+        with pytest.raises(DefinitionError) as refused:
+            part_of(one, source, part)
+        said = "must be ASCII letters, digits and _, starting with a letter"
+        assert str(refused.value) == f"{source}: {said}"
+
+
 class SameNames(Record):
     """The same names as ``Grading``, with another default."""
 
@@ -283,7 +297,6 @@ class OtherTypes(Record):
     [
         ("other", Grading),
         ("custom", Grading),
-        ("", Grading),
         ("h", Grading),
         ("hr", Example),
         ("hr", SameNames),

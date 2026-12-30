@@ -60,6 +60,7 @@ UNITS: Final[dict[str, frozenset[str]]] = {
         {
             "collections.abc",
             "dataclasses",
+            "dotmac_core.declared",
             "dotmac_core.fields",
             "dotmac_core.schema",
             "dotmac_core.values",

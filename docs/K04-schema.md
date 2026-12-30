@@ -28,7 +28,9 @@ It knows no storage, page, right, or business.
 | a name is ASCII and doesn't start with an underscore | `_name`, `größe` |
 | a record is defined in one piece, directly on `Record` | on another record, or with a second base |
 
-The error names the field, or the record if it is about the whole.
+The error names the field, or the record if it is about the whole. One case Python
+refuses before this package is asked, with its own `TypeError`: a second base that
+has a metaclass of its own, such as `ABC`.
 
 - **A prepared field may be reused, a declaration may not:** `field(NAME)` in ten
   records is fine. A type checker only sees whether a value is needed when

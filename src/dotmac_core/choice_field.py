@@ -55,10 +55,11 @@ def _is_fixed(value: object) -> bool:
     waiting = [value]
     while waiting:
         one = waiting.pop()
-        if _is_group(one):
-            waiting += one
-        elif not isinstance(one, Enum) and type(one) not in _FIXED:
+        if isinstance(one, Enum) or type(one) in _FIXED:
+            continue
+        if not _is_group(one):
             return False
+        waiting += one
     return True
 
 
