@@ -33,9 +33,8 @@ UNITS: Final[dict[str, frozenset[str]]] = {
             "datetime",
             "decimal",
             "enum",
-            "functools",
-            "types",
             "typing",
+            "uuid",
             "dotmac_core.fields",
         }
     ),
