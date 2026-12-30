@@ -1,6 +1,6 @@
 # Dotmac Kernel delivery plan
 
-**Next work item — K06a, the DocType.** K05.1 is accepted and the contracts of fields, schemas and records are [frozen](evidence/K05.1c.md#freeze). The acceptance test for the entire Kernel is an independently installed application made from synthetic modules, running on PostgreSQL with no changes to the Kernel.
+**Next work item — K06b, identity and snapshot.** K05.1 and K06a are accepted and the contracts of fields, schemas and records are [frozen](evidence/K05.1c.md#freeze). The acceptance test for the entire Kernel is an independently installed application made from synthetic modules, running on PostgreSQL with no changes to the Kernel.
 
 This is a proposed development plan for `dotmac_core`, based on `7aa60f4`. It records the repository's decisions through K05. Later names, package boundaries and sequencing are design proposals. No implementation, deployment or product migration is implied by a row in this plan.
 
