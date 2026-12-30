@@ -29,6 +29,7 @@ CHECKS: Final[dict[str, tuple[tuple[str, ...], ...]]] = {
             "tools/declarations.py",
             *TYPED,
             "tests/units/test_external_field.py",
+            "tests/units/test_written_type.py",
             "tests/units/test_record.py",
             "tests/units/test_schema_extension.py",
         ),
