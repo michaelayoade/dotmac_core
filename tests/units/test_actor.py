@@ -13,10 +13,11 @@ import types
 import warnings
 from asyncio import AbstractChildWatcher
 from collections.abc import Callable
-from datetime import UTC, datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta, timezone, tzinfo
 from typing import NamedTuple, override
 from uuid import UUID, uuid4
 from weakref import proxy
+from zoneinfo import ZoneInfo
 
 import pytest
 from fixed import assert_fixed
@@ -38,12 +39,13 @@ from dotmac_core.actor import (
     Verified,
     Verifier,
 )
-from dotmac_core.datetime_field import DateTimeField
 from dotmac_core.fields import Accepted, DefinitionError, Rejected
 from dotmac_core.record import record_from
 
 NOW = datetime(2026, 12, 30, 12, 0, tzinfo=UTC)
 TICK = timedelta(microseconds=1)
+#: A badge says a moment as the microseconds since this one, and nothing else.
+EPOCH = datetime(1970, 1, 1, tzinfo=UTC)
 HOUR = timedelta(hours=1)
 ISSUER = "badges.example"
 OTHER_ISSUER = "badges.other.example"
@@ -69,8 +71,11 @@ def sealed(text: bytes) -> bytes:
     return seal_of(text) + text
 
 
-def in_json(one: datetime | ActorKind) -> str:
-    return one.value if isinstance(one, ActorKind) else one.isoformat()
+def in_json(one: datetime | ActorKind) -> str | int:
+    if isinstance(one, ActorKind):
+        return one.value
+    # Whole numbers throughout: whatever offset the moment has is gone.
+    return (one - EPOCH) // TICK
 
 
 def claims(**other: object) -> dict[str, object]:
@@ -117,9 +122,12 @@ def once(pairs: list[tuple[str, object]]) -> dict[str, object]:
 class BadgeVerifier(Verifier[bytes]):
     """Synthetic: a seal over exactly the bytes of a JSON text."""
 
-    def __init__(self, issuer: object = ISSUER, *, as_written: bool = False) -> None:
+    def __init__(
+        self, issuer: object = ISSUER, *, hands_on: timezone | None = UTC
+    ) -> None:
         self.name = issuer
-        self.as_written = as_written
+        #: The zone in which the interval is handed on; a right verifier says UTC.
+        self.hands_on = hands_on
         self.asked: list[datetime] = []
 
     @property
@@ -127,21 +135,25 @@ class BadgeVerifier(Verifier[bytes]):
     def issuer(self) -> str:
         return self.name
 
-    def _moment(self, one: object) -> object:
-        """Read a time with its offset; what has none stays without."""
-        if type(one) is not str:
-            return one
-        read = datetime.fromisoformat(one)
-        return read if self.as_written or read.tzinfo is None else read.astimezone(UTC)
+    def _moment(self, number: object) -> datetime:
+        """Read a whole number; a bool is none, though Python counts with it."""
+        if type(number) is not int:
+            raise ValueError
+        return EPOCH + timedelta(microseconds=number)
 
-    def _read(self, text: bytes) -> tuple[dict[str, object], object]:
+    def _handed_on(self, moment: datetime) -> datetime:
+        if self.hands_on is None:
+            return moment.replace(tzinfo=None)
+        return moment.astimezone(self.hands_on)
+
+    def _read(self, text: bytes) -> tuple[dict[str, object], datetime]:
         """Give the claims and the moment of issue, as the text says them."""
         said = json.loads(text.decode("utf-8"), object_pairs_hook=once)
         if type(said) is not dict:
             raise ValueError
         for name in ("valid_from", "valid_until"):
             if name in said:
-                said[name] = self._moment(said[name])
+                said[name] = self._handed_on(self._moment(said[name]))
         if "kind" in said:
             said["kind"] = ActorKind(said["kind"])
         return said, self._moment(said.pop("issued", None))
@@ -163,8 +175,6 @@ class BadgeVerifier(Verifier[bytes]):
         answer = record_from(Verified, said)
         if isinstance(answer, Rejected):
             return answer
-        if isinstance(DateTimeField().validate(issued), Rejected):
-            return Rejected((Forged(),))
         if issued > now:
             return Rejected((IssuedInFuture(),))
         return answer
@@ -382,20 +392,39 @@ def test_the_clock_is_read_once_for_each_call() -> None:
     assert clock.reads == 2
 
 
-def test_another_zone_turned_into_utc_by_the_verifier() -> None:
-    lagos = timezone(HOUR)
+@pytest.mark.parametrize(
+    "zone",
+    [
+        ZoneInfo("Africa/Lagos"),
+        timezone(HOUR),
+        timezone(timedelta(microseconds=500_000)),
+    ],
+    ids=["Lagos", "plus one hour", "half a second"],
+)
+def test_another_zone_turned_into_utc_by_the_verifier(zone: tzinfo) -> None:
     way = entry()
     for start, end in ((NOW, NOW + HOUR), (NOW - HOUR, NOW + TICK)):
         evidence = badge(
-            valid_from=start.astimezone(lagos), valid_until=end.astimezone(lagos)
+            valid_from=start.astimezone(zone), valid_until=end.astimezone(zone)
         )
-        assert b"+01:00" in evidence
         until = actor_of(way, evidence).valid_until
         assert (until, until.tzinfo) == (end, UTC)
-    early = badge(valid_from=(NOW + TICK).astimezone(lagos))
+    early = badge(valid_from=(NOW + TICK).astimezone(zone))
     assert refused(way, early) is Reason.NOT_YET_VALID
-    late = badge(valid_until=NOW.astimezone(lagos))
+    late = badge(valid_until=NOW.astimezone(zone))
     assert refused(way, late) is Reason.EXPIRED
+
+
+@pytest.mark.parametrize("part", [500_000, -500_000], ids=["ahead", "behind"])
+def test_an_offset_of_half_a_second_moves_no_moment(part: int) -> None:
+    zone = timezone(timedelta(microseconds=part))
+    way = entry()
+    start = badge(valid_from=(NOW + TICK).astimezone(zone))
+    assert refused(way, start) is Reason.NOT_YET_VALID
+    end = badge(valid_until=NOW.astimezone(zone))
+    assert refused(way, end) is Reason.EXPIRED
+    issued = badge(issued=(NOW + TICK).astimezone(zone))
+    assert refused(way, issued) is Reason.REFUSED
 
 
 def test_no_evidence_asks_nobody() -> None:
@@ -469,23 +498,29 @@ WRONG: dict[str, bytes] = {
     "null": b"null",
     "a list": b'["x"]',
     "an object": b'{"x": 1}',
-    "a number": b"7",
     "5000 digits": b"1" * 5000,
     "yes": b"true",
     "empty": b'""',
     "half a character": b'"\\ud800"',
     "very deep": DEEP,
 }
-#: And each wrong for a time.
+#: And each wrong for one kind of claim.
+NO_TEXT: dict[str, bytes] = {"a number": b"7"}
 NO_TIME: dict[str, bytes] = {
-    "a word": b'"tomorrow"',
-    "without offset": b'"2026-12-30T12:00:00"',
-    "before the first moment": b'"0001-01-01T00:00:00+01:00"',
+    "a date as text": b'"2026-12-30T12:00:00+00:00"',
+    "a number as text": b'"0"',
+    "a float": b"0.0",
+    "a large float": b"1e300",
+    "after the last moment": b"1" + b"0" * 18,
+    "before the first moment": b"-1" + b"0" * 18,
+    "far after": b"1" + b"0" * 30,
+    "far before": b"-1" + b"0" * 30,
 }
 TEXTS = ("issuer", "outside_id", "kind", "evidence_id")
 TIMES = ("valid_from", "valid_until", "issued")
 WRONG_CLAIMS = [
     *[(claim, value) for claim in TEXTS + TIMES for value in WRONG],
+    *[(claim, value) for claim in TEXTS for value in NO_TEXT],
     *[(claim, value) for claim in TIMES for value in NO_TIME],
 ]
 
@@ -494,7 +529,7 @@ WRONG_CLAIMS = [
 def test_any_wrong_claim_is_refused(claim: str, wrong: str) -> None:
     records = Records(ADAS)
     way = Entry(BadgeVerifier(), records, Clock())
-    evidence = instead(claim, (WRONG | NO_TIME)[wrong])
+    evidence = instead(claim, (WRONG | NO_TEXT | NO_TIME)[wrong])
     assert refused(way, evidence) is Reason.REFUSED
     assert records.asked == []
 
@@ -511,13 +546,10 @@ def test_issued_in_the_future() -> None:
     assert actor_of(entry(), badge(issued=NOW)).subject_id == ADA
 
 
-@pytest.mark.parametrize("zone", [timezone(HOUR), None])
+@pytest.mark.parametrize("zone", [timezone(timedelta(0), "Z"), timezone(HOUR), None])
 def test_an_interval_that_is_handed_on_in_another_zone(zone: timezone | None) -> None:
-    way = entry(verifier=BadgeVerifier(as_written=True))
-    start = badge(valid_from=(NOW - HOUR).replace(tzinfo=zone))
-    end = badge(valid_until=(NOW + HOUR).replace(tzinfo=zone))
-    assert refused(way, start) is Reason.REFUSED
-    assert refused(way, end) is Reason.REFUSED
+    way = entry(verifier=BadgeVerifier(hands_on=zone))
+    assert refused(way, badge()) is Reason.REFUSED
 
 
 def test_a_good_badge_of_another_issuer() -> None:
