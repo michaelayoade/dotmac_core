@@ -20,6 +20,7 @@ TYPED: Final = (
     "tests/typing_description.py",
     "tests/typing_external.py",
     "tests/typing_actor.py",
+    "tests/typing_context.py",
 )
 CHECKS: Final[dict[str, tuple[tuple[str, ...], ...]]] = {
     "format": ((*PYTHON, "ruff", "format", "--check", "."),),

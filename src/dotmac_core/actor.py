@@ -3,13 +3,13 @@
 import dataclasses
 from abc import ABC, abstractmethod
 from collections.abc import Callable
-from contextlib import suppress
 from dataclasses import dataclass
 from datetime import datetime
 from enum import Enum, auto
 from typing import Final, Never, Self, TypeGuard, final, override
 from uuid import UUID
 
+from dotmac_core._asking import asked as _asked
 from dotmac_core.choice_field import ChoiceField
 from dotmac_core.datetime_field import DateTimeField
 from dotmac_core.declared import Declared, field
@@ -209,13 +209,6 @@ class EntryError(Exception):
         self.part: Final = part
 
 
-def _asked[T](part: str, ask: Callable[[], T]) -> T:
-    # What the host raised could hold evidence: nothing of it is kept or passed on.
-    with suppress(Exception):
-        return ask()
-    raise EntryError(part) from None
-
-
 def _is_accepted(answer: object) -> TypeGuard[Accepted[object]]:
     return type(answer) is Accepted
 
@@ -373,13 +366,15 @@ class Entry[E]:
     def actor(self, evidence: E | None) -> Accepted[Actor] | Rejected[NotSignedIn]:
         """Say who acts, as verified just now, or why nobody is signed in."""
         _check_entry(self)
-        now = _asked("clock", self._clock)
+        now = _asked(self._clock, EntryError("clock"))
         if isinstance(_MOMENT.validate(now), Rejected):
             setting = "clock"
             raise DefinitionError(setting, "must give a datetime in UTC")
         if evidence is None:
             return _nobody(Reason.MISSING)
-        answer = _asked("verifier", lambda: self._verifier.verify(evidence, now))
+        answer = _asked(
+            lambda: self._verifier.verify(evidence, now), EntryError("verifier")
+        )
         found = _found_by(answer)
         if found is None:
             return _nobody(Reason.REFUSED)
@@ -387,8 +382,8 @@ class Entry[E]:
         if wrong is not None:
             return _nobody(wrong)
         pairs = _asked(
-            "directory",
             lambda: self._directory.find(found.issuer, found.outside_id),
+            EntryError("directory"),
         )
         judged = _judged(found, _known_by(pairs))
         if isinstance(judged, Reason):
