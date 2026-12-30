@@ -124,3 +124,14 @@ def test_a_definition_cannot_be_changed_and_equal_ones_are_equal() -> None:
 
 def test_the_answer_cannot_be_changed() -> None:
     assert_fixed(NotUtc())
+
+
+class Later(datetime):
+    """An honest subclass, which is not exactly a ``datetime``."""
+
+
+@pytest.mark.parametrize("setting", ["minimum", "maximum"])
+def test_a_limit_is_exactly_a_datetime(setting: str) -> None:
+    with pytest.raises(DefinitionError) as wrong:
+        DateTimeField(**{setting: Later(2026, 1, 1, tzinfo=UTC)})
+    assert str(wrong.value) == f"{setting}: must be a datetime in UTC"

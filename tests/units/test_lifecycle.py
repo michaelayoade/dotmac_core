@@ -11,7 +11,7 @@ from enum import Enum, Flag
 from typing import ClassVar, final, override
 
 import pytest
-from fixed import assert_fixed
+from fixed import anew, assert_fixed
 
 from dotmac_core.choice_field import ChoiceField
 from dotmac_core.declared import Declaration, Declared, field
@@ -822,3 +822,38 @@ def test_a_copy_of_a_declaration_is_still_that_of_its_record(
     moves = (Move("go", Stage.NEW, Stage.DONE),)
     life = Lifecycle(doc, duplicate(Row.stage), start=Stage.NEW, moves=moves)
     assert life.state == "stage"
+
+
+class MoreMove(Move[State, State]):
+    """An honest subclass, which is not exactly a ``Move``."""
+
+
+@dataclass(frozen=True)
+class MoreChoice(ChoiceField[State]):
+    pass
+
+
+class Chosen(Record):
+    state: Declared[State] = field(MoreChoice(choices=State), default=State.NEW)
+
+
+def test_a_move_is_equal_only_to_its_own_class() -> None:
+    assert not Move.__eq__(
+        READY, MoreMove("ready", State.NEW, State.READY, needs=("has_items",))
+    )
+
+
+def test_a_lifecycle_is_equal_only_to_its_own_class() -> None:
+    assert not Lifecycle.__eq__(LIFE, object.__new__(Plainly))
+
+
+def test_the_state_is_exactly_a_choice() -> None:
+    doctype = define("sample.chosen", 1, Chosen).doctype
+    said = refused(
+        lambda: Lifecycle(doctype, Chosen.state, start=State.NEW, moves=(READY,))
+    )
+    assert said == "sample.chosen: must have a choice of its own as its state"
+
+
+def test_a_code_read_from_data_finds_its_move() -> None:
+    assert LIFE.after(anew("ready"), State.NEW, ITEMS) == Accepted(State.READY)

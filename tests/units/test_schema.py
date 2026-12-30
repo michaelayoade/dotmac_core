@@ -1,5 +1,8 @@
 """The native road: a record declared as a class."""
 
+import importlib.util
+import sys
+import typing
 from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import UTC, date, datetime
@@ -10,14 +13,15 @@ from typing import override
 from uuid import UUID
 
 import pytest
-from fixed import assert_fixed
+from fixed import anew, assert_fixed
 
+from dotmac_core import schema
 from dotmac_core.boolean_field import BooleanField
 from dotmac_core.choice_field import ChoiceField
 from dotmac_core.date_field import DateField
 from dotmac_core.datetime_field import DateTimeField
 from dotmac_core.decimal_field import DecimalField
-from dotmac_core.declared import Declaration, Declared, field
+from dotmac_core.declared import Declaration, Declared, field, is_declared
 from dotmac_core.fields import (
     MISSING,
     Accepted,
@@ -733,3 +737,97 @@ def test_a_record_class_that_claims_to_be_record_is_no_base() -> None:
             pass
 
     assert str(refused.value) == "Below: must stand directly on Record"
+
+
+class Word(str):
+    """An honest subclass of a text."""
+
+    __slots__ = ()
+
+
+class Words(dict[str, object]):
+    pass
+
+
+class Members(tuple[Member, ...]):
+    __slots__ = ()
+
+
+class MoreMember(Member):
+    pass
+
+
+class MoreDeclaration(Declaration[str, str]):
+    pass
+
+
+def test_exactly_a_declaration() -> None:
+    assert not is_declared(MoreDeclaration(TextField(max_length=1), MISSING, None))
+
+
+@pytest.mark.parametrize(
+    ("name", "members", "said"),
+    [
+        (Word("Example"), None, "Example: must be a name"),
+        ("Example", Members, "Example: must have a tuple of members"),
+        ("Example", MoreMember, "Example: must have a tuple of members"),
+    ],
+    ids=["name", "tuple", "member"],
+)
+def test_a_schema_takes_exact_classes(
+    name: str, members: type | None, said: str
+) -> None:
+    own = schema_of(Example).members
+    given: object = own
+    if members is Members:
+        given = Members(own)
+    if members is MoreMember:
+        given = (MoreMember("name", TextField(max_length=1)),)
+    with pytest.raises(DefinitionError) as wrong:
+        Schema(name, given)
+    assert str(wrong.value) == said
+
+
+def test_the_written_types_are_exactly_a_dictionary() -> None:
+    def make() -> None:
+        class Odd(Record):
+            __annotations__ = Words(name=Declared[str])
+            name = field(TextField(max_length=9))
+
+    with pytest.raises(DefinitionError) as wrong:
+        make()
+    assert wrong.value.setting == "name"
+
+
+def test_a_source_is_found_by_an_equal_text() -> None:
+    own = schema_of(Example)
+    full = own.extended(
+        "hr", Schema("More", (Member("grade", TextField(max_length=1)),))
+    )
+    assert [one.name for one in full.part(anew("hr"))] == ["grade"]
+
+
+def test_the_one_name_that_python_sets_may_be_an_equal_text(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """``Record`` is decorated once, so the module is loaded a second time.
+
+    ``setattr`` interns the name, so the method of the class of ``Record`` is
+    asked directly.
+    """
+
+    def decorator(**_: object) -> Callable[[type], type]:
+        def decorate(kind: type) -> type:
+            type(kind).__setattr__(kind, anew("__dataclass_transform__"), {})
+            return kind
+
+        return decorate
+
+    monkeypatch.setattr(typing, "dataclass_transform", decorator)
+    spec = importlib.util.spec_from_file_location("loaded_again", schema.__file__)
+    assert spec is not None
+    assert spec.loader is not None
+    again = importlib.util.module_from_spec(spec)
+    monkeypatch.setitem(sys.modules, spec.name, again)
+    spec.loader.exec_module(again)
+    assert vars(again.Record)["__dataclass_transform__"] == {}

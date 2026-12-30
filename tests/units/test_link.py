@@ -20,7 +20,7 @@ from typing import (
 from uuid import UUID
 
 import pytest
-from fixed import assert_fixed
+from fixed import anew, assert_fixed
 
 from dotmac_core.conformance import problems
 from dotmac_core.declared import Declared, field
@@ -38,6 +38,7 @@ from dotmac_core.fields import (
 )
 from dotmac_core.link import (
     Link,
+    LinkFault,
     OnDelete,
     WrongTarget,
     link_of,
@@ -582,3 +583,43 @@ def test_a_spelling_stays_and_is_not_shown() -> None:
         spelling.alias = int
     assert not hasattr(spelling, "__dict__")
     assert "Spelling" not in repr(link)
+
+
+class Word(str):
+    """An honest subclass of a text."""
+
+    __slots__ = ()
+
+
+@dataclass(frozen=True, init=False)
+class MoreLink(Link[Node]):
+    pass
+
+
+@dataclass(frozen=True)
+class MoreNullable(Nullable[Ref[Node], LinkFault]):
+    pass
+
+
+def test_a_name_between_quotes_is_exactly_a_text() -> None:
+    said = wrong_link("sample.node", Ref[Word("Node")], OnDelete.RESTRICT)
+    assert said == "sample.node: must be written as Ref[...]"
+
+
+@pytest.mark.parametrize(
+    "kind",
+    [MoreLink("sample.node", Ref[Node]), MoreNullable(LINK)],
+    ids=["link", "nullable"],
+)
+def test_a_class_built_on_a_link_or_nullable_is_none(
+    kind: FieldType[object, object],
+) -> None:
+    member = Member("node", kind)
+    assert link_of(member) is None
+    assert not may_be_null(member)
+
+
+def test_a_key_made_at_runtime_is_the_same_target() -> None:
+    other = define(anew("sample.node"), 1, Node).doctype
+    ref = Ref(other, SEVEN)
+    assert LINK.validate(ref) == Accepted(ref)

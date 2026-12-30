@@ -8,7 +8,7 @@ from uuid import UUID
 from weakref import proxy
 
 import pytest
-from fixed import assert_fixed
+from fixed import anew, assert_fixed
 
 from dotmac_core.decimal_field import DecimalField
 from dotmac_core.declared import Declared, field
@@ -366,3 +366,25 @@ def test_there_is_no_other_way_to_make_one() -> None:
     assert str(refused.value) == "snapshot: must be made by Ref.at"
     with pytest.raises(TypeError):
         Snapshot(NODE, ONE, 1, Node(name="a"))
+
+
+class Hollow(Snapshot[Node]):
+    """A class built on it, whose constructor makes nothing."""
+
+    def __init__(self) -> None:
+        pass
+
+
+def test_a_snapshot_is_equal_only_to_its_own_class() -> None:
+    real = ONE.at(NODE, 1, record_from(Node, {"name": "a"}).value)
+    assert not Snapshot.__eq__(real, Hollow())
+
+
+def test_equal_versions_in_objects_of_their_own() -> None:
+    record = record_from(Node, {"name": "a"}).value
+    assert ONE.at(NODE, int("1000"), record) == ONE.at(NODE, int("1000"), record)
+
+
+def test_a_reference_fits_a_kind_with_an_equal_key() -> None:
+    again = define(anew("sample.node"), 1, Node).doctype
+    assert ONE.expect(again) is again

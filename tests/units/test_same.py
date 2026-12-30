@@ -437,3 +437,56 @@ def test_classes_that_say_what_stands_between_brackets_stay_two() -> None:
         __origin__ = int
 
     assert not is_same_type(One, Two)
+
+
+class Price(Decimal):
+    """Honest subclasses that are shown in their own way."""
+
+    def __repr__(self) -> str:
+        return "Price"
+
+
+class Coded(int):
+    code: str
+
+    def __repr__(self) -> str:
+        return self.code
+
+
+class Items(list[object]):
+    pass
+
+
+class Names(dict[str, object]):
+    pass
+
+
+class Members(set[object]):
+    pass
+
+
+def coded(code: str) -> Coded:
+    one = Coded(1)
+    one.code = code
+    return one
+
+
+def test_a_subclass_of_decimal_is_compared_by_its_value_too() -> None:
+    assert not is_same(Price(1), Price(2))
+
+
+def test_a_subclass_of_int_is_compared_by_what_it_shows() -> None:
+    assert not is_same(coded("a"), coded("b"))
+
+
+@pytest.mark.parametrize(
+    "make",
+    [lambda: Items([1]), lambda: Names(one=1), lambda: Members({1})],
+    ids=["list", "dictionary", "set"],
+)
+def test_a_subclass_that_can_change_is_the_same_only_as_itself(
+    make: Callable[[], object],
+) -> None:
+    held = make()
+    assert is_same_type(Annotated[int, Tag(held)], Annotated[int, Tag(held)])
+    assert not is_same_type(Annotated[int, Tag(make())], Annotated[int, Tag(make())])
