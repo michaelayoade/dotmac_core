@@ -1,0 +1,31 @@
+from uuid import UUID
+
+from dotmac_core.declared import Declared, field
+from dotmac_core.doctype import DocType
+from dotmac_core.schema import Record
+from dotmac_core.snapshot import Ref, Snapshot
+from dotmac_core.text_field import TextField
+
+
+class Node(Record):
+    name: Declared[str] = field(TextField(max_length=9))
+
+
+class Tag(Record):
+    name: Declared[str] = field(TextField(max_length=9))
+
+
+def load[R: Record](doctype: DocType[R], ref: Ref[R]) -> DocType[R]:
+    return ref.expect(doctype)
+
+
+NODE = DocType("sample.node", 1, Node)
+TAG = DocType("sample.tag", 1, Tag)
+one = Ref(NODE, UUID(int=7))
+load(TAG, one)  # expect-mypy: misc expect-pyright: reportArgumentType
+wide: Ref[Record] = one  # expect-mypy: assignment expect-pyright: reportAssignmentType
+other: Ref[Tag] = one  # expect-mypy: assignment expect-pyright: reportAssignmentType
+Snapshot(TAG, one, 1, Node(name="a"))  # expect-mypy: misc expect-pyright: reportArgumentType
+Snapshot(NODE, one, 1, Node(name="a")).next(Tag(name="a"))  # expect-mypy: arg-type expect-pyright: reportArgumentType
+Ref(NODE, "x")  # expect-mypy: arg-type expect-pyright: reportArgumentType
+Snapshot(NODE, one, 1, Node(name="a")).version = 2  # expect-mypy: misc expect-pyright: reportAttributeAccessIssue

@@ -4,7 +4,7 @@ import pytest
 from fixed import assert_fixed
 
 from dotmac_core.declared import Declared, field
-from dotmac_core.doctype import DocType
+from dotmac_core.doctype import DocType, check_doctype, check_key
 from dotmac_core.fields import Accepted, DefinitionError
 from dotmac_core.integer_field import IntegerField
 from dotmac_core.record import record_from, values_of
@@ -114,3 +114,14 @@ def test_the_schema_of_something_else_is_refused(schema: object) -> None:
     with pytest.raises(DefinitionError) as refused:
         DocType("sample.node", 1, Node, schema=schema)
     assert str(refused.value) == "sample.node: must have the schema of Node, extended"
+
+
+def test_a_key_and_a_doctype_can_be_asked_for_alone() -> None:
+    check_key("sample.node")
+    check_doctype(DocType("sample.node", 1, Node))
+    with pytest.raises(DefinitionError) as refused:
+        check_key("node")
+    assert str(refused.value) == "node: must be an owner and a name"
+    with pytest.raises(DefinitionError) as refused:
+        check_doctype(Node)
+    assert str(refused.value) == "doctype: must be a DocType"

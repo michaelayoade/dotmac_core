@@ -8,7 +8,8 @@ from dotmac_core.fields import DefinitionError, is_class
 from dotmac_core.schema import Record, Schema, extends, schema_of
 
 
-def _check_key(key: object) -> None:
+def check_key(key: object) -> None:
+    """Refuse what is not an owner and its own name for something."""
     rule = "must be an owner and a name"
     if type(key) is not str:
         raise DefinitionError(str(key), rule)
@@ -48,7 +49,7 @@ class DocType[R: Record]:
         schema: Schema | None = None,
     ) -> None:
         """Refuse a definition that makes no sense, also one made from data."""
-        _check_key(key)
+        check_key(key)
         if type(revision) is not int or revision < 1:
             raise DefinitionError(key, "must have a whole number from 1")
         if not _has_fields(record):
@@ -62,3 +63,10 @@ class DocType[R: Record]:
         object.__setattr__(self, "revision", revision)
         object.__setattr__(self, "record", record)
         object.__setattr__(self, "schema", given)
+
+
+def check_doctype(doctype: object) -> None:
+    """Refuse what is no kind of record."""
+    if type(doctype) is not DocType:
+        setting = "doctype"
+        raise DefinitionError(setting, "must be a DocType")

@@ -1,0 +1,247 @@
+"""Which record it is, and how often it was changed."""
+
+from decimal import Decimal
+from uuid import UUID
+
+import pytest
+from fixed import assert_fixed
+
+from dotmac_core.decimal_field import DecimalField
+from dotmac_core.declared import Declared, field
+from dotmac_core.doctype import DocType
+from dotmac_core.fields import Accepted, DefinitionError, Rejected
+from dotmac_core.integer_field import HIGHEST, IntegerField
+from dotmac_core.record import record_from, values_of
+from dotmac_core.schema import (
+    Member,
+    Record,
+    Schema,
+    UnknownField,
+    schema_of,
+)
+from dotmac_core.snapshot import BESIDE, ID, Ref, Snapshot
+from dotmac_core.text_field import TextField
+from dotmac_core.unchangeable import cannot_change
+from dotmac_core.uuid_field import UuidField
+
+
+class Node(Record):
+    name: Declared[str] = field(TextField(max_length=20))
+
+
+class Tag(Record):
+    name: Declared[str] = field(TextField(max_length=20))
+
+
+class Versioned(Record):
+    version: Declared[int] = field(IntegerField())
+
+
+NODE = DocType("sample.node", 1, Node)
+TAG = DocType("sample.tag", 1, Tag)
+VERSIONED = DocType("sample.versioned", 1, Versioned)
+SEVEN = UUID(int=7)
+ONE = Ref(NODE, SEVEN)
+
+
+def amount(default: str) -> Schema:
+    part = Member(
+        "amount", DecimalField(max_digits=5, decimal_places=2), default=Decimal(default)
+    )
+    return schema_of(Node).extended("hr", Schema("Money", (part,)))
+
+
+def unsafe() -> UUID:
+    return UUID(int=7, is_safe=[])
+
+
+def test_what_stands_beside_a_record() -> None:
+    assert BESIDE.name == "Snapshot"
+    assert BESIDE.members == (
+        ID,
+        Member("version", IntegerField(minimum=1)),
+    )
+    assert Member("id", UuidField()) == ID
+
+
+def test_it_gives_what_it_was_given() -> None:
+    node = Node(name="a")
+    one = Snapshot(NODE, ONE, 3, node)
+    assert (ONE.target, ONE.id) == ("sample.node", SEVEN)
+    assert (one.doctype, one.ref, one.version) == (NODE, ONE, 3)
+    assert one.record is node
+
+
+def test_equal_records_with_other_ids_are_two_records() -> None:
+    other = Ref(NODE, UUID(int=8))
+    first = Snapshot(NODE, ONE, 1, Node(name="a"))
+    second = Snapshot(NODE, other, 1, Node(name="a"))
+    assert first.record == second.record
+    assert other != ONE
+    assert first != second
+
+
+def test_it_is_equal_by_all_it_says() -> None:
+    first = Snapshot(NODE, ONE, 1, Node(name="a"))
+    same = Snapshot(NODE, Ref(NODE, UUID(int=7)), 1, Node(name="a"))
+    assert first == same
+    assert hash(first) == hash(same)
+    assert first != Snapshot(NODE, ONE, 2, Node(name="a"))
+    assert first != Snapshot(NODE, ONE, 1, Node(name="b"))
+    later = DocType("sample.node", 2, Node)
+    assert first != Snapshot(later, ONE, 1, Node(name="a"))
+
+
+def test_the_next_one_has_the_next_version() -> None:
+    first = Snapshot(NODE, ONE, 1, Node(name="a"))
+    second = first.next(Node(name="b"))
+    third = second.next(Node(name="c"))
+    assert [first.version, second.version, third.version] == [1, 2, 3]
+    assert first.ref == second.ref == third.ref
+    assert first == Snapshot(NODE, ONE, 1, Node(name="a"))
+    assert third.record == Node(name="c")
+
+
+def test_the_same_id_under_two_doctypes_is_two_references() -> None:
+    assert Ref(NODE, SEVEN) != Ref(TAG, SEVEN)
+
+
+def test_a_later_revision_takes_the_same_reference() -> None:
+    later = DocType("sample.node", 2, Node)
+    assert ONE.expect(later) is later
+    assert Ref(later, SEVEN) == ONE
+
+
+def test_it_may_have_a_record_with_fields_from_elsewhere() -> None:
+    schema = amount("1.00")
+    full = DocType("sample.node", 1, Node, schema=schema)
+    answer = record_from(Node, {"name": "a"}, schema)
+    assert isinstance(answer, Accepted)
+    assert Snapshot(full, Ref(full, SEVEN), 1, answer.value).record is answer.value
+
+
+def test_it_never_changes() -> None:
+    assert_fixed(ONE)
+    assert_fixed(Snapshot(NODE, ONE, 1, Node(name="a")))
+    assert cannot_change(ONE)
+
+
+def test_a_field_of_the_record_called_version_is_its_own() -> None:
+    one = Snapshot(VERSIONED, Ref(VERSIONED, SEVEN), 1, Versioned(version=9))
+    assert (one.version, one.record.version) == (1, 9)
+
+
+def test_it_shows_no_value_of_the_record() -> None:
+    one = Snapshot(NODE, ONE, 1, Node(name="hidden words"))
+    assert "hidden words" not in repr(one)
+
+
+@pytest.mark.parametrize("given", ["sample.node", NODE.schema, Node, None])
+def test_what_is_no_doctype_is_refused(given: object) -> None:
+    node = Node(name="a")
+    for make in (
+        lambda: Ref(given, SEVEN),
+        lambda: ONE.expect(given),
+        lambda: Snapshot(given, ONE, 1, node),
+    ):
+        with pytest.raises(DefinitionError) as refused:
+            make()
+        assert str(refused.value) == "doctype: must be a DocType"
+
+
+@pytest.mark.parametrize(
+    "identity", ["7", 7, None, unsafe()], ids=["text", "number", "none", "a list"]
+)
+def test_a_wrong_id_is_refused(identity: object) -> None:
+    with pytest.raises(DefinitionError) as refused:
+        Ref(NODE, identity)
+    assert str(refused.value) == "sample.node: must have a UUID as its ID"
+
+
+@pytest.mark.parametrize(
+    "identity", ["7", None, unsafe()], ids=["text", "none", "a list"]
+)
+def test_a_wrong_id_in_data_gets_an_answer(identity: object) -> None:
+    assert isinstance(ID.validate(identity), Rejected)
+
+
+@pytest.mark.parametrize("version", [0, -1, True, 1.0, "1", None])
+def test_a_wrong_version_is_refused(version: object) -> None:
+    with pytest.raises(DefinitionError) as refused:
+        Snapshot(NODE, ONE, version, Node(name="a"))
+    assert str(refused.value) == "sample.node: must have a version from 1"
+
+
+def test_there_is_no_version_after_the_highest() -> None:
+    last = Snapshot(NODE, ONE, HIGHEST, Node(name="a"))
+    with pytest.raises(DefinitionError) as refused:
+        last.next(Node(name="b"))
+    assert str(refused.value) == "sample.node: must have a version from 1"
+
+
+@pytest.mark.parametrize(
+    "record",
+    [Tag(name="a"), {"name": "a"}, None],
+    ids=["another class", "a dictionary", "none"],
+)
+def test_what_is_no_record_of_it_is_refused(record: object) -> None:
+    first = Snapshot(NODE, ONE, 1, Node(name="a"))
+    for make in (
+        lambda: Snapshot(NODE, ONE, 1, record),
+        lambda: first.next(record),
+    ):
+        with pytest.raises(DefinitionError) as refused:
+            make()
+        assert str(refused.value) == "sample.node: must have a record of this DocType"
+
+
+@pytest.mark.parametrize(
+    ("made_with", "given"),
+    [
+        (schema_of(Node), {}),
+        (schema_of(Node).extended("hr", schema_of(Tag)), {"hr.name": "b"}),
+        (amount("1.0"), {}),
+    ],
+    ids=["without", "another", "only equal"],
+)
+def test_a_record_of_another_schema_is_refused(
+    made_with: Schema, given: dict[str, str]
+) -> None:
+    full = DocType("sample.node", 1, Node, schema=amount("1.00"))
+    answer = record_from(Node, {"name": "a", **given}, made_with)
+    assert isinstance(answer, Accepted)
+    with pytest.raises(DefinitionError) as refused:
+        Snapshot(full, Ref(full, SEVEN), 1, answer.value)
+    assert str(refused.value) == "sample.node: must have a record of this DocType"
+
+
+def test_a_reference_to_another_doctype_is_refused() -> None:
+    other = Ref(TAG, SEVEN)
+    for make in (
+        lambda: other.expect(NODE),
+        lambda: Snapshot(NODE, other, 1, Node(name="a")),
+    ):
+        with pytest.raises(DefinitionError) as refused:
+            make()
+        assert str(refused.value) == "sample.tag: must be a reference to sample.node"
+
+
+@pytest.mark.parametrize("ref", [SEVEN, "sample.node", None])
+def test_what_is_no_reference_is_refused(ref: object) -> None:
+    with pytest.raises(DefinitionError) as refused:
+        Snapshot(NODE, ref, 1, Node(name="a"))
+    assert str(refused.value) == "ref: must be a Ref"
+
+
+@pytest.mark.parametrize("name", ["id", "version", "tenant"])
+def test_data_says_nothing_about_what_stands_beside(name: str) -> None:
+    answer = record_from(Node, {"name": "a", name: 2})
+    assert answer == Rejected((UnknownField(name),))
+
+
+def test_a_version_in_data_is_the_records_own() -> None:
+    answer = record_from(Versioned, {"version": 2})
+    assert isinstance(answer, Accepted)
+    one = Snapshot(VERSIONED, Ref(VERSIONED, SEVEN), 1, answer.value)
+    assert values_of(one.record).of("version") == 2
+    assert one.version == 1

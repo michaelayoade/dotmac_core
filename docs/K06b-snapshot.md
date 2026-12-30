@@ -36,6 +36,7 @@ which is there without its underscore, and `check_doctype(doctype: object) -> No
 | Rule | Otherwise `DefinitionError` |
 |---|---|
 | the first is a `DocType` | `doctype: must be a DocType` |
+| a snapshot is given a `Ref` | `ref: must be a Ref` |
 | `ID.validate` accepts the ID | `sample.node: must have a UUID as its ID` |
 | `expect`, and a snapshot: the reference is of this DocType | `sample.tag: must be a reference to sample.node` |
 | the version is one that its member of `BESIDE` accepts, after `next` too | `sample.node: must have a version from 1` |
@@ -101,6 +102,13 @@ K06a, K05, K01.7, K01.2, and `is_same` of `same.py`. `DocType[Node]` must stay u
 | R5 | `id`, `version` and `tenant` in data for a record that declares no such field: `UnknownField`. For one that does (S7) the value is the record's, and the snapshot's version stays 1 |
 | R5a | an ID in data that is text, `None`, or a UUID with a list as `is_safe`: `Rejected` by `ID`, no exception |
 | R6 | both type checkers: `load(TAG, one)`, `Ref[Record]` or `Ref[Tag]` for a `Ref[Node]`, a snapshot of `TAG` with a `Node`, `next(Tag(...))`, `Ref(NODE, "x")`, an assignment to `version` |
+
+## Test impact
+
+- New: `tests/units/test_snapshot.py`, `tests/typing_snapshot.py`,
+  `tests/refused/snapshot_wrong.py`; `check_key` and `check_doctype` in `test_doctype.py`.
+- Existing tests keep their expectations: `_check_key` only loses its underscore.
+- Gates: one module in `tools/architecture.py`, one file in `TYPED`. Nothing is weakened.
 
 ## Accepted when
 

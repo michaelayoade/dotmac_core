@@ -16,6 +16,7 @@ TYPED: Final = (
     "tests/typing_schema.py",
     "tests/typing_record.py",
     "tests/typing_doctype.py",
+    "tests/typing_snapshot.py",
     "tests/typing_external.py",
 )
 CHECKS: Final[dict[str, tuple[tuple[str, ...], ...]]] = {
