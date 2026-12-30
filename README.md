@@ -9,10 +9,11 @@ It grows one accepted unit at a time.
 | K01.1 | [Text field](docs/K01.1-text-field.md) | accepted |
 | K01.2 | [Integer field](docs/K01.2-integer-field.md) | accepted |
 | K01.3 | [Decimal field](docs/K01.3-decimal-field.md) | accepted |
-| K01.4 | [Boolean field](docs/K01.4-boolean-field.md) | in progress |
-| K01.5 | [Date field](docs/K01.5-date-field.md) | in progress |
-| K01.6 | [Datetime field](docs/K01.6-datetime-field.md) | in progress |
-| K01.7 | [UUID field](docs/K01.7-uuid-field.md) | in progress |
+| K01.4 | [Boolean field](docs/K01.4-boolean-field.md) | in review |
+| K01.5 | [Date field](docs/K01.5-date-field.md) | in review |
+| K01.6 | [Datetime field](docs/K01.6-datetime-field.md) | in review |
+| K01.7 | [UUID field](docs/K01.7-uuid-field.md) | in review |
+| K01.8 | [Choice field](docs/K01.8-choice-field.md) | in progress |
 
     uv sync
     uv run python tools/check.py

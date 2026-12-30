@@ -2,10 +2,12 @@
 
 from datetime import UTC, date, datetime
 from decimal import Decimal
+from enum import Enum
 from typing import assert_never, assert_type
 from uuid import UUID
 
 from dotmac_core.boolean_field import BooleanFault, BooleanField
+from dotmac_core.choice_field import ChoiceFault, ChoiceField
 from dotmac_core.date_field import DateFault, DateField
 from dotmac_core.datetime_field import DateTimeFault, DateTimeField, NotUtc
 from dotmac_core.decimal_field import (
@@ -58,6 +60,18 @@ seen = DateTimeField(required=True, minimum=datetime(1900, 1, 1, tzinfo=UTC))
 assert_type(seen.validate(None), Accepted[datetime] | Rejected[DateTimeFault])
 key = UuidField(required=True)
 assert_type(key.validate(None), Accepted[UUID] | Rejected[UuidFault])
+
+
+class State(Enum):
+    """A list of choices."""
+
+    OPEN = "open"
+    CLOSED = "closed"
+
+
+state = ChoiceField(required=True, choices=State)
+assert_type(state, ChoiceField[State])
+assert_type(state.validate(None), Accepted[State] | Rejected[ChoiceFault])
 
 
 def shout(value: object) -> str:

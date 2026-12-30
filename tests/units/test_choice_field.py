@@ -1,6 +1,7 @@
 from enum import Enum, Flag, StrEnum
 
 import pytest
+from fixed import assert_fixed
 
 from dotmac_core.choice_field import ChoiceField
 from dotmac_core.fields import (
@@ -12,13 +13,12 @@ from dotmac_core.fields import (
     Rejected,
     WrongType,
 )
-from fixed import assert_fixed
 
 
 class State(StrEnum):
     OPEN = "open"
     SHUT = "shut"
-    CLOSED = "shut"  # noqa: PIE796 (another name of the same choice)
+    CLOSED = "shut"
 
 
 class Other(StrEnum):
@@ -84,6 +84,8 @@ def test_a_combination_is_not_a_choice() -> None:
         ({"choices": Empty}, "choices", "must be an enumeration with choices"),
         ({"choices": ["a"]}, "choices", "must be an enumeration with choices"),
         ({"choices": State.OPEN}, "choices", "must be an enumeration with choices"),
+        ({"choices": [State.OPEN]}, "choices", "must be an enumeration with choices"),
+        ({"choices": type(None)}, "choices", "must be an enumeration with choices"),
         ({"choices": str}, "choices", "must be an enumeration with choices"),
         ({"choices": None}, "choices", "must be an enumeration with choices"),
     ],

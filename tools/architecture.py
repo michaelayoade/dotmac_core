@@ -26,6 +26,9 @@ UNITS: Final[dict[str, frozenset[str]]] = {
     "dotmac_core.boolean_field": frozenset(
         {"dataclasses", "typing", "dotmac_core.fields"}
     ),
+    "dotmac_core.choice_field": frozenset(
+        {"dataclasses", "enum", "typing", "dotmac_core.fields"}
+    ),
     "dotmac_core.date_field": frozenset(
         {"dataclasses", "datetime", "typing", "dotmac_core.fields"}
     ),
