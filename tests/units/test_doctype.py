@@ -1,11 +1,21 @@
 """A kind of record under a name that stays."""
 
+from dataclasses import dataclass
+from typing import ClassVar, override
+
 import pytest
 from fixed import assert_fixed
 
 from dotmac_core.declared import Declared, field
 from dotmac_core.doctype import DocType
-from dotmac_core.fields import Accepted, DefinitionError
+from dotmac_core.fields import (
+    Absence,
+    Accepted,
+    DefinitionError,
+    FieldType,
+    Rejected,
+    absence,
+)
 from dotmac_core.integer_field import IntegerField
 from dotmac_core.record import record_from, values_of
 from dotmac_core.schema import Record, Schema, schema_of
@@ -58,6 +68,56 @@ def test_it_is_compared_by_all_it_says() -> None:
     assert node != DocType("sample.node", 2, Node)
     assert node != DocType("sample.node", 1, Other)
     assert node != DocType("sample.node", 1, Node, schema=FULL)
+
+
+@dataclass(frozen=True)
+class Exact[T](FieldType[T, Absence]):
+    """Takes one value only, and counts how often it is asked."""
+
+    asked: ClassVar[list[object]] = []
+    allowed: T
+
+    @property
+    @override
+    def value_type(self) -> type[object]:
+        return type(self.allowed)
+
+    @override
+    def validate(self, value: object) -> Accepted[T] | Rejected[Absence]:
+        self.asked.append(value)
+        fine = type(value) is type(self.allowed) and value == self.allowed
+        return Accepted(self.allowed) if fine else absence(value)
+
+
+class Number(Record):
+    only: Declared[int] = field(Exact(1))
+
+
+class Truth(Record):
+    only: Declared[bool] = field(Exact(allowed=True))
+
+
+class Counting(Record):
+    count: Declared[int] = field(Exact(1), default=1)
+
+
+def test_making_one_asks_no_kind_anything() -> None:
+    schema = schema_of(Counting).extended("hr", schema_of(Grading))
+    Exact.asked.clear()
+    DocType("sample.count", 1, Counting)
+    DocType("sample.count", 1, Counting, schema=schema)
+    assert Exact.asked == []
+
+
+def test_what_python_takes_for_equal_is_not_the_same_kind() -> None:
+    """``1 == True``, but a field treats them otherwise."""
+    one, other = (
+        DocType("sample.node", 1, Node, schema=OWN.extended("x", schema_of(more)))
+        for more in (Number, Truth)
+    )
+    assert one != other
+    assert len({one, other}) == 2
+    assert one != "sample.node"
 
 
 def test_it_never_changes() -> None:
@@ -114,3 +174,9 @@ def test_the_schema_of_something_else_is_refused(schema: object) -> None:
     with pytest.raises(DefinitionError) as refused:
         DocType("sample.node", 1, Node, schema=schema)
     assert str(refused.value) == "sample.node: must have the schema of Node, extended"
+
+
+def test_a_key_that_can_not_be_shown_is_refused_too() -> None:
+    with pytest.raises(DefinitionError) as refused:
+        DocType(10**5000, 1, Node)
+    assert str(refused.value) == "int: must be an owner and a name"

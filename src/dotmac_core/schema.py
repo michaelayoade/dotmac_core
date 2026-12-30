@@ -25,6 +25,7 @@ from dotmac_core.fields import (
     before_brackets,
     in_brackets,
     needs_brackets,
+    shown,
 )
 from dotmac_core.same import is_same
 from dotmac_core.unchangeable import cannot_change, makes_unchangeable
@@ -184,7 +185,7 @@ class Schema:
     def __post_init__(self) -> None:
         """Refuse a definition that makes no sense, also one made from data."""
         if type(self.name) is not str or not self.name.isidentifier():
-            raise DefinitionError(str(self.name), "must be a name")
+            raise DefinitionError(shown(self.name), "must be a name")
         if type(self.members) is not tuple or not all(
             type(member) is Member for member in self.members
         ):
@@ -234,7 +235,9 @@ class Schema:
 
 def extends(schema: Schema, own: Schema) -> bool:
     """Say whether a schema is that of a record, or that one extended."""
-    return schema.name == own.name and is_same(schema.part(""), own.members)
+    # As they stand: making them again would ask every kind about its default.
+    first = tuple(one for one in schema.members if not one.source)
+    return schema.name == own.name and is_same(first, own.members)
 
 
 def _are_types(written: object) -> TypeGuard[Mapping[str, object]]:

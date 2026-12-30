@@ -83,6 +83,14 @@ class DefinitionError(ValueError):
         self.rule: Final = rule
 
 
+def shown(name: object) -> str:
+    """Give a wrong name as text, or say what it is: Python has numbers too long."""
+    try:
+        return str(name)
+    except ValueError:
+        return type(name).__name__
+
+
 # The same function, with a result that has to be looked at before it is used.
 _part_of: Final[Callable[[object, str, object], object]] = getattr
 _CLASS: Final[type[object]] = type

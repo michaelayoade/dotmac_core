@@ -1,17 +1,18 @@
 """Which kind of thing a record is, under a name that stays."""
 
 from dataclasses import dataclass
-from typing import final
+from typing import TypeGuard, final, override
 
 from dotmac_core.declared import check_name
-from dotmac_core.fields import DefinitionError, is_class
+from dotmac_core.fields import DefinitionError, is_class, shown
+from dotmac_core.same import is_same
 from dotmac_core.schema import Record, Schema, extends, schema_of
 
 
 def _check_key(key: object) -> None:
     rule = "must be an owner and a name"
     if type(key) is not str:
-        raise DefinitionError(str(key), rule)
+        raise DefinitionError(shown(key), rule)
     owner, _, name = key.partition(".")
     try:
         check_name(owner)
@@ -62,3 +63,22 @@ class DocType[R: Record]:
         object.__setattr__(self, "revision", revision)
         object.__setattr__(self, "record", record)
         object.__setattr__(self, "schema", given)
+
+    @override
+    def __eq__(self, other: object) -> bool:
+        """Compare all it says, and a schema as ``record_from`` does."""
+        return (
+            _is_doctype(other)
+            and (self.key, self.revision) == (other.key, other.revision)
+            and self.record is other.record
+            and is_same(self.schema, other.schema)
+        )
+
+    @override
+    def __hash__(self) -> int:
+        """Agree with what is equal."""
+        return hash((self.key, self.revision, self.record))
+
+
+def _is_doctype(value: object) -> TypeGuard[DocType[Record]]:
+    return type(value) is DocType
