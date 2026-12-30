@@ -391,6 +391,10 @@ class Counted:
         return 2 * self.part
 
 
+class Numbers(list[int]):
+    """A list of another class: its own ``==`` speaks for it."""
+
+
 def used() -> Counted:
     note = Counted()
     assert note.double == 2
@@ -410,6 +414,8 @@ def used() -> Counted:
         (lambda: range(3), lambda: range(4), False),
         (lambda: [range(0, 3, 2)], lambda: [range(0, 4, 2)], True),
         (lambda: [Itself()], lambda: [Itself()], False),
+        (lambda: Numbers([1]), lambda: Numbers([True]), True),
+        (lambda: [1], lambda: [True], False),
         (lambda: str | None, lambda: Optional[str], True),  # noqa: UP045
     ],
 )
