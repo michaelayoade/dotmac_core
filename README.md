@@ -21,7 +21,7 @@ It grows one accepted unit at a time.
 | K03 | Validation | met by K01: every field answers `Accepted` or `Rejected` with typed faults |
 | K04 | [Schema](docs/K04-schema.md) | accepted |
 | K05 | [Record](docs/K05-record.md) | accepted |
-| K05.1 | Field types from outside, by the same public contract | not started; before K06 |
+| K05.1 | Field types from outside, by the same public contract | [K05.1a](docs/K05.1a-outside-field.md) accepted; K05.1b and K05.1c open; before K06 |
 
     uv sync
     uv run python tools/check.py
