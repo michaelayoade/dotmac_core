@@ -1,7 +1,9 @@
 """A kind of record under a name that stays."""
 
 from dataclasses import dataclass
+from enum import StrEnum
 from typing import ClassVar, override
+from weakref import proxy
 
 import pytest
 from fixed import assert_fixed
@@ -242,3 +244,15 @@ def test_what_is_no_text_is_named_by_its_class() -> None:
     with pytest.raises(DefinitionError) as refused:
         DocType(Silent(), 1, Node)
     assert str(refused.value) == "Silent: must be an owner and a name"
+
+
+class Key(StrEnum):
+    NODE = "sample.node"
+
+
+def test_what_only_stands_for_a_text_is_named_by_its_class() -> None:
+    """It says that it is a ``str``, and can't be used as one."""
+    with pytest.raises(DefinitionError) as refused:
+        DocType(proxy(Key.NODE), 1, Node)
+    said = f"{type(proxy(Key.NODE)).__name__}: must be an owner and a name"
+    assert str(refused.value) == said

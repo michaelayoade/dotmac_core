@@ -33,6 +33,10 @@ With fields from elsewhere, the assembly gives the extended schema:
   `DocType[Record]`. So `save(TAG, Node(...))` is refused in every function that takes a
   kind and a record. What holds kinds of different records, such as a registry, takes
   `AnyDocType`: key, revision, record and schema, to read only.
+- The class of the record alone says which kind it is, also when a DocType is made inside
+  a call. **Limit:** mypy doesn't refuse brackets or a wide type that contradict it at the
+  declaration itself, `DocType[Node]("sample.tag", 1, Tag)`; Pyright does. Mypy then takes
+  it for what it is, a kind of `Tag`, or for the wide type that the author wrote.
 - The key and the revision are the program's own. They are never made from the name of
   a class or a module.
 

@@ -41,3 +41,5 @@ any_ref: Ref[Record] = Ref(TAG, UUID(int=7))  # expect-mypy: arg-type expect-pyr
 any_kind: DocType[Record] = TAG  # expect-mypy: assignment expect-pyright: reportAssignmentType
 save(TAG, Node(name="a"))  # expect-mypy: misc expect-pyright: reportArgumentType
 Ref[Tag](NODE, UUID(int=7))  # expect-mypy: arg-type expect-pyright: reportArgumentType
+save(DocType("sample.tag", 1, Tag), Node(name="a"))  # expect-mypy: misc expect-pyright: reportArgumentType
+load(DocType("sample.tag", 1, Tag), one)  # expect-mypy: misc expect-pyright: reportArgumentType

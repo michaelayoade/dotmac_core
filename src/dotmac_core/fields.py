@@ -83,18 +83,23 @@ class DefinitionError(ValueError):
         self.rule: Final = rule
 
 
+def _is_text(name: object) -> TypeGuard[str]:
+    # By its class: a stand-in for a text says that it is one.
+    return issubclass(type(name), str)
+
+
 def shown(name: object) -> str:
     """Give a wrong name as text if it is simple, and otherwise by its class.
 
     Any other object may fail when it is asked for its text.
     """
-    try:
-        if isinstance(name, str):
-            return str.__str__(name)
-        if name is None or type(name) is int:
+    if _is_text(name):
+        return str.__str__(name)
+    if name is None or type(name) is int:
+        try:
             return str(name)
-    except (ReferenceError, ValueError):  # something gone; a number too long
-        return type(name).__name__
+        except ValueError:  # Python refuses to show a very long number
+            pass
     return type(name).__name__
 
 

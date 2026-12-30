@@ -69,11 +69,13 @@ class DocType[R: Record]:
     record: type[R]
     schema: Schema
 
-    def __init__(
-        self,
+    # The class of the record alone says which kind it is. With ``R`` itself, Pyright
+    # took ``save(DocType(..., Tag), Node(...))`` for a kind of ``Tag | Node``.
+    def __init__[T: Record](
+        self: "DocType[T]",
         key: str,
         revision: int,
-        record: type[R],
+        record: type[T],
         *,
         schema: Schema | None = None,
     ) -> None:
