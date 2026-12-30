@@ -27,7 +27,7 @@ from dotmac_core.actor import (
 from dotmac_core.datetime_field import DateTimeField
 from dotmac_core.declared import check_name
 from dotmac_core.doctype import check_key
-from dotmac_core.fields import Accepted, DefinitionError, Rejected
+from dotmac_core.fields import Accepted, DefinitionError, Rejected, derives
 from dotmac_core.same import is_set, is_tuple
 from dotmac_core.snapshot import ID
 
@@ -263,7 +263,7 @@ def _are_entries(value: object) -> bool:
 
 def _is_a_delegations(value: object) -> bool:
     # By its class: a reference to something that is gone can't be asked.
-    return issubclass(type(value), Delegations)
+    return derives(type(value), Delegations)
 
 
 def _is_function(value: object) -> bool:
