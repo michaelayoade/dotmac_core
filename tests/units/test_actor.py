@@ -815,6 +815,19 @@ def test_nothing_is_built_on_them(base: type, name: str) -> None:
         assert said(make) == f"{name}: must not be built on"
 
 
+def test_no_constructor_takes_a_mark() -> None:
+    """Also not where a class beside it keeps the refusal of subclasses away."""
+
+    class Beside:
+        def __init_subclass__(cls, **_: object) -> None:
+            """Say nothing."""
+
+    made = type("Other", (Beside, Entry), {})
+    other = dataclasses.dataclass(frozen=True)(made)
+    takes = [one.name for one in dataclasses.fields(other) if one.init]
+    assert "_mark" not in takes
+
+
 def test_a_copy_of_an_actor_is_the_actor() -> None:
     trusted, other = entry(), entry()
     actor = actor_of(trusted)

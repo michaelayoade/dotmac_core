@@ -333,7 +333,8 @@ class Entry[E]:
     _verifier: Verifier[E] = dataclasses.field(repr=False)
     _directory: Directory = dataclasses.field(repr=False)
     _clock: Clock = dataclasses.field(repr=False)
-    _mark: object = dataclasses.field(repr=False)
+    #: No constructor takes it, not even one that a data class on this one would get.
+    _mark: object = dataclasses.field(init=False, repr=False)
 
     @override
     def __init_subclass__(cls, **_: object) -> None:
