@@ -10,6 +10,7 @@ from dotmac_core.fields import (
     DefinitionError,
     IsMissing,
     IsNull,
+    Missing,
     Rejected,
     WrongType,
 )
@@ -30,8 +31,15 @@ class Empty(Enum):
 
 
 class Days(Flag):
+    NONE = 0
     MONDAY = 1
-    TUESDAY = 2
+    SATURDAY = 2
+    SUNDAY = 4
+    WEEKEND = 6
+
+
+class Nothing(Flag):
+    NONE = 0
 
 
 class Pretender:
@@ -71,15 +79,21 @@ def test_other_values_are_refused_with_their_reason(
     assert field().validate(value) == Rejected((error,))
 
 
-def test_a_combination_is_not_a_choice() -> None:
+def test_of_flags_only_what_has_a_name_is_a_choice() -> None:
     day = ChoiceField(choices=Days)
-    assert day.validate(Days.MONDAY) == Accepted(Days.MONDAY)
-    assert day.validate(Days.MONDAY | Days.TUESDAY) == Rejected((WrongType(),))
+    for named in (Days.NONE, Days.MONDAY, Days.WEEKEND):
+        assert day.validate(named) == Accepted(named)
+    assert day.validate(Days.MONDAY | Days.SUNDAY) == Rejected((WrongType(),))
+
+
+def test_a_list_with_only_a_zero_flag_has_a_choice() -> None:
+    assert ChoiceField(choices=Nothing).validate(Nothing.NONE) == Accepted(Nothing.NONE)
 
 
 @pytest.mark.parametrize(
     ("rules", "setting", "rule"),
     [
+        ({"choices": Missing}, "choices", "must be an enumeration with choices"),
         ({"choices": Empty}, "choices", "must be an enumeration with choices"),
         ({"choices": ["a"]}, "choices", "must be an enumeration with choices"),
         ({"choices": State.OPEN}, "choices", "must be an enumeration with choices"),

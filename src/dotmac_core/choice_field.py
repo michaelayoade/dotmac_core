@@ -5,6 +5,7 @@ from enum import Enum
 from typing import final
 
 from dotmac_core.fields import (
+    MISSING,
     Absence,
     Accepted,
     DefinitionError,
@@ -30,15 +31,18 @@ class ChoiceField[E: Enum]:
             )
 
     def _has_choices(self) -> bool:
-        # Only an enumeration holds things of its own type.
+        # Only an enumeration has members of its own type.
         try:
-            return any(type(one) is self.choices for one in self.choices)
-        except TypeError:  # it can't be gone through at all
+            members = self.choices.__members__.values()
+        except AttributeError:
             return False
+        return MISSING not in members and any(
+            type(one) is self.choices for one in members
+        )
 
     def validate(self, value: object) -> Accepted[E] | Rejected[ChoiceFault]:
         """Say whether the value may be used, and if not, why."""
-        for choice in self.choices:
+        for choice in self.choices.__members__.values():
             if value is choice:
                 return Accepted(choice)
         return absence(value)

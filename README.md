@@ -13,8 +13,11 @@ It grows one accepted unit at a time.
 | K01.5 | [Date field](docs/K01.5-date-field.md) | accepted |
 | K01.6 | [Datetime field](docs/K01.6-datetime-field.md) | accepted |
 | K01.7 | [UUID field](docs/K01.7-uuid-field.md) | accepted |
-| K01.8 | [Choice field](docs/K01.8-choice-field.md) | in review |
-| K01.9 | [Optional values and defaults](docs/K01.9-optional-values.md) | in review |
+| K01.8 | [Choice field](docs/K01.8-choice-field.md) | accepted |
+| K01.9 | [Optional values and defaults](docs/K01.9-optional-values.md) | accepted |
+| K02 | Constraints | met by K01: required, length, range and precision are settings of the fields |
+| K03 | Validation | met by K01: every field answers `Accepted` or `Rejected` with typed faults |
+| K04 | Schema | next |
 
     uv sync
     uv run python tools/check.py

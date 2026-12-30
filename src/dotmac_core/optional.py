@@ -6,11 +6,13 @@ from typing import final
 from dotmac_core.fields import MISSING, Accepted, DefinitionError, Field, Rejected
 
 
-def _check_inside(field: object, *, refused: bool) -> None:
-    if not hasattr(field, "validate"):
-        raise DefinitionError(setting="field", rule="must be a field")
-    if refused:
+def _check_inside[T, F](field: Field[T, F], *, answers: bool) -> None:
+    if answers:
         raise DefinitionError(setting="field", rule="already answers a missing value")
+    try:
+        field.validate(MISSING)
+    except (AttributeError, TypeError) as fault:
+        raise DefinitionError(setting="field", rule="must be a field") from fault
 
 
 @final
@@ -23,7 +25,7 @@ class Optional[T, F]:
     def __post_init__(self) -> None:
         """Refuse a definition that makes no sense."""
         inside: object = self.field
-        _check_inside(inside, refused=isinstance(inside, (Optional, WithDefault)))
+        _check_inside(self.field, answers=isinstance(inside, (Optional, WithDefault)))
 
     def validate(self, value: object) -> Accepted[T | None] | Rejected[F]:
         """Say whether the value may be used, and if not, why."""
@@ -44,7 +46,7 @@ class WithDefault[T, F]:
     def __post_init__(self) -> None:
         """Refuse a definition that makes no sense."""
         inside: object = self.field
-        _check_inside(inside, refused=isinstance(inside, WithDefault))
+        _check_inside(self.field, answers=isinstance(inside, WithDefault))
         if self.default is MISSING or isinstance(
             self.field.validate(self.default), Rejected
         ):
@@ -54,4 +56,6 @@ class WithDefault[T, F]:
 
     def validate(self, value: object) -> Accepted[T] | Rejected[F]:
         """Say whether the value may be used, and if not, why."""
-        return self.field.validate(self.default if value is MISSING else value)
+        if value is MISSING:
+            return Accepted(self.default)
+        return self.field.validate(value)

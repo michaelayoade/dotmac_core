@@ -24,6 +24,10 @@ from dotmac_core.uuid_field import UuidField
 NAME = TextField(max_length=3)
 
 
+class Broken:
+    validate = "not a function"
+
+
 @pytest.mark.parametrize("value", [None, MISSING])
 def test_optional_accepts_that_there_is_no_value(value: object) -> None:
     assert Optional(NAME).validate(value) == Accepted(None)
@@ -88,7 +92,7 @@ def test_only_one_default() -> None:
     assert str(refused.value) == f"field: {ALREADY}"
 
 
-@pytest.mark.parametrize("field", [None, 5, "text", str])
+@pytest.mark.parametrize("field", [None, 5, "text", str, BooleanField, Broken()])
 def test_something_that_is_no_field_is_refused(field: object) -> None:
     with pytest.raises(DefinitionError) as refused:
         Optional(field)
