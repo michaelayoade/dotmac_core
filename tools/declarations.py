@@ -21,11 +21,18 @@ HOME: Final = {
     "Record": "dotmac_core.schema",
 }
 SAID: Final = {
-    "import": "import Record, Declared and field by their own names",
+    "import": "import Record, Declared and field by name, at the top of the file",
     "form": "write name: Declared[...] = field(...) and nothing else in a record",
     "place": "field(...) stands only in a record, as the whole value of a name",
     "rename": "Record and Declared get no other name, and Declared isn't called",
 }
+
+
+def _holds(node: ast.AST | None, names: set[str]) -> bool:
+    """Say whether a value is one of the names, or a collection with one."""
+    if isinstance(node, (ast.Tuple, ast.List, ast.Set, ast.Dict, ast.IfExp)):
+        return any(_holds(part, names) for part in ast.iter_child_nodes(node))
+    return _is_named(node, names)
 
 
 type Line = tuple[int, str]
@@ -79,7 +86,7 @@ def _records(nodes: list[ast.AST], known: set[str]) -> tuple[set[Line], set[int]
             if not _is_right(statement, known):
                 found.add((statement.lineno, "form"))
             elif isinstance(statement, ast.AnnAssign):
-                right.add(id(statement.value.func))
+                right |= {id(statement.value.func), id(statement.target)}
     return found, right
 
 
@@ -97,7 +104,7 @@ def _misplaced(node: ast.AST, known: set[str]) -> str:
             ast.Assign(value=value)
             | ast.AnnAssign(value=value)
             | ast.NamedExpr(value=value)
-        ) if _is_named(value, known & {"Record", "Declared"}):
+        ) if _holds(value, known & {"Record", "Declared"}):
             return "rename"
         case ast.Call(func=ast.Subscript(value=made)) | ast.Call(func=made) if (
             _is_named(made, known & {"Declared"})
@@ -109,13 +116,14 @@ def _misplaced(node: ast.AST, known: set[str]) -> str:
 
 def refusals(text: str) -> set[Line]:
     """Give the line and the kind of everything wrong."""
-    nodes = list(ast.walk(ast.parse(text)))
+    tree = ast.parse(text)
+    nodes = list(ast.walk(tree))
     known: set[str] = set()
     found: set[Line] = set()
     for node in nodes:
         names, wrong = _imported(node)
         known |= names
-        if wrong:
+        if wrong or (names and node not in tree.body):
             found.add((node.lineno, "import"))
     in_records, right = _records(nodes, known)
     outside = [node for node in nodes if id(node) not in right]

@@ -37,7 +37,7 @@ UNITS: Final[dict[str, frozenset[str]]] = {
     ),
     "dotmac_core.nullable": frozenset({"dataclasses", "typing", "dotmac_core.fields"}),
     "dotmac_core.declared": frozenset(
-        {"dataclasses", "inspect", "types", "typing", "dotmac_core.fields"}
+        {"abc", "dataclasses", "inspect", "typing", "dotmac_core.fields"}
     ),
     "dotmac_core.schema": frozenset(
         {

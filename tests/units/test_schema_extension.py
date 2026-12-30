@@ -196,7 +196,7 @@ class Pretender(FieldType[str, str], metaclass=EqualToAll):
         return str
 
     def validate(self, value: object) -> Accepted[str] | Rejected[str]:
-        return Accepted("a")
+        return Accepted("a") if value else Rejected(("no",))
 
 
 def test_nothing_gets_in_by_saying_it_is_equal() -> None:

@@ -1,11 +1,11 @@
 """How a field is declared in a record."""
 
+from abc import abstractmethod
 from dataclasses import dataclass
 from inspect import currentframe
-from types import CodeType
-from typing import Self, final, overload
+from typing import Final, Protocol, Self, TypeGuard, final, overload, override
 
-from dotmac_core.fields import MISSING, Field, FieldType, Missing
+from dotmac_core.fields import MISSING, DefinitionError, Field, FieldType, Missing
 
 
 @final
@@ -18,8 +18,8 @@ class Declared[T]:
 
     field: Field[object, object]
     default: object
-    #: The piece of code in which it was declared.
-    place: CodeType | None
+    #: The one run of a class statement in which it was declared, if any.
+    place: object
 
     @overload
     def __get__(self, record: None, owner: type[object]) -> Self:
@@ -42,12 +42,37 @@ class Declared[T]:
         raise AttributeError(msg)
 
 
-def calling_code() -> CodeType | None:
-    """Give the piece of code that called the function that asks."""
-    here = currentframe()
-    asking = here and here.f_back
-    caller = asking and asking.f_back
-    return caller and caller.f_code
+def is_declared(value: object) -> TypeGuard[Declared[object]]:
+    """Say whether something is a declaration."""
+    return type(value) is Declared
+
+
+@final
+class Body(dict[str, object]):
+    """What one run of a class statement fills. Its place is like no other."""
+
+    def __init__(self) -> None:
+        """Take a place."""
+        self.place: Final = object()
+
+    @override
+    def __setitem__(self, name: str, value: object) -> None:
+        """Refuse a second declaration, which would hide the first."""
+        if name in self and (is_declared(value) or is_declared(self[name])):
+            raise DefinitionError(name, "must be there once")
+        super().__setitem__(name, value)
+
+
+class _Running(Protocol):
+    @property
+    @abstractmethod
+    def f_locals(self) -> object:
+        """The names that a running piece of code has."""
+
+
+def _place(running: _Running | None) -> object:
+    names = running and running.f_locals
+    return names.place if isinstance(names, Body) else None
 
 
 @overload
@@ -64,4 +89,5 @@ def field[T, F](
     kind: FieldType[T, F], *, default: T | Missing = MISSING
 ) -> Declared[T]:
     """Declare a field, directly in the class of its record."""
-    return Declared(kind, default, calling_code())
+    here = currentframe()
+    return Declared(kind, default, _place(here and here.f_back))

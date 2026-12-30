@@ -22,6 +22,7 @@ It knows no storage, page, right, or business.
 | every field has its type written beside it, that of the field and nothing wider | `name = field(...)`, `Declared[int]` or `Declared[str | None]` for text |
 | only declared fields, and a description of the class | `name: str`, `name = TextField(...)`, methods, other values, slots |
 | **`field(...)` is called in the class itself, and used once** | a declaration prepared elsewhere, made by a helper, or used again |
+| a name is declared once, and isn't one of Python's own | `name` twice, `__doc__` |
 | a default is a value that the field accepts | any other |
 | a field is one of the known kinds, inside `Nullable` too | anything else |
 | a name is ASCII and doesn't start with an underscore | `_name`, `größe` |
@@ -177,15 +178,21 @@ nothing about it, and this check refuses exactly the marked lines.
 - It is part of `tools/check.py`. **Every package that declares records has to run
   it on its own code;** the guarantee reaches no further than where it runs.
 - It reads one file at a time. A name passed on by a third module is not followed.
-- The second line is the program: a declaration made elsewhere is refused when
-  the class is made. Not seen there, only by the static check: an expression
-  around the call in the class itself.
+- In a file that uses ours, `field`, `Record` and `Declared` mean nothing else.
+- It doesn't follow a class through a collection, a function or a loop.
+- The second line is the program, and it knows no detours: a declaration that
+  wasn't made in this very run of the class statement is refused when the class
+  is made. Only an expression around a call in the class itself, such as
+  `[field(NAME)][0]`, is left to the static check.
 
 ## Known limits
 
 - **Which kinds are known is still a list in one place,** used by one check.
   Everything else asks only for the contract `FieldType`. Opening the list,
   with rules for whom, is K05.1.
+- **A kind whose type has brackets,** such as `tuple[int, int]`, needs a written
+  type apart from the type of its values. No kind of K01 does. That belongs to
+  the contract that K05.1 has to settle; it is one more property of `FieldType`.
 - Making a record raises `TypeError` before K05, and reading or setting a
   declaration through an object raises `AttributeError`.
 - A field named `date` or `field` hides that name for the lines below it in the
@@ -213,3 +220,14 @@ Codex, 30 December 2026, on the first version: **change**. Repaired in this one:
 a prepared field counted as a default for both type checkers; a written type could
 be wider than its field; a changeable field of an unknown kind got in through
 `Optional`; what type checkers can't see was not said.
+
+Codex, 30 December 2026, on the factory form, all three roads: **change**. The
+roads answered alike in 8,192 combinations, and all of K01 as before in 406,186
+comparisons. Repaired: a declaration reused by running the same class statement
+again; a name declared twice, or one of Python's own; kinds, sources and names that
+only say they are equal; `Declared` as text without brackets; `__annotations__`
+that could be changed; a field called `field` that our own check refused.
+
+Declined: relative imports in our own check, because they reach this package only
+from inside it, where `tools/architecture.py` refuses every one of them. Left for
+K05.1: types with brackets, see "Known limits".

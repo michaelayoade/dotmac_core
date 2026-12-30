@@ -13,9 +13,9 @@ from dotmac_core.fields import (
 
 
 def _check_inside(inside: object) -> None:
-    if isinstance(inside, Nullable):
+    if type(inside) is Nullable:
         raise DefinitionError(setting="field", rule="already accepts null")
-    if not isinstance(inside, FieldType):
+    if not issubclass(type(inside), FieldType):
         raise DefinitionError(setting="field", rule="must be a field")
 
 

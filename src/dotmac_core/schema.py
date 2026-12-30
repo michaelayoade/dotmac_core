@@ -2,7 +2,7 @@
 
 from collections.abc import Iterator, Mapping, MutableMapping
 from dataclasses import KW_ONLY, dataclass, replace
-from types import CodeType, MappingProxyType
+from types import MappingProxyType
 from typing import (
     Final,
     Protocol,
@@ -18,7 +18,7 @@ from dotmac_core.choice_field import ChoiceField
 from dotmac_core.date_field import DateField
 from dotmac_core.datetime_field import DateTimeField
 from dotmac_core.decimal_field import DecimalField
-from dotmac_core.declared import Declared, calling_code, field
+from dotmac_core.declared import Body, Declared, field, is_declared
 from dotmac_core.fields import (
     MISSING,
     Accepted,
@@ -71,7 +71,7 @@ def _is_nullable(kind: object) -> TypeGuard[Nullable[object, object]]:
 def _is_known(kind: object) -> bool:
     if _is_nullable(kind):
         return _is_known(kind.field)
-    return type(kind) in KNOWN_KINDS
+    return any(type(kind) is known for known in KNOWN_KINDS)
 
 
 def _is_exactly[T](value: object, kind: type[T]) -> TypeGuard[T]:
@@ -151,7 +151,7 @@ class Member:
     def __post_init__(self) -> None:
         """Refuse a definition that makes no sense, also one made from data."""
         _check_name(self.name)
-        if self.source != "":
+        if type(self.source) is not str or self.source != "":
             _check_name(self.source)
         if not _is_known(self.field):
             raise DefinitionError(self.name, "must be a field of a known kind")
@@ -258,17 +258,14 @@ class _WithBrackets(Protocol):
     __args__: tuple[object, ...]
 
 
-def _is_declared(value: object) -> TypeGuard[Declared[object]]:
-    return type(value) is Declared
-
-
 def _are_types(written: object) -> TypeGuard[Mapping[str, object]]:
     return type(written) is dict
 
 
 def _is_written_as(written: object, member: Member) -> bool:
     if isinstance(written, str):  # what is between the brackets can't be known
-        return written.partition("[")[0].rpartition(".")[2] == "Declared"
+        before, _, after = written.partition("[")
+        return before.rpartition(".")[2] == "Declared" and after.endswith("]")
     if not isinstance(written, _WithBrackets) or written.__origin__ is not Declared:
         return False
     if member.takes_null:
@@ -276,26 +273,19 @@ def _is_written_as(written: object, member: Member) -> bool:
     return written.__args__ == (member.value_type,)
 
 
-class _Body(dict[str, object]):
-    """What a class statement fills, and the piece of code that fills it."""
-
-    place: CodeType | None = None
-
-    @override
-    def __setitem__(self, name: str, value: object) -> None:
-        self.place = calling_code()
-        super().__setitem__(name, value)
-
-
 def _members(body: dict[str, object]) -> Iterator[Member]:
     types = body.get("__annotations__")
     written = types if _are_types(types) else _NONE_WRITTEN
-    place = body.place if isinstance(body, _Body) else None
+    place = body.place if isinstance(body, Body) else object()
     used: list[object] = []
-    names = [one for one in body if one not in _PYTHONS_OWN]
+    names = [
+        one
+        for one in body
+        if one not in _PYTHONS_OWN or one in written or is_declared(body[one])
+    ]
     for name in names + [one for one in written if one not in body]:
         one = body.get(name)
-        if not _is_declared(one):
+        if not is_declared(one):
             raise DefinitionError(name, "must be declared with field(...)")
         if one.place is not place:
             rule = "must be made by field(...) in this class itself"
@@ -321,7 +311,7 @@ class _Definition(type):
     def __prepare__(
         cls, name: str, bases: tuple[type, ...], /, **_: object
     ) -> MutableMapping[str, object]:
-        return _Body()
+        return Body()
 
     def __init__(
         cls, name: str, bases: tuple[type, ...], body: dict[str, object]
@@ -330,6 +320,10 @@ class _Definition(type):
             return
         if bases != (Record,):
             raise DefinitionError(name, "must stand directly on Record")
+        types = body.get("__annotations__")
+        if _are_types(types):
+            fixed: Mapping[str, object] = MappingProxyType({**types})
+            super().__setattr__("__annotations__", fixed)
         super().__setattr__("__schema__", Schema(name, tuple(_members(body))))
 
     @override
