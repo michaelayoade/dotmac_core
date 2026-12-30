@@ -5,8 +5,11 @@ from dataclasses import Field, dataclass, fields
 from datetime import date, datetime, time, timedelta, timezone
 from decimal import Decimal
 from enum import Enum
+from types import MemberDescriptorType
 from typing import Final, Protocol, TypeGuard, runtime_checkable
 from uuid import UUID
+
+from dotmac_core.fields import is_class
 
 #: Python's types whose values never change, and hold nothing else.
 _FIXED: Final[tuple[type[object], ...]] = (
@@ -27,8 +30,7 @@ _ZONES: Final[tuple[type[object], ...]] = (type(None), timezone)
 
 # The same functions, with a result that has to be looked at before it is used.
 _held_by: Final[Callable[[object], Mapping[str, object]]] = vars
-_part_of: Final[Callable[[object, str], object]] = getattr
-_CLASS: Final[type[object]] = type
+_part_of: Final[Callable[[object, str, object], object]] = getattr
 
 
 @runtime_checkable
@@ -51,10 +53,6 @@ def _is_one_of(kind: type[object], kinds: tuple[type[object], ...]) -> bool:
 
 def _is_group(value: object) -> TypeGuard[tuple[object, ...] | frozenset[object]]:
     return _is_one_of(type(value), (tuple, frozenset))
-
-
-def _is_class(value: object) -> TypeGuard[type[object]]:
-    return isinstance(value, _CLASS)
 
 
 def _is_fixed(value: object) -> bool:
@@ -96,20 +94,28 @@ def _parts(kind: type[object]) -> tuple[str, ...] | None:
     return None
 
 
+def _has_itself(value: object, part: str) -> bool:
+    # A part that is only on the class can be changed there.
+    slot = _part_of(type(value), part, None)
+    if isinstance(slot, MemberDescriptorType):
+        return hasattr(value, part)
+    return part in _held_by(value)
+
+
 def _inside(value: object) -> tuple[object, ...] | None:
     """Give what a value holds; ``None`` if it can change itself."""
     if isinstance(value, Enum):
         return (_held_by(value).get("_value_"),)
-    if _is_one_of(type(value), _FIXED + _FIXED_TOO) or _is_class(value):
+    if _is_one_of(type(value), _FIXED + _FIXED_TOO) or is_class(value):
         return ()
     if type(value) is datetime or type(value) is time:
         return () if _is_one_of(type(value.tzinfo), _ZONES) else None
     if _is_group(value):
         return tuple(value)
     names = _parts(type(value))
-    if names is None or not all(hasattr(value, one) for one in names):
+    if names is None or not all(_has_itself(value, one) for one in names):
         return None
-    return tuple(_part_of(value, one) for one in names)
+    return tuple(_part_of(value, one, None) for one in names)
 
 
 def cannot_change(value: object) -> bool:
@@ -125,7 +131,7 @@ def cannot_change(value: object) -> bool:
 
 def makes_unchangeable(kind: object) -> bool:
     """Say whether something is a type whose values can't change themselves."""
-    if not _is_class(kind):
+    if not is_class(kind):
         return False
     if issubclass(kind, Enum):
         return all(map(cannot_change, kind.__members__.values()))

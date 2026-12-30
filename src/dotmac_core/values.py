@@ -35,35 +35,35 @@ class Values:
 
     @overload
     def read(self, name: str, kind: type[bool]) -> bool | None:
-        """Yes or no."""
+        """Give yes or no."""
 
     @overload
     def read(self, name: str, kind: type[int]) -> int | None:
-        """A whole number."""
+        """Give a whole number."""
 
     @overload
     def read(self, name: str, kind: type[str]) -> str | None:
-        """Text."""
+        """Give text."""
 
     @overload
     def read(self, name: str, kind: type[Decimal]) -> Decimal | None:
-        """A decimal number."""
+        """Give a decimal number."""
 
     @overload
     def read(self, name: str, kind: type[datetime]) -> datetime | None:
-        """A moment."""
+        """Give a moment."""
 
     @overload
     def read(self, name: str, kind: type[date]) -> date | None:
-        """A day."""
+        """Give a day."""
 
     @overload
     def read(self, name: str, kind: type[UUID]) -> UUID | None:
-        """A key."""
+        """Give a key."""
 
     @overload
     def read(self, name: str, kind: type[object]) -> object:
-        """Of any other class."""
+        """Give something of another class."""
 
     def read(self, name: str, kind: type[object]) -> object:
         """Give a value of exactly this class, or null.

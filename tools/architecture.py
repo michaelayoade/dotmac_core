@@ -45,8 +45,10 @@ UNITS: Final[dict[str, frozenset[str]]] = {
             "datetime",
             "decimal",
             "enum",
+            "types",
             "typing",
             "uuid",
+            "dotmac_core.fields",
         }
     ),
     "dotmac_core.date_field": frozenset(
@@ -87,6 +89,7 @@ UNITS: Final[dict[str, frozenset[str]]] = {
             "datetime",
             "decimal",
             "typing",
+            "uuid",
             "dotmac_core.boolean_field",
             "dotmac_core.date_field",
             "dotmac_core.datetime_field",

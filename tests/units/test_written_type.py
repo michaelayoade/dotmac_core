@@ -4,6 +4,7 @@ import typing
 from copy import copy, deepcopy
 from dataclasses import dataclass
 from functools import cache
+from types import NoneType
 from typing import Annotated
 
 import pytest
@@ -317,6 +318,36 @@ def test_a_kind_has_one_class_of_values() -> None:
         with pytest.raises(DefinitionError) as refused:
             Member("a", kind)
         assert str(refused.value) == "a: must be written as its own type"
+
+
+@dataclass(frozen=True)
+class EitherOrNull(FieldType[int | str | None, Absence]):
+    @property
+    def value_type(self) -> type[object]:
+        return str
+
+    def validate(self, value: object) -> Accepted[int | str | None] | Rejected[Absence]:
+        return absence(value)
+
+
+@dataclass(frozen=True)
+class WithNull(FieldType[tuple[int, NoneType], Absence]):
+    """Null is inside, not beside."""
+
+    @property
+    def value_type(self) -> type[object]:
+        return tuple
+
+    def validate(
+        self, value: object
+    ) -> Accepted[tuple[int, NoneType]] | Rejected[Absence]:
+        return absence(value)
+
+
+def test_null_inside_or_beside_two_others_is_left_alone() -> None:
+    assert Member("a", WithNull()).written_type == tuple[int, NoneType]
+    with pytest.raises(DefinitionError):
+        Member("a", EitherOrNull())
 
 
 def test_a_kind_may_take_null_by_itself() -> None:

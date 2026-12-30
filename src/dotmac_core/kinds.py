@@ -5,14 +5,22 @@ from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from datetime import date, datetime
 from decimal import Decimal
-from typing import Final, Protocol, final
+from typing import Final, Protocol, TypeGuard, final
+from uuid import UUID
 
 from dotmac_core.boolean_field import BooleanField
 from dotmac_core.date_field import DateField
 from dotmac_core.datetime_field import DateTimeField
 from dotmac_core.decimal_field import DecimalField
 from dotmac_core.declared import Declared, check_name, field
-from dotmac_core.fields import Accepted, DefinitionError, Field, FieldType, Rejected
+from dotmac_core.fields import (
+    Accepted,
+    DefinitionError,
+    Field,
+    FieldType,
+    Rejected,
+    is_class,
+)
 from dotmac_core.integer_field import HIGHEST, LOWEST, IntegerField
 from dotmac_core.nullable import Nullable
 from dotmac_core.record import record_from
@@ -31,9 +39,12 @@ from dotmac_core.uuid_field import UuidField
 @final
 @dataclass(frozen=True, slots=True)
 class UnknownKind:
-    """The application doesn't have this kind, or doesn't allow it."""
+    """The application doesn't have this kind, or doesn't allow it.
 
-    code: object
+    A code that isn't text is given as empty: the value itself is not kept.
+    """
+
+    code: str
 
 
 @final
@@ -58,6 +69,32 @@ def _check_code(code: object) -> None:
         raise DefinitionError(str(code), "must be a name, or a source and a name")
     for part in parts:
         check_name(part)
+
+
+#: What data may say about a kind: the classes of our own kinds.
+_PLAIN: Final[tuple[type[object], ...]] = (
+    bool,
+    int,
+    str,
+    Decimal,
+    datetime,
+    date,
+    UUID,
+)
+
+
+def _check_made(code: str, made: Field[object, object]) -> None:
+    check_kind(code, made)
+    if isinstance(made.validate(None), Accepted):
+        raise DefinitionError(code, "null is chosen when the kind is used")
+
+
+def _are_said(settings: object) -> TypeGuard[Mapping[str, object]]:
+    return isinstance(settings, Mapping)
+
+
+def _is_record(kind: object) -> bool:
+    return is_class(kind) and issubclass(kind, Record)
 
 
 def _wrapped[T, F](made: FieldType[T, F], *, null: bool) -> Built:
@@ -93,7 +130,7 @@ class ReadyKind[T, F]:
     def __post_init__(self) -> None:
         """Refuse a definition that makes no sense."""
         _check_code(self.code)
-        check_kind(self.code, self.ready)
+        _check_made(self.code, self.ready)
 
     @property
     def settings(self) -> Schema | None:
@@ -119,7 +156,14 @@ class KindWithSettings[R: Record, T, F]:
     def __post_init__(self) -> None:
         """Refuse a definition that makes no sense."""
         _check_code(self.code)
-        schema_of(self.record)
+        if not _is_record(self.record):
+            raise DefinitionError(self.code, "must have a record of settings")
+        if not callable(self.make):
+            raise DefinitionError(self.code, "must be made by a function")
+        for one in schema_of(self.record).members:
+            if one.value_type not in _PLAIN:
+                rule = "a setting must be of one of our own kinds"
+                raise DefinitionError(one.name, rule)
 
     @property
     def settings(self) -> Schema | None:
@@ -135,7 +179,7 @@ class KindWithSettings[R: Record, T, F]:
             made = self.make(answer.value)
         except DefinitionError as wrong:
             return Rejected((WrongSetting(wrong.setting, wrong.rule),))
-        check_kind(self.code, made)
+        _check_made(self.code, made)
         return _wrapped(made, null=null)
 
 
@@ -233,10 +277,14 @@ class Kinds:
         """What data may choose from."""
         return tuple(one.code for one in self.kinds)
 
-    def build(
-        self, code: object, settings: Mapping[str, object], *, null: bool = False
-    ) -> Built:
+    def build(self, code: object, settings: object, *, null: object = False) -> Built:
         """Make the field that data asks for, or say everything that is wrong."""
+        if type(null) is not bool:
+            return Rejected((WrongSetting("null", "must be true or false"),))
+        if not _are_said(settings):
+            return Rejected((WrongSetting("settings", "must be names with values"),))
+        if type(code) is not str:
+            return Rejected((UnknownKind(""),))
         for one in self.kinds:
             if one.code == code:
                 return one.build(settings, null=null)

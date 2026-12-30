@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import os
 import re
 import shutil
 import subprocess
@@ -17,13 +18,21 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from typing import Final
 
+from architecture import UNITS
 from declarations import refusals
+from install import LOAD
 
 ROOT: Final = Path(__file__).resolve().parent.parent
 OUTSIDE: Final = ROOT / "tests" / "outside"
 PACKAGES: Final = ("points", "pairs")
 PROVED: Final = re.compile(r"Ran (\d+) tests? in .*\n\nOK\n$")
-TESTS: Final = 7
+TESTS: Final = 8
+#: Nothing from outside may say where Python or a type checker looks.
+CLEAN: Final = {
+    name: value
+    for name, value in os.environ.items()
+    if name not in {"MYPYPATH", "PYTHONPATH", "PYTHONHOME", "MYPY_CONFIG_FILE_DIR"}
+}
 
 
 class WrongError(Exception):
@@ -36,7 +45,9 @@ class WrongError(Exception):
 
 def run(*command: str | Path, cwd: Path, code: int = 0) -> tuple[str, str]:
     """Run one step; anything but the expected exit code stops."""
-    done = subprocess.run(command, cwd=cwd, capture_output=True, text=True, check=False)
+    done = subprocess.run(
+        command, cwd=cwd, env=CLEAN, capture_output=True, text=True, check=False
+    )
     if done.returncode != code:
         raise WrongError(command, done.stdout + done.stderr)
     return done.stdout, done.stderr
@@ -68,17 +79,24 @@ def same(what: str, found: object, wanted: object) -> None:
         raise WrongError(what, f"found:  {found}\nwanted: {wanted}")
 
 
-def check_types(python: Path, work: Path) -> None:
-    """Both type checkers accept ``app.py`` and refuse ``wrong.py`` line by line."""
-    mypy = (sys.executable, "-m", "mypy", "--strict", "--python-executable", python)
+def check_types(name: str, python: Path, work: Path) -> None:
+    """Both accept the package and ``app.py``, and refuse ``wrong.py`` by line."""
+    mypy = (sys.executable, "-m", "mypy", "--strict", "--cache-dir=/dev/null")
+    mypy = (*mypy, "--python-executable", python)
     pyright = (sys.executable, "-m", "pyright", "-p", work, "--pythonpath", python)
     wrong = work / "wrong.py"
+    package = f"outside_{name}"
+    (installed,) = python.parent.parent.glob(f"lib/python*/site-packages/{package}")
     with ThreadPoolExecutor() as pool:
         steps = [
             pool.submit(run, *mypy, "app.py", cwd=work),
             pool.submit(run, *pyright, "app.py", cwd=work),
             pool.submit(run, *mypy, "-O", "json", "wrong.py", cwd=work, code=1),
             pool.submit(run, *pyright, "--outputjson", "wrong.py", cwd=work, code=1),
+        ]
+        steps += [
+            pool.submit(run, *mypy, "-p", package, cwd=work),
+            pool.submit(run, *pyright, installed / "__init__.py", cwd=work),
         ]
         said = [step.result()[0] for step in steps]
     lines = [json.loads(line) for line in said[2].splitlines()]
@@ -99,12 +117,11 @@ def check_package(name: str, python: Path, made: Path) -> None:
     shutil.copy(OUTSIDE / "prove.py", made)
     settings = {"typeCheckingMode": "strict", "pythonVersion": "3.12"}
     (work / "pyrightconfig.json").write_text(json.dumps(settings))
-    (work / "mypy.ini").write_text(f"[mypy]\ncache_dir={work}/cache\n")
     script = (made / "prove.py", f"outside_{name}", work, made / "env")
     _, said = run(python, "-I", *script, cwd=work)
     ran = PROVED.search(said)
     same("tests that ran", int(ran[1]) if ran else said, TESTS)
-    check_types(python, work)
+    check_types(name, python, work)
     source = OUTSIDE / name / "src" / f"outside_{name}" / "__init__.py"
     for right in (source, work / "app.py"):
         same(f"declarations in {right.name}", refusals(right.read_text("utf-8")), set())
@@ -123,6 +140,7 @@ def prove(made: Path) -> str:
     run(*install, "--find-links", ours, "dotmac-core", cwd=made)
     (wheel,) = ours.glob("*.whl")
     (installed,) = (made / "env").glob("lib/python*/site-packages/dotmac_core")
+    run(python, "-I", "-c", LOAD, *UNITS, cwd=made)
     before = digest(wheel), digest(installed)
     for name in PACKAGES:
         source = made / f"source-{name}"

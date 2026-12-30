@@ -142,7 +142,7 @@ INSIDE = "good value 1: accepted with something else inside"
         (rather(absence(MISSING), lambda v: v is None), ("null: IsNull",)),
         (
             rather(absence(None), lambda v: type(v) is object),
-            ("an object: WrongType",),
+            ("object: WrongType",),
         ),
         (
             rather(Accepted((1, 1)), lambda v: v == (-1, 2)),
@@ -200,10 +200,45 @@ def deep(value: object) -> Accepted[object] | Rejected[object]:
 
 
 def test_what_is_deep_inside_counts() -> None:
-    kind = Kind(tuple, judging(deep), (tuple[int],))
+    @dataclass(frozen=True)
+    class Nested(Kind):
+        @property
+        def written_type(self) -> type[object]:
+            return tuple[tuple[int], ...]
+
+    kind = Nested(tuple, judging(deep))
     assert problems(kind, good=(((1,),),), wrong=(((),),)) == (INSIDE,)
-    box = Kind(tuple, judging(deep), (tuple[Point],))
+    box = Nested(tuple, judging(deep))
     assert problems(box, good=(((Point(1, 2),),),), wrong=(((),),)) == (INSIDE,)
+
+
+def test_a_part_that_may_have_any_length_is_not_blamed() -> None:
+    def rows(value: object) -> Accepted[object] | Rejected[object]:
+        if type(value) is not tuple or not value:
+            return absence(value)
+        fine = all(isinstance(several(one), Accepted) for one in value)
+        return Accepted(value) if fine else absence(value)
+
+    @dataclass(frozen=True)
+    class Rows(Kind):
+        @property
+        def written_type(self) -> type[object]:
+            return tuple[tuple[int, ...], ...]
+
+    said = problems(Rows(tuple, judging(rows)), good=(((1, 2), (3,)),), wrong=((),))
+    assert said == ()
+
+    @dataclass(frozen=True)
+    class Line:
+        numbers: tuple[int, ...]
+
+    def line(value: object) -> Accepted[object] | Rejected[object]:
+        if type(value) is not Line or isinstance(several(value.numbers), Rejected):
+            return absence(value)
+        return Accepted(value)
+
+    good = (Line((1, 2)),)
+    assert problems(Kind(Line, judging(line)), good=good, wrong=(Line(()),)) == ()
 
 
 def test_a_value_unlike_itself_is_not_changed() -> None:
@@ -220,8 +255,8 @@ def test_the_classes_that_python_mixes_up_are_tried() -> None:
 
     said = problems(Kind(float, judging(careless)), good=(1.5,), wrong=("1",))
     assert said == (
-        "a bool: WrongType is expected",
-        "an int: WrongType is expected",
+        "bool: WrongType is expected",
+        "int: WrongType is expected",
     )
 
 

@@ -295,12 +295,16 @@ def test_a_kind_does_not_take_null_by_itself() -> None:
 
 @pytest.mark.parametrize("record", [int, None, "PointSettings", PointField()], ids=repr)
 def test_settings_are_a_record(record: object) -> None:
-    with pytest.raises(DefinitionError, match=r"^map.point: must have a record of se"):
+    with pytest.raises(
+        DefinitionError, match=r"^map.point: must have a record of settings$"
+    ):
         KindWithSettings("map.point", record, make_point)
 
 
 def test_settings_are_made_by_something_that_can_be_called() -> None:
-    with pytest.raises(DefinitionError, match=r"^map.point: must be made by a func"):
+    with pytest.raises(
+        DefinitionError, match=r"^map.point: must be made by a function$"
+    ):
         KindWithSettings("map.point", PointSettings, None)
 
 

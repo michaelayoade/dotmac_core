@@ -20,11 +20,14 @@ from dotmac_core.unchangeable import cannot_change
 
 _part_of: Final[Callable[[object, str], object]] = getattr
 
-#: What every kind says before it looks at a value.
+#: What every kind says before it looks at its own rule.
 _NOT_THERE: Final = (
     ("nothing given", MISSING, IsMissing()),
     ("null", None, IsNull()),
-    ("another type", object(), WrongType()),
+)
+#: Of other classes, those too that Python takes for one another.
+_FOREIGN: Final = tuple(
+    kind() for kind in (object, bool, int, float, str, bytes, tuple[object])
 )
 
 
@@ -45,16 +48,12 @@ def _is_set(value: object) -> TypeGuard[frozenset[object]]:
     return type(value) is frozenset
 
 
-def _other(part: object) -> object:
-    # Python takes ``True`` for a number, and a careless kind does so too.
-    return bool(part) if type(part) is int else object()
-
-
 def _broken(value: object, *, any_length: bool) -> Iterator[object]:
-    """Give the value with something else inside, in every place."""
+    """Give the value with something unknown inside, in every place, however deep."""
     if _is_tuple(value):
         for place, part in enumerate(value):
-            yield (*value[:place], _other(part), *value[place + 1 :])
+            for other in (object(), *_broken(part, any_length=True)):
+                yield (*value[:place], other, *value[place + 1 :])
         if not any_length:
             yield value[:-1]
             yield (*value, *value[-1:])
@@ -63,18 +62,19 @@ def _broken(value: object, *, any_length: bool) -> Iterator[object]:
     elif _is_data(value):
         parts: tuple[Field[object], ...] = fields(value)
         for one in parts:
-            other = _other(_part_of(value, one.name))
-            try:
-                yield replace(value, **{one.name: other})
-            except (TypeError, ValueError):
-                continue  # the class refuses it itself
+            inside = _part_of(value, one.name)
+            for other in (object(), *_broken(inside, any_length=True)):
+                try:
+                    yield replace(value, **{one.name: other})
+                except (TypeError, ValueError):
+                    continue  # the class refuses it itself
 
 
 def _good_problems[T, F](kind: FieldType[T, F], value: T) -> Iterator[str]:
     answer = kind.validate(value)
     if isinstance(answer, Rejected):
         yield "refused"
-    elif answer.value != value:
+    elif answer.value is not value and answer.value != value:
         yield "changed"
     any_length = ... in in_brackets(kind.written_type)
     others = _broken(value, any_length=any_length)
@@ -108,6 +108,12 @@ def problems[T, F](
         f"{name}: {type(fault).__name__} is expected"
         for name, value, fault in _NOT_THERE
         if kind.validate(value) != Rejected((fault,))
+    ]
+    found += [
+        f"{type(value).__name__}: WrongType is expected"
+        for value in _FOREIGN
+        if type(value) is not kind.value_type
+        and kind.validate(value) != Rejected((WrongType(),))
     ]
     for number, one in enumerate(good, 1):
         found += [f"good value {number}: {said}" for said in _good_problems(kind, one)]

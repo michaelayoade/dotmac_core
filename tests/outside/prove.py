@@ -10,7 +10,14 @@ from pathlib import Path
 
 import dotmac_core
 from dotmac_core.conformance import problems
-from dotmac_core.fields import MISSING, Accepted, DefinitionError, IsNull, Rejected
+from dotmac_core.fields import (
+    MISSING,
+    Accepted,
+    DefinitionError,
+    IsMissing,
+    IsNull,
+    Rejected,
+)
 from dotmac_core.kinds import BUILT_IN, Kinds, ReadyKind, UnknownKind
 from dotmac_core.record import part_of, record_from, values_of
 from dotmac_core.schema import (
@@ -42,8 +49,9 @@ class Proof(unittest.TestCase):
         """Put the same fields in a record, a module and data."""
         members = (
             Member("value", built()),
+            Member("maybe", built(null=True)),
             Member("filled", built(), default=app.GOOD[1]),
-            Member("maybe", built(null=True), default=None),
+            Member("both", built(null=True), default=None),
         )
         full = schema_of(app.Sample).extended("more", schema_of(app.Added))
         self.full = full.extended("custom", Schema("Custom", members))
@@ -52,7 +60,8 @@ class Proof(unittest.TestCase):
     def given(self, value: object, name: str = "value") -> dict[str, object]:
         """Give what is needed, with one value said by its full name."""
         fine = {f"{source}value": app.GOOD[0] for source in self.sources}
-        return {**fine, "maybe": None, name: value}
+        none = {f"{source}maybe": None for source in self.sources}
+        return {**fine, **none, name: value}
 
     def test_it_is_the_installed_package(self) -> None:
         for module in (dotmac_core, theirs):
@@ -73,9 +82,11 @@ class Proof(unittest.TestCase):
                 given = {one.name: one.given for one in values.items}
                 assert given[name]
                 assert not given[f"{source}filled"]
+                more = part_of(answer.value, "more", app.Added)
+                assert more.value == (good if source == "more." else app.GOOD[0])
+                assert app.added(answer.value) == more.value
+                assert answer.value.value == (good if source == "" else app.GOOD[0])
             assert app.make(good).value == good
-            assert app.added(answer.value) == app.GOOD[0] or source == "more."
-            assert part_of(answer.value, "more", app.Added).value == app.GOOD[0]
 
     def test_the_same_fault_from_every_source(self) -> None:
         for wrong in (*app.WRONG, None, MISSING):
@@ -90,11 +101,9 @@ class Proof(unittest.TestCase):
             assert refused.exception.errors == (Refused("value", fault.errors),)
 
     def test_a_default_that_is_said_counts_as_given(self) -> None:
-        for source, default in zip(
-            self.sources,
-            (app.make(app.GOOD[0]).filled, app.Added.filled.default, app.GOOD[1]),
-            strict=True,
-        ):
+        default = app.GOOD[1]
+        assert app.make(app.GOOD[0]).filled == default
+        for source in self.sources:
             name = f"{source}filled"
             said = record_from(app.Sample, self.given(default, name), self.full)
             left = record_from(app.Sample, self.given(app.GOOD[0]), self.full)
@@ -104,14 +113,22 @@ class Proof(unittest.TestCase):
                 assert [one.given for one in found if one.name == name] == [given]
 
     def test_null_only_where_it_is_allowed(self) -> None:
-        for name, allowed in (
-            ("both", True),
-            ("custom.maybe", True),
-            ("filled", False),
-        ):
-            answer = record_from(app.Sample, self.given(None, name), self.full)
-            refused = Rejected((Refused(name, (IsNull(),)),))
-            assert isinstance(answer, Accepted) if allowed else answer == refused
+        for source in self.sources:
+            for one in ("value", "maybe", "filled", "both"):
+                name = f"{source}{one}"
+                answer = record_from(app.Sample, self.given(None, name), self.full)
+                if one in {"maybe", "both"}:
+                    assert values_of(answer.value).of(name) is None
+                else:
+                    assert answer == Rejected((Refused(name, (IsNull(),)),))
+
+    def test_what_is_needed_cannot_be_left_out(self) -> None:
+        for source in self.sources:
+            for one in ("value", "maybe"):
+                given = self.given(app.GOOD[0])
+                del given[f"{source}{one}"]
+                answer = record_from(app.Sample, given, self.full)
+                assert answer == Rejected((Refused(f"{source}{one}", (IsMissing(),)),))
 
     def test_what_an_application_does_not_allow_does_not_exist(self) -> None:
         assert Kinds(BUILT_IN).build(CODE, {}) == Rejected((UnknownKind(CODE),))

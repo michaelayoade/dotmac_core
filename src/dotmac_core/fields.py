@@ -103,19 +103,31 @@ def needs_brackets(kind: object) -> bool:
     """Say whether a type doesn't tell what is inside its values."""
     # ``typing.Tuple`` says ``tuple`` in another way, and nothing more.
     bare = kind if before_brackets(kind) is None else before_brackets(kind)
-    if (bare is tuple or bare is frozenset) and not in_brackets(kind):
-        return True
+    if bare is tuple or bare is frozenset:
+        without = _part_of(kind, "__args__", None) is None
+        return without or _types(kind, "__parameters__", ()) != ()
     return _types(kind, "__parameters__", ()) != ()
 
 
-def _is_class(value: object) -> TypeGuard[type[object]]:
+def is_class(value: object) -> TypeGuard[type[object]]:
+    """Say whether it is a class."""
     return isinstance(value, _CLASS)
 
 
-def _is_known(written: object) -> TypeGuard[type[object]]:
-    """Say whether it is a class, with brackets or without, and not just any."""
-    before = before_brackets(written)
-    return _is_class(written if before is None else before) and written is not object
+def _without_null(written: object) -> object:
+    """Give ``str`` for ``str | None``: null is said by the kind when it answers."""
+    parts = in_brackets(written)
+    if is_class(before_brackets(written)) or type(None) not in parts:
+        return written
+    rest = [one for one in parts if one is not type(None)]
+    return rest.pop() if len(rest) == 1 else written
+
+
+def _is_said(written: object) -> TypeGuard[type[object]]:
+    """Say whether something is said at all; whether it is right is judged later."""
+    # A type variable, for one, says nothing yet.
+    with_brackets = _part_of(written, "__args__", None) is not None
+    return written is not object and (is_class(written) or with_brackets)
 
 
 class Field[T, F](Protocol):
@@ -163,9 +175,9 @@ class FieldType[T, F](ABC):
         """
         for base in _types(type(self), "__orig_bases__", ()):
             if _is_kind(before_brackets(base)):
-                for written in in_brackets(base)[:1]:
-                    if _is_known(written):
-                        return written
+                written = _without_null(in_brackets(base)[0])
+                if _is_said(written):
+                    return written
         return self.value_type
 
     @property
@@ -186,7 +198,7 @@ _KIND: Final[type[object]] = FieldType
 
 
 def _is_kind(kind: object) -> bool:
-    return _is_class(kind) and issubclass(kind, _KIND)
+    return is_class(kind) and issubclass(kind, _KIND)
 
 
 def absence(value: object) -> Rejected[Absence]:

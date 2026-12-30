@@ -1,10 +1,12 @@
 """A second kind from elsewhere, whose type has brackets."""
 
 from dataclasses import dataclass
-from typing import TypeGuard, final, override
+from typing import Final, TypeGuard, final, override
 
 from dotmac_core.fields import Absence, Accepted, FieldType, Rejected, absence
 from dotmac_core.kinds import ReadyKind
+
+TWO: Final = 2
 
 
 def _is_tuple(value: object) -> TypeGuard[tuple[object, ...]]:
@@ -25,13 +27,12 @@ class PairField(FieldType[tuple[int, int], Absence]):
     @override
     def validate(self, value: object) -> Accepted[tuple[int, int]] | Rejected[Absence]:
         """Say whether the value may be used, and if not, why."""
-        match value:
-            case (first, second) if _is_tuple(value):
-                if type(first) is int and type(second) is int:
-                    return Accepted((first, second))
-                return absence(value)
-            case _:
-                return absence(value)
+        if not _is_tuple(value) or len(value) != TWO:
+            return absence(value)
+        first, second = value
+        if type(first) is not int or type(second) is not int:
+            return absence(value)
+        return Accepted((first, second))
 
 
 KIND = ReadyKind("pairs.pair", PairField())

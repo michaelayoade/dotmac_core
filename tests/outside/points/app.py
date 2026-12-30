@@ -11,13 +11,17 @@ from dotmac_core.record import part_of, record_from, values_of
 from dotmac_core.schema import Record, SchemaFault
 from dotmac_core.text_field import TextField
 
+HOME = Point(0, 9)
+GOOD = (Point(2, 3), HOME)
+WRONG = (Point(10, 3), Point(3, -1), (2, 3), "2,3")
+
 
 class Sample(Record):
     """Our own kind and one from elsewhere, side by side."""
 
     value: Declared[Point] = field(PointField())
     maybe: Declared[Point | None] = field(Nullable(PointField()))
-    filled: Declared[Point] = field(PointField(), default=Point(1, 1))
+    filled: Declared[Point] = field(PointField(), default=HOME)
     both: Declared[Point | None] = field(Nullable(PointField()), default=None)
     label: Declared[str] = field(TextField(max_length=9), default="a")
 
@@ -26,11 +30,9 @@ class Added(Record):
     """What a module adds."""
 
     value: Declared[Point] = field(PointField())
-    filled: Declared[Point] = field(PointField(), default=Point(1, 1))
-
-
-GOOD = (Point(2, 3), Point(0, 9))
-WRONG = (Point(10, 3), Point(3, -1), (2, 3), "2,3")
+    maybe: Declared[Point | None] = field(Nullable(PointField()))
+    filled: Declared[Point] = field(PointField(), default=HOME)
+    both: Declared[Point | None] = field(Nullable(PointField()), default=None)
 
 
 def make(value: Point) -> Sample:

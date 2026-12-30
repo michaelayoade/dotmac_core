@@ -11,13 +11,17 @@ from dotmac_core.record import part_of, record_from, values_of
 from dotmac_core.schema import Record, SchemaFault
 from dotmac_core.text_field import TextField
 
+HOME = (0, -9)
+GOOD = ((2, 3), HOME)
+WRONG = ((1,), (1, 2, 3), (1, "2"), (1, True), [1, 2])
+
 
 class Sample(Record):
     """Our own kind and one from elsewhere, side by side."""
 
     value: Declared[tuple[int, int]] = field(PairField())
     maybe: Declared[tuple[int, int] | None] = field(Nullable(PairField()))
-    filled: Declared[tuple[int, int]] = field(PairField(), default=(1, 1))
+    filled: Declared[tuple[int, int]] = field(PairField(), default=HOME)
     both: Declared[tuple[int, int] | None] = field(Nullable(PairField()), default=None)
     label: Declared[str] = field(TextField(max_length=9), default="a")
 
@@ -26,11 +30,9 @@ class Added(Record):
     """What a module adds."""
 
     value: Declared[tuple[int, int]] = field(PairField())
-    filled: Declared[tuple[int, int]] = field(PairField(), default=(1, 1))
-
-
-GOOD = ((2, 3), (0, -9))
-WRONG = ((1,), (1, 2, 3), (1, "2"), (1, True), [1, 2])
+    maybe: Declared[tuple[int, int] | None] = field(Nullable(PairField()))
+    filled: Declared[tuple[int, int]] = field(PairField(), default=HOME)
+    both: Declared[tuple[int, int] | None] = field(Nullable(PairField()), default=None)
 
 
 def make(value: tuple[int, int]) -> Sample:
