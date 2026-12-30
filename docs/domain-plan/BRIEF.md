@@ -10,16 +10,15 @@ Copy once per coherent rule. Keep it short enough for a domain owner to challeng
 
 ## 2. Sources that govern
 
-Before any history. One row per source, in the [order of authority](README.md#where-a-rule-comes-from).
+Use the [order of authority](README.md#where-a-rule-comes-from). Link the primary text. Record jurisdiction, effective dates, amendments and adopted profile. Explain why the clause applies to this operation. Separate representation or interchange rules from business behaviour.
 
 | Source | Version and clause | Binding, standard or practice | What was read: text, preview, or another's account | What it requires | What it leaves open |
 |---|---|---|---|---|---|
 | S1 | … | … | … | … | … |
 
-- Mandatory requirements, each with its clause. Permitted variations, named as the source names them.
-- Decisions outside every source. They need an explicit policy and an owner.
-- What happens when a source changes: which policy version keeps earlier results explainable.
-
+- Give every mandatory requirement a clause ID. Distinguish recommendations and examples from obligations. Justify exclusions from the claimed scope.
+- For an uncovered choice record the sources checked and the gap. Identify each supported policy by ID, version, owner, rationale, approval status and effective dates. Never infer a default from an old application.
+- Identify the affected clauses, policy versions, consumers and cases to revisit when a source changes. Preserve enough information to explain earlier results.
 - Classify each claim as **required**, **permitted**, **practice**, **inferred** or **unresolved**. An inference is ours, and says so. Record a source that couldn't be read. A legal reading is for a qualified person.
 - No in-house code, test or earlier decision is evidence for a rule.
 
@@ -46,7 +45,7 @@ List all invariants, dependencies and exclusions. Describe the choice of precisi
 |---|---|---|---|---|---|
 | C1 | R1 | … | … | … | … |
 
-Cover every decision branch and every typed fault. Include limits on both sides, a new adversarial case and a property across inputs. State how to verify that a refusal has no effects. Derive expectations by reasoning, a worked calculation or an independent reference. Never import the old implementation to generate expected answers.
+Separate conformance cases from policy cases. Link every mandatory provision in scope to an executable check. Cover every decision branch and every typed fault. Include limits on both sides, a new adversarial case and a property across inputs. State how to verify that a refusal has no effects. Derive expectations by reasoning, a worked calculation or an independent reference. Never import the old implementation to generate expected answers.
 
 ## 6. Decision and change impact
 

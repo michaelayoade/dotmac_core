@@ -6,7 +6,7 @@ The coordinator owns the queue, shared files and acceptance decisions. One row c
 
 **CAL-01.D · standards only.** A nominated day that a month doesn't have.
 
-1. The researcher finds what governs the question: law, standards and practice, with version, clause and what was really read. Terms, invariants, permitted policies, the smallest operations, and examples worked out by hand. Return `docs/discovery/CAL-01.md` in `dotmac_domain`. No in-house source is read.
+1. Complete [brief sections 1–3](BRIEF.md) using primary sources. Separate Gregorian date validity, recurrence expansion and caller policy. Assess [RFC 3339 §5.7](https://www.rfc-editor.org/rfc/rfc3339.html#section-5.7) and [RFC 5545 §3.3.10](https://www.rfc-editor.org/rfc/rfc5545.html#section-3.3.10) within their respective scopes. Check applicable law, other standards, updates and exclusions. Identify the smallest operation and work through a common year, a leap year and a century boundary independently. Return `docs/discovery/CAL-01.md` in `dotmac_domain`. Do not consult earlier application code or tests.
 2. An independent reviewer judges the paper by the sources alone. Disagreements go to the reviewer with the reasons on both sides, and the outcome is recorded. Stop. No edits to Starter, ERP, Sub or Kernel source.
 
 ## Pilot queue
@@ -23,14 +23,14 @@ For later decisions copy the phases with a stable ID. A discovery can finish wit
 
 ## Further questions worth investigating
 
-These are candidate investigations, without an assigned order or authority to build. Start with the question and the [sources that govern it](README.md#sources-to-investigate). The questions and sources decide; the in-house places named below are no evidence for a rule. Starter source references use the package name followed by the filename within its Python source directory. Pin revisions in the brief.
+These are research leads, with no assigned order or authority to build. Verify applicability, edition and scope before relying on any named source.
 
-| Candidate | Question and pressure test | Starting evidence |
+| Candidate | Question and pressure test | First references to assess |
 |---|---|---|
-| AMT-01 | Which operation owns rounding? Construct a case where rounding each line differs from rounding the total. Separate currency scale from settlement policy. | Starter `dotmac-payroll/totals.py`, `dotmac-billing/posting_vat.py`, `dotmac-assets/writeoff.py` |
-| AST-01 | When value falls and later recovers, which earlier facts determine the split between reserve and result? Challenge a calculation that forgets earlier losses. | Starter `dotmac-assets/valuation.py` and `tests/unit/test_assets_valuation.py`, ERP fixed asset services |
-| NET-01 | Which constraints follow from subnet membership and which depend on device or operator policy? Try the same address in two network roles. | Sub `app/services/network/reconcile/validator.py` and `tests/test_reconcile_validator.py`, Starter `tests/unit/test_ipam_allocator.py` |
-| TAX-01 | Which arithmetic remains stable when rate, effective date or tax treatment changes? Compare inclusive and exclusive examples and verify applicable authority before adoption. | ERP `app/services/finance/tax/tax_calculation.py`, Starter tax and billing decisions |
+| AMT-01 | When do line-level and total rounding differ? Which decisions remain with the settlement policy? | ISO 4217 currency metadata, General Decimal Arithmetic and applicable settlement rules |
+| AST-01 | Which earlier facts affect the split between reserve and result on a recovery? | Applicable reporting framework, including IAS 16 and IAS 36 where adopted |
+| NET-01 | Which constraints follow from the address family and prefix, and which belong to operator policy? | Applicable IETF addressing and subnet specifications for the selected use |
+| TAX-01 | What changes when a rate or tax treatment changes on a particular date? | Governing legislation, regulations and official guidance for the jurisdiction and period |
 
 ## Dispatch and review
 
@@ -48,7 +48,8 @@ Take <ID.phase> only, at <repository and revision>. Own <paths or read-only>.
 Read the domain guide, approved predecessor evidence and applicable agent rules.
 Other agents are active. Preserve their changes. Report unavailable evidence.
 The decision to explain is <question>. Out of scope is <boundary>.
-Show the rationale, strongest counterexample, disposition and case IDs.
+Trace mandatory rules to primary clauses. Distinguish approved policy options.
+Derive examples and counterexamples independently of prior applications.
 For delivery phases attach the applicable acceptance evidence.
 Return to <coordinator> for <reviewer>. Stop at the assigned exit check.
 Clean up only your temporary work. List anything deliberately left in place.

@@ -4,9 +4,9 @@ Use this after the [decision brief](BRIEF.md). Match the rigour of the [Kernel w
 
 ## T · Prove the tests can reject a mistake
 
-1. Before implementation, write a test impact note. Map each approved rule to observable success and refusal cases. Derive new tests from the decisions, including at least one example absent from prior suites. Prior tests and historical outputs are evidence to examine. Keep old application fixtures, ORM models and copied suites out of the new tests.
+1. Before implementation, map the approved provisions and named policies to observable outcomes and typed refusals. Derive fresh tests from primary sources and hand calculations. Include an independently derived boundary case beyond the published examples. Keep earlier application code, tests, fixtures and outputs out of the exercise.
 2. Record the command, test ID, expected failure and actual assertion on the baseline or minimal typed stub. If behaviour already exists, demonstrate a passing baseline and a deliberate wrong variant caught by the intended assertion. An import error, crash, missing tool, timeout or empty collection proves nothing.
-3. Run the examples that the standards give themselves, word for word. Where the library answers otherwise, it is a named permitted variation or a defect. An unexplained difference from a source blocks acceptance.
+3. Reproduce applicable published test vectors faithfully and cite the edition and clause. Distinguish informative examples from mandatory requirements. Where no vectors exist, derive cases independently from each applicable provision. Test policy options separately and verify that changing policy preserves all shared invariants. An unexplained conflict with a governing requirement blocks acceptance.
 4. Have the reviewer challenge at least one expected result before seeing the implementation. Do not derive the expected value from the same helper, algorithm or fixture generator as production.
 
 ## I · Build and iterate
@@ -44,7 +44,8 @@ Keep a versioned evidence report and a defect register in the assigned domain wo
 ```text
 ID / phase / approved brief revision / decision authority / reviewer
 Source and candidate revisions / lock and wheel hashes / supported versions
-Source, version, clause -> rule IDs -> case IDs -> test IDs -> observed outcomes
+Source, edition and clause or approved policy ID -> rule -> case -> test -> result
+Claimed scope, effective dates, justified exclusions and independent verification
 Red command and intended failure / green commands and actual results
 Strict checker diagnostics / boundary controls / isolated consumer results
 Collected tests / statements and branches / mutations by outcome and exclusions
