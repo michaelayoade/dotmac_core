@@ -4,7 +4,11 @@ from typing import assert_type
 from uuid import UUID
 
 from dotmac_core.declared import Declared, field
-from dotmac_core.doctype import AnyDocType, DocType
+from dotmac_core.doctype import (
+    AnyDocType,
+    DocType,
+    define,
+)
 from dotmac_core.schema import Record
 from dotmac_core.snapshot import Ref, Snapshot
 from dotmac_core.text_field import TextField
@@ -26,7 +30,7 @@ def keys(doctypes: tuple[AnyDocType, ...]) -> list[str]:
     return [one.key for one in doctypes]
 
 
-NODE = DocType("sample.node", 1, Node)
+NODE = define("sample.node", 1, Node).doctype
 one = Ref(NODE, UUID(int=7))
 assert_type(one, Ref[Node])
 assert_type(one.target, str)

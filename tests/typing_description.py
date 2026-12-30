@@ -4,7 +4,10 @@ from typing import assert_type
 
 from dotmac_core.declared import Declared, field
 from dotmac_core.description import Constraint, Description, constraints_of
-from dotmac_core.doctype import AnyDocType, DocType
+from dotmac_core.doctype import (
+    AnyDocType,
+    define,
+)
 from dotmac_core.schema import Member, Record
 from dotmac_core.text_field import TextField
 
@@ -21,7 +24,7 @@ class Tag(Record):
     name: Declared[str] = field(TextField(max_length=9))
 
 
-NODE = DocType("sample.node", 1, Node)
+NODE = define("sample.node", 1, Node).doctype
 about = Description(NODE)
 assert_type(about, Description)
 assert_type(about.doctype, AnyDocType)
@@ -33,5 +36,5 @@ assert_type(constraints[0].name, str)
 assert_type(constraints[0].value, object)
 
 # One made in the call, and descriptions of several kinds side by side.
-several = (Description(DocType("sample.tag", 1, Tag)), about)
+several = (Description(define("sample.tag", 1, Tag).doctype), about)
 assert_type(several, tuple[Description, Description])
