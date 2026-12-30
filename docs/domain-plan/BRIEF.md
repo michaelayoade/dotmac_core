@@ -50,7 +50,7 @@ Cover every decision branch and every typed fault. Include limits on both sides,
 
 ## 6. Decision and change impact
 
-- List affected consumers, prior tests and fixtures, missing protections, known differences and the reason to preserve or change each outcome. Record independent review of any revised expectation before implementation.
+- List the consumers, what the standards leave them to choose, and what each permitted policy means for them. Record independent review of any revised expectation before implementation.
 - State the effect on previously recorded results, compatibility, replay, versioning and rollback. No silent recalculation or data changes. Separate code version from policy identity and effective dates.
 - Link each rule to its evidence, test IDs and eventual qualification report. Include decision date, authority, reviewer, objections, resolution and superseded IDs. Preserve previous versions.
 - **Specification exit.** No unresolved choice can alter a promised output. An independent reviewer can derive the case table and reject a plausible incorrect design. Record approval for the bounded specification or return it for clarification. This does not certify code.
