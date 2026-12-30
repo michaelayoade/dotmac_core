@@ -1129,3 +1129,26 @@ def test_the_helper_passes_on_what_is_no_ordinary_failure() -> None:
 
     with pytest.raises(KeyboardInterrupt):
         asked(stop, EntryError("clock"))
+
+
+def test_what_only_claims_to_be_delegations_is_refused() -> None:
+    class Plain:
+        pass
+
+    class Meta(type(Delegations)):
+        def __eq__(cls, other: object) -> bool:
+            return cls is other or other is Plain
+
+        @override
+        def __hash__(cls) -> int:
+            return hash(Plain)
+
+    class Genuine(Delegations, metaclass=Meta):
+        pass
+
+    # Python now remembers the answer about it for ``Plain`` too.
+    assert issubclass(Genuine, Delegations)
+    desk = Desk()
+    assert said(lambda: Gate((desk.entry,), Plain(), Clock())) == (
+        "delegations: must be a Delegations"
+    )
