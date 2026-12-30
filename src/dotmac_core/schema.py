@@ -256,7 +256,9 @@ def _is_written_as(written: object, member: Member) -> bool:
     if len(parts) != 1:
         return False
     (said,) = parts
-    if member.takes_null:  # read, not built: Python may give another union it knows
+    # Read, not built: Python may give another union that it knows. ``None | None``
+    # is ``None``.
+    if member.takes_null and member.written_type is not type(None):
         rest = [one for one in in_brackets(said) if one is not type(None)]
         if not is_union(said) or len(rest) != 1:
             return False

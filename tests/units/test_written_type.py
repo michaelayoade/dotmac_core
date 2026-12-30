@@ -5,7 +5,7 @@ from copy import copy, deepcopy
 from dataclasses import dataclass
 from functools import cache
 from types import NoneType
-from typing import Annotated, Any
+from typing import Annotated, Any, override
 
 import pytest
 
@@ -525,3 +525,48 @@ def _declared(said: dict[str, object], kind: FieldType[Any, Any]) -> dict[str, o
         body[name] = one
     body["size"] = Declaration(kind, MISSING, body.place)
     return body
+
+
+def test_a_kind_of_nothing_but_null_says_so_once() -> None:
+    kind = written(NoneType, NoneType)
+    for one in (kind, Nullable(kind)):
+
+        class Row(Record):
+            x: Declared[NoneType] = field(one)
+
+        assert Row(x=None).x is None
+
+
+class Box[T]:
+    """Holds a type between brackets."""
+
+
+def test_a_null_of_another_class_that_python_remembers_is_not_taken() -> None:
+    class Meta(type):
+        def __eq__(cls, other: object) -> bool:
+            return isinstance(other, Meta)
+
+        @override
+        def __hash__(cls) -> int:
+            return 1
+
+    class One(metaclass=Meta):
+        pass
+
+    class Two(metaclass=Meta):
+        pass
+
+    def forget() -> None:
+        for number in range(300):  # the brackets, not the unions
+            Box[f"Forgotten{number}"]
+
+    forget()
+    other = Box[Two] | None  # Python now remembers this union
+    forget()
+    kind = written(Box, Box[One])
+    forget()
+
+    with pytest.raises(DefinitionError):
+
+        class Wrong(Record):
+            x: Declared[other] = field(Nullable(kind))
