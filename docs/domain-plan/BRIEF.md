@@ -8,7 +8,21 @@ Copy once per coherent rule. Keep it short enough for a domain owner to challeng
 - In one sentence, which decision changes a real outcome? Who relies on it? Give a concrete failure and its consequences.
 - Define the vocabulary, units, relevant dates, actors and distinctions that matter. State what is outside the decision.
 
-## 2. Evidence and history
+## 2. Sources that govern
+
+Before any history. One row per source, in the [order of authority](README.md#where-a-rule-comes-from).
+
+| Source | Version and clause | Binding, standard or practice | What was read: text, preview, or another's account | What it requires | What it leaves open |
+|---|---|---|---|---|---|
+| S1 | … | … | … | … | … |
+
+- Mandatory requirements, each with its clause. Permitted variations, named as the source names them.
+- Decisions outside every source. They need an explicit policy and an owner.
+- What happens when a source changes: which policy version keeps earlier results explainable.
+
+## 2b. Evidence and history
+
+A separate paper by a separate person, opened at the comparison.
 
 Search scoped Knowledge and retrieve relevant canonical decisions. Trace representative calls from the original request through validation, calculation, persistence, corrections and failure paths where relevant. Read specifications, ADRs, review outcomes, commit history, tests and implementations across the affected products. Include a conflicting or superseded source where one exists.
 

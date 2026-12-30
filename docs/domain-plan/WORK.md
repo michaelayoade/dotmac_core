@@ -4,27 +4,28 @@ The coordinator owns the queue, shared files and acceptance decisions. One row c
 
 ## First assignment
 
-**CAL-01.D · Open · evidence only.** Start with the [month-boundary example](CAL-01.md). It has a concrete counterexample and two traceable implementations. This choice tests the method without starting a subscription or billing project.
+**CAL-01.D · standards first.** A nominated day that a month doesn't have. Two people work apart.
 
-1. Check the cited revisions, scoped Knowledge records, review decisions, tests and consumer calls. Trace both anniversary and fixed-day alignment. Find who selected the policy and why. Record what is observed, what was authorised and what remains unknown.
-2. Fill sections 1–3 of the [brief](BRIEF.md). Explain the January disagreement for a February reference date. Provide an independently reasoned leap-year case. Distinguish a missing date from the caller's response to it.
-3. Return one decision table, links to the evidence, the proposed boundary, contrary evidence and the smallest question requiring a decision. Stop. No edits to Starter, ERP, Sub or Kernel source. No package, product or schema changes.
+1. The researcher finds what governs the question: law, standards and practice, with version, clause and what was really read. Terms, invariants, permitted policies, the smallest operations, and examples worked out by hand. Return `docs/discovery/CAL-01.md`. No in-house source is read.
+2. The historian records what earlier applications really do, their difficult cases, and what a change would touch. Return `docs/history/CAL-01.md`, without a rule or a recommendation. The [month-boundary example](CAL-01.md) is the starting point.
+3. The independent reviewer judges the first paper by the sources alone. Disagreements go to the reviewer with reasons on both sides, and the outcome is recorded. Stop. No edits to Starter, ERP, Sub or Kernel source.
 
 ## Pilot queue
 
 | Row | After | Deliverable and exit check | State |
 |---|---|---|---|
-| CAL-01.D | None | An independent reader can reproduce the historical difference and identify its scope. Unknown intent stays explicit. | Assigned 30 December 2026, workspace `dotmac_domain` |
+| CAL-01.D | None | Governing sources, versions and clauses, permitted policies and independent examples. An independent reader can follow each to its text. | Assigned 30 December 2026, workspace `dotmac_domain` |
 | CAL-01.S | CAL-01.D reviewed | Sections 4–6. Agree on the rule, its exclusions and the exact cases. Record who resolved material choices. | Waiting |
 | CAL-01.T | CAL-01.S approved, delivery workspace assigned | Fresh behavioural and typing cases, independently derived expectations, and proof that a plausible wrong answer fails. | Waiting |
 | CAL-01.I | CAL-01.T verified | Minimal implementation and strict checks for the exact contract. Review the diff and all exposed behaviours. | Waiting |
 | CAL-01.Q | CAL-01.I reviewed | Full [qualification](ACCEPTANCE.md), installed consumer proof, closed defects and independent sign-off. | Waiting |
+| CAL-01.C | CAL-01.Q | Compare with earlier applications: each difference is intended, an earlier fault, or a need that was missed. A missed need reopens S. | Waiting |
 
-For later decisions copy the five phases with a stable ID. A discovery can finish with unresolved questions. Those questions block only the specifications that depend on them. A decision that belongs elsewhere ends with a reviewed disposition and destination. Do not create empty build rows. Mark the pilot qualified only after Q. No row starts automatically.
+For later decisions copy the phases with a stable ID. A discovery can finish with unresolved questions. Those questions block only the specifications that depend on them. A decision that belongs elsewhere ends with a reviewed disposition and destination. Do not create empty build rows. Mark the pilot qualified only after Q. No row starts automatically.
 
 ## Further questions worth investigating
 
-These are candidate investigations, without an assigned order or authority to build. Start with the question, then inspect all the places that answer it. Starter source references use the package name followed by the filename within its Python source directory. Pin revisions in the brief.
+These are candidate investigations, without an assigned order or authority to build. Start with the question and the [sources that govern it](README.md#sources-to-investigate). The places named below are for the historian. Starter source references use the package name followed by the filename within its Python source directory. Pin revisions in the brief.
 
 | Candidate | Question and pressure test | Starting evidence |
 |---|---|---|

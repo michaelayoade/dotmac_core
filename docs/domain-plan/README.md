@@ -1,6 +1,6 @@
 # Domain knowledge and specification programme
 
-**First assignment · [CAL-01 discovery](WORK.md#first-assignment).** Explain one decision, the problem it solved and what would go wrong under a plausible alternative. Stop before implementation.
+**First assignment · [CAL-01 discovery](WORK.md#first-assignment).** Find what governs one decision: law, standards, and the choices they leave. Stop before implementation.
 
 This is a development guide for independent domain libraries. It lives beside the [Kernel plan](../kernel-plan/README.md) for discovery. Only documentation lives here. Keep business code, fixtures, release artifacts and dependencies outside the Kernel repository. This plan neither changes a K row nor resumes an application.
 
@@ -8,15 +8,62 @@ This is a development guide for independent domain libraries. It lives beside th
 
 A reader can explain a rule without reading old Python. A builder can implement it from the specification alone. A reviewer can derive the right answer independently and show an example that defeats a plausible wrong implementation. A second caller can use the packaged rule without installing either Kernel or any Dotmac application.
 
-Preserve valid decisions and the reasons for them. Code volume, similarity to history and number of packages are irrelevant to acceptance. A justified decision to retire a rule, leave it in a product or use an established language facility is a useful result.
+Standards drive the design. Code volume, similarity to history and number of packages are irrelevant to acceptance. A justified decision to retire a rule, leave it in a product or use an established language facility is a useful result.
 
 | Agent | Read | Return |
 |---|---|---|
 | Coordinator | [Queue and dispatch](WORK.md) | One eligible assignment with scope, owner, sources and reviewer |
-| Researcher | [Decision brief](BRIEF.md) and [worked example](CAL-01.md) | Evidence, differences, unanswered questions and independent examples |
+| Researcher | [Decision brief](BRIEF.md) | Governing sources with version and clause, permitted choices, open questions and independent examples |
+| Historian, separate from the researcher | [Worked example](CAL-01.md) | What earlier applications do, their difficult cases, and what a change would touch |
 | Designer | [Decision brief](BRIEF.md) | A challenged decision table and the smallest coherent typed contract |
 | Builder and test author | [Acceptance](ACCEPTANCE.md) | New tests, failing evidence, implementation and independent consumer |
 | Reviewer | [Acceptance](ACCEPTANCE.md) and the approved brief | A fresh counterexample, findings and a verdict on the exact revision |
+
+## Where a rule comes from
+
+Standards first, specification next, our own history last (the owner, 30 December 2026).
+
+| Priority | Source |
+|---|---|
+| 1 | Applicable legislation and regulatory requirements |
+| 2 | Applicable authoritative domain standards |
+| 3 | Explicit contractual and business policies |
+| 4 | Established industry practice |
+| 5 | Earlier Dotmac decisions and implementations |
+
+A lower source never overrides a binding higher one. Where a higher source permits alternatives, the choice is an explicit, named policy. A library offers the permitted policies, and the caller chooses.
+
+1. Establish which sources govern this operation. Many only describe terms or an exchange format. Say which text was read, in which version and clause. Never claim conformity with a text nobody read.
+2. Settle terms and invariants, then the permitted variations.
+3. Define atomic components, then their typed contracts.
+4. Write conformance tests from the clauses and from examples worked out by hand.
+5. Implement and qualify.
+6. Only then compare with earlier applications.
+
+Earlier work serves three purposes: needs that standards leave unsaid, difficult cases met in practice, and what a new behaviour means for what exists. Nothing has to be extracted from it. Its paper is written apart, and the researcher, designer and test author don't read it before step 6. A need or case taken from it earlier is passed on as a plain question or input, never with the old answer.
+
+### Sources to investigate
+
+Candidates. Discovery establishes which of them govern.
+
+| Domain | Standards and frameworks |
+|---|---|
+| Money and currencies | ISO 4217, General Decimal Arithmetic |
+| Accounting | IFRS, applicable GAAP |
+| Fixed assets | IAS 16, IAS 36 |
+| Revenue recognition | IFRS 15 |
+| Financial instruments | IFRS 9 |
+| Taxation | Applicable legislation and specifications of the tax authority |
+| Banking | ISO 20022, ISO 13616 |
+| Payments | ISO 8583, specifications of the payment scheme |
+| Calendar and time | ISO 8601, IANA Time Zone Database |
+| Recurrence | RFC 5545 and what extends it |
+| Networking | IETF RFCs, IEEE standards |
+| Telecommunications | TM Forum, Broadband Forum, ITU-T |
+| Geography | ISO 3166 |
+| Units of measurement | SI, UCUM |
+| Business processes | BPMN, DMN |
+| Education | 1EdTech, SCORM, xAPI |
 
 ## Who owns the decision?
 
@@ -48,4 +95,4 @@ Record the authoritative module and writer for each business fact separately fro
 
 ## How to start
 
-Use [WORK.md](WORK.md) to assign one phase. Copy [BRIEF.md](BRIEF.md) into the assigned documentation location and keep the same rule IDs through review and tests. [CAL-01.md](CAL-01.md) shows how to turn a real disagreement into a design question. The example is provisional. No domain decision or release is approved by this plan.
+Use [WORK.md](WORK.md) to assign one phase. Copy [BRIEF.md](BRIEF.md) into the assigned documentation location and keep the same rule IDs through review and tests. [CAL-01.md](CAL-01.md) records what earlier implementations do with one question. It is history, the lowest source, and stays closed to the researcher until the comparison. No domain decision or release is approved by this plan.
