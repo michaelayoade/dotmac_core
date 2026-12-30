@@ -3,7 +3,7 @@
 from datetime import UTC, date, datetime
 from decimal import Decimal
 from enum import Enum
-from typing import assert_type, override
+from typing import assert_type
 from uuid import UUID
 
 from dotmac_core.boolean_field import BooleanField
@@ -12,7 +12,7 @@ from dotmac_core.date_field import DateField
 from dotmac_core.datetime_field import DateTimeField
 from dotmac_core.decimal_field import DecimalField
 from dotmac_core.declared import Declared, field
-from dotmac_core.fields import Accepted, FieldType, Rejected
+from dotmac_core.fields import Accepted, Rejected
 from dotmac_core.integer_field import IntegerField
 from dotmac_core.nullable import Nullable
 from dotmac_core.schema import Record, Schema, SchemaFault, schema_of
@@ -237,33 +237,3 @@ answer = extended.validate({"hr.grade": "A"})
 if isinstance(answer, Accepted):
     assert_type(answer.value.read("hr.grade", str), str | None)
     assert_type(answer.value.read("custom.size", int), int | None)
-
-
-class Point:
-    """A value of a type that the package doesn't know."""
-
-
-class PointField(FieldType[Point, str]):
-    """A kind from elsewhere. The program refuses it until K05.1."""
-
-    @property
-    @override
-    def value_type(self) -> type[Point]:
-        """The type of an accepted value."""
-        return Point
-
-    @override
-    def validate(self, value: object) -> Accepted[Point] | Rejected[str]:
-        """Say whether the value may be used."""
-        return Accepted(value) if isinstance(value, Point) else Rejected(("no",))
-
-
-class Place(Record):
-    """A kind from elsewhere needs no list to be understood."""
-
-    at: Declared[Point] = field(PointField())
-    was: Declared[Point | None] = field(Nullable(PointField()), default=None)
-
-
-assert_type(Place(at=Point()).at, Point)
-assert_type(Place(at=Point()).was, Point | None)

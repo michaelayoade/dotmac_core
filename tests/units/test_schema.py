@@ -5,7 +5,6 @@ from datetime import UTC, date, datetime
 from decimal import Decimal
 from enum import Enum
 from inspect import get_annotations
-from pathlib import Path
 from uuid import UUID
 
 import pytest
@@ -30,7 +29,6 @@ from dotmac_core.fields import (
 from dotmac_core.integer_field import IntegerField
 from dotmac_core.nullable import Nullable
 from dotmac_core.schema import (
-    KNOWN_KINDS,
     Member,
     Record,
     Refused,
@@ -82,11 +80,7 @@ def test_a_kind_says_whether_a_value_of_its_type_obeys() -> None:
     assert Nullable(NAME).accepts(None)
 
 
-def test_every_kind_that_exists_is_known_and_proven() -> None:
-    folder = Path(__file__).resolve().parents[2]
-    made = {path.stem for path in (folder / "src/dotmac_core").glob("*_field.py")}
-    known = {kind.__module__.rpartition(".")[2] for kind in KNOWN_KINDS}
-    assert known == made | {"nullable"}
+def test_the_type_checkers_are_told_how_a_record_is_made() -> None:
     told = Record.__dataclass_transform__
     assert told["field_specifiers"] == (field,)
     assert told["kw_only_default"]
@@ -106,7 +100,7 @@ def test_a_field_may_be_reused_in_many_records() -> None:
 
 
 class Custom(FieldType[str, str]):
-    """An unknown kind that can be changed."""
+    """A kind that can be changed."""
 
     limit = 1
 
@@ -382,7 +376,7 @@ AGAIN = "must not be used a second time"
 TEXT = "must have its type written as Declared[str]"
 NULL = "must have its type written as Declared[str | None]"
 DEFAULT = "the default must be a value that the field accepts"
-KIND = "must be a field of a known kind"
+KIND = "must be a field that can't change"
 NAMED = "must be ASCII letters, digits and _, starting with a letter"
 STANDS = "must stand directly on Record"
 
@@ -424,7 +418,7 @@ STANDS = "must stand directly on Record"
         (truth_as_number, f"name: {DEFAULT}"),
         (unknown_kind, f"name: {KIND}"),
         (unknown_kind_inside, f"name: {KIND}"),
-        (no_kind, f"name: {KIND}"),
+        (no_kind, "name: must be a field"),
         (underscore, f"_name: {NAMED}"),
         (not_ascii, f"größe: {NAMED}"),
         (another_value, f"limit: {DECLARED}"),

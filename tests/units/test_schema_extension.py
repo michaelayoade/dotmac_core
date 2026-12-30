@@ -216,7 +216,7 @@ def test_a_source_is_used_once_and_has_no_sources_itself() -> None:
 
 
 class Changeable(FieldType[str, str]):
-    """An unknown kind whose rule can be changed afterwards."""
+    """A kind whose rule can be changed afterwards."""
 
     limit = 1
 
@@ -233,10 +233,11 @@ class Changeable(FieldType[str, str]):
     [None, "text", TextField, Changeable(), Nullable(Changeable())],
     ids=lambda one: type(one).__name__,
 )
-def test_from_data_only_known_kinds_are_taken(kind: object) -> None:
+def test_from_data_only_fields_that_cannot_change_are_taken(kind: object) -> None:
     with pytest.raises(DefinitionError) as refused:
         Member("shade", kind)
-    assert str(refused.value) == "shade: must be a field of a known kind"
+    change = " that can't change" if isinstance(kind, FieldType) else ""
+    assert str(refused.value) == f"shade: must be a field{change}"
 
 
 @pytest.mark.parametrize("default", ["", "abc", 5, None, True])
