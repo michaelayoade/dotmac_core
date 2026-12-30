@@ -176,10 +176,8 @@ class Member:
         return self.default is MISSING
 
     def validate(self, value: object) -> Accepted[object] | Rejected[object]:
-        """Say whether the value may be used; a missing one may have a default."""
-        if value is MISSING and self.default is not MISSING:
-            return Accepted(self.default)
-        return self.field.validate(value)
+        """Judge the value, or the default in the same way if it is missing."""
+        return self.field.validate(self.default if value is MISSING else value)
 
 
 @final

@@ -59,8 +59,17 @@ def _are_names(held: object) -> TypeGuard[Mapping[str, object]]:
     return _is_one_of(type(held), (dict, MappingProxyType))
 
 
-def _is_group(value: object) -> TypeGuard[Iterable[object]]:
-    return isinstance(value, _GROUPS)
+def _is_tuple(value: object) -> TypeGuard[tuple[object, ...]]:
+    return issubclass(type(value), tuple)
+
+
+def _is_set(value: object) -> TypeGuard[frozenset[object]]:
+    return issubclass(type(value), frozenset)
+
+
+def _is_opposite(held: Mapping[str, object], kind: type[object]) -> bool:
+    """Say whether a flag has a flag as its opposite, or none yet."""
+    return _is_one_of(type(held.get("_inverted_")), (type(None), kind))
 
 
 def _hides_something(kind: type[object]) -> bool:
@@ -97,17 +106,19 @@ class _Content(NamedTuple):
         ):
             raise _can_change()
         # Python itself fills this one, whenever it wants: it is no content.
-        if not _is_one_of(type(held.get("_inverted_")), (type(None), kind)):
+        content = tuple(one for one in held.items() if one[0] != "_inverted_")
+        if not _is_opposite(held, kind):
             raise _can_change()
-        return cls(
-            choice,
-            tuple(
-                (name, value)
-                for name, value in held.items()
-                if name != "_inverted_"
-                and not (name == "__objclass__" and value is kind)
-            ),
-        )
+        return cls(choice, content)
+
+    def inside(self) -> list[object]:
+        """Give what it holds, without the way back to its own enumeration."""
+        back = type(self.choice)
+        return [
+            value
+            for name, value in self.held
+            if name != "__objclass__" or value is not back
+        ]
 
     def marks(self) -> list[int]:
         """Say which objects these are."""
@@ -116,8 +127,10 @@ class _Content(NamedTuple):
     def is_unchanged(self) -> bool:
         """Say whether the choice still holds the very same things."""
         held = _held_by(self.choice)
-        return _are_names(held) and all(
-            held.get(name, MISSING) is value for name, value in self.held
+        return (
+            _are_names(held)
+            and _is_opposite(held, type(self.choice))
+            and all(held.get(name, MISSING) is value for name, value in self.held)
         )
 
 
@@ -134,11 +147,14 @@ def _contents(choice: object) -> tuple[_Content, ...]:
         if _is_enumeration(type(value)):
             if id(value) not in found:
                 found[id(value)] = _Content.of(value)
-                waiting += [inside for _, inside in found[id(value)].held]
+                waiting += found[id(value)].inside()
         elif not _is_one_of(type(value), (*_FIXED, *_GROUPS)):
             raise _can_change()
-        if _is_group(value):
-            waiting += value
+        # Asked in the way of Python itself: a choice could show a part only.
+        if _is_tuple(value):
+            waiting += tuple[object, ...].__iter__(value)
+        elif _is_set(value):
+            waiting += frozenset[object].__iter__(value)
     return tuple(found.values())
 
 
@@ -183,9 +199,17 @@ class ChoiceField[E: Enum](FieldType[E, ChoiceFault]):
         object.__setattr__(self, "_kept", kept)
         object.__setattr__(self, "_marks", marks)
 
+    def __copy__(self) -> Self:
+        """Give the field itself: it never changes."""
+        return self
+
+    def __deepcopy__(self, _: object) -> Self:
+        """Give the field itself: it never changes."""
+        return self
+
     @override
     def __reduce__(self) -> tuple[partial["ChoiceField[E]"], tuple[()]]:
-        """Copy by declaring again: a mark is good for one object only."""
+        """Declare it again where it is read: a mark is good for one program only."""
         return partial(ChoiceField, choices=self.choices), ()
 
     @property

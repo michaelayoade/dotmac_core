@@ -67,6 +67,8 @@ says whether it was `given`:
 | with a default | the default, **not given** | refused: `IsNull` | the value, given |
 | `Nullable` with a default | the default, **not given** | `None`, **given** | the value, given |
 
+A default is judged by its field each time it is used, like a value that was given.
+
 "May be left out, and is then empty" is `Nullable` with `default=None`.
 
 A default that somebody says themselves is given. So a later change of a record
@@ -237,6 +239,9 @@ and `Record` closed for good once Python has finished it. A protected
 The last look closed every finding and named one more, of low weight, repaired as
 proposed: a declaration put under one of Python's own names with `locals()`.
 That one condition, with its test, came after the review.
+
+With K01.8 reopened on the same day, one more was found and repaired: an omitted
+value took the default without asking the field again.
 
 Declined: a name that is declared, and written again below without a value,
 is refused by our own check only; it changes nothing. Relative imports in our own
