@@ -66,6 +66,7 @@ with the row that can carry it out.
 | the second is `Ref[...]` with a record class or its name | `sample.node: must be written as Ref[...]` |
 | the rule is an `OnDelete` | `sample.node: must have a supported rule for deleting` |
 | the declaration says the same `Ref[...]`, with `| None` for `Nullable` | K04's `must have its type written as ...` |
+| `link_of` and `may_be_null` take a `Member` | `member: must be a Member` |
 
 | Value | Answer |
 |---|---|
@@ -132,6 +133,12 @@ A link never leaves its tenant: K12b and K07c see to that, the link says nothing
 | R4a | a rule: `"restrict"`, `"cascade"`, `None`, a choice of another enumeration |
 | R4b | target, `Ref[...]`, rule and value that can't be shown, such as a number of 5000 digits, or that are a reference to something gone: `DefinitionError`, and `WrongType` for a value |
 | R5 | both type checkers: a reference to another record class in the constructor and as a default, also with the `Ref` and its DocType made in the same line; R4 but for the quotes; `Link("sample.node", Node)`; `on_delete="cascade"` |
+
+## Test impact
+
+- New: `tests/units/test_link.py`, `tests/typing_link.py`, `tests/refused/link_wrong.py`.
+- Existing tests keep their expectations. No accepted module changes.
+- Gates: one module in `tools/architecture.py`, one file in `TYPED`. Nothing is weakened.
 
 ## Accepted when
 
