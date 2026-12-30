@@ -5,6 +5,8 @@ It grows one accepted unit at a time.
 
 [Kernel delivery plan](docs/kernel-plan/README.md) · [Work queue](docs/kernel-plan/WORK.md) · [First assignment](docs/kernel-plan/K05.1.md)
 
+[Independent domain libraries · agent guide](docs/domain-plan/README.md) · [First discovery assignment](docs/domain-plan/WORK.md#first-assignment)
+
 | Unit | What | State |
 |---|---|---|
 | K00 | Engineering enforcement | accepted locally; enforcement by GitHub waits for the repository there |
