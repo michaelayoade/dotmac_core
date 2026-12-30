@@ -30,3 +30,8 @@ findings are in the evidence of their rows. "Blocks" says whether it stops accep
 | D-023 | K06a, K06b | P1 · specification | K06b: a client's tenant or version as a record field is refused | a record could declare a field with that name | yes | Claude | `test_doctype.py` | repaired: a DocType refuses both names; K06a opened again for it |
 | D-024 | K06a, K06b | P2 · validation, as D-011 | TRUST 2: `DefinitionError` | a reference to something gone, as record or key, raised `ReferenceError` | yes | Claude | `test_snapshot.py` | repaired |
 | D-025 | K06b `Snapshot` | P2 · disclosure | K06b: `repr` shows no value | the schema in it showed the defaults | yes | Claude | `test_snapshot.py` | repaired |
+| D-026 | K11.0, K16b | P2 · ownership | one owner per operation (G1) | no row kept or administered access data | yes, K16b | Claude, found by the owner | — | repaired: K12c, K12d and K13c in the queue |
+| D-027 | K06b, K06c | P3 · wording | none | what a record's own field `id` means wasn't said the same way | no | Claude, found by the owner | K06c D6 | K06b says it; K06c before its acceptance |
+| D-028 | DELIVERY.md | P3 · duplicate | none | gates, classes and rounds were described twice | no | Claude, found by the owner | — | repaired: one section each |
+| D-029 | K00 | Pending | release needs the hosted, protected process | the checks run locally only; there is no repository on GitHub | release, not the core | owner decides when | — | before release qualification |
+| D-030 | K06a `DocType` | P3 · disclosure, cause of D-025 | none | `repr` of a DocType shows the defaults of its schema, so every holder has to hide it | no | Claude, found by the architect | — | with K06c |

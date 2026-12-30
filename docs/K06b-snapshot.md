@@ -64,6 +64,10 @@ record to a `Ref` or a `version`: `record_from(Node, {"name": "a", "version": 2}
 `UnknownField("version")`. And a DocType
 refuses a record that declares a field `tenant` or `version` itself (K06a).
 
+**A record may have a field called `id`.** Only `tenant` and `version` are kept free. Such
+a field is an ordinary value of the program, `one.record.id`; which record it is, is said
+by `one.ref.id` alone, and one is never read for the other.
+
 ## For the type checkers
 
 `expect` takes and gives a `DocType[R]`. That keeps `R` exact, as `accepts` does for a
@@ -104,7 +108,7 @@ K06a, K05, K01.7, K01.2, and `is_same` of `same.py`. A `DocType` is exact about 
 | R2 | version: 0, -1, `True`, `1.0`, `"1"`, `None`; `next` at the highest number |
 | R3 | record: of another class, a dictionary, made without the extension, made with another one, or with one that is only equal: a default `Decimal("1.0")` for `Decimal("1.00")` |
 | R4 | `Ref("sample.node", id)`, a `Snapshot` made directly, and a snapshot with a reference to another DocType |
-| R5 | `id`, `version` and `tenant` in data for a record: `UnknownField`; a record that declares `tenant` or `version` itself makes no DocType |
+| R5 | `id`, `version` and `tenant` in data for a record that has no such field: `UnknownField`; a record that declares `tenant` or `version` itself makes no DocType |
 | R5a | an ID in data that is text, `None`, or a UUID with a list as `is_safe`: `Rejected` by `ID`, no exception |
 | R6 | both type checkers: `load(TAG, one)`, `Ref[Record]` or `Ref[Tag]` for a `Ref[Node]`, a snapshot of `TAG` with a `Node`, also with the `Ref` made in the same line, `next(Tag(...))`, `Ref(NODE, "x")`, an assignment to `version` |
 
