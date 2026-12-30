@@ -31,6 +31,7 @@ from dotmac_core.integer_field import (
     IntegerFault,
     IntegerField,
 )
+from dotmac_core.optional import Optional, WithDefault
 from dotmac_core.text_field import (
     ForbiddenCharacter,
     IsEmpty,
@@ -60,6 +61,13 @@ seen = DateTimeField(minimum=datetime(1900, 1, 1, tzinfo=UTC))
 assert_type(seen.validate(None), Accepted[datetime] | Rejected[DateTimeFault])
 key = UuidField()
 assert_type(key.validate(None), Accepted[UUID] | Rejected[UuidFault])
+
+nickname = Optional(TextField(max_length=9))
+assert_type(nickname.validate(None), Accepted[str | None] | Rejected[TextFault])
+switched = WithDefault(BooleanField(), default=True)
+assert_type(switched.validate(None), Accepted[bool] | Rejected[BooleanFault])
+both = WithDefault(Optional(IntegerField()), default=1)
+assert_type(both.validate(None), Accepted[int | None] | Rejected[IntegerFault])
 
 
 class State(Enum):

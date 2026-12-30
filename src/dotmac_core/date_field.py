@@ -2,7 +2,7 @@
 
 from dataclasses import dataclass
 from datetime import date
-from typing import Literal, final
+from typing import final
 
 from dotmac_core.fields import (
     Absence,
@@ -13,7 +13,6 @@ from dotmac_core.fields import (
     TooSmall,
     absence,
     check_order,
-    check_required,
     outside,
 )
 
@@ -25,13 +24,11 @@ type DateFault = Absence | TooSmall[date] | TooLarge[date]
 class DateField:
     """Accept a day between two limits, unchanged, and nothing else."""
 
-    required: Literal[True]
     minimum: date | None = None
     maximum: date | None = None
 
     def __post_init__(self) -> None:
         """Refuse a definition that makes no sense."""
-        check_required(self.required)
         for setting, limit in (("minimum", self.minimum), ("maximum", self.maximum)):
             if limit is not None and type(limit) is not date:
                 raise DefinitionError(setting, "must be a date")

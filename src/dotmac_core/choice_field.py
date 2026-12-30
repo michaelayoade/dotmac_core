@@ -2,7 +2,7 @@
 
 from dataclasses import dataclass
 from enum import Enum
-from typing import Literal, final
+from typing import final
 
 from dotmac_core.fields import (
     Absence,
@@ -10,7 +10,6 @@ from dotmac_core.fields import (
     DefinitionError,
     Rejected,
     absence,
-    check_required,
 )
 
 type ChoiceFault = Absence
@@ -21,12 +20,10 @@ type ChoiceFault = Absence
 class ChoiceField[E: Enum]:
     """Accept one of the choices, unchanged, and nothing else."""
 
-    required: Literal[True]
     choices: type[E]
 
     def __post_init__(self) -> None:
         """Refuse a definition that makes no sense."""
-        check_required(self.required)
         if not self._has_choices():
             raise DefinitionError(
                 setting="choices", rule="must be an enumeration with choices"

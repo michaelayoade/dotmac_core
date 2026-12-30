@@ -14,6 +14,7 @@ It grows one accepted unit at a time.
 | K01.6 | [Datetime field](docs/K01.6-datetime-field.md) | accepted |
 | K01.7 | [UUID field](docs/K01.7-uuid-field.md) | accepted |
 | K01.8 | [Choice field](docs/K01.8-choice-field.md) | in review |
+| K01.9 | [Optional values and defaults](docs/K01.9-optional-values.md) | in review |
 
     uv sync
     uv run python tools/check.py

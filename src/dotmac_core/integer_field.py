@@ -1,7 +1,7 @@
 """One required whole number."""
 
 from dataclasses import dataclass
-from typing import Final, Literal, final
+from typing import Final, final
 
 from dotmac_core.fields import (
     Absence,
@@ -12,7 +12,6 @@ from dotmac_core.fields import (
     TooSmall,
     absence,
     check_order,
-    check_required,
     check_whole,
     outside,
 )
@@ -30,13 +29,11 @@ type IntegerFault = Absence | TooSmall[int] | TooLarge[int]
 class IntegerField:
     """Accept a whole number between two limits, unchanged, and nothing else."""
 
-    required: Literal[True]
     minimum: int = LOWEST
     maximum: int = HIGHEST
 
     def __post_init__(self) -> None:
         """Refuse a definition that makes no sense."""
-        check_required(self.required)
         for setting, limit in (("minimum", self.minimum), ("maximum", self.maximum)):
             check_whole(setting, limit)
             if not LOWEST <= limit <= HIGHEST:

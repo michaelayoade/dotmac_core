@@ -2,7 +2,7 @@
 
 from dataclasses import dataclass
 from decimal import Decimal
-from typing import Final, Literal, final
+from typing import Final, final
 
 from dotmac_core.fields import (
     Absence,
@@ -13,7 +13,6 @@ from dotmac_core.fields import (
     TooSmall,
     absence,
     check_order,
-    check_required,
     check_whole,
     outside,
 )
@@ -54,7 +53,6 @@ type DecimalFault = Absence | DigitFault | TooSmall[Decimal] | TooLarge[Decimal]
 class DecimalField:
     """Accept a decimal number that fits, never rounded, and nothing else."""
 
-    required: Literal[True]
     max_digits: int
     decimal_places: int
     minimum: Decimal | None = None
@@ -62,7 +60,6 @@ class DecimalField:
 
     def __post_init__(self) -> None:
         """Refuse a definition that makes no sense."""
-        check_required(self.required)
         check_whole("max_digits", self.max_digits)
         if not 1 <= self.max_digits <= MOST_DIGITS:
             raise DefinitionError(setting="max_digits", rule="must be 1 to 1000")

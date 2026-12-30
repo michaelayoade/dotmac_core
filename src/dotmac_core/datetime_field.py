@@ -2,7 +2,7 @@
 
 from dataclasses import dataclass
 from datetime import UTC, datetime
-from typing import Literal, final
+from typing import final
 
 from dotmac_core.fields import (
     Absence,
@@ -13,7 +13,6 @@ from dotmac_core.fields import (
     TooSmall,
     absence,
     check_order,
-    check_required,
     outside,
 )
 
@@ -32,13 +31,11 @@ type DateTimeFault = Absence | NotUtc | TooSmall[datetime] | TooLarge[datetime]
 class DateTimeField:
     """Accept a moment in UTC between two limits, unchanged, and nothing else."""
 
-    required: Literal[True]
     minimum: datetime | None = None
     maximum: datetime | None = None
 
     def __post_init__(self) -> None:
         """Refuse a definition that makes no sense."""
-        check_required(self.required)
         for setting, limit in (("minimum", self.minimum), ("maximum", self.maximum)):
             if limit is not None and (
                 type(limit) is not datetime or limit.tzinfo is not UTC

@@ -81,6 +81,14 @@ class DefinitionError(ValueError):
         self.setting: Final = setting
 
 
+class Field[T, F](Protocol):
+    """What a field is to everything that is built with it."""
+
+    @abstractmethod
+    def validate(self, value: object) -> Accepted[T] | Rejected[F]:
+        """Say whether the value may be used, and if not, why."""
+
+
 def absence(value: object) -> Rejected[Absence]:
     """Say why a value that is not of the field's type is refused."""
     if value is MISSING:
@@ -88,12 +96,6 @@ def absence(value: object) -> Rejected[Absence]:
     if value is None:
         return Rejected((IsNull(),))
     return Rejected((WrongType(),))
-
-
-def check_required(required: object) -> None:
-    """Refuse a field that says anything but ``required=True``."""
-    if required is not True:
-        raise DefinitionError(setting="required", rule="must be True")
 
 
 def check_whole(setting: str, limit: object) -> None:

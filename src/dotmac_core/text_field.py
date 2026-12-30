@@ -1,7 +1,7 @@
 """One line of required text."""
 
 from dataclasses import dataclass
-from typing import Final, Literal, final
+from typing import Final, final
 from unicodedata import category
 
 from dotmac_core.fields import (
@@ -10,7 +10,6 @@ from dotmac_core.fields import (
     DefinitionError,
     Rejected,
     absence,
-    check_required,
     check_whole,
 )
 
@@ -58,13 +57,11 @@ type TextFault = Absence | IsEmpty | ForbiddenCharacter | TooShort | TooLong
 class TextField:
     """Accept text of an allowed length, unchanged, and nothing else."""
 
-    required: Literal[True]
     max_length: int
     min_length: int = 1
 
     def __post_init__(self) -> None:
         """Refuse a definition that makes no sense."""
-        check_required(self.required)
         for setting, limit in (
             ("min_length", self.min_length),
             ("max_length", self.max_length),

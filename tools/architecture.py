@@ -35,6 +35,7 @@ UNITS: Final[dict[str, frozenset[str]]] = {
     "dotmac_core.datetime_field": frozenset(
         {"dataclasses", "datetime", "typing", "dotmac_core.fields"}
     ),
+    "dotmac_core.optional": frozenset({"dataclasses", "typing", "dotmac_core.fields"}),
     "dotmac_core.uuid_field": frozenset(
         {"dataclasses", "uuid", "typing", "dotmac_core.fields"}
     ),

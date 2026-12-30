@@ -3,7 +3,6 @@ from decimal import Decimal
 from uuid import UUID
 
 import pytest
-from dotmac_core.optional import Optional, WithDefault
 from fixed import assert_fixed
 
 from dotmac_core.boolean_field import BooleanField
@@ -18,6 +17,7 @@ from dotmac_core.fields import (
     WrongType,
 )
 from dotmac_core.integer_field import IntegerField
+from dotmac_core.optional import Optional, WithDefault
 from dotmac_core.text_field import IsEmpty, TextField, TooLong
 from dotmac_core.uuid_field import UuidField
 
