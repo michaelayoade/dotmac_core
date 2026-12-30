@@ -1,0 +1,199 @@
+# K11b Execution context
+
+Under whom something is done: the actor, the delegation he acts on if there is one, and one ID for all
+that belongs together. It is made once at the way in, and every nested call gets that same object.
+Contract: [K11.0](K11.0-access.md), cases C32 to C34, their form. Whether an action is allowed comes later.
+
+    gate = Gate((desk, machines), delegations, clock)     # made once by the host
+    answer = gate.own(actor, correlation_id)              # Accepted[Context] | Rejected[NotSignedIn]
+    answer = gate.delegated(robot, correlation_id, id)    # ... | Rejected[NotDelegated]
+
+    def close(context: Context, order: UUID) -> None:     # an operation takes it as an argument
+        notify(context, order)                            # and hands on the same one
+
+## Signatures
+
+`src/dotmac_core/context.py`. `Actor`, `Subject`, `Entry`, `Clock`, `NotSignedIn` and `EntryError` are K11a's.
+
+    class Reach(Enum):           # OWN = "own", ALL = "all"
+
+    class Line:                  # final, frozen, slots, by name only: one action on one kind
+        doctype: str             # the key of a DocType, "sample.node"
+        action: str
+        reach: Reach
+        fields: frozenset[str]   # each by its name; empty for an action that needs none
+
+    class Delegation:            # final, frozen, slots, by name only: as it is stored now
+        id: UUID
+        giver_id: UUID
+        service_id: UUID
+        tenant_id: UUID
+        lines: tuple[Line, ...]  # not in its repr
+        valid_until: datetime
+        withdrawn: bool
+
+    type Given = tuple[Delegation, Subject]      # with the subject of its giver
+
+    class Delegations(ABC):      # what the installation knows, as it is stored now
+        def find(self, delegation_id: UUID) -> Given | None: ...
+
+    class DelegationReason(Enum):  # UNKNOWN, OTHER_SERVICE, WITHDRAWN, EXPIRED, GIVER
+    class NotDelegated:          # final, frozen, slots
+        reason: DelegationReason
+
+    class Context:               # final, frozen, slots, equal only to itself
+        actor: Actor
+        correlation_id: UUID
+        delegation: Delegation | None
+        origin: object           # which gate made it; says nothing else, isn't shown
+        def __init__(self, seal: Never, /) -> None: ...
+        @property
+        def holder_id(self) -> UUID: ...   # whose rights count: the giver's, else the actor's
+
+    class Gate:                  # final, frozen, slots, equal only to itself; its repr shows no part
+        def __init__(self, entries: tuple[Entry[Never], ...], delegations: Delegations,
+                     clock: Clock) -> None: ...
+        def own(self, actor: Actor, correlation_id: UUID) -> Accepted[Context] | Rejected[NotSignedIn]: ...
+        def delegated(self, actor: Actor, correlation_id: UUID, delegation_id: UUID
+                      ) -> Accepted[Context] | Rejected[NotSignedIn] | Rejected[NotDelegated]: ...
+        def made(self, context: object) -> bool: ...
+
+`Context` and `Gate` give themselves for `copy` and `deepcopy`, as K11a's `Actor` and `Entry` do.
+
+## How a context is made
+
+Both ways first ask that the actor was `made` by one of the gate's entries, then the form of the IDs, then
+read the clock once. The first that fails is the one reason given.
+
+| | Asked | Otherwise |
+|---|---|---|
+| 1 | `now < actor.valid_until` | `NotSignedIn(Reason.EXPIRED)` |
+| 2 | `find` gives the delegation with this ID, and the subject of its giver | `UNKNOWN` |
+| 3 | the actor is a service, and the one that it names | `OTHER_SERVICE` |
+| 4 | it isn't withdrawn | `WITHDRAWN` |
+| 5 | `now < valid_until` | `EXPIRED` |
+| 6 | the giver is active, and a person | `GIVER` |
+
+- 2 to 6 are for `delegated` only, as `Rejected((NotDelegated(reason),))`. The reason is for the refusal
+  record, as in K11a.
+- **There is no third way.** Without an actor there is no context. There is no default, no system actor and
+  no "all rights": every line names one kind, one action and its fields.
+- **A service says which it does.** `own` counts the service's rights, `delegated` only the giver's, so
+  neither ever adds the other. A refused delegation is a refusal, never a context on its own rights.
+- **A caller hands over the ID of a delegation, not a delegation.** Its lines are those stored, so a
+  wider copy made with `replace` gets into no context.
+- `correlation_id` is a UUID from the host, and no evidence: nothing may be decided by it. Later work that
+  belongs to this gets a context of its own from the gate, with the same ID.
+
+## The nested call
+
+**It is handed on as an argument. Nothing in the core keeps or looks up a current one.** So a missing
+context is a missing argument, not somebody else's or an administrator's. That has three reasons:
+K11.0 decided it; both type checkers see a call without one; and a context variable isn't the same
+everywhere: a new thread on 3.12 and 3.13 starts without it.
+
+- The context never changes, so handing it on keeps actor, delegation and correlation. A nested call
+  can't change them, and there is no call that takes a context and gives another.
+- Threads and tasks get it as an argument too, and need nothing else: no lock and no copy. Two
+  running at once each have their own.
+- To another process a context doesn't go. Stored and loaded, it is nobody's: the gate there makes one.
+
+**Who gets a context from outside asks `made`,** as with an actor: a module can make a gate of its own. It
+is true only for an object whose class is exactly `Context` with the mark of this very gate, compared by
+identity. `own`, `delegated` and `made` work only for an object whose class is exactly `Gate`. Classes
+built on either are refused when they are made, as far as Python asks them; the protection is the exact class.
+
+**Limits.**
+- Code that rightly holds two contexts can hand on the wrong one. That a nested operation gets its caller's
+  is for the dispatcher, which hands it on itself (K16a).
+- A context says what held when it was made, not that it still does. `actor` and `delegation` are there so that
+  K16b can ask again.
+- "Not wider than the original" means here: than what is stored. That it is cut by what the giver has now
+  is for K13a, and until then no line gives a right.
+
+## A wrong program
+
+| Rule | Otherwise `DefinitionError` |
+|---|---|
+| an actor of one of these entries | `actor: must be made by an entry of this gate` |
+| `ID.validate` accepts the IDs | `correlation_id: must be a UUID`; `delegation_id`, `delegation.id`, `delegation.giver_id`, `delegation.service_id`, `delegation.tenant_id` alike |
+| a gate gets at least one entry, each exactly an `Entry`, in a tuple | `entries: must be a tuple of Entry, not empty` |
+| it gets a `Delegations` and a clock | `delegations: must be a Delegations`, `clock: must be a function` |
+| what the clock gives is accepted by `DateTimeField()` | `clock: must give a datetime in UTC` |
+| `find` answers `None` or a pair, exactly a `tuple` | `delegations: must answer with a Delegation and the Subject of its giver` |
+| a line names a kind, an action, a reach and its fields | `line.doctype: must be the key of a DocType`, `line.action: must be a name`, `line.reach: must be a Reach`, `line.fields: must be a frozenset of names` |
+| a delegation has lines, each exactly a `Line` | `delegation.lines: must be a tuple of Line, not empty` |
+| its end and its withdrawal | `delegation.valid_until: must be a datetime in UTC`, `delegation.withdrawn: must be a bool` |
+| a context is made by a gate, not by its class | `context: must be made by a Gate` |
+| no class is built on either, and the methods are asked of a `Gate` itself | `context: must not be built on`, `gate: must not be built on`, `gate: must be a Gate` |
+
+- Texts, tuples and sets count only if their class is exactly `str`, `tuple` or `frozenset`, and so do the
+  elements. A key and a name are what `check_key` and `check_name` take.
+- `Context()`, `replace(context, ...)` and `copy.replace` of 3.13 end in Python's own `TypeError`.
+- A clock or a `find` that raises an `Exception` gives K11a's `EntryError`, `delegations: gave no answer`,
+  and no context. Nothing of what it raised is kept.
+
+## For the type checkers
+
+Both refuse: a call without a context, with `None`, an actor or the unasked answer; every call of
+`Context`; an assignment to one of its parts; `own` with a delegation, `delegated` without one or with a
+`Delegation` for its ID; `.value` before asking which answer it is. Neither looks at
+`replace(context, delegation=None)`: that is refused when it runs.
+
+`Entry[Never]` is any entry: evidence is only taken. The gate gives it none, it only asks `made`. Nothing here
+is generic, so no answer is widened by the code around it (D-041).
+
+## Depends on
+
+K11a; `ID` of K06b; `check_key` of K06a; K01.6, K01.8. Standard library only.
+
+## Outside
+
+- Tenant, membership, and that a delegation works only in its `tenant_id`: K12a.
+- What a right gives; the cut by what the giver has now; that a delegation never opens access data: K13a. It
+  builds on `Line` and `Reach`, and makes no second ones.
+- Making and withdrawing a delegation, only by its giver: K13c. Storage, and reading it: K12c.
+- Handing the context to nested operations, `uses`, the refusal record and the answer to the caller:
+  K16a. Asking again after the lock: K16b. Audit: K17a. Events: K18a. Which gate an application has: K19.
+- Names with underscores and crafted pickles (TRUST 4).
+
+## Tests
+
+`tests/units/test_context.py`, `tests/typing_context.py`, `tests/refused/context_wrong.py`. Verifier,
+directory and delegations are made up, the clock is fixed.
+
+| Must succeed | |
+|---|---|
+| S1 | a person and a service by `own`: actor, correlation, no delegation; `holder_id` is the actor's; `made` is true |
+| S2 | a service by `delegated`: the actor stays the service, `holder_id` is the giver's, lines as stored |
+| S3 | three calls deep: the very same object, for S1 and S2 |
+| S4 | the same in a thread, in `asyncio.to_thread`, and in two tasks that take turns: each keeps its own |
+| S5 | two contexts with one correlation ID; actors of two entries of one gate |
+| S6 | one microsecond before the end of the evidence, and of the delegation |
+| S7 | `assert_fixed` for `Line`, `Delegation`, `NotDelegated`, `Context` |
+| S8 | each call reads the clock once and asks `find` once, `own` never; a delegation withdrawn between two calls: the second is refused |
+
+| Must refuse | |
+|---|---|
+| R1 | no actor, a bare ID, a `Subject`, an equal actor of a foreign entry, a pickled actor |
+| R2 | every reason, exactly at each end too; a person with a delegation; the ID of another delegation in the answer; a giver who is a service, or another subject than the one named |
+| R3 | the order: several things wrong give the first; `find` isn't asked before 2 |
+| R4 | **changed subject, wider right:** no part can be assigned; `replace` with another actor, delegation or `origin`; a wider `replace` of the delegation, with the same ID, changes neither the context nor the next one |
+| R5 | `made`: false for a context of another gate with the same parts, a pickled one (also with its gate), an actor, `None` |
+| R6 | `copy` and `deepcopy` of context and gate give the same object, also with a `memo` that names a trusted mark |
+| R7 | a class built on `Context` or `Gate`, also where one beside it keeps the refusal away: with the trusted mark it is not `made`, and its methods say `gate: must be a Gate` |
+| R8 | every row of "A wrong program" with its exact text; subclasses of `str`, `tuple`, `frozenset`, `UUID`, `Line`, `Delegation`, `Entry`; "all" as fields, `*` as action |
+| R9 | clock and `find` raise with a secret made in the test: it is in no message, traceback or `__context__` |
+| R10 | both type checkers: what "For the type checkers" lists |
+
+## Test impact
+
+- New: the three files above. No existing test changes its expectation.
+- `_asked` in `actor.py` becomes `asked`, used by both; what it does stays. `EntryError.part` can also be
+  "delegations".
+- Gates: one module in `tools/architecture.py`, one file in `TYPED`. Nothing is weakened.
+
+## Accepted when
+
+The row K11b of [the queue](kernel-plan/WORK.md) holds, the tests failed first, Gate B of
+[DELIVERY.md](kernel-plan/DELIVERY.md) passes, and an independent review agrees.
