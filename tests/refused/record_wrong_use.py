@@ -18,7 +18,7 @@ Example(name="a", note=None, extra=1)  # expect-mypy: call-arg expect-pyright: r
 Example("a", None)  # expect-mypy: call-arg expect-pyright: reportCallIssue
 one = Example(name="a", note=None)
 one.name = "b"  # expect-mypy: misc expect-pyright: reportAttributeAccessIssue
-nothing: object = Nullable("text")  # expect-mypy: arg-type expect-pyright: reportArgumentType
+Nullable("text")  # expect-mypy: arg-type expect-pyright: reportArgumentType
 outcome = Nullable(NAME).validate("a")
 if isinstance(outcome, Accepted):
     text: str = outcome.value  # expect-mypy: assignment expect-pyright: reportAssignmentType

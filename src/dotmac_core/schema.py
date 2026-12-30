@@ -1,8 +1,8 @@
 """Several fields together: the description of a record."""
 
-from collections.abc import Mapping
-from dataclasses import dataclass
-from types import MappingProxyType
+from collections.abc import Iterator, Mapping, MutableMapping
+from dataclasses import KW_ONLY, dataclass, replace
+from types import CodeType, MappingProxyType
 from typing import (
     Final,
     Protocol,
@@ -18,6 +18,7 @@ from dotmac_core.choice_field import ChoiceField
 from dotmac_core.date_field import DateField
 from dotmac_core.datetime_field import DateTimeField
 from dotmac_core.decimal_field import DecimalField
+from dotmac_core.declared import Declared, calling_code, field
 from dotmac_core.fields import (
     MISSING,
     Accepted,
@@ -27,13 +28,13 @@ from dotmac_core.fields import (
     Rejected,
 )
 from dotmac_core.integer_field import IntegerField
-from dotmac_core.optional import Optional, WithDefault
+from dotmac_core.nullable import Nullable
 from dotmac_core.text_field import TextField
 from dotmac_core.uuid_field import UuidField
 
-#: What may stand in a record. ``Record`` repeats it, because the type checkers
-#: only read a list that is written out there; a test keeps the two equal.
-FIELD_KINDS: Final[tuple[type[object], ...]] = (
+#: The kinds that may stand in a schema: none of them can be changed. Only
+#: ``_is_known`` reads this list; K05.1 opens it for kinds from elsewhere.
+KNOWN_KINDS: Final[tuple[type[object], ...]] = (
     TextField,
     IntegerField,
     DecimalField,
@@ -42,8 +43,7 @@ FIELD_KINDS: Final[tuple[type[object], ...]] = (
     DateTimeField,
     UuidField,
     ChoiceField,
-    Optional,
-    WithDefault,
+    Nullable,
 )
 
 _NONE_WRITTEN: Final[Mapping[str, object]] = MappingProxyType({})
@@ -61,8 +61,14 @@ _PYTHONS_OWN: Final = frozenset(
 )
 
 
-def _is_field(member: object) -> TypeGuard[Field[object, object]]:
-    return type(member) in FIELD_KINDS
+def _is_nullable(kind: object) -> TypeGuard[Nullable[object, object]]:
+    return type(kind) is Nullable
+
+
+def _is_known(kind: object) -> bool:
+    if _is_nullable(kind):
+        return _is_known(kind.field)
+    return type(kind) in KNOWN_KINDS
 
 
 def _is_exactly[T](value: object, kind: type[T]) -> TypeGuard[T]:
@@ -131,19 +137,26 @@ type SchemaFault = Refused | UnknownField
 @final
 @dataclass(frozen=True, slots=True)
 class Member:
-    """A field under its name, and the source that added it."""
+    """A field under its name, its default, and the source that added it."""
 
     name: str
     field: Field[object, object]
+    _: KW_ONLY
+    default: object | Missing = MISSING
     source: str = ""
 
     def __post_init__(self) -> None:
         """Refuse a definition that makes no sense, also one made from data."""
-        if not _is_field(self.field):
-            raise DefinitionError(self.name, "must be a field of a known kind")
         _check_name(self.name)
-        if self.source:
+        if self.source != "":
             _check_name(self.source)
+        if not _is_known(self.field):
+            raise DefinitionError(self.name, "must be a field of a known kind")
+        if self.default is not MISSING and isinstance(
+            self.field.validate(self.default), Rejected
+        ):
+            rule = "the default must be a value that the field accepts"
+            raise DefinitionError(self.name, rule)
 
     @property
     def key(self) -> str:
@@ -158,7 +171,7 @@ class Member:
     @property
     def basic(self) -> Field[object, object]:
         """The field without the parts around it; its settings are the constraints."""
-        return self.field.basic()
+        return self.field.basic
 
     @property
     def takes_null(self) -> bool:
@@ -168,16 +181,13 @@ class Member:
     @property
     def required(self) -> bool:
         """Whether leaving it out is refused."""
-        return isinstance(self.field.validate(MISSING), Rejected)
+        return self.default is MISSING
 
-    @property
-    def default(self) -> object | Missing:
-        """The default, or ``MISSING`` if there is none."""
-        inside: object = self.field
-        answer = self.field.validate(MISSING)
-        if isinstance(inside, WithDefault) and isinstance(answer, Accepted):
-            return answer.value
-        return MISSING
+    def validate(self, value: object) -> Accepted[object] | Rejected[object]:
+        """Say whether the value may be used; a missing one may have a default."""
+        if value is MISSING and self.default is not MISSING:
+            return Accepted(self.default)
+        return self.field.validate(value)
 
 
 @final
@@ -190,6 +200,12 @@ class Schema:
 
     def __post_init__(self) -> None:
         """Refuse a definition that makes no sense, also one made from data."""
+        if type(self.name) is not str or not self.name.isidentifier():
+            raise DefinitionError(str(self.name), "must be a name")
+        if type(self.members) is not tuple or not all(
+            type(member) is Member for member in self.members
+        ):
+            raise DefinitionError(self.name, "must have a tuple of members")
         if not self.members:
             raise DefinitionError(self.name, "must have a field")
         seen: set[str] = set()
@@ -205,13 +221,13 @@ class Schema:
             raise DefinitionError(source, "is already a source")
         if any(member.source for member in more.members):
             raise DefinitionError(source, "must not have sources itself")
-        added = tuple(Member(one.name, one.field, source) for one in more.members)
+        added = tuple(replace(one, source=source) for one in more.members)
         return Schema(self.name, self.members + added)
 
     def part(self, source: str) -> tuple[Member, ...]:
         """Give the members of one source as they were declared there."""
         return tuple(
-            Member(one.name, one.field) for one in self.members if one.source == source
+            replace(one, source="") for one in self.members if one.source == source
         )
 
     def validate(
@@ -222,7 +238,7 @@ class Schema:
         faults: list[SchemaFault] = []
         for member in self.members:
             value = given.get(member.key, MISSING)
-            answer = member.field.validate(value)
+            answer = member.validate(value)
             if isinstance(answer, Accepted):
                 was_given = value is not MISSING
                 values.append(Value(member.key, answer.value, given=was_given))
@@ -236,34 +252,73 @@ class Schema:
 @runtime_checkable
 class _WithBrackets(Protocol):
     __origin__: object
+    __args__: tuple[object, ...]
+
+
+def _is_declared(value: object) -> TypeGuard[Declared[object]]:
+    return type(value) is Declared
 
 
 def _are_types(written: object) -> TypeGuard[Mapping[str, object]]:
     return type(written) is dict
 
 
-def _is_written_as(written: object, field: object) -> bool:
-    if isinstance(written, str):
-        return written.partition("[")[0].rpartition(".")[2] == type(field).__name__
-    if isinstance(written, _WithBrackets):
-        written = written.__origin__
-    return written is type(field)
+def _is_written_as(written: object, member: Member) -> bool:
+    if isinstance(written, str):  # what is between the brackets can't be known
+        return written.partition("[")[0].rpartition(".")[2] == "Declared"
+    if not isinstance(written, _WithBrackets) or written.__origin__ is not Declared:
+        return False
+    if member.takes_null:
+        return written.__args__ == (member.value_type | None,)
+    return written.__args__ == (member.value_type,)
 
 
-def _member(name: str, field: object, written: Mapping[str, object]) -> Member:
-    if not _is_field(field):
-        raise DefinitionError(name, "must be a field of a known kind")
-    if name not in written:
-        raise DefinitionError(name, "must have its type written beside it")
-    if not _is_written_as(written[name], field):
-        raise DefinitionError(name, f"must be written as {type(field).__name__}")
-    return Member(name, field)
+class _Body(dict[str, object]):
+    """What a class statement fills, and the piece of code that fills it."""
+
+    place: CodeType | None = None
+
+    @override
+    def __setitem__(self, name: str, value: object) -> None:
+        self.place = calling_code()
+        super().__setitem__(name, value)
+
+
+def _members(body: dict[str, object]) -> Iterator[Member]:
+    types = body.get("__annotations__")
+    written = types if _are_types(types) else _NONE_WRITTEN
+    place = body.place if isinstance(body, _Body) else None
+    used: list[object] = []
+    names = [one for one in body if one not in _PYTHONS_OWN]
+    for name in names + [one for one in written if one not in body]:
+        one = body.get(name)
+        if not _is_declared(one):
+            raise DefinitionError(name, "must be declared with field(...)")
+        if one.place is not place:
+            rule = "must be made by field(...) in this class itself"
+            raise DefinitionError(name, rule)
+        if any(one is other for other in used):
+            raise DefinitionError(name, "must not be used a second time")
+        used.append(one)
+        member = Member(name, one.field, default=one.default)
+        if not _is_written_as(written.get(name), member):
+            null = " | None" if member.takes_null else ""
+            type_ = f"Declared[{member.value_type.__name__}{null}]"
+            raise DefinitionError(name, f"must have its type written as {type_}")
+        yield member
 
 
 class _Definition(type):
     """Makes the schema when a record is defined, and keeps both as they are."""
 
     __schema__: Schema | None = None
+
+    @classmethod
+    @override
+    def __prepare__(
+        cls, name: str, bases: tuple[type, ...], /, **_: object
+    ) -> MutableMapping[str, object]:
+        return _Body()
 
     def __init__(
         cls, name: str, bases: tuple[type, ...], body: dict[str, object]
@@ -272,12 +327,7 @@ class _Definition(type):
             return
         if bases != (Record,):
             raise DefinitionError(name, "must stand directly on Record")
-        types = body.get("__annotations__")
-        written = types if _are_types(types) else _NONE_WRITTEN
-        found = [one for one in body if one not in _PYTHONS_OWN]
-        found += [one for one in written if one not in body]
-        members = tuple(_member(one, body.get(one), written) for one in found)
-        cls.__schema__ = Schema(name, members)
+        cls.__schema__ = Schema(name, tuple(_members(body)))
 
     @override
     def __setattr__(cls, name: str, value: object) -> None:
@@ -295,18 +345,7 @@ class _Definition(type):
 @dataclass_transform(
     kw_only_default=True,
     frozen_default=True,
-    field_specifiers=(
-        TextField,
-        IntegerField,
-        DecimalField,
-        BooleanField,
-        DateField,
-        DateTimeField,
-        UuidField,
-        ChoiceField,
-        Optional,
-        WithDefault,
-    ),
+    field_specifiers=(field,),
 )
 class Record(metaclass=_Definition):
     """What every record stands on."""

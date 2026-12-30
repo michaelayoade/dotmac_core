@@ -17,7 +17,7 @@ It grows one accepted unit at a time.
 | K01.9 | [Null](docs/K01.9-null.md) | remade with K04, in review |
 | K02 | Constraints | met by K01: required, length, range and precision are settings of the fields |
 | K03 | Validation | met by K01: every field answers `Accepted` or `Rejected` with typed faults |
-| K04 | [Schema](docs/K04-schema.md) | review asks for changes; not accepted |
+| K04 | [Schema](docs/K04-schema.md) | remade in the factory form, in review |
 
     uv sync
     uv run python tools/check.py

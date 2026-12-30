@@ -11,6 +11,7 @@ import pytest
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "tools"))
 import architecture  # noqa: E402
+import declarations  # noqa: E402
 
 REFUSED = sorted((ROOT / "tests" / "refused").glob("*.py"))
 PROJECT = (ROOT / "pyproject.toml").read_text(encoding="utf-8")
@@ -56,7 +57,11 @@ ARCHITECTURE = {name: reason for name, reason in ARCHITECTURE.items() if reason}
 
 
 def test_every_example_names_its_refusal() -> None:
-    named = {one[0] for tool in ("mypy", "pyright") for one in _expected(tool)}
+    named = {
+        one[0]
+        for tool in ("mypy", "pyright", "declarations")
+        for one in _expected(tool)
+    }
     assert named | set(ARCHITECTURE) == {path.name for path in REFUSED}
 
 
@@ -72,6 +77,54 @@ def test_pyright_refuses_exactly_these() -> None:
         (Path(d["file"]).name, d["range"]["start"]["line"] + 1, d["rule"]) for d in said
     }
     assert _for_types(found) == _expected("pyright")
+
+
+def test_our_own_check_refuses_what_no_type_checker_sees() -> None:
+    path = ROOT / "tests" / "refused" / "declared_indirectly.py"
+    found = {
+        (path.name, *one) for one in declarations.refusals(path.read_text("utf-8"))
+    }
+    assert found == _expected("declarations")
+
+
+SOMEBODY_ELSES = """
+from dataclasses import field
+from dotmac_core.schema import Record
+from dotmac_core.declared import Declared
+class A(Record): a: Declared[int] = field(1)
+"""
+
+
+@pytest.mark.parametrize(
+    ("text", "kind"),
+    [
+        ("import dotmac_core.schema", "import"),
+        ("import dotmac_core.schema as s", "import"),
+        ("from dotmac_core import declared", "import"),
+        ("from dotmac_core.declared import *", "import"),
+        ("from dotmac_core.schema import Record as R", "import"),
+        ("from dotmac_core.declared import field\ndef f(field): ...", "place"),
+        ("from dotmac_core.declared import field\ndef field(): ...", "place"),
+        ("from dotmac_core.declared import field\nmake = field", "place"),
+        ("from dotmac_core.declared import Declared\nDeclared(1, 2, 3)", "rename"),
+        ("from dotmac_core.declared import Declared\nDeclared[str](1, 2, 3)", "rename"),
+        ("from dotmac_core.schema import Record\nclass A(Record): a = 1", "form"),
+        ("from dotmac_core.schema import Record\nclass A(Record): a: int", "form"),
+        (
+            SOMEBODY_ELSES,
+            "form",
+        ),
+    ],
+)
+def test_no_way_around_a_direct_declaration(text: str, kind: str) -> None:
+    assert {said for _, said in declarations.refusals(text)} == {kind}
+
+
+def test_other_code_is_left_alone() -> None:
+    text = (
+        "from dataclasses import field\nclass Record: ...\nclass B(Record): b = field"
+    )
+    assert declarations.refusals(text) == set()
 
 
 @pytest.mark.parametrize("name", ARCHITECTURE)

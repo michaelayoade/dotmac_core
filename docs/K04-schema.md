@@ -156,10 +156,30 @@ Python's types can't say these. They are refused when the class is made or the
 values are judged:
 
 - `True` for a whole number and a moment for a day: Python counts them as such;
-- unknown or missing names in `Example(**values)`;
-- a declaration prepared elsewhere. One case is seen by neither: an expression
-  around the call in the class itself, such as `field(a) if x else field(b)`.
-  Then only a missing value itself is refused, when the values are judged.
+- unknown or missing names in `Example(**values)`.
+
+## Our own static check
+
+**This is not a guarantee of the type checkers.** Python lets a class say
+`name: Declared[str] = PREPARED`, and both type checkers take that for a default:
+a forgotten value isn't seen, after one single indirect use. They have no setting
+against it. So `tools/declarations.py` reads the source and refuses it:
+
+| Refused | Example |
+|---|---|
+| anything in a record but `name: Declared[...] = field(...)` | `= PREPARED`, `= helper()`, `= Other.name`, `= field(a) if x else b`, a field inside `if` |
+| `field` anywhere else | `PREPARED = field(...)`, `return field(...)`, `make = field` |
+| another name for `Record`, `Declared` or `field`, or their whole module | `import ... as`, `Base = Record`, `import dotmac_core.schema` |
+
+`tests/refused/declared_indirectly.py` proves both halves: the type checkers say
+nothing about it, and this check refuses exactly the marked lines.
+
+- It is part of `tools/check.py`. **Every package that declares records has to run
+  it on its own code;** the guarantee reaches no further than where it runs.
+- It reads one file at a time. A name passed on by a third module is not followed.
+- The second line is the program: a declaration made elsewhere is refused when
+  the class is made. Not seen there, only by the static check: an expression
+  around the call in the class itself.
 
 ## Known limits
 
@@ -179,11 +199,12 @@ values are judged:
 
 1. both type checkers accept `tests/typing_schema.py` and refuse the wrong
    examples, each for its reason;
-2. every rule above has a test, and the tests failed before the code was there;
-3. every deliberate fault is noticed; every line and branch is tested;
-4. all tests of K01.1 to K01.8 pass unchanged;
-5. it loads alone; no `Any`, no suppression;
-6. an independent review of the three roads, native, contributed and made from
+2. our own check refuses every indirect declaration, and only those;
+3. every rule above has a test, and the tests failed before the code was there;
+4. every deliberate fault is noticed; every line and branch is tested;
+5. all tests of K01.1 to K01.8 pass unchanged;
+6. it loads alone; no `Any`, no suppression;
+7. an independent review of the three roads, native, contributed and made from
    data: every finding repaired, or declined with a reason.
 
 ## Review

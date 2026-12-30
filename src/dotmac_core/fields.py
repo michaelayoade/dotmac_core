@@ -1,9 +1,9 @@
 """What every field shares: the answers to a value, and a wrong definition."""
 
-from abc import abstractmethod
+from abc import ABC, abstractmethod
 from dataclasses import dataclass
 from enum import Enum, auto
-from typing import Final, Protocol, Self, final, overload
+from typing import Final, Protocol, Self, final
 
 
 @final
@@ -89,39 +89,42 @@ class Field[T, F](Protocol):
     def value_type(self) -> type[object]:
         """The type of a value that is there."""
 
+    @property
     @abstractmethod
     def basic(self) -> "Field[object, object]":
-        """Give the field without the parts around it."""
+        """The field without the parts around it."""
 
     @abstractmethod
     def validate(self, value: object) -> Accepted[T] | Rejected[F]:
         """Say whether the value may be used, and if not, why."""
 
 
-class InRecord[T]:
-    """Tell the type checkers which type a field's value has in a record."""
+class FieldType[T, F](ABC):
+    """What every kind of field stands on, from here or from elsewhere.
+
+    ``accepts`` takes a ``T`` and ``validate`` gives one. So the type checkers
+    keep ``T`` exact: a field of ``str`` is never one of ``str | None``.
+    """
 
     __slots__ = ()
 
-    @overload
-    def __get__(self, record: None, owner: type[object]) -> Self:
-        """On the class: the field itself."""
+    @property
+    @abstractmethod
+    def value_type(self) -> type[object]:
+        """The type of a value that is there."""
 
-    @overload
-    def __get__(self, record: object, owner: type[object]) -> T:
-        """On a record: the value."""
+    @property
+    def basic(self) -> Field[object, object]:
+        """The field itself: nothing is around it."""
+        return self
 
-    def __get__(self, record: object, owner: type[object]) -> Self | T:
-        """Give the field itself on the class."""
-        if record is None:
-            return self
-        msg = "only a record holds values"
-        raise AttributeError(msg)
+    @abstractmethod
+    def validate(self, value: object) -> Accepted[T] | Rejected[F]:
+        """Say whether the value may be used, and if not, why."""
 
-    def __set__(self, record: object, value: T) -> None:
-        """Refuse: a record is never changed."""
-        msg = "a value can't be set"
-        raise AttributeError(msg)
+    def accepts(self, value: T) -> bool:
+        """Say whether a value of the right type obeys."""
+        return isinstance(self.validate(value), Accepted)
 
 
 def absence(value: object) -> Rejected[Absence]:

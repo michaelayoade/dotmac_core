@@ -1,14 +1,14 @@
 """One line of required text."""
 
 from dataclasses import dataclass
-from typing import Final, Self, final
+from typing import Final, final, override
 from unicodedata import category
 
 from dotmac_core.fields import (
     Absence,
     Accepted,
     DefinitionError,
-    InRecord,
+    FieldType,
     Rejected,
     absence,
     check_whole,
@@ -55,7 +55,7 @@ type TextFault = Absence | IsEmpty | ForbiddenCharacter | TooShort | TooLong
 
 @final
 @dataclass(frozen=True, slots=True, kw_only=True)
-class TextField(InRecord[str]):
+class TextField(FieldType[str, TextFault]):
     """Accept text of an allowed length, unchanged, and nothing else."""
 
     max_length: int
@@ -74,14 +74,12 @@ class TextField(InRecord[str]):
             raise DefinitionError(setting="max_length", rule="is below min_length")
 
     @property
+    @override
     def value_type(self) -> type[str]:
         """The type of an accepted value."""
         return str
 
-    def basic(self) -> Self:
-        """Give the field itself: nothing is around it."""
-        return self
-
+    @override
     def validate(self, value: object) -> Accepted[str] | Rejected[TextFault]:
         """Say whether the value may be used, and if not, everything wrong."""
         # A subclass could answer differently each time it is asked.

@@ -18,6 +18,14 @@ CHECKS: Final[dict[str, tuple[tuple[str, ...], ...]]] = {
     "mypy": ((*PYTHON, "mypy", "src", *TYPED),),
     "pyright": ((*PYTHON, "pyright", "src", *TYPED),),
     "architecture": ((sys.executable, "tools/architecture.py"),),
+    "declarations": (
+        (
+            sys.executable,
+            "tools/declarations.py",
+            *TYPED,
+            "tests/units/test_schema_extension.py",
+        ),
+    ),
     "install": ((sys.executable, "tools/install.py"),),
     "refuse-mypy": ((*ENFORCE, "-k", "mypy_refuses"),),
     "refuse-pyright": ((*ENFORCE, "-k", "pyright_refuses"),),

@@ -2,13 +2,13 @@
 
 from dataclasses import dataclass
 from datetime import date
-from typing import Self, final
+from typing import final, override
 
 from dotmac_core.fields import (
     Absence,
     Accepted,
     DefinitionError,
-    InRecord,
+    FieldType,
     Rejected,
     TooLarge,
     TooSmall,
@@ -22,7 +22,7 @@ type DateFault = Absence | TooSmall[date] | TooLarge[date]
 
 @final
 @dataclass(frozen=True, slots=True, kw_only=True)
-class DateField(InRecord[date]):
+class DateField(FieldType[date, DateFault]):
     """Accept a day between two limits, unchanged, and nothing else."""
 
     minimum: date | None = None
@@ -36,14 +36,12 @@ class DateField(InRecord[date]):
         check_order(self.minimum, self.maximum)
 
     @property
+    @override
     def value_type(self) -> type[date]:
         """The type of an accepted value."""
         return date
 
-    def basic(self) -> Self:
-        """Give the field itself: nothing is around it."""
-        return self
-
+    @override
     def validate(self, value: object) -> Accepted[date] | Rejected[DateFault]:
         """Say whether the value may be used, and if not, why."""
         # A ``datetime`` is a kind of ``date`` in Python, and not a day here.

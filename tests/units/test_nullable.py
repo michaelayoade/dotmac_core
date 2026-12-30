@@ -1,5 +1,4 @@
 import pytest
-from dotmac_core.nullable import Nullable
 from fixed import assert_fixed
 
 from dotmac_core.boolean_field import BooleanField
@@ -11,6 +10,7 @@ from dotmac_core.fields import (
     Rejected,
     WrongType,
 )
+from dotmac_core.nullable import Nullable
 from dotmac_core.text_field import IsEmpty, TextField, TooLong
 
 NAME = TextField(max_length=3)

@@ -4,12 +4,11 @@ from datetime import UTC, date, datetime
 from decimal import Decimal
 
 import pytest
-from dotmac_core.declared import Declared, field
-from dotmac_core.nullable import Nullable
 from fixed import assert_fixed
 
 from dotmac_core.boolean_field import BooleanField
 from dotmac_core.date_field import DateField
+from dotmac_core.declared import Declared, field
 from dotmac_core.fields import (
     MISSING,
     Accepted,
@@ -20,6 +19,7 @@ from dotmac_core.fields import (
     Rejected,
 )
 from dotmac_core.integer_field import IntegerField
+from dotmac_core.nullable import Nullable
 from dotmac_core.schema import (
     Member,
     Record,
@@ -165,7 +165,7 @@ def test_a_wrong_name_from_data_is_refused(name: object) -> None:
     assert str(refused.value) == f"{name}: {NAMED}"
 
 
-@pytest.mark.parametrize("source", BAD_NAMES[1:-2])
+@pytest.mark.parametrize("source", BAD_NAMES[1:])
 def test_a_member_with_a_wrong_source_is_refused(source: str) -> None:
     with pytest.raises(DefinitionError) as refused:
         Member("shade", TextField(max_length=1), source=source)
@@ -211,6 +211,13 @@ def test_a_default_from_data_is_judged_too(default: object) -> None:
         Member("shade", TextField(max_length=2), default=default)
     said = "shade: the default must be a value that the field accepts"
     assert str(refused.value) == said
+
+
+@pytest.mark.parametrize("name", ["", "a b", None, 5])
+def test_a_schema_from_data_has_a_name(name: object) -> None:
+    with pytest.raises(DefinitionError) as refused:
+        Schema(name, (Member("a", BooleanField()),))
+    assert str(refused.value) == f"{name}: must be a name"
 
 
 @pytest.mark.parametrize("members", [None, [], [Member("a", BooleanField())], (1,)])

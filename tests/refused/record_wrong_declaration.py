@@ -10,7 +10,6 @@ from dotmac_core.datetime_field import DateTimeField
 from dotmac_core.decimal_field import DecimalField
 from dotmac_core.declared import Declared, field
 from dotmac_core.integer_field import IntegerField
-from dotmac_core.nullable import Nullable
 from dotmac_core.schema import Record
 from dotmac_core.text_field import TextField
 from dotmac_core.uuid_field import UuidField

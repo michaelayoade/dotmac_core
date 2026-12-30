@@ -6,8 +6,6 @@ from enum import Enum
 from typing import assert_never, assert_type
 from uuid import UUID
 
-from dotmac_core.nullable import Nullable
-
 from dotmac_core.boolean_field import BooleanFault, BooleanField
 from dotmac_core.choice_field import ChoiceFault, ChoiceField
 from dotmac_core.date_field import DateFault, DateField
@@ -33,6 +31,7 @@ from dotmac_core.integer_field import (
     IntegerFault,
     IntegerField,
 )
+from dotmac_core.nullable import Nullable
 from dotmac_core.text_field import (
     ForbiddenCharacter,
     IsEmpty,

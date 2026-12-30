@@ -8,8 +8,6 @@ from pathlib import Path
 from uuid import UUID
 
 import pytest
-from dotmac_core.declared import Declared, field
-from dotmac_core.nullable import Nullable
 from fixed import assert_fixed
 
 from dotmac_core.boolean_field import BooleanField
@@ -17,6 +15,7 @@ from dotmac_core.choice_field import ChoiceField
 from dotmac_core.date_field import DateField
 from dotmac_core.datetime_field import DateTimeField
 from dotmac_core.decimal_field import DecimalField
+from dotmac_core.declared import Declared, field
 from dotmac_core.fields import (
     MISSING,
     Accepted,
@@ -28,6 +27,7 @@ from dotmac_core.fields import (
     WrongType,
 )
 from dotmac_core.integer_field import IntegerField
+from dotmac_core.nullable import Nullable
 from dotmac_core.schema import (
     KNOWN_KINDS,
     Member,
@@ -76,6 +76,12 @@ def test_on_the_class_a_name_is_its_declaration() -> None:
     assert Example.text.default == "x"
 
 
+def test_a_kind_says_whether_a_value_of_its_type_obeys() -> None:
+    assert NAME.accepts("a")
+    assert not NAME.accepts("")
+    assert Nullable(NAME).accepts(None)
+
+
 def test_every_kind_that_exists_is_known_and_proven() -> None:
     folder = Path(__file__).resolve().parents[2]
     made = {path.stem for path in (folder / "src/dotmac_core").glob("*_field.py")}
@@ -112,6 +118,10 @@ class Custom(FieldType[str, str]):
         return Accepted("a") if value else Rejected(("no",))
 
 
+class Holder:
+    """Nothing special."""
+
+
 def helper() -> Declared[str]:
     return field(NAME)
 
@@ -137,6 +147,11 @@ def only_a_type() -> None:
 def plain_value() -> None:
     class Wrong(Record):
         name: str = "a"
+
+
+def without_a_class_statement() -> None:
+    body = {"__annotations__": {"name": Declared[str]}, "name": field(NAME)}
+    type(Record)("Wrong", (Record,), body)
 
 
 def without_factory() -> None:
@@ -287,7 +302,7 @@ def on_another_record() -> None:
 
 
 def with_a_second_base() -> None:
-    class Wrong(Record, Custom):
+    class Wrong(Record, Holder):
         more: Declared[str] = field(NAME)
 
 
@@ -309,6 +324,7 @@ STANDS = "must stand directly on Record"
         (no_type, f"name: {TEXT}"),
         (only_a_type, f"name: {DECLARED}"),
         (plain_value, f"name: {DECLARED}"),
+        (without_a_class_statement, f"name: {HERE}"),
         (without_factory, f"name: {DECLARED}"),
         (other_type, f"name: {TEXT}"),
         (wider_type, f"name: {TEXT}"),
@@ -322,7 +338,7 @@ STANDS = "must stand directly on Record"
         (by_a_helper, f"name: {HERE}"),
         (from_another_record, f"name: {HERE}"),
         (twice_in_one, f"more: {AGAIN}"),
-        (from_a_namesake, f"name: {AGAIN}"),
+        (from_a_namesake, f"name: {HERE}"),
         (wrong_default, f"name: {DEFAULT}"),
         (null_default, f"name: {DEFAULT}"),
         (truth_as_number, f"name: {DEFAULT}"),

@@ -2,13 +2,13 @@
 
 from dataclasses import dataclass
 from datetime import UTC, datetime
-from typing import Self, final
+from typing import final, override
 
 from dotmac_core.fields import (
     Absence,
     Accepted,
     DefinitionError,
-    InRecord,
+    FieldType,
     Rejected,
     TooLarge,
     TooSmall,
@@ -29,7 +29,7 @@ type DateTimeFault = Absence | NotUtc | TooSmall[datetime] | TooLarge[datetime]
 
 @final
 @dataclass(frozen=True, slots=True, kw_only=True)
-class DateTimeField(InRecord[datetime]):
+class DateTimeField(FieldType[datetime, DateTimeFault]):
     """Accept a moment in UTC between two limits, unchanged, and nothing else."""
 
     minimum: datetime | None = None
@@ -45,14 +45,12 @@ class DateTimeField(InRecord[datetime]):
         check_order(self.minimum, self.maximum)
 
     @property
+    @override
     def value_type(self) -> type[datetime]:
         """The type of an accepted value."""
         return datetime
 
-    def basic(self) -> Self:
-        """Give the field itself: nothing is around it."""
-        return self
-
+    @override
     def validate(self, value: object) -> Accepted[datetime] | Rejected[DateTimeFault]:
         """Say whether the value may be used, and if not, why."""
         if type(value) is not datetime:
