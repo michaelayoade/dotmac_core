@@ -83,3 +83,9 @@ def test_a_uuid_with_a_list_on_it_is_no_choice() -> None:
     loose = Enum("Loose", {"KEY": UUID(int=0, is_safe=[])})
     with pytest.raises(DefinitionError):
         ChoiceField(choices=loose)
+
+
+@pytest.mark.parametrize("inside", [1.5, True, Number(1)], ids=repr)
+def test_a_uuid_is_made_of_a_whole_number(inside: object) -> None:
+    """Python makes one of ``1.5`` too, and can't show it."""
+    assert UuidField().validate(UUID(int=inside)) == Rejected((WrongType(),))

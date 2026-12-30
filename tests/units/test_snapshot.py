@@ -5,6 +5,7 @@ from dataclasses import dataclass
 from decimal import Decimal
 from typing import ClassVar, final, override
 from uuid import UUID
+from weakref import proxy
 
 import pytest
 from fixed import assert_fixed
@@ -21,7 +22,7 @@ from dotmac_core.fields import (
     absence,
 )
 from dotmac_core.integer_field import HIGHEST, IntegerField
-from dotmac_core.record import record_from, values_of
+from dotmac_core.record import record_from
 from dotmac_core.schema import (
     Member,
     Record,
@@ -66,13 +67,8 @@ class Counting(Record):
     count: Declared[int] = field(Counted(), default=1)
 
 
-class Versioned(Record):
-    version: Declared[int] = field(IntegerField())
-
-
 NODE = DocType("sample.node", 1, Node)
 TAG = DocType("sample.tag", 1, Tag)
-VERSIONED = DocType("sample.versioned", 1, Versioned)
 SEVEN = UUID(int=7)
 ONE = Ref(NODE, SEVEN)
 
@@ -99,7 +95,7 @@ def test_what_stands_beside_a_record() -> None:
 
 def test_it_gives_what_it_was_given() -> None:
     node = Node(name="a")
-    one = Snapshot(NODE, ONE, 3, node)
+    one = ONE.at(NODE, 3, node)
     assert (ONE.target, ONE.id) == ("sample.node", SEVEN)
     assert (one.doctype, one.ref, one.version) == (NODE, ONE, 3)
     assert one.record is node
@@ -116,7 +112,7 @@ HUGE = 10**5000
 
 def price(amount: str) -> Snapshot[Price]:
     record = Price(amount=Decimal(amount))
-    return Snapshot(PRICE, Ref(PRICE, SEVEN), 1, record)
+    return Ref(PRICE, SEVEN).at(PRICE, 1, record)
 
 
 def test_what_is_only_equal_is_not_the_same_snapshot() -> None:
@@ -136,7 +132,7 @@ def test_whether_a_value_was_given_does_not_count() -> None:
         answer = record_from(Node, {"name": "a", **given}, schema)
         assert isinstance(answer, Accepted)
         records.append(answer.value)
-    one, other = (Snapshot(full, Ref(full, SEVEN), 1, each) for each in records)
+    one, other = (Ref(full, SEVEN).at(full, 1, each) for each in records)
     assert one == other
     assert hash(one) == hash(other)
 
@@ -146,7 +142,7 @@ def test_making_them_asks_no_kind_of_the_record_anything() -> None:
     record = Counting()
     doctype = DocType("sample.count", 1, Counting, schema=schema)
     Counted.asked.clear()
-    Snapshot(doctype, Ref(doctype, SEVEN), 1, record).next(record)
+    Ref(doctype, SEVEN).at(doctype, 1, record).next(record)
     assert Counted.asked == []
 
 
@@ -156,19 +152,15 @@ def test_making_them_asks_no_kind_of_the_record_anything() -> None:
         (lambda: Ref(HUGE, SEVEN), "doctype: must be a DocType"),
         (lambda: Ref(NODE, HUGE), "sample.node: must have a UUID as its ID"),
         (
-            lambda: Snapshot(NODE, HUGE, 1, Node(name="a")),
-            "ref: must be a Ref",
-        ),
-        (
-            lambda: Snapshot(NODE, ONE, HUGE, Node(name="a")),
+            lambda: ONE.at(NODE, HUGE, Node(name="a")),
             "sample.node: must have a version from 1",
         ),
         (
-            lambda: Snapshot(NODE, ONE, 1, HUGE),
+            lambda: ONE.at(NODE, 1, HUGE),
             "sample.node: must have a record of this DocType",
         ),
     ],
-    ids=["doctype", "id", "ref", "version", "record"],
+    ids=["doctype", "id", "version", "record"],
 )
 def test_what_can_not_be_shown_is_refused_too(
     make: Callable[[], object], said: str
@@ -180,31 +172,31 @@ def test_what_can_not_be_shown_is_refused_too(
 
 def test_equal_records_with_other_ids_are_two_records() -> None:
     other = Ref(NODE, UUID(int=8))
-    first = Snapshot(NODE, ONE, 1, Node(name="a"))
-    second = Snapshot(NODE, other, 1, Node(name="a"))
+    first = ONE.at(NODE, 1, Node(name="a"))
+    second = other.at(NODE, 1, Node(name="a"))
     assert first.record == second.record
     assert other != ONE
     assert first != second
 
 
 def test_it_is_equal_by_all_it_says() -> None:
-    first = Snapshot(NODE, ONE, 1, Node(name="a"))
-    same = Snapshot(NODE, Ref(NODE, UUID(int=7)), 1, Node(name="a"))
+    first = ONE.at(NODE, 1, Node(name="a"))
+    same = Ref(NODE, UUID(int=7)).at(NODE, 1, Node(name="a"))
     assert first == same
     assert hash(first) == hash(same)
-    assert first != Snapshot(NODE, ONE, 2, Node(name="a"))
-    assert first != Snapshot(NODE, ONE, 1, Node(name="b"))
+    assert first != ONE.at(NODE, 2, Node(name="a"))
+    assert first != ONE.at(NODE, 1, Node(name="b"))
     later = DocType("sample.node", 2, Node)
-    assert first != Snapshot(later, ONE, 1, Node(name="a"))
+    assert first != ONE.at(later, 1, Node(name="a"))
 
 
 def test_the_next_one_has_the_next_version() -> None:
-    first = Snapshot(NODE, ONE, 1, Node(name="a"))
+    first = ONE.at(NODE, 1, Node(name="a"))
     second = first.next(Node(name="b"))
     third = second.next(Node(name="c"))
     assert [first.version, second.version, third.version] == [1, 2, 3]
     assert first.ref == second.ref == third.ref
-    assert first == Snapshot(NODE, ONE, 1, Node(name="a"))
+    assert first == ONE.at(NODE, 1, Node(name="a"))
     assert third.record == Node(name="c")
 
 
@@ -223,22 +215,17 @@ def test_it_may_have_a_record_with_fields_from_elsewhere() -> None:
     full = DocType("sample.node", 1, Node, schema=schema)
     answer = record_from(Node, {"name": "a"}, schema)
     assert isinstance(answer, Accepted)
-    assert Snapshot(full, Ref(full, SEVEN), 1, answer.value).record is answer.value
+    assert Ref(full, SEVEN).at(full, 1, answer.value).record is answer.value
 
 
 def test_it_never_changes() -> None:
     assert_fixed(ONE)
-    assert_fixed(Snapshot(NODE, ONE, 1, Node(name="a")))
+    assert_fixed(ONE.at(NODE, 1, Node(name="a")))
     assert cannot_change(ONE)
 
 
-def test_a_field_of_the_record_called_version_is_its_own() -> None:
-    one = Snapshot(VERSIONED, Ref(VERSIONED, SEVEN), 1, Versioned(version=9))
-    assert (one.version, one.record.version) == (1, 9)
-
-
 def test_it_shows_no_value_of_the_record() -> None:
-    one = Snapshot(NODE, ONE, 1, Node(name="hidden words"))
+    one = ONE.at(NODE, 1, Node(name="hidden words"))
     assert "hidden words" not in repr(one)
 
 
@@ -248,7 +235,7 @@ def test_what_is_no_doctype_is_refused(given: object) -> None:
     for make in (
         lambda: Ref(given, SEVEN),
         lambda: ONE.expect(given),
-        lambda: Snapshot(given, ONE, 1, node),
+        lambda: ONE.at(given, 1, node),
     ):
         with pytest.raises(DefinitionError) as refused:
             make()
@@ -274,12 +261,12 @@ def test_a_wrong_id_in_data_gets_an_answer(identity: object) -> None:
 @pytest.mark.parametrize("version", [0, -1, True, 1.0, "1", None])
 def test_a_wrong_version_is_refused(version: object) -> None:
     with pytest.raises(DefinitionError) as refused:
-        Snapshot(NODE, ONE, version, Node(name="a"))
+        ONE.at(NODE, version, Node(name="a"))
     assert str(refused.value) == "sample.node: must have a version from 1"
 
 
 def test_there_is_no_version_after_the_highest() -> None:
-    last = Snapshot(NODE, ONE, HIGHEST, Node(name="a"))
+    last = ONE.at(NODE, HIGHEST, Node(name="a"))
     with pytest.raises(DefinitionError) as refused:
         last.next(Node(name="b"))
     assert str(refused.value) == "sample.node: must have a version from 1"
@@ -291,9 +278,9 @@ def test_there_is_no_version_after_the_highest() -> None:
     ids=["another class", "a dictionary", "none"],
 )
 def test_what_is_no_record_of_it_is_refused(record: object) -> None:
-    first = Snapshot(NODE, ONE, 1, Node(name="a"))
+    first = ONE.at(NODE, 1, Node(name="a"))
     for make in (
-        lambda: Snapshot(NODE, ONE, 1, record),
+        lambda: ONE.at(NODE, 1, record),
         lambda: first.next(record),
     ):
         with pytest.raises(DefinitionError) as refused:
@@ -317,7 +304,7 @@ def test_a_record_of_another_schema_is_refused(
     answer = record_from(Node, {"name": "a", **given}, made_with)
     assert isinstance(answer, Accepted)
     with pytest.raises(DefinitionError) as refused:
-        Snapshot(full, Ref(full, SEVEN), 1, answer.value)
+        Ref(full, SEVEN).at(full, 1, answer.value)
     assert str(refused.value) == "sample.node: must have a record of this DocType"
 
 
@@ -325,18 +312,11 @@ def test_a_reference_to_another_doctype_is_refused() -> None:
     other = Ref(TAG, SEVEN)
     for make in (
         lambda: other.expect(NODE),
-        lambda: Snapshot(NODE, other, 1, Node(name="a")),
+        lambda: other.at(NODE, 1, Node(name="a")),
     ):
         with pytest.raises(DefinitionError) as refused:
             make()
         assert str(refused.value) == "sample.tag: must be a reference to sample.node"
-
-
-@pytest.mark.parametrize("ref", [SEVEN, "sample.node", None])
-def test_what_is_no_reference_is_refused(ref: object) -> None:
-    with pytest.raises(DefinitionError) as refused:
-        Snapshot(NODE, ref, 1, Node(name="a"))
-    assert str(refused.value) == "ref: must be a Ref"
 
 
 @pytest.mark.parametrize("name", ["id", "version", "tenant"])
@@ -348,9 +328,39 @@ def test_data_says_nothing_about_what_stands_beside(name: str) -> None:
     assert refused.value.errors == (UnknownField(name),)
 
 
-def test_a_version_in_data_is_the_records_own() -> None:
-    answer = record_from(Versioned, {"version": 2})
-    assert isinstance(answer, Accepted)
-    one = Snapshot(VERSIONED, Ref(VERSIONED, SEVEN), 1, answer.value)
-    assert values_of(one.record).of("version") == 2
-    assert one.version == 1
+class Owner:
+    """Something that is gone as soon as nobody holds it."""
+
+
+def test_a_reference_to_something_gone_is_refused() -> None:
+    gone = proxy(Owner())
+    with pytest.raises(DefinitionError) as refused:
+        Ref(NODE, UUID(int=1)).at(NODE, 1, gone)
+    assert str(refused.value) == "sample.node: must have a record of this DocType"
+    with pytest.raises(DefinitionError, match="must be an owner and a name"):
+        DocType(gone, 1, Node)
+
+
+class Preset(Record):
+    name: Declared[str] = field(TextField(max_length=20), default="hidden words")
+
+
+def test_it_shows_no_default_either() -> None:
+    kind = DocType("sample.preset", 1, Preset)
+    one = Ref(kind, UUID(int=1)).at(kind, 1, Preset())
+    assert "hidden words" not in repr(one)
+    assert "sample.preset" in repr(one)
+
+
+def test_a_uuid_without_a_whole_number_is_no_id() -> None:
+    with pytest.raises(DefinitionError) as refused:
+        Ref(NODE, UUID(int=1.5))
+    assert str(refused.value) == "sample.node: must have a UUID as its ID"
+
+
+def test_there_is_no_other_way_to_make_one() -> None:
+    with pytest.raises(DefinitionError) as refused:
+        Snapshot()
+    assert str(refused.value) == "snapshot: must be made by Ref.at"
+    with pytest.raises(TypeError):
+        Snapshot(NODE, ONE, 1, Node(name="a"))

@@ -23,6 +23,7 @@ class UuidField(FieldType[UUID, UuidFault]):
     @override
     def validate(self, value: object) -> Accepted[UUID] | Rejected[UuidFault]:
         """Say whether the value may be used, and if not, why."""
-        if type(value) is not UUID:
+        # Python makes a UUID of ``1.5`` too, and can't show it afterwards.
+        if type(value) is not UUID or type(value.int) is not int:
             return absence(value)
         return Accepted(value)

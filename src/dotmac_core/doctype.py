@@ -1,12 +1,15 @@
 """Which kind of thing a record is, under a name that stays."""
 
 from dataclasses import dataclass
-from typing import TypeGuard, final, override
+from typing import Final, TypeGuard, final, override
 
 from dotmac_core.declared import check_name
 from dotmac_core.fields import DefinitionError, is_class, shown
 from dotmac_core.same import is_same
 from dotmac_core.schema import Record, Schema, extends, schema_of
+
+#: What only the application says, beside a record.
+_KEPT: Final = frozenset({"tenant", "version"})
 
 
 def check_key(key: object) -> None:
@@ -56,6 +59,10 @@ class DocType[R: Record]:
         if not _has_fields(record):
             raise DefinitionError(key, "must have a record with fields")
         own = schema_of(record)
+        for member in own.members:
+            if member.name in _KEPT:
+                name = f"{key}.{member.name}"
+                raise DefinitionError(name, "must not be a field of a record")
         given = own if schema is None else schema
         if not _is_schema_of(given, own):
             rule = f"must have the schema of {record.__name__}, extended"

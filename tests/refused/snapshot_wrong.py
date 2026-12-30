@@ -26,7 +26,10 @@ Node(name="a", version=2)  # expect-mypy: call-arg expect-pyright: reportCallIss
 load(TAG, one)  # expect-mypy: misc expect-pyright: reportArgumentType
 wide: Ref[Record] = one  # expect-mypy: assignment expect-pyright: reportAssignmentType
 other: Ref[Tag] = one  # expect-mypy: assignment expect-pyright: reportAssignmentType
-Snapshot(TAG, one, 1, Node(name="a"))  # expect-mypy: misc expect-pyright: reportArgumentType
-Snapshot(NODE, one, 1, Node(name="a")).next(Tag(name="a"))  # expect-mypy: arg-type expect-pyright: reportArgumentType
+one.at(TAG, 1, Node(name="a"))  # expect-mypy: arg-type expect-pyright: reportArgumentType
+Ref(TAG, UUID(int=7)).at(TAG, 1, Node(name="a"))  # expect-mypy: arg-type expect-pyright: reportArgumentType
+one.at(NODE, 1, Tag(name="a"))  # expect-mypy: arg-type expect-pyright: reportArgumentType
+Snapshot(TAG, one, 1, Node(name="a"))  # expect-mypy: call-arg expect-pyright: reportCallIssue
+one.at(NODE, 1, Node(name="a")).next(Tag(name="a"))  # expect-mypy: arg-type expect-pyright: reportArgumentType
 Ref(NODE, "x")  # expect-mypy: arg-type expect-pyright: reportArgumentType
-Snapshot(NODE, one, 1, Node(name="a")).version = 2  # expect-mypy: misc expect-pyright: reportAttributeAccessIssue
+one.at(NODE, 1, Node(name="a")).version = 2  # expect-mypy: misc expect-pyright: reportAttributeAccessIssue

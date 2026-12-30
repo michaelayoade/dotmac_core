@@ -191,3 +191,27 @@ def test_a_key_and_a_doctype_can_be_asked_for_alone() -> None:
     with pytest.raises(DefinitionError) as refused:
         check_doctype(Node)
     assert str(refused.value) == "doctype: must be a DocType"
+
+
+class Versioned(Record):
+    version: Declared[int] = field(IntegerField())
+
+
+class Owned(Record):
+    name: Declared[str] = field(TextField(max_length=20))
+    tenant: Declared[str] = field(TextField(max_length=20), default="a")
+
+
+@pytest.mark.parametrize(
+    ("record", "name"), [(Versioned, "version"), (Owned, "tenant")]
+)
+def test_what_the_application_says_is_no_field(record: object, name: str) -> None:
+    """So nobody outside can say it by sending the values of a record."""
+    with pytest.raises(DefinitionError) as refused:
+        DocType("sample.node", 1, record)
+    assert str(refused.value) == f"sample.node.{name}: must not be a field of a record"
+
+
+def test_a_source_may_have_a_field_with_such_a_name() -> None:
+    schema = OWN.extended("hr", schema_of(Versioned))
+    assert DocType("sample.node", 1, Node, schema=schema).schema is schema

@@ -84,10 +84,10 @@ class DefinitionError(ValueError):
 
 
 def shown(name: object) -> str:
-    """Give a wrong name as text, or say what it is: Python has numbers too long."""
+    """Give a wrong name as text, or say what it is if Python can't show it."""
     try:
         return str(name)
-    except ValueError:
+    except (ValueError, ReferenceError):
         return type(name).__name__
 
 

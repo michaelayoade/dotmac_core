@@ -34,7 +34,7 @@ assert_type(one.id, UUID)
 assert_type(one.expect(NODE), DocType[Node])
 assert_type(load(NODE, one), DocType[Node])
 
-first = Snapshot(NODE, one, 1, Node(name="a"))
+first = one.at(NODE, 1, Node(name="a"))
 assert_type(first, Snapshot[Node])
 assert_type(first.doctype, DocType[Node])
 assert_type(first.ref, Ref[Node])

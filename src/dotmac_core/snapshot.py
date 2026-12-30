@@ -1,7 +1,7 @@
 """Which record it is, and how often it was changed: what stands beside a record."""
 
-from dataclasses import dataclass
-from typing import Final, Self, TypeGuard, final, override
+from dataclasses import dataclass, field
+from typing import Final, TypeGuard, final, override
 from uuid import UUID
 
 from dotmac_core.doctype import DocType, check_doctype
@@ -16,11 +16,6 @@ ID: Final[Member] = Member("id", UuidField())
 _VERSION: Final = Member("version", IntegerField(minimum=1))
 #: The only description of what stands beside a record.
 BESIDE: Final[Schema] = Schema("Snapshot", (ID, _VERSION))
-
-
-def _check_target(target: str, key: str) -> None:
-    if target != key:
-        raise DefinitionError(target, f"must be a reference to {key}")
 
 
 @final
@@ -42,22 +37,30 @@ class Ref[R: Record]:
     def expect(self, doctype: DocType[R]) -> DocType[R]:
         """Give the DocType back, if this is a reference to one of its records."""
         check_doctype(doctype)
-        _check_target(self.target, doctype.key)
+        if self.target != doctype.key:
+            rule = f"must be a reference to {doctype.key}"
+            raise DefinitionError(self.target, rule)
         return doctype
 
-
-def _check_ref(ref: object, key: str) -> None:
-    if type(ref) is not Ref:
-        setting = "ref"
-        raise DefinitionError(setting, "must be a Ref")
-    _check_target(ref.target, key)
+    def at(self, doctype: DocType[R], version: int, record: R) -> "Snapshot[R]":
+        """Give one version of this record, and refuse what doesn't belong together."""
+        self.expect(doctype)
+        if isinstance(_VERSION.validate(version), Rejected):
+            raise DefinitionError(doctype.key, "must have a version from 1")
+        if not _is_of(record, doctype):
+            raise DefinitionError(doctype.key, "must have a record of this DocType")
+        kind: type[Snapshot[R]] = Snapshot
+        made = object.__new__(kind)
+        object.__setattr__(made, "doctype", doctype)
+        object.__setattr__(made, "ref", self)
+        object.__setattr__(made, "version", version)
+        object.__setattr__(made, "record", record)
+        return made
 
 
 def _is_of(record: object, doctype: DocType[Record]) -> bool:
-    return (
-        isinstance(record, Record)
-        and type(record) is doctype.record
-        and is_same(record.__described__, doctype.schema)
+    return type(record) is doctype.record and is_same(
+        record.__described__, doctype.schema
     )
 
 
@@ -66,29 +69,19 @@ def _is_of(record: object, doctype: DocType[Record]) -> bool:
 class Snapshot[R: Record]:
     """One version of a record."""
 
-    doctype: DocType[R]
+    doctype: DocType[R] = field(repr=False)  # its schema has the defaults
     ref: Ref[R]
     version: int
     record: R
 
-    def __init__(
-        self, doctype: DocType[R], ref: Ref[R], version: int, record: R
-    ) -> None:
-        """Refuse what doesn't belong together."""
-        check_doctype(doctype)
-        _check_ref(ref, doctype.key)
-        if isinstance(_VERSION.validate(version), Rejected):
-            raise DefinitionError(doctype.key, "must have a version from 1")
-        if not _is_of(record, doctype):
-            raise DefinitionError(doctype.key, "must have a record of this DocType")
-        object.__setattr__(self, "doctype", doctype)
-        object.__setattr__(self, "ref", ref)
-        object.__setattr__(self, "version", version)
-        object.__setattr__(self, "record", record)
+    def __init__(self) -> None:
+        """Refuse: the reference makes it, so that both type checkers know the kind."""
+        setting = "snapshot"
+        raise DefinitionError(setting, "must be made by Ref.at")
 
-    def next(self, record: R) -> Self:
+    def next(self, record: R) -> "Snapshot[R]":
         """Give the next version of the same record; this one stays."""
-        return type(self)(self.doctype, self.ref, self.version + 1, record)
+        return self.ref.at(self.doctype, self.version + 1, record)
 
     @override
     def __eq__(self, other: object) -> bool:

@@ -20,6 +20,7 @@ With fields from elsewhere, the assembly gives the extended schema:
 | the key is `owner.name`, each ASCII letters, digits and `_`, starting with a letter | `must be an owner and a name` |
 | the revision is a whole number from 1 | `must have a whole number from 1` |
 | the record is a class made on `Record`, with fields | `must have a record with fields` |
+| the record has no field called `tenant` or `version`: only the application says those, beside a record, so a client can never send one as a value. A field of another source has its source in front, `hr.version`, and may | `must not be a field of a record` |
 | the schema is that of the record, or that one extended | `must have the schema of Node, extended` |
 
 - It never changes, and is equal to another one with the same four things. Schemas are
