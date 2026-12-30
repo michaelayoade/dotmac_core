@@ -28,9 +28,20 @@ where the code around a call asks for `Record`, as `list[Record].extend` does, m
 record class that is given in that very call as `Record`, and a wrong record passes with it.
 Behind `.doctype` that can't happen (D-041). The registry (K08a) gives the same `Defined`.
 
-`DocType(...)` itself is not for a program: both type checkers refuse every call, and it
-raises `DefinitionError`, `must be made by define`, when it runs. `Defined(...)` takes a
-DocType only, else `doctype: must be a DocType`.
+## A wrong program
+
+| Rule | Otherwise `DefinitionError` |
+|---|---|
+| a kind is made by `define`, not by its class | `doctype: must be made by define` |
+| a `Defined` takes a DocType only | `doctype: must be a DocType` |
+
+- `DocType()`, `DocType(key, revision, record)`, keyword calls, `dataclasses.replace(doctype, ...)`
+  and `copy.replace` of Python 3.13 end in Python's own `TypeError`: nothing fits but one
+  value, and that one is refused as above.
+- `replace` of a `Defined` is refused when it runs, with Python's own `TypeError` or
+  `ValueError`: Pyright doesn't look at what it is given.
+- `copy` and `deepcopy` of a `Defined` give the same object, so a `memo` puts nothing else
+  in it.
 
 | Rule | Otherwise `DefinitionError` |
 |---|---|

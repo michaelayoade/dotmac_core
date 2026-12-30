@@ -54,6 +54,6 @@ wider: DocType[Record] = ITEM  # expect-mypy: assignment expect-pyright: reportA
 Defined[Node](ITEM)  # expect-mypy: arg-type expect-pyright: reportArgumentType
 Defined("sample.item")  # expect-mypy: arg-type expect-pyright: reportArgumentType
 
-DocType("sample.node", 1, Node)  # expect-mypy: arg-type expect-pyright: reportArgumentType
-DocType[Node]("sample.item", 1, Item)  # expect-mypy: arg-type expect-pyright: reportArgumentType
-rows.extend(batch(DocType("sample.item", 1, Item), Node(name="a")))  # expect-mypy: arg-type expect-pyright: reportArgumentType expect-pyright: reportUnknownArgumentType
+DocType("sample.node", 1, Node)  # expect-mypy: arg-type expect-mypy: call-arg expect-pyright: reportCallIssue
+DocType[Node]("sample.item", 1, Item)  # expect-mypy: arg-type expect-mypy: call-arg expect-pyright: reportCallIssue
+rows.extend(batch(DocType("sample.item", 1, Item), Node(name="a")))  # expect-mypy: arg-type expect-mypy: call-arg expect-pyright: reportCallIssue expect-pyright: reportUnknownArgumentType

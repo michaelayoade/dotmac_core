@@ -1,5 +1,8 @@
 """A kind of record under a name that stays."""
 
+import copy
+import pickle
+from collections.abc import Callable
 from dataclasses import dataclass, replace
 from enum import StrEnum
 from typing import ClassVar, override
@@ -317,10 +320,46 @@ def test_what_is_no_kind_is_not_read_from_it(given: object) -> None:
 
 
 def test_the_class_of_a_kind_makes_none() -> None:
+    """One value fits the constructor, and that one is refused."""
     with pytest.raises(DefinitionError) as refused:
         DocType(None)
     assert str(refused.value) == "doctype: must be made by define"
-    with pytest.raises(DefinitionError):
-        DocType("sample.node", 1, Node)
+
+
+@pytest.mark.parametrize(
+    "call",
+    [
+        DocType,
+        lambda: DocType("sample.node", 1, Node),
+        lambda: DocType(seal=None),
+        lambda: DocType(record=Node),
+    ],
+    ids=["nothing", "as it was", "by name", "a keyword"],
+)
+def test_where_nothing_fits_python_says_so_itself(call: Callable[[], object]) -> None:
     with pytest.raises(TypeError):
-        DocType()
+        call()
+
+
+def test_nothing_of_a_made_kind_can_be_replaced() -> None:
+    """Pyright doesn't look at what ``replace`` is given."""
+    made = define("sample.node", 1, Node)
+    other = define("sample.node", 1, Other).doctype
+    for replacing in (replace, getattr(copy, "replace", replace)):
+        for changes in ({}, {"doctype": other}):
+            with pytest.raises((TypeError, ValueError)):
+                replacing(made, **changes)
+
+
+def test_a_copy_of_a_made_kind_is_the_same_one() -> None:
+    made = define("sample.node", 1, Node)
+    other = define("sample.node", 1, Other).doctype
+    assert copy.copy(made) is made
+    assert copy.deepcopy(made) is made
+    assert copy.deepcopy([made])[0] is made
+    assert copy.deepcopy(made, {id(made.doctype): other}).doctype is made.doctype
+
+
+def test_a_made_kind_that_was_stored_comes_back_equal() -> None:
+    made = define("sample.node", 1, Node)
+    assert pickle.loads(pickle.dumps(made)) == made  # noqa: S301 - our own bytes
