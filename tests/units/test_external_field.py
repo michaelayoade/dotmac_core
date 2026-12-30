@@ -2,9 +2,10 @@
 
 from dataclasses import dataclass
 from dataclasses import field as setting
-from datetime import UTC, date, datetime, tzinfo
+from datetime import UTC, date, datetime, time, timedelta, tzinfo
 from decimal import Decimal
 from enum import Enum
+from pathlib import Path
 from uuid import UUID, uuid4
 
 import pytest
@@ -205,6 +206,34 @@ class HalfCompared(Base):
     limit: int = setting(default=1, compare=False)
 
 
+@dataclass(frozen=True)
+class Listed(list[object]):
+    """Frozen, and still a list."""
+
+
+@dataclass(frozen=True)
+class ListedKind(Base, list[object]):
+    """A kind that is a list too."""
+
+
+@dataclass(frozen=True)
+class Unset:
+    """One part was never filled in."""
+
+    held: int = setting(init=False)
+
+
+class Payload(Enum):
+    LOOSE = []  # noqa: RUF012
+
+
+class Labelled(Enum):
+    A = 1
+
+    def __init__(self, _: int) -> None:
+        self.more: list[int] = []
+
+
 class Shifting(tzinfo):
     """A time zone that can change."""
 
@@ -232,6 +261,12 @@ CHANGES = "must be a field that can't change"
         Holding(Loose()),
         Holding(Holding([])),
         Holding(Plain()),
+        ListedKind(),
+        Holding(Listed()),
+        Holding(Unset()),
+        Holding(Payload.LOOSE),
+        Holding((Payload.LOOSE,)),
+        Holding(time(1, tzinfo=Shifting())),
         Holding(datetime(2026, 1, 1, tzinfo=Shifting())),
     ],
     ids=repr,
@@ -248,6 +283,11 @@ def test_f04_a_kind_that_can_change_is_refused(kind: Base) -> None:
     [
         None,
         1.5,
+        1j,
+        time(1),
+        time(1, tzinfo=UTC),
+        timedelta(1),
+        UTC,
         b"a",
         State.OPEN,
         State,
@@ -303,7 +343,9 @@ class Box:
     held: object
 
 
-@pytest.mark.parametrize("kind", [list, dict, Loose, Shifting, object, "str", tuple])
+@pytest.mark.parametrize(
+    "kind", [list, dict, Loose, Shifting, Listed, Payload, Labelled, "str", tuple]
+)
 def test_f04_values_must_be_of_a_type_that_cannot_change(kind: type[object]) -> None:
     for one in (Typed(kind), Nullable(Typed(kind))):
         with pytest.raises(DefinitionError) as refused:
@@ -319,6 +361,9 @@ def test_f04_values_must_be_of_a_type_that_cannot_change(kind: type[object]) -> 
         (date, datetime(2026, 1, 1, tzinfo=UTC)),
         (datetime, datetime(2026, 1, 1, tzinfo=Shifting())),
         (Box, Box([])),
+        (Box, Box(Payload.LOOSE)),
+        (Unset, Unset()),
+        (time, time(1, tzinfo=Shifting())),
         (Box, Box(Box([]))),
     ],
 )
@@ -333,3 +378,46 @@ def test_a_wrong_value_that_a_kind_accepts_is_still_refused(
 def test_a_frozen_value_with_fixed_parts_is_accepted() -> None:
     one = Box((1, Box("a")))
     assert Member("a", Typed(Box)).validate(one) == Accepted(one)
+
+
+def test_what_a_program_adds_to_a_choice_later_is_its_own() -> None:
+    class Place(Enum):
+        A = 1
+
+    kinds = (ChoiceField(choices=Place), Typed(Place))
+    Place.A.seen = [Place.A]
+    for kind in kinds:
+        assert Member("a", kind).validate(Place.A) == Accepted(Place.A)
+
+
+@dataclass(frozen=True)
+class Making(FieldType[Box, str]):
+    """Makes a fixed box of a loose one, and one of nothing at all."""
+
+    @property
+    def value_type(self) -> type[Box]:
+        return Box
+
+    def validate(self, value: object) -> Accepted[Box] | Rejected[str]:
+        return Accepted(Box("made"))
+
+
+def test_a_default_cannot_change_even_if_its_kind_makes_it_fixed() -> None:
+    with pytest.raises(DefinitionError):
+        Member("a", Making(), default=Box([]))
+    assert Member("a", Making(), default=Box(1)).validate(MISSING) == Accepted(
+        Box("made")
+    )
+
+
+def test_no_kind_can_make_a_needed_value_optional() -> None:
+    for kind in (Making(), Nullable(Making()), Typed(type(MISSING))):
+        assert Member("a", kind).required
+        assert Member("a", kind).validate(MISSING) == Rejected((IsMissing(),))
+
+
+def test_f05_no_kind_of_our_own_is_left_out() -> None:
+    folder = Path(__file__).resolve().parents[2] / "src/dotmac_core"
+    ours = {path.stem for path in folder.glob("*_field.py")}
+    shown = {type(kind).__module__.rpartition(".")[2] for kind, _ in EVERY}
+    assert shown == ours | {"outside"}

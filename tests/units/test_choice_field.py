@@ -245,6 +245,18 @@ def deep_down() -> type[Enum]:
     return Wrong
 
 
+class Unhashable(type):
+    """Compares its classes, and so gives them no hash."""
+
+    def __eq__(cls, other: object) -> bool:
+        return cls is other
+
+
+def no_hash() -> type[Enum]:
+    """Its choice is of a class that no set can hold."""
+    return Enum("Wrong", {"A": Unhashable("Model", (), {})()})
+
+
 def set_when_made() -> type[Enum]:
     class Wrong(Enum):
         A = 1
@@ -264,7 +276,7 @@ def is_a_list() -> type[Enum]:
 
 @pytest.mark.parametrize(
     "made",
-    [listed, deep_inside, deep_down, data, moment, set_when_made, is_a_list],
+    [listed, deep_inside, deep_down, data, moment, no_hash, set_when_made, is_a_list],
     ids=lambda one: one.__name__,
 )
 def test_a_choice_that_can_change_is_refused(made: Callable[[], type[Enum]]) -> None:
