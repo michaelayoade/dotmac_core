@@ -828,6 +828,10 @@ def test_r8_the_clock_gives_utc(now: object) -> None:
     assert store.asked == []
 
 
+class MoreSubject(Subject):
+    """An honest subclass, which is not exactly a ``Subject``."""
+
+
 class Pair(NamedTuple):
     delegation: Delegation
     giver: Subject
@@ -847,6 +851,7 @@ class Pair(NamedTuple):
         (delegation(), delegation()),
         (person(), person()),
         (delegation(), None),
+        (delegation(), MoreSubject(id=ADA, kind=ActorKind.USER, active=True)),
         (None, person()),
         Pair(delegation(), person()),
         pytest.param(10**5000, id="huge"),

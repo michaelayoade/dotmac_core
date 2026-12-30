@@ -802,6 +802,20 @@ class Answers(tuple[Known, ...]):
     __slots__ = ()
 
 
+class MoreIdentity(Identity):
+    """An honest subclass, which is not exactly an ``Identity``."""
+
+
+class MoreSubject(Subject):
+    """The same of a ``Subject``."""
+
+
+MORE_IDENTITY = MoreIdentity(
+    id=UUID(int=11), issuer=ISSUER, outside_id="ada", subject_id=ADA, withdrawn=False
+)
+MORE_SUBJECT = MoreSubject(id=ADA, kind=ActorKind.USER, active=True)
+
+
 class Pair(NamedTuple):
     identity: Identity
     subject: Subject
@@ -818,6 +832,8 @@ class Pair(NamedTuple):
         (Pair(*ADAS),),
         ((identity(),),),
         ((identity(), subject(), subject()),),
+        ((MORE_IDENTITY, subject()),),
+        ((identity(), MORE_SUBJECT),),
         ((subject(), identity()),),
         ((identity(), identity()),),
         ((subject(), subject()),),
