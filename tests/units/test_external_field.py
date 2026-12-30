@@ -227,6 +227,19 @@ class Payload(Enum):
     LOOSE = []  # noqa: RUF012
 
 
+class Outer(Enum):
+    """Its value is another choice, and that one's a list."""
+
+    A = Payload.LOOSE
+
+
+class Fixed(Enum):
+    NUMBER = 1j
+    MOMENT = datetime(2026, 1, 1, tzinfo=UTC)
+    PLACE = Point(1, 2)
+    OTHER = State.OPEN
+
+
 class Shifting(tzinfo):
     """A time zone that can change."""
 
@@ -258,6 +271,7 @@ CHANGES = "must be a field that can't change"
         Holding(Listed()),
         Holding(Unset()),
         Holding(Payload.LOOSE),
+        Holding(Outer.A),
         Holding((Payload.LOOSE,)),
         Holding(time(1, tzinfo=Shifting())),
         Holding(datetime(2026, 1, 1, tzinfo=Shifting())),
@@ -337,7 +351,7 @@ class Box:
 
 
 @pytest.mark.parametrize(
-    "kind", [list, dict, Loose, Shifting, Listed, Payload, "str", tuple]
+    "kind", [list, dict, Loose, Shifting, Listed, Payload, Outer, "str", tuple]
 )
 def test_f04_values_must_be_of_a_type_that_cannot_change(kind: type[object]) -> None:
     for one in (Typed(kind), Nullable(Typed(kind))):
@@ -366,6 +380,16 @@ def test_a_wrong_value_that_a_kind_accepts_is_still_refused(
     assert Member("a", Typed(kind)).validate(value) == Rejected((WrongType(),))
     with pytest.raises(DefinitionError):
         Member("a", Typed(kind), default=value)
+
+
+def test_a_choice_of_an_outside_kind_may_hold_whatever_is_fixed() -> None:
+    for one in Fixed:
+        assert Member("a", Typed(Fixed)).validate(one) == Accepted(one)
+
+
+def test_an_inner_choice_is_judged_for_our_own_kind_too() -> None:
+    with pytest.raises(DefinitionError):
+        Member("a", ChoiceField(choices=Outer))
 
 
 def test_a_frozen_value_with_fixed_parts_is_accepted() -> None:

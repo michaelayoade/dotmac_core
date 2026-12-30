@@ -99,7 +99,7 @@ def _parts(kind: type[object]) -> tuple[str, ...] | None:
 def _inside(value: object) -> tuple[object, ...] | None:
     """Give what a value holds; ``None`` if it can change itself."""
     if isinstance(value, Enum):
-        return () if _is_fixed(_held_by(value).get("_value_")) else None
+        return (_held_by(value).get("_value_"),)
     if _is_class(value) or _is_one_of(type(value), _FIXED + _FIXED_TOO):
         return ()
     if type(value) is datetime or type(value) is time:
