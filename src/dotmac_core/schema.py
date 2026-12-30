@@ -31,6 +31,7 @@ from dotmac_core.integer_field import IntegerField
 from dotmac_core.nullable import Nullable
 from dotmac_core.text_field import TextField
 from dotmac_core.uuid_field import UuidField
+from dotmac_core.values import Holder, Value, Values
 
 #: The kinds that may stand in a schema: none of them can be changed. Only
 #: ``_is_known`` reads this list; K05.1 opens it for kinds from elsewhere.
@@ -74,38 +75,6 @@ def _is_known(kind: object) -> bool:
     return any(type(kind) is known for known in KNOWN_KINDS)
 
 
-def _is_exactly[T](value: object, kind: type[T]) -> TypeGuard[T]:
-    return type(value) is kind
-
-
-@final
-@dataclass(frozen=True, slots=True)
-class Value:
-    """An accepted value, and whether somebody gave it or it was filled in."""
-
-    name: str
-    value: object
-    given: bool
-
-
-@final
-@dataclass(frozen=True, slots=True)
-class Values:
-    """The accepted values of all fields, in the order of the schema."""
-
-    items: tuple[Value, ...]
-
-    def read[T](self, name: str, kind: type[T]) -> T | None:
-        """Give a value of a field that the type checkers don't know."""
-        for item in self.items:
-            if item.name == name:
-                if item.value is None or _is_exactly(item.value, kind):
-                    return item.value
-                msg = f"{name} is not of type {kind.__name__}"
-                raise TypeError(msg)
-        raise KeyError(name)
-
-
 @final
 @dataclass(frozen=True, slots=True)
 class Refused:
@@ -124,6 +93,21 @@ class UnknownField:
 
 
 type SchemaFault = Refused | UnknownField
+
+
+@final
+class RecordError(ValueError):
+    """The values for a record were refused. It names no value."""
+
+    def __init__(self, record: str, errors: tuple[SchemaFault, ...]) -> None:
+        """Say everything that is wrong."""
+        said = [
+            f"{fault.name} {type(one).__name__}"
+            for fault in errors
+            for one in (fault.errors if isinstance(fault, Refused) else (fault,))
+        ]
+        super().__init__(f"{record}: {', '.join(said)}")
+        self.errors: Final = errors
 
 
 @final
@@ -300,10 +284,17 @@ class _Definition(type):
     ) -> MutableMapping[str, object]:
         return Body()
 
+    def __new__(
+        cls, name: str, bases: tuple[type, ...], body: dict[str, object]
+    ) -> "_Definition":
+        """Make a class whose records hold accepted values and nothing else."""
+        slotted: dict[str, object] = {**body, "__slots__": ()}
+        return super().__new__(cls, name, bases, slotted)
+
     def __init__(
         cls, name: str, bases: tuple[type, ...], body: dict[str, object]
     ) -> None:
-        if not bases:  # ``Record`` itself
+        if bases == (Holder,):  # ``Record`` itself
             return
         if bases != (Record,):
             raise DefinitionError(name, "must stand directly on Record")
@@ -327,13 +318,39 @@ class _Definition(type):
     frozen_default=True,
     field_specifiers=(field,),
 )
-class Record(metaclass=_Definition):
-    """What every record stands on."""
+class Record(Holder, metaclass=_Definition):
+    """What every record stands on. It holds accepted values, and never changes."""
 
-    def __init__(self, **_: object) -> None:
-        """Refuse: making a record comes with K05."""
-        msg = "making a record comes with K05"
-        raise TypeError(msg)
+    def __init__(self, /, **given: object) -> None:
+        """Take the values, or refuse with everything that is wrong."""
+        answer = schema_of(type(self)).validate(given)
+        if isinstance(answer, Rejected):
+            raise RecordError(type(self).__name__, answer.errors)
+        self.__values__ = answer.value
+
+    @override
+    def __eq__(self, other: object) -> bool:
+        """Compare class and values; whether a value was given doesn't count."""
+        return (
+            isinstance(other, Record)
+            and type(other) is type(self)
+            and _pairs(other) == _pairs(self)
+        )
+
+    @override
+    def __hash__(self) -> int:
+        """Agree with ``__eq__``."""
+        return hash(_pairs(self))
+
+    @override
+    def __repr__(self) -> str:
+        """Show the names only: values don't belong in a log."""
+        names = ", ".join(name for name, _ in _pairs(self))
+        return f"{type(self).__name__}({names})"
+
+
+def _pairs(record: Holder) -> tuple[tuple[str, object], ...]:
+    return tuple((one.name, one.value) for one in record.__values__.items)
 
 
 def schema_of(record: type[Record]) -> Schema:

@@ -21,7 +21,7 @@ names and types are those of K04, by the same code, with the same faults.
 | `values_of(one)` | all values in the order of the schema, each with `given`: said, or filled in from the default |
 | `one == other` | the same class, and equal values; whether a value was given doesn't count |
 | a record as a key | possible, as far as its values can be |
-| `one.name = ...`, `del one.name`, `one.extra = ...` | `AttributeError` |
+| `one.name = ...`, `del one.name`, `one.extra = ...` | `AttributeError`; both type checkers refuse the first and the last, mypy says nothing about `del` |
 | `repr(one)` | the names only: a record in a log must not show what it holds |
 | changing `given` afterwards | changes nothing |
 

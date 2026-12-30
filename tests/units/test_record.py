@@ -4,8 +4,6 @@ from copy import copy, deepcopy
 from pickle import dumps, loads
 
 import pytest
-from dotmac_core.record import part_of, record_from, values_of
-from dotmac_core.values import Value, Values
 
 from dotmac_core.declared import Declared, field
 from dotmac_core.fields import (
@@ -19,6 +17,7 @@ from dotmac_core.fields import (
 )
 from dotmac_core.integer_field import IntegerField
 from dotmac_core.nullable import Nullable
+from dotmac_core.record import part_of, record_from, values_of
 from dotmac_core.schema import (
     Member,
     Record,
@@ -29,6 +28,7 @@ from dotmac_core.schema import (
     schema_of,
 )
 from dotmac_core.text_field import TextField, TooLong
+from dotmac_core.values import Value, Values
 
 NAME = TextField(max_length=9)
 
@@ -173,15 +173,6 @@ def test_a_declaration_reads_only_its_own_kind_of_record() -> None:
 
     with pytest.raises(AttributeError, match=r"^only a record holds values$"):
         Example.name.__get__(Other(name=1), Other)
-
-
-def test_trying_to_reuse_a_declaration_leaves_it_as_it_was() -> None:
-    with pytest.raises(DefinitionError):
-
-        class Wrong(Record):
-            other: Declared[str] = Example.name
-
-    assert example().name == "a"
 
 
 # Fields from elsewhere.

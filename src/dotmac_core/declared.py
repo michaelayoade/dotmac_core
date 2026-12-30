@@ -6,6 +6,7 @@ from inspect import currentframe
 from typing import Final, Protocol, Self, TypeGuard, final, overload, override
 
 from dotmac_core.fields import MISSING, DefinitionError, Field, FieldType, Missing
+from dotmac_core.values import Holder
 
 
 @final
@@ -20,6 +21,13 @@ class Declared[T]:
     default: object
     #: The one run of a class statement in which it was declared, if any.
     place: object
+    #: Python fills this in when the class is made.
+    name: str = ""
+
+    def __set_name__(self, owner: type[object], name: str) -> None:
+        """Learn the name, once: a second use is refused by the class itself."""
+        if not self.name:
+            object.__setattr__(self, "name", name)
 
     @overload
     def __get__(self, record: None, owner: type[object]) -> Self:
@@ -30,11 +38,19 @@ class Declared[T]:
         """On a record: the value."""
 
     def __get__(self, record: object, owner: type[object]) -> Self | T:
-        """Give the declaration itself on the class."""
+        """Give the declaration itself on the class, and the value on a record."""
         if record is None:
             return self
+        if isinstance(record, Holder):
+            value = record.__values__.of(self.name)
+            if self._is_mine(value):
+                return value
         msg = "only a record holds values"
         raise AttributeError(msg)
+
+    def _is_mine(self, value: object) -> TypeGuard[T]:
+        # Its field accepted it before; this proves the type to the type checkers.
+        return value is None or type(value) is self.field.value_type
 
     def __set__(self, record: object, value: T) -> None:
         """Refuse: a record is never changed."""
@@ -69,9 +85,7 @@ class Body(dict[str, object]):
 
     @override
     def __setitem__(self, name: str, value: object) -> None:
-        """Refuse a wrong name, and a second declaration that hides the first."""
-        if is_declared(value):
-            check_name(name)
+        """Refuse a second declaration, which would hide the first."""
         if name in self and (is_declared(value) or is_declared(self[name])):
             raise DefinitionError(name, "must be there once")
         super().__setitem__(name, value)

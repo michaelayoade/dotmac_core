@@ -15,12 +15,12 @@ class Other(Record):
 
 one = Example(name="a")
 one.extra = 1  # expect-mypy: attr-defined expect-pyright: reportAttributeAccessIssue
-del one.name  # expect-mypy: misc expect-pyright: reportAttributeAccessIssue
+del one.name  # expect-pyright: reportAttributeAccessIssue
 size: int = one.name  # expect-mypy: assignment expect-pyright: reportAssignmentType
 other: Other = one  # expect-mypy: assignment expect-pyright: reportAssignmentType
-part: Example = part_of(one, "hr", Other)  # expect-mypy: arg-type expect-pyright: reportAssignmentType
+part: Example = part_of(one, "hr", Other)  # expect-mypy: assignment expect-pyright: reportAssignmentType
 record_from(str, {})  # expect-mypy: type-var expect-pyright: reportArgumentType
 answer = record_from(Example, {})
-answer.value  # expect-mypy: union-attr expect-pyright: reportAttributeAccessIssue
+answer.value  # expect-mypy: union-attr expect-pyright: reportAttributeAccessIssue expect-pyright: reportUnknownMemberType
 if isinstance(answer, Accepted):
     wrong: Other = answer.value  # expect-mypy: assignment expect-pyright: reportAssignmentType

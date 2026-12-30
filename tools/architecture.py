@@ -46,7 +46,24 @@ UNITS: Final[dict[str, frozenset[str]]] = {
     ),
     "dotmac_core.nullable": frozenset({"dataclasses", "typing", "dotmac_core.fields"}),
     "dotmac_core.declared": frozenset(
-        {"abc", "dataclasses", "inspect", "typing", "dotmac_core.fields"}
+        {
+            "abc",
+            "dataclasses",
+            "inspect",
+            "typing",
+            "dotmac_core.fields",
+            "dotmac_core.values",
+        }
+    ),
+    "dotmac_core.values": frozenset({"dataclasses", "typing"}),
+    "dotmac_core.record": frozenset(
+        {
+            "collections.abc",
+            "dataclasses",
+            "dotmac_core.fields",
+            "dotmac_core.schema",
+            "dotmac_core.values",
+        }
     ),
     "dotmac_core.schema": frozenset(
         {
@@ -65,6 +82,7 @@ UNITS: Final[dict[str, frozenset[str]]] = {
             "dotmac_core.nullable",
             "dotmac_core.text_field",
             "dotmac_core.uuid_field",
+            "dotmac_core.values",
         }
     ),
     "dotmac_core.uuid_field": frozenset(

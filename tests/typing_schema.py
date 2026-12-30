@@ -6,8 +6,6 @@ from enum import Enum
 from typing import assert_type, override
 from uuid import UUID
 
-from dotmac_core.values import Values
-
 from dotmac_core.boolean_field import BooleanField
 from dotmac_core.choice_field import ChoiceField
 from dotmac_core.date_field import DateField
@@ -20,6 +18,7 @@ from dotmac_core.nullable import Nullable
 from dotmac_core.schema import Record, Schema, SchemaFault, schema_of
 from dotmac_core.text_field import TextField
 from dotmac_core.uuid_field import UuidField
+from dotmac_core.values import Values
 
 DAY = date(2026, 1, 1)
 NOW = datetime(2026, 1, 1, tzinfo=UTC)

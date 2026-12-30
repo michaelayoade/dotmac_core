@@ -2,15 +2,14 @@
 
 from typing import assert_type
 
-from dotmac_core.record import part_of, record_from, values_of
-from dotmac_core.values import Values
-
 from dotmac_core.declared import Declared, field
 from dotmac_core.fields import Accepted, Rejected
 from dotmac_core.integer_field import IntegerField
 from dotmac_core.nullable import Nullable
+from dotmac_core.record import part_of, record_from, values_of
 from dotmac_core.schema import Record, RecordError, SchemaFault, schema_of
 from dotmac_core.text_field import TextField
+from dotmac_core.values import Values
 
 
 class Example(Record):
