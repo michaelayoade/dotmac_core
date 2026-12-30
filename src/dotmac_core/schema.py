@@ -267,7 +267,11 @@ def _members(body: dict[str, object]) -> Iterator[Member]:
     written = types if _are_types(types) else _NONE_WRITTEN
     place = body.place if isinstance(body, Body) else object()
     used: list[object] = []
-    names = [one for one in body if one not in _PYTHONS_OWN or one in written]
+    names = [
+        one
+        for one in body
+        if one not in _PYTHONS_OWN or one in written or is_declared(body[one])
+    ]
     for name in names + [one for one in written if one not in body]:
         one = body.get(name)
         if not is_declared(one):

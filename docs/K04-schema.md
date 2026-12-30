@@ -234,6 +234,10 @@ A third look at the repairs led to: `__slots__` refused as a name like the other
 and `Record` closed for good once Python has finished it. A protected
 `__annotations__` was taken back: `inspect.get_annotations` no longer worked.
 
+The last look closed every finding and named one more, of low weight, repaired as
+proposed: a declaration put under one of Python's own names with `locals()`.
+That one condition, with its test, came after the review.
+
 Declined: a name that is declared, and written again below without a value,
 is refused by our own check only; it changes nothing. Relative imports in our own
 check: they reach this package only from inside it, where `tools/architecture.py`
