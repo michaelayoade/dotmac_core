@@ -2,7 +2,7 @@
 
 from abc import ABC, abstractmethod
 from dataclasses import dataclass, field
-from typing import Final, Never, Self, TypeGuard, final, override
+from typing import Final, Never, TypeGuard, final, override
 
 from dotmac_core.declared import check_name
 from dotmac_core.fields import DefinitionError, is_class, shown
@@ -63,8 +63,9 @@ class DocType[R: Record](AnyDocType):
     record: type[R]
 
     def __init__(self, seal: Never, /) -> None:
-        """Refuse: no value is a ``Never``, so both type checkers refuse every call.
+        """Refuse: no value is a ``Never``, so no call makes a kind.
 
+        Both type checkers refuse every call that gives it something.
         Mypy would read a record class that is given here as the wider one that the
         code around asks for. Behind the second step of ``define`` it can't.
         """
@@ -97,7 +98,7 @@ class DocType[R: Record](AnyDocType):
     @override
     def __hash__(self) -> int:
         """Agree with what is equal."""
-        return hash((self.key, self.revision, self.record))
+        return hash((self.key, self.revision, id(self.record)))
 
     @override
     def _is_one(self) -> None:
@@ -132,14 +133,6 @@ class Defined[R: Record]:
         """Refuse what is no kind of record."""
         check_doctype(doctype)
         object.__setattr__(self, "doctype", doctype)
-
-    def __copy__(self) -> Self:
-        """Give itself: it never changes."""
-        return self
-
-    def __deepcopy__(self, memo: object, /) -> Self:
-        """Give itself, and take nothing from the memo, such as another kind."""
-        return self
 
 
 def define[R: Record](

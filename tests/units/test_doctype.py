@@ -351,13 +351,13 @@ def test_nothing_of_a_made_kind_can_be_replaced() -> None:
                 replacing(made, **changes)
 
 
-def test_a_copy_of_a_made_kind_is_the_same_one() -> None:
+def test_a_copy_of_a_made_kind_is_equal_and_works() -> None:
     made = define("sample.node", 1, Node)
-    other = define("sample.node", 1, Other).doctype
-    assert copy.copy(made) is made
-    assert copy.deepcopy(made) is made
-    assert copy.deepcopy([made])[0] is made
-    assert copy.deepcopy(made, {id(made.doctype): other}).doctype is made.doctype
+    node = Node(name="a")
+    for copied in (copy.copy(made), copy.deepcopy(made)):
+        assert copied == made
+        assert copied.doctype == made.doctype
+        assert copied.doctype.checked(node) is node
 
 
 def test_a_made_kind_that_was_stored_comes_back_equal() -> None:

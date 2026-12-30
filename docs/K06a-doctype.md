@@ -37,11 +37,11 @@ Behind `.doctype` that can't happen (D-041). The registry (K08a) gives the same 
 
 - `DocType()`, `DocType(key, revision, record)`, keyword calls, `dataclasses.replace(doctype, ...)`
   and `copy.replace` of Python 3.13 end in Python's own `TypeError`: nothing fits but one
-  value, and that one is refused as above.
+  value, and that one is refused as above. Both type checkers refuse every call that gives
+  it something; an unpacked empty list of `Never` passes them and gives nothing. No call
+  ever makes a kind.
 - `replace` of a `Defined` is refused when it runs, with Python's own `TypeError` or
   `ValueError`: Pyright doesn't look at what it is given.
-- `copy` and `deepcopy` of a `Defined` give the same object, so a `memo` puts nothing else
-  in it.
 
 | Rule | Otherwise `DefinitionError` |
 |---|---|

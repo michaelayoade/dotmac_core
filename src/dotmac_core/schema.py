@@ -27,7 +27,7 @@ from dotmac_core.fields import (
     needs_brackets,
     shown,
 )
-from dotmac_core.same import is_same
+from dotmac_core.same import is_same, is_same_type
 from dotmac_core.unchangeable import cannot_change, makes_unchangeable
 from dotmac_core.values import Holder, Value, Values
 
@@ -250,9 +250,8 @@ def _is_written_as(written: object, member: Member) -> bool:
         return before.rpartition(".")[2] == "Declared" and after.endswith("]")
     if before_brackets(written) is not Declared:
         return False
-    if member.takes_null:
-        return in_brackets(written) == (member.written_type | None,)
-    return in_brackets(written) == (member.written_type,)
+    said = member.written_type | None if member.takes_null else member.written_type
+    return is_same_type(in_brackets(written), (said,))
 
 
 def _name(written: type[object]) -> str:

@@ -1,12 +1,30 @@
 """Two values are the same if class, value and form are."""
 
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from datetime import UTC, datetime, time, timedelta, timezone
 from decimal import Decimal
+from enum import Enum, EnumType
+from typing import Annotated, Any, Literal, Optional, Union
 
 import pytest
 
-from dotmac_core.same import is_same
+from dotmac_core.choice_field import ChoiceField
+from dotmac_core.declared import Declared
+from dotmac_core.declared import field as declare
+from dotmac_core.doctype import define
+from dotmac_core.fields import (
+    Accepted,
+    DefinitionError,
+    FieldType,
+    Rejected,
+)
+from dotmac_core.link import Link
+from dotmac_core.nullable import Nullable
+from dotmac_core.same import is_same, is_same_type
+from dotmac_core.schema import Member, Record, Schema
+from dotmac_core.snapshot import Ref
+from dotmac_core.text_field import TextField
 
 
 @dataclass(frozen=True)
@@ -76,3 +94,197 @@ def test_a_decimal_is_the_same_by_what_it_shows(text: str) -> None:
     assert is_same(Decimal(text), Decimal(text))
     assert not is_same(Decimal(text), Decimal(1))
     assert not is_same(Decimal(1), Decimal(text))
+
+
+def _twins(*, hashed: bool) -> tuple[type[Record], type[Record]]:
+    """Give two record classes that claim to be one another, and are shown alike."""
+
+    class Meta(type(Record)):
+        def __eq__(cls, other: object) -> bool:
+            return isinstance(other, Meta)
+
+        if hashed:
+
+            def __hash__(cls) -> int:
+                return id(cls)
+
+    def make() -> type[Record]:
+        class Twin(Record, metaclass=Meta):
+            name: Declared[str] = declare(TextField(max_length=9))
+
+        return Twin
+
+    one, two = make(), make()
+    assert one == two
+    assert one is not two
+    return one, two
+
+
+class Box[T]:
+    """Holds a type between brackets."""
+
+
+#: A written type with a class somewhere inside it.
+WRITTEN: tuple[Callable[[Any], object], ...] = (
+    lambda x: x,
+    lambda x: Box[x],
+    lambda x: Ref[x],
+    lambda x: x | None,
+    lambda x: Optional[x],  # noqa: UP045 - the older spelling too
+    lambda x: Union[x, int],  # noqa: UP007 - the older spelling too
+    lambda x: Box[x] | None,
+    lambda x: Box[Box[x]],
+    lambda x: Box[Box[x] | None],
+    lambda x: Box[list[Box[x] | None]] | None,
+    lambda x: list[x],
+    lambda x: list[x] | None,
+    lambda x: tuple[x, ...],
+    lambda x: tuple[int, x],
+    lambda x: dict[str, Box[x]],
+    lambda x: Callable[[x], int],
+    lambda x: Callable[[int], x],
+    lambda x: Annotated[x, "unit"],
+    lambda x: Annotated[int, x],
+    lambda x: Declared[Ref[x] | None],
+    lambda x: (Box[x],),
+    lambda x: [Box[x]],
+)
+
+
+@pytest.mark.parametrize("hashed", [False, True], ids=["unhashable", "own hash"])
+@pytest.mark.parametrize("written", WRITTEN)
+def test_a_class_in_a_written_type_is_itself_only(
+    written: Callable[[Any], object], *, hashed: bool
+) -> None:
+    one, two = _twins(hashed=hashed)
+    assert is_same_type(written(one), written(one))
+    assert not is_same_type(written(one), written(two))
+    assert not is_same_type(written(two), written(one))
+
+
+@pytest.mark.parametrize(
+    ("one", "other"),
+    [
+        (int | None, Optional[int]),  # noqa: UP045 - the older spelling
+        (int | str, str | int),
+        (Box[int] | None, None | Box[int]),
+        (Box["Later"], Box["Later"]),
+        (tuple[int, ...], tuple[int, ...]),
+        (Literal[1, 2], Literal[2, 1]),
+        (Annotated[int, 1], Annotated[int, 1]),
+        ((int,), (int,)),
+    ],
+)
+def test_written_types_that_were_the_same_stay_so(one: object, other: object) -> None:
+    assert one == other
+    assert is_same_type(one, other)
+
+
+@pytest.mark.parametrize(
+    ("one", "other"),
+    [
+        (int | None, int),
+        (int | None, int | str),
+        (int | str, int | str | None),
+        (Box[int], Box[str]),
+        (Box["Later"], Box["Other"]),
+        (Box["int"], Box[int]),
+        (tuple[int, int], tuple[int, ...]),
+        (tuple[int], tuple[int, int]),
+        (tuple[int], list[int]),
+        (tuple[int], (int,)),
+        (list[int], Box[int]),
+        (tuple[*tuple[int]], tuple[tuple[int]]),
+        (next(iter(tuple[int])), tuple[int]),
+        (Literal[1], Literal[True]),
+        (Annotated[int, 1], Annotated[int, 2]),
+        (Annotated[int, 1], int),
+        ((int,), (int, str)),
+    ],
+)
+def test_written_types_that_differ_stay_so(one: object, other: object) -> None:
+    assert not is_same_type(one, other)
+    assert not is_same_type(other, one)
+
+
+@pytest.mark.parametrize("hashed", [False, True], ids=["unhashable", "own hash"])
+def test_classes_are_the_same_by_identity_only(*, hashed: bool) -> None:
+    one, two = _twins(hashed=hashed)
+    assert is_same((one,), (one,))
+    assert not is_same(one, two)
+    assert not is_same((one,), (two,))
+    first = Member("x", Link("s.a", Ref[one]))
+    assert is_same(first, Member("x", Link("s.a", Ref[one])))
+    assert not is_same(first, Member("x", Link("s.a", Ref[two])))
+
+
+@pytest.mark.parametrize("hashed", [False, True], ids=["unhashable", "own hash"])
+def test_a_link_is_not_declared_as_one_to_another_class(*, hashed: bool) -> None:
+    one, two = _twins(hashed=hashed)
+    with pytest.raises(DefinitionError) as refused:
+
+        class Wrong(Record):
+            x: Declared[Ref[one]] = declare(Link("s.a", Ref[two]))
+
+    assert "must have its type written as" in refused.value.rule
+
+
+@pytest.mark.parametrize("hashed", [False, True], ids=["unhashable", "own hash"])
+def test_a_schema_does_not_turn_a_link_to_another_class(*, hashed: bool) -> None:
+    one, two = _twins(hashed=hashed)
+
+    class Row(Record):
+        x: Declared[Ref[one]] = declare(Link("s.a", Ref[one]))
+
+    made = define("s.row", 1, Row).doctype
+    assert made == define("s.row", 1, Row).doctype
+    assert hash(made) == hash(define("s.row", 1, Row).doctype)
+    other = Schema("Row", (Member("x", Link("s.a", Ref[two])),))
+    with pytest.raises(DefinitionError) as refused:
+        define("s.row", 1, Row, schema=other)
+    assert str(refused.value) == "s.row: must have the schema of Row, extended"
+
+
+@pytest.mark.parametrize("hashed", [False, True], ids=["unhashable", "own hash"])
+def test_a_kind_of_a_twin_class_can_be_hashed(*, hashed: bool) -> None:
+    one, _ = _twins(hashed=hashed)
+    made = define("s.one", 1, one).doctype
+    assert hash(made) == hash(define("s.one", 1, one).doctype)
+
+
+def test_a_choice_that_can_be_null_needs_no_hash_of_its_class() -> None:
+    class Unhashed(EnumType):  # noqa: PLW1641 - unhashed on purpose
+        def __eq__(cls, other: object) -> bool:
+            return cls is other
+
+    class Colour(Enum, metaclass=Unhashed):
+        RED = "red"
+
+    class Row(Record):
+        colour: Declared[Colour | None] = declare(
+            Nullable(ChoiceField(choices=Colour)), default=None
+        )
+
+    assert Row().colour is None
+
+
+def test_only_none_is_none_in_a_written_type() -> None:
+    class Everything(type):
+        def __eq__(cls, other: object) -> bool:
+            return True
+
+        def __hash__(cls) -> int:
+            return id(cls)
+
+    class Claims(metaclass=Everything):
+        pass
+
+    class Kind(FieldType[Box[Claims], str]):
+        @property
+        def value_type(self) -> type[object]:
+            return Box
+
+        def validate(self, value: object) -> Accepted[Box[Claims]] | Rejected[str]:
+            return Rejected((type(value).__name__,))
+
+    assert Kind().written_type.__args__[0] is Claims

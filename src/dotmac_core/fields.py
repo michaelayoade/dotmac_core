@@ -137,9 +137,9 @@ def is_class(value: object) -> TypeGuard[type[object]]:
 def _without_null(written: object) -> object:
     """Give ``str`` for ``str | None``: null is said by the kind when it answers."""
     parts = in_brackets(written)
-    if is_class(before_brackets(written)) or type(None) not in parts:
-        return written
     rest = [one for one in parts if one is not type(None)]
+    if is_class(before_brackets(written)) or len(rest) == len(parts):
+        return written
     return rest.pop() if len(rest) == 1 else written
 
 
