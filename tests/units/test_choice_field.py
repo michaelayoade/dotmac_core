@@ -245,7 +245,7 @@ def test_equality_does_not_ask_the_choices() -> None:
     assert declared != changed
 
 
-@pytest.mark.parametrize("again", [copy, deepcopy, lambda one: loads(dumps(one))])
+@pytest.mark.parametrize("again", [copy, deepcopy, lambda one: loads(dumps(one))])  # noqa: S301
 def test_a_copy_is_as_good(again: Callable[[object], object]) -> None:
     assert again(field()) == field()
     assert again(field()).validate(State.OPEN) == Accepted(State.OPEN)
@@ -286,6 +286,18 @@ def test_what_python_or_a_program_adds_later_does_not_matter() -> None:
     assert declared.validate(Late.A) == Accepted(Late.A)
 
 
+def test_the_opposite_of_a_flag_is_filled_in_by_python() -> None:
+    class Two(Flag):
+        A = 1
+        B = 2
+
+    Two.A._inverted_ = None
+    declared = ChoiceField(choices=Two)
+    assert ~Two.A is Two.B
+    assert Two.A._inverted_ is Two.B
+    assert declared.validate(Two.A) == Accepted(Two.A)
+
+
 def test_missing_is_no_choice_even_in_disguise() -> None:
     door = open_or_shut()
     door._member_map_["MORE"] = MISSING
@@ -295,6 +307,16 @@ def test_missing_is_no_choice_even_in_disguise() -> None:
             ChoiceField(choices=door)
     finally:
         MISSING.__class__ = Missing
+
+
+def test_choices_may_know_each_other() -> None:
+    door = open_or_shut()
+    door["OPEN"].opposite = door["SHUT"]
+    door["SHUT"].opposite = door["OPEN"]
+    declared = ChoiceField(choices=door)
+    assert declared.validate(door["OPEN"]) == Accepted(door["OPEN"])
+    door["SHUT"]._value_ = []
+    assert declared.validate(door["OPEN"]) == Rejected((WrongType(),))
 
 
 # What a choice holds can't change.
