@@ -1,0 +1,60 @@
+[project]
+name = "dotmac-core"
+version = "0.0.1"
+description = "A typed, composable application framework without a business domain."
+requires-python = ">=3.12"
+dependencies = []
+
+[dependency-groups]
+dev = ["coverage", "mypy", "pyright[nodejs]", "pytest", "ruff"]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/dotmac_core"]
+
+[tool.mypy]
+python_version = "3.12"
+strict = true
+warn_unreachable = true
+disallow_any_explicit = true
+disallow_any_expr = true
+disallow_any_decorated = true
+disallow_any_unimported = true
+enable_error_code = ["exhaustive-match", "ignore-without-code", "possibly-undefined", "redundant-expr", "truthy-bool"]
+
+[tool.pyright]
+include = ["src"]
+pythonVersion = "3.12"
+typeCheckingMode = "strict"
+enableTypeIgnoreComments = false
+reportUnnecessaryTypeIgnoreComment = "error"
+reportImplicitOverride = "error"
+
+[tool.ruff]
+extend-exclude = ["tests/refused"]
+target-version = "py312"
+
+[tool.ruff.lint]
+select = ["ALL"]
+ignore = ["COM812", "CPY001", "D203", "D213"]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/**" = ["D", "S101", "PLR2004", "INP001"]
+"tools/**" = ["S603", "T201", "INP001"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = ["--strict-config", "--strict-markers"]
+xfail_strict = true
+filterwarnings = ["error"]
+
+[tool.coverage.run]
+branch = true
+source = ["dotmac_core"]
+
+[tool.coverage.report]
+fail_under = 100
+show_missing = true
