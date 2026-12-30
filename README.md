@@ -14,10 +14,12 @@ It grows one accepted unit at a time.
 | K01.6 | [Datetime field](docs/K01.6-datetime-field.md) | accepted |
 | K01.7 | [UUID field](docs/K01.7-uuid-field.md) | accepted |
 | K01.8 | [Choice field](docs/K01.8-choice-field.md) | accepted |
-| K01.9 | [Null](docs/K01.9-null.md) | remade with K04, in review |
+| K01.9 | [Null](docs/K01.9-null.md) | accepted with K04 |
 | K02 | Constraints | met by K01: required, length, range and precision are settings of the fields |
 | K03 | Validation | met by K01: every field answers `Accepted` or `Rejected` with typed faults |
-| K04 | [Schema](docs/K04-schema.md) | remade in the factory form, in review |
+| K04 | [Schema](docs/K04-schema.md) | accepted |
+| K05 | Records | not started |
+| K05.1 | Field types from outside, by the same public contract | not started; before K06 |
 
     uv sync
     uv run python tools/check.py
