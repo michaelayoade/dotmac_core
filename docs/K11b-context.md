@@ -47,8 +47,6 @@ Contract: [K11.0](K11.0-access.md), cases C32 to C34, their form. Whether an act
         delegation: Delegation | None
         origin: object           # which gate made it; says nothing else, isn't shown
         def __init__(self, seal: Never, /) -> None: ...
-        @property
-        def holder_id(self) -> UUID: ...   # whose rights count: the giver's, else the actor's
 
     class Gate:                  # final, frozen, slots, equal only to itself; its repr shows no part
         def __init__(self, entries: tuple[Entry[Never], ...], delegations: Delegations,
@@ -68,18 +66,21 @@ read the clock once. The first that fails is the one reason given.
 | | Asked | Otherwise |
 |---|---|---|
 | 1 | `now < actor.valid_until` | `NotSignedIn(Reason.EXPIRED)` |
-| 2 | `find` gives the delegation with this ID, and the subject of its giver | `UNKNOWN` |
+| 2 | `find` gives an answer that fits together: `delegation.id` is the ID asked for, `giver.id` is its `giver_id`, and that isn't its `service_id` | `UNKNOWN` |
 | 3 | the actor is a service, and the one that it names | `OTHER_SERVICE` |
 | 4 | it isn't withdrawn | `WITHDRAWN` |
 | 5 | `now < valid_until` | `EXPIRED` |
 | 6 | the giver is active, and a person | `GIVER` |
 
+Step 2 is one rule for every answer that contradicts itself, asked before anything in it is used: one
+delegation, and two different subjects. So nobody is giver and service at once, whatever is stored of him.
+
 - 2 to 6 are for `delegated` only, as `Rejected((NotDelegated(reason),))`. The reason is for the refusal
   record, as in K11a.
 - **There is no third way.** Without an actor there is no context. There is no default, no system actor and
   no "all rights": every line names one kind, one action and its fields.
-- **A service says which it does.** `own` counts the service's rights, `delegated` only the giver's, so
-  neither ever adds the other. A refused delegation is a refusal, never a context on its own rights.
+- **A service says which it does:** `own` for itself, `delegated` for the giver. A refused delegation is a
+  refusal, never a context for itself. Whose rights count then, K13a derives from `actor` and `delegation`.
 - **A caller hands over the ID of a delegation, not a delegation.** Its lines are those stored, so a
   wider copy made with `replace` gets into no context.
 - `correlation_id` is a UUID from the host, and no evidence: nothing may be decided by it. Later work that
@@ -92,8 +93,10 @@ context is a missing argument, not somebody else's or an administrator's. That h
 K11.0 decided it; both type checkers see a call without one; and a context variable isn't the same
 everywhere: a new thread on 3.12 and 3.13 starts without it.
 
-- The context never changes, so handing it on keeps actor, delegation and correlation. A nested call
-  can't change them, and there is no call that takes a context and gives another.
+- **Nested calls keep the very same context.** It never changes, so actor, delegation and correlation stay.
+- `gate.own(c.actor, c.correlation_id)` makes a real context, without the delegation of `c`. That is right
+  at a way in and wrong in a nested call. Here nothing can tell the two apart: the dispatcher keeps the
+  outer context and refuses every other, also a real one of the same gate (K16a).
 - Threads and tasks get it as an argument too, and need nothing else: no lock and no copy. Two
   running at once each have their own.
 - To another process a context doesn't go. Stored and loaded, it is nobody's: the gate there makes one.
@@ -104,10 +107,12 @@ identity. `own`, `delegated` and `made` work only for an object whose class is e
 built on either are refused when they are made, as far as Python asks them; the protection is the exact class.
 
 **Limits.**
-- Code that rightly holds two contexts can hand on the wrong one. That a nested operation gets its caller's
-  is for the dispatcher, which hands it on itself (K16a).
-- A context says what held when it was made, not that it still does. `actor` and `delegation` are there so that
-  K16b can ask again.
+- Code that holds two contexts can hand on the wrong one, until K16a.
+- A context says what held when it was made, not that it still does. `delegation.withdrawn` is always
+  `False` in one: **never ask it there.** K16b asks storage again, by the IDs in `actor` and `delegation`.
+- The gate judges both ends by its own clock, and each entry by its own. If those differ, nobody gets a
+  context whose evidence has ended by the gate's clock, or an actor by the entry's. But an actor made before the
+  end can still get one for as long as the gate's clock is behind. The host gives all of them the same clock.
 - "Not wider than the original" means here: than what is stored. That it is cut by what the giver has now
   is for K13a, and until then no line gives a right.
 
@@ -130,8 +135,8 @@ built on either are refused when they are made, as far as Python asks them; the 
 - Texts, tuples and sets count only if their class is exactly `str`, `tuple` or `frozenset`, and so do the
   elements. A key and a name are what `check_key` and `check_name` take.
 - `Context()`, `replace(context, ...)` and `copy.replace` of 3.13 end in Python's own `TypeError`.
-- A clock or a `find` that raises an `Exception` gives K11a's `EntryError`, `delegations: gave no answer`,
-  and no context. Nothing of what it raised is kept.
+- If the clock raises an `Exception`, `EntryError` says `clock: gave no answer`; if `find` does,
+  `delegations: gave no answer`. There is no context, and nothing of what was raised is kept, as in K11a.
 
 ## For the type checkers
 
@@ -145,16 +150,18 @@ is generic, so no answer is widened by the code around it (D-041).
 
 ## Depends on
 
-K11a; `ID` of K06b; `check_key` of K06a; K01.6, K01.8. Standard library only.
+K11a, and its helper for asking the host; `ID` of K06b; `check_key` of K06a; K01.6, K01.8. Standard library only.
 
 ## Outside
 
 - Tenant, membership, and that a delegation works only in its `tenant_id`: K12a.
-- What a right gives; the cut by what the giver has now; that a delegation never opens access data: K13a. It
-  builds on `Line` and `Reach`, and makes no second ones.
+- Whose rights count and what a right gives; the cut by what the giver has now; that a delegation never opens
+  access data: K13a. `Line` and `Reach` are the form of a delegation, no more: a role's line can also say
+  "all that aren't restricted", which a delegation can't.
 - Making and withdrawing a delegation, only by its giver: K13c. Storage, and reading it: K12c.
 - Handing the context to nested operations, `uses`, the refusal record and the answer to the caller:
-  K16a. Asking again after the lock: K16b. Audit: K17a. Events: K18a. Which gate an application has: K19.
+  K16a. That the giver authorised the work: K11.0, section 4. Asking again after the lock: K16b. Audit:
+  K17a. Events: K18a. Which gate an application has: K19.
 - Names with underscores and crafted pickles (TRUST 4).
 
 ## Tests
@@ -164,8 +171,8 @@ directory and delegations are made up, the clock is fixed.
 
 | Must succeed | |
 |---|---|
-| S1 | a person and a service by `own`: actor, correlation, no delegation; `holder_id` is the actor's; `made` is true |
-| S2 | a service by `delegated`: the actor stays the service, `holder_id` is the giver's, lines as stored |
+| S1 | a person and a service by `own`: actor, correlation, no delegation; `made` is true |
+| S2 | a service by `delegated`: the actor stays the service; delegation and lines as stored |
 | S3 | three calls deep: the very same object, for S1 and S2 |
 | S4 | the same in a thread, in `asyncio.to_thread`, and in two tasks that take turns: each keeps its own |
 | S5 | two contexts with one correlation ID; actors of two entries of one gate |
@@ -176,22 +183,26 @@ directory and delegations are made up, the clock is fixed.
 | Must refuse | |
 |---|---|
 | R1 | no actor, a bare ID, a `Subject`, an equal actor of a foreign entry, a pickled actor |
-| R2 | every reason, exactly at each end too; a person with a delegation; the ID of another delegation in the answer; a giver who is a service, or another subject than the one named |
+| R2 | every reason, exactly at each end too; a person with a delegation; a giver who is a service |
+| R2a | **answers that contradict themselves**, `UNKNOWN`: another delegation than asked for; one whose giver is its service, with a subject of that ID who is a person; the subject of the service, or a third one, as the giver's; every combination of these IDs |
 | R3 | the order: several things wrong give the first; `find` isn't asked before 2 |
 | R4 | **changed subject, wider right:** no part can be assigned; `replace` with another actor, delegation or `origin`; a wider `replace` of the delegation, with the same ID, changes neither the context nor the next one |
 | R5 | `made`: false for a context of another gate with the same parts, a pickled one (also with its gate), an actor, `None` |
 | R6 | `copy` and `deepcopy` of context and gate give the same object, also with a `memo` that names a trusted mark |
 | R7 | a class built on `Context` or `Gate`, also where one beside it keeps the refusal away: with the trusted mark it is not `made`, and its methods say `gate: must be a Gate` |
 | R8 | every row of "A wrong program" with its exact text; subclasses of `str`, `tuple`, `frozenset`, `UUID`, `Line`, `Delegation`, `Entry`; "all" as fields, `*` as action |
-| R9 | clock and `find` raise with a secret made in the test: it is in no message, traceback or `__context__` |
+| R9 | clock and `find` raise, each with its own message and a secret made in the test: it is in no message, traceback or `__context__` |
 | R10 | both type checkers: what "For the type checkers" lists |
 
 ## Test impact
 
 - New: the three files above. No existing test changes its expectation.
-- `_asked` in `actor.py` becomes `asked`, used by both; what it does stays. `EntryError.part` can also be
-  "delegations".
-- Gates: one module in `tools/architecture.py`, one file in `TYPED`. Nothing is weakened.
+- `_asked` leaves `actor.py` for a module of its own, `_asking.py`, since Pyright refuses a name with an
+  underscore from another module: `asked(ask: Callable[[], T], otherwise: Exception) -> T`, called as
+  `asked(self._clock, EntryError("clock"))`. The underscore says that it is internal; no page offers it.
+  `EntryError` stays in `actor.py`, and its `part` can also be "delegations". What an entry does stays: its
+  tests run unchanged.
+- Gates: two modules in `tools/architecture.py`, one file in `TYPED`. Nothing is weakened.
 
 ## Accepted when
 
