@@ -215,7 +215,7 @@ synthetic: badges with a seal over all they say, for people and for programs. Th
 | R9a | `made`: false for an equal actor of another entry with the same issuer and directory, of an entry with a verifier that says yes to all, for a pickled one, for `None` and for a `Subject` |
 | R9b | `copy` and `deepcopy` give the same object, also inside a list. A foreign actor copied with a `memo` that names the trusted `origin` for its own: `made` is still false. `replace` with the trusted `origin` makes none |
 | R10 | the evidence and its ID are in no `repr` of actor, entry, `Verified` or refusal, and in none of our messages |
-| R11 | clock, verifier and directory each raise with the evidence in the message: `EntryError` names the part, and neither its text, nor the text of the full traceback, nor what `logger.exception` writes holds the evidence or the first exception |
+| R11 | clock, verifier and directory each raise with the evidence in the message: `EntryError` names the part, and neither its text, nor the text of the full traceback, nor what `logger.exception` writes holds the evidence or the first exception. The evidence is made while the test runs: a traceback shows lines of source |
 | R12 | both type checkers: other evidence, with the entry made before or in the same line, and through `enter`; `Entry[object]`, `Entry[Badge | str]` and `Verifier[object]` for a badge; `Entry[str](BadgeVerifier(), ...)`; a time given to `actor`; no clock, a moment or a function that gives text as the clock; `.value` before asking which answer it is; an ID or a `Subject` for an `Actor`; `Actor()`, `Actor("x")` and `Actor(subject_id=...)`; an assignment to `kind`; `kind="user"` for a `Subject` |
 
 ## Test impact
