@@ -370,6 +370,11 @@ def with_a_second_base() -> None:
         more: Declared[str] = field(NAME)
 
 
+def with_a_second_base_of_python() -> None:
+    class Wrong(Record, list):
+        more: Declared[str] = field(NAME)
+
+
 DECLARED = "must be declared with field(...)"
 HERE = "must be made by field(...) in this class itself"
 ONCE = "must be there once"
@@ -428,6 +433,7 @@ STANDS = "must stand directly on Record"
         (slots, f"__slots__: {DECLARED}"),
         (on_another_record, f"Wrong: {STANDS}"),
         (with_a_second_base, f"Wrong: {STANDS}"),
+        (with_a_second_base_of_python, f"Wrong: {STANDS}"),
     ],
     ids=lambda one: getattr(one, "__name__", ""),
 )

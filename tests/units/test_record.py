@@ -5,6 +5,7 @@ from pickle import dumps, loads
 
 import pytest
 
+from dotmac_core.boolean_field import BooleanField
 from dotmac_core.declared import Declared, field
 from dotmac_core.fields import (
     MISSING,
@@ -218,6 +219,27 @@ def test_added_fields_are_judged_alike() -> None:
     )
 
 
+class Twin(Record):
+    """The same fields as ``Grading``, and still something else."""
+
+    grade: Declared[str] = field(TextField(max_length=2))
+    level: Declared[int] = field(IntegerField(), default=3)
+
+
+def test_the_order_of_the_sources_does_not_matter() -> None:
+    turned = schema_of(Example).extended("custom", COLOURS)
+    turned = turned.extended("hr", schema_of(Grading))
+    answer = record_from(Example, GIVEN, turned)
+    assert answer == Accepted(full())
+    assert isinstance(answer, Accepted)
+    assert hash(answer.value) == hash(full())
+
+
+def test_a_schema_must_be_that_of_the_record() -> None:
+    with pytest.raises(DefinitionError):
+        record_from(Twin, {"grade": "A"}, schema_of(Grading))
+
+
 def test_the_schema_of_something_else_is_refused() -> None:
     for wrong in (schema_of(Grading), COLOURS.extended("hr", schema_of(Example))):
         with pytest.raises(DefinitionError) as refused:
@@ -232,6 +254,23 @@ class SameNames(Record):
 
     grade: Declared[str] = field(TextField(max_length=2))
     level: Declared[int] = field(IntegerField(), default=4)
+
+
+class Yes(Record):
+    on: Declared[bool] = field(BooleanField(), default=True)
+
+
+class One(Record):
+    on: Declared[int] = field(IntegerField(), default=1)
+
+
+def test_a_number_is_no_answer_to_a_question() -> None:
+    schema = schema_of(Example).extended("one", schema_of(One))
+    answer = record_from(Example, {"name": "a", "note": None}, schema)
+    assert isinstance(answer, Accepted)
+    assert part_of(answer.value, "one", One).on == 1
+    with pytest.raises(DefinitionError):
+        part_of(answer.value, "one", Yes)
 
 
 class OtherTypes(Record):

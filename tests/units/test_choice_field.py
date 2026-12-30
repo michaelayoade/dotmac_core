@@ -224,6 +224,27 @@ def data() -> type[Enum]:
     return Enum("Wrong", {"A": Data(1)})
 
 
+def moment() -> type[Enum]:
+    """Its time zone may be a changeable object."""
+    return Enum("Wrong", {"A": datetime(2026, 1, 1, tzinfo=UTC)})
+
+
+def deep(value: object) -> object:
+    for _ in range(5000):
+        value = (value,)
+    return value
+
+
+def deep_down() -> type[Enum]:
+    class Wrong(Enum):
+        A = 1
+
+        def __init__(self, _: int) -> None:
+            self.more = deep([])
+
+    return Wrong
+
+
 def set_when_made() -> type[Enum]:
     class Wrong(Enum):
         A = 1
@@ -243,7 +264,7 @@ def is_a_list() -> type[Enum]:
 
 @pytest.mark.parametrize(
     "made",
-    [listed, deep_inside, data, set_when_made, is_a_list],
+    [listed, deep_inside, deep_down, data, moment, set_when_made, is_a_list],
     ids=lambda one: one.__name__,
 )
 def test_a_choice_that_can_change_is_refused(made: Callable[[], type[Enum]]) -> None:
@@ -285,7 +306,6 @@ FIXED = Enum(
         "RAW": b"x",
         "RATE": Decimal("0.075"),
         "DAY": date(2026, 1, 1),
-        "MOMENT": datetime(2026, 1, 1, tzinfo=UTC),
         "KEY": UUID(int=1),
         "BARE": object(),
         "OTHER": State.OPEN,
@@ -299,6 +319,21 @@ def test_every_choice_that_cannot_change_is_taken(choices: type[Enum]) -> None:
     declared = ChoiceField(choices=choices)
     for one in choices:
         assert declared.validate(one) == Accepted(one)
+
+
+def test_the_depth_and_size_of_what_a_choice_holds_do_not_matter() -> None:
+    wide: object = 1
+    for _ in range(64):
+        wide = (wide, wide)
+
+    class Made(Enum):
+        A = 1
+
+        def __init__(self, _: int) -> None:
+            self.deep = deep(1)
+            self.wide = wide
+
+    assert ChoiceField(choices=Made).validate(Made.A) == Accepted(Made.A)
 
 
 def test_the_kept_choices_are_not_shown_twice() -> None:
