@@ -66,8 +66,8 @@ def _is_set(value: object) -> TypeGuard[frozenset[object]]:
 
 
 def _is_opposite(held: Mapping[str, object], kind: type[object]) -> bool:
-    """Say whether a flag has a flag as its opposite, or none yet."""
-    return _is_one_of(type(held.get("_inverted_")), (type(None), kind))
+    """Say whether a flag has a flag or a number as its opposite, or none yet."""
+    return _is_one_of(type(held.get("_inverted_")), (type(None), int, kind))
 
 
 def _hides_something(kind: type[object]) -> bool:
@@ -120,9 +120,10 @@ class _Content(NamedTuple):
             if name != "__objclass__" or value is not back
         ]
 
-    def marks(self) -> list[int]:
+    def marks(self) -> list[tuple[str, int]]:
         """Say which objects these are."""
-        return [id(self.choice), *(id(value) for _, value in self.held)]
+        itself = (type(self.choice).__name__, id(self.choice))
+        return [itself, *((name, id(one)) for name, one in self.held)]
 
     def is_unchanged(self) -> bool:
         """Say whether the choice still holds the very same things."""
@@ -179,7 +180,7 @@ class ChoiceField[E: Enum](FieldType[E, ChoiceFault]):
     #: The choices at the moment of declaration: an enumeration can be changed.
     _kept: tuple[_Kept[E], ...] = field(init=False, repr=False, compare=False)
     #: Which objects these are: a choice can't be asked whether it is equal.
-    _marks: tuple[int, ...] = field(init=False, repr=False)
+    _marks: tuple[tuple[str, int], ...] = field(init=False, repr=False)
 
     def __post_init__(self) -> None:
         """Refuse a definition that makes no sense."""
@@ -193,7 +194,7 @@ class ChoiceField[E: Enum](FieldType[E, ChoiceFault]):
                 setting="choices", rule="must be an enumeration with choices"
             )
         kept = tuple(_Kept(one, _contents(one)) for one in members)
-        marks: tuple[int, ...] = tuple(
+        marks: tuple[tuple[str, int], ...] = tuple(
             mark for one in kept for content in one.contents for mark in content.marks()
         )
         object.__setattr__(self, "_kept", kept)

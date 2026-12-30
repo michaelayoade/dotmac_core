@@ -4,7 +4,7 @@ from copy import copy, deepcopy
 from dataclasses import dataclass
 from datetime import date
 from decimal import Decimal
-from enum import Enum, EnumType, Flag, IntEnum, StrEnum
+from enum import Enum, EnumType, Flag, FlagBoundary, IntEnum, IntFlag, StrEnum
 from functools import cached_property
 from pickle import dumps, loads
 from typing import Self
@@ -232,6 +232,33 @@ def test_the_order_in_which_attributes_were_set_does_not_matter() -> None:
     assert ChoiceField(choices=door) == declared
     door["OPEN"].first, door["OPEN"].second = "two", "one"
     assert ChoiceField(choices=door) != declared
+
+
+def test_content_under_another_name_is_other_content() -> None:
+    door = open_or_shut()
+    door["OPEN"].label = "x"
+    declared = ChoiceField(choices=door)
+    door["OPEN"].title = door["OPEN"].label
+    del door["OPEN"].label
+    assert ChoiceField(choices=door) != declared
+
+
+@pytest.mark.parametrize("base", [Flag, IntFlag])
+@pytest.mark.parametrize("boundary", FlagBoundary)
+def test_calculating_with_flags_changes_no_choice(
+    base: type[Flag], boundary: FlagBoundary
+) -> None:
+    class Bits(base, boundary=boundary):
+        A = 1
+        C = 4
+
+    before = ChoiceField(choices=Bits)
+    for one in Bits:
+        assert ~one is not one
+        assert one | Bits.A in (one, Bits.A | Bits.C)
+        for declared in (before, ChoiceField(choices=Bits)):
+            assert declared.validate(one) == Accepted(one)
+            assert declared == before
 
 
 class Unhashable(Enum):
