@@ -460,3 +460,32 @@ def test_a_class_that_is_not_there(make: Callable[[], object], shown: str) -> No
 )
 def test_an_unknown_key_is_an_answer(make: Callable[[], object], key: str) -> None:
     assert HERE.find(make()) == Rejected((UnknownDocType(key),))
+
+
+def _of_metaclass(*, alike: bool) -> tuple[DocType[Record], DocType[Record]]:
+    """Give kinds of two records whose classes can't be hashed, or claim to be one."""
+
+    @dataclass(init=False, unsafe_hash=alike)
+    class Meta(type(Record)):
+        pass
+
+    class One(Record, metaclass=Meta):
+        name: Declared[str] = field(TextField(max_length=9))
+
+    class Two(Record, metaclass=Meta):
+        name: Declared[str] = field(TextField(max_length=9))
+
+    return DocType("sample.one", 1, One), DocType("sample.two", 1, Two)
+
+
+@pytest.mark.parametrize("alike", [False, True], ids=["unhashable", "equal"])
+def test_classes_are_told_apart_by_identity(*, alike: bool) -> None:
+    one, two = _of_metaclass(alike=alike)
+    assert one.record is not two.record
+    assert one.record == two.record
+    here = Registry((Owner("sample", (one, two)),))
+    assert here[one.record] is one
+    assert here[two.record] is two
+    again = DocType("sample.again", 1, one.record)
+    said = refused(lambda: Registry((Owner("sample", (one, two, again)),)))
+    assert said == "One: must have one key, not sample.again and sample.one"

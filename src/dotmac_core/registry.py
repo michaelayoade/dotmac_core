@@ -61,7 +61,8 @@ def _check_together(owners: tuple[Owner, ...]) -> None:
     order was given: so what is there twice is counted, not met a second time.
     """
     names = [owner.name for owner in owners]
-    keyed: dict[type[Record], str] = {}
+    # By identity: a class may have no hash, or take another one for itself.
+    keyed: dict[int, str] = {}
     for owner in owners:
         if names.count(owner.name) > 1:
             raise DefinitionError(owner.name, "must be an owner once")
@@ -71,7 +72,7 @@ def _check_together(owners: tuple[Owner, ...]) -> None:
                 raise DefinitionError(owner.name, f"must not own {one.key}")
             if keys.count(one.key) > 1:
                 raise DefinitionError(one.key, "must be there once")
-            first = keyed.setdefault(one.record, one.key)
+            first = keyed.setdefault(id(one.record), one.key)
             if first != one.key:
                 rule = f"must have one key, not {first} and {one.key}"
                 raise DefinitionError(one.record.__name__, rule)
