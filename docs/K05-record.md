@@ -58,6 +58,7 @@ loses which class it holds, a record, a field, a member, a declaration, a kind a
   of them, is compared as the type is; every other by Python's own `==`, and what it
   holds inside isn't judged.
 - Written types that are nested some hundred deep may end in Python's `RecursionError`.
+- Where Python fails before this code runs, as in `Ref[tuple[gone]]`, its error comes out.
 - Copying single parts, such as a schema or a tuple of them, may change which object is
   which.
 - Python may refuse a copy before it asks us, as of an object whose class has no hash.

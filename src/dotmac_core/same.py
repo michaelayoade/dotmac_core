@@ -112,11 +112,15 @@ def is_same(one: object, other: object) -> bool:
     treat them otherwise.
     """
     waiting = [(one, other)]
+    # A value can hold itself. Kept with the values, so no number is used again.
+    seen: dict[tuple[int, int], tuple[object, object]] = {}
     while waiting:
         first, second = waiting.pop()
+        both = id(first), id(second)
         # By identity as well: a number that is none isn't equal to itself.
-        if first is second:
+        if first is second or both in seen:
             continue
+        seen[both] = first, second
         # A class is itself only, whatever its metaclass calls equal.
         if type(first) is not type(second) or is_class(first):
             return False

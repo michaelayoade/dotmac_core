@@ -131,16 +131,41 @@ _types: Final[Callable[[object, str, tuple[()]], tuple[object, ...]]] = getattr
 
 def before_brackets(written: object) -> object:
     """Give the class before the brackets, if there are any."""
-    return _part_of(written, "__origin__", None)
+    try:
+        return _part_of(written, "__origin__", None)
+    except ReferenceError:  # something gone says no type
+        return None
 
 
 def in_brackets(written: object) -> tuple[object, ...]:
     """Give the types between the brackets."""
-    return _types(written, "__args__", ())
+    try:
+        return _types(written, "__args__", ())
+    except ReferenceError:  # something gone says no type
+        return ()
+
+
+def _read_through(written: object) -> None:
+    """Read each part between the brackets: one that is gone raises."""
+    waiting = [written]
+    seen: set[int] = set()  # a part can stand in many places
+    while waiting:
+        one = waiting.pop()
+        if not is_class(one) and id(one) not in seen:
+            seen.add(id(one))
+            waiting += _types(one, "__args__", ())
 
 
 def needs_brackets(kind: object) -> bool:
     """Say whether a type doesn't tell what is inside its values."""
+    try:
+        _read_through(kind)
+        return _says_too_little(kind)
+    except ReferenceError:  # something gone says no type
+        return True
+
+
+def _says_too_little(kind: object) -> bool:
     # ``typing.Tuple`` says ``tuple`` in another way, and nothing more.
     bare = kind if before_brackets(kind) is None else before_brackets(kind)
     # ``tuple[()]`` does say it: nothing is inside.
@@ -166,7 +191,10 @@ def _without_null(written: object) -> object:
 def _is_said(written: object) -> TypeGuard[type[object]]:
     """Say whether something is said at all; whether it is right is judged later."""
     # A type variable, for one, says nothing yet.
-    with_brackets = _part_of(written, "__args__", None) is not None
+    try:
+        with_brackets = _part_of(written, "__args__", None) is not None
+    except ReferenceError:  # something is said, and it is judged later
+        return True
     return written is not object and (is_class(written) or with_brackets)
 
 
