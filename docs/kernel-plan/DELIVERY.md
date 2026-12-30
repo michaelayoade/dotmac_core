@@ -1,5 +1,7 @@
 # Agent workflow and acceptance
 
+**Use focused checks during development. Require 100% statement and branch coverage and detection of every deliberate fault at acceptance.** Classify each finding before assigning a repair. Record severity and whether it blocks acceptance separately in the [defect register](DEFECTS.md).
+
 ## Assign one piece of work
 
 The coordinator owns [WORK.md](WORK.md), shared integration files and the final decision record. The builder owns one row's implementation, tests and specification. An independent reviewer reads the exact candidate and challenges its guarantees. No builder accepts their own work.
@@ -8,7 +10,7 @@ The coordinator owns [WORK.md](WORK.md), shared integration files and the final 
 2. Choose an Open row whose prerequisites have been accepted. Mark it Assigned with owner, revision and file boundaries. Resolve overlapping ownership before implementation. One owner integrates shared changes such as the check runner, import list, manifest and public API.
 3. Write a short unit specification. Include a consumer example, exact type signatures, invariants, typed faults, negative cases, dependencies, exclusions, compatibility and test impact. For policy or schema changes record migration and recovery. Review any new authority boundary before implementation.
 4. Add the tests. Capture the failing command, test ID and intended assertion on the pre-change code. An environmental error or unrelated collection failure is not red evidence. Where behaviour exists, cite a passing regression case and add a negative control that detects its removal.
-5. Build the smallest change. Run the affected tests during iteration. When the candidate is ready run the complete applicable gates once on the integrated code. An independent reviewer verifies the failures and probes a fresh boundary case. Fix a finding with a regression test, then refresh affected evidence.
+5. Build the smallest change. Follow the three stages below. An independent reviewer verifies the failures and probes a fresh boundary case. Classify each finding, reproduce confirmed defects with regression tests and refresh affected evidence after repair.
 6. Attach the evidence below. The coordinator records the outcome and updates the ledger only when the last row of a unit has passed. Do not automatically publish code, trigger paid infrastructure, migrate products or begin a later unit outside the assignment.
 
 ### Ready-to-send assignment
@@ -18,7 +20,9 @@ Take row <ID> from docs/kernel-plan/WORK.md at <revision>.
 Your owned files are <paths>. Other agents are active. Preserve their work.
 Read docs/TRUST.md, the row's dependencies and linked case IDs.
 Deliver its contract, failing evidence, smallest implementation and tests.
-Record exact positive and negative results, changed files and unresolved risks.
+Follow docs/kernel-plan/DELIVERY.md. Report each finding with its contract,
+reproduction, severity, affected rows and whether it blocks acceptance.
+Record exact positive and negative results, changed files and defect IDs.
 Do not weaken a check or self-accept. Stop at independent review.
 ```
 
@@ -28,6 +32,84 @@ Do not weaken a check or self-accept. Stop at independent review.
 - Use up to three subagents and one coordinator where useful. Give writers disjoint files and separate worktrees when touching the same branch would overlap. Reserve one independent review slot when possible. A reader can prepare cases while a builder works. No concurrent mutations on the same branch, host, database or external resource.
 - Use a reader for evidence, a worker for bounded implementation, a planner for difficult architecture and a reviewer for independent acceptance. Keep simple edits with the coordinator. No agent may silently lower the required level of review.
 - Serialize shared integration changes and dedicated-server jobs. Use two sessions inside one controlled concurrency test. Never run a local Docker daemon. No live data, secrets or production infrastructure.
+
+## When to run checks
+
+| Stage | What the agent runs | Exit decision |
+|---|---|---|
+| A · Development | Run the failing example first, then affected unit tests, both type checkers on changed contracts and the relevant architecture checks. Expand to affected consumers when shared code changes. | A deliberate red test is valid evidence. Coverage and fault detection may grow during iteration. Independent work can continue. |
+| B · Component acceptance | Run all applicable G1–G6 checks on the exact candidate, including the full package check, supported Python versions, negative fixtures, regression tests and independent review. | Require 100% statement and branch coverage, 100% of deliberate faults detected, all compulsory criteria met and zero unresolved blocking findings. Record evidence before accepting the row. |
+| C · Integrated qualification | At a package or subsystem handoff and at K19e, run the full integrated regression and fault suites plus the applicable composition, installation, isolation, recovery, concurrency and performance cases. | Verify the combined behaviour independently. A component result alone cannot qualify the assembled Kernel. |
+
+Keep architecture, business independence, strict typing, tenant and permission safeguards in force throughout. Never disable a check, lower a threshold, remove a negative example or suppress a failure to make a stage pass. A full qualification run is unnecessary after each edit. Reuse an identical qualifying run across stages when it covers the required cases and matches the revision, dependencies, environment and artifacts.
+
+## Classify findings before repair
+
+First identify the affected requirement and the smallest example that demonstrates the impact. Use [TRUST.md](../TRUST.md) for public data, declarations and accidental changes. Assess access and isolation under their own contract. Then assign urgency and decide which rows are blocked.
+
+| Severity | Typical effect | Required response |
+|---|---|---|
+| P0 · Critical | Tenant exposure, authorisation bypass, corruption or irreversible loss | Stop affected work immediately, contain the risk, notify the coordinator and owner, and verify the repair before resuming. |
+| P1 · Major | Broken public contract, invalid data accepted, architecture or composability violation | Block the affected row and work relying on that guarantee. Repair and independently verify it. |
+| P2 · Moderate | Bounded defect with limited impact and a safe alternative | Continue independent work. Resolve the defect before accepting the affected requirement. |
+| P3 · Minor | Diagnostic, usability or efficiency issue with no broken guarantee | Assign an owner and schedule it. Defer only if no compulsory criterion is violated. |
+| P4 · Improvement | Optional simplification, optimisation or additional feature | Put it in the backlog for a separate scope decision. |
+| Outside scope | Unsupported use or deliberate interpreter tampering covered by trust category 4 | Cite the exclusion and close with a reason. Do not add defensive code solely for that case. |
+
+**Severity determines urgency. The agreed contract determines acceptance.** Even a small violation of a compulsory requirement or trust categories 1–3 blocks affected acceptance until repaired. Only an explicit owner-approved change can alter a compulsory requirement. Record that decision and update the specification, tests and affected evidence together. A workaround or a lower severity cannot waive it.
+
+Distinguish a product failure from a test, tool or environment failure. A collection error, unavailable server or timeout leaves the check unverified. Restore the check and rerun it. A type checker limitation needs a minimal reproduction and evidence from each checker. If both must refuse the example, one refusal plus a runtime check cannot satisfy that rule. A proposed enhancement without a violated requirement belongs in the backlog.
+
+## Review rounds
+
+1. **Initial review.** Cover the whole assigned contract, correctness, architecture, security and test effectiveness. Consolidate findings by root cause.
+2. **Repair review.** Verify the recorded failures and repairs, plus any behaviour affected by those changes. Reuse existing case IDs.
+3. **Acceptance review.** Resolve remaining material findings and record the decision against the exact candidate.
+
+After three rounds, escalate recurring failures for an architecture or specification decision before repeating the same review. For work already past round three, apply this at the next decision. The round count never grants acceptance. Report newly discovered material defects in any round. Keep unrelated ideas separate from the agreed scope.
+
+If a finding invalidates an accepted guarantee, the coordinator reopens the affected row, records the dependent evidence at risk and pauses only work relying on that guarantee. Restore acceptance after independent verification. Keep unrelated rows moving.
+
+## Three gates
+
+Decided by the owner, 30 December 2026.
+
+| Gate | When | What runs |
+|---|---|---|
+| A · Development | while a row is built | specification and failing tests first; focused tests, type checking, architecture and declarations. Not the whole suite after every edit |
+| B · Acceptance | one candidate of a row | the full `tools/check.py` on both Python versions: 100% of statements, branches and deliberate faults; the independent review; evidence at the exact revision; no open defect that breaks an agreed requirement |
+| C · Qualification | an integration milestone | everything again on the integrated candidate: compatibility between parts, installation, dependencies, performance and concurrency where they apply, and an independent review |
+
+Architecture, no business logic, no undeclared dependency and strict types hold at every
+moment. A test that fails on purpose is fine during development. Weakening a check never is.
+
+## Findings
+
+Every finding is classified **before** anyone repairs it, and entered in the
+[register](DEFECTS.md). How serious it is and whether it blocks are two questions.
+
+| Class | Meaning | Action |
+|---|---|---|
+| P0 | security, tenant leak, corruption, loss that can't be undone | stop the affected work |
+| P1 | broken public contract, wrong validation, architecture or composability broken | blocks acceptance and dependent work |
+| P2 | bounded, limited effect, a safe alternative exists | other work goes on; resolved before the affected acceptance |
+| P3 | message, convenience, small inefficiency | registered and scheduled |
+| P4 | simpler, faster, an extra | backlog |
+| Outside | tampering with the interpreter, or use that isn't supported | written down and closed |
+
+A small defect that breaks an explicit requirement is still repaired, or the owner
+changes the requirement. Every imaginable edge of Python is not a requirement.
+
+## Three review rounds
+
+1. Everything: correctness, architecture, security and contract.
+2. The repairs, and what they touch.
+3. What is still material, and the decision.
+
+A problem that keeps coming back goes to an architectural decision, not to a fourth
+round. A reviewer always reports a serious defect, but doesn't widen the agreed
+specification. The reviewer proposes the class and names the requirement; the
+coordinator decides, asks further when it is unclear, and gives the reason.
 
 ## What counts as acceptance
 
@@ -80,7 +162,8 @@ After — command, Python version, suite outcome, coverage, faults detected/tota
 Negative examples and observed diagnostic or refused effect
 Database job and rollback evidence where relevant
 Gate changes and why / scope of evidence reused
-Review findings and disposition / remaining limits
+Review round / defect IDs and severity / blocked rows and reason
+Regression evidence / independent verification / deferred owner and target
 Decision — accept locally, reopen or block / next eligible rows
 ```
 

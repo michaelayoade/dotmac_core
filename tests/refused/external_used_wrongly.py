@@ -64,7 +64,8 @@ class PairField(FieldType[tuple[int, int], Absence]):
 class Paired(Record):
     right: Declared[tuple[int, int]] = field(PairField())
     texts: Declared[tuple[str, str]] = field(PairField())  # expect-mypy: arg-type expect-pyright: reportAssignmentType
-    wider: Declared[tuple[int, ...]] = field(PairField())  # expect-mypy: arg-type
+    wider: Declared[tuple[int, ...]] = field(PairField())  # expect-mypy: arg-type expect-pyright: reportAssignmentType
+    wider_or_null: Declared[tuple[int, ...] | None] = field(Nullable(PairField()))  # expect-mypy: arg-type expect-pyright: reportAssignmentType
     longer: Declared[tuple[int, int, int]] = field(PairField())  # expect-mypy: arg-type expect-pyright: reportAssignmentType
     default: Declared[tuple[int, int]] = field(PairField(), default=(1,))  # expect-mypy: arg-type expect-pyright: reportArgumentType
 

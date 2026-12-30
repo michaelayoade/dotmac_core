@@ -15,7 +15,7 @@ from dotmac_core.choice_field import ChoiceField
 from dotmac_core.date_field import DateField
 from dotmac_core.datetime_field import DateTimeField
 from dotmac_core.decimal_field import DecimalField
-from dotmac_core.declared import Declared, field
+from dotmac_core.declared import Declaration, Declared, field
 from dotmac_core.fields import (
     MISSING,
     Accepted,
@@ -68,7 +68,7 @@ def test_a_schema_holds_the_fields_as_they_were_written() -> None:
 
 
 def test_on_the_class_a_name_is_its_declaration() -> None:
-    assert isinstance(Example.name, Declared)
+    assert isinstance(Example.name, Declaration)
     assert Example.name.field is NAME
     assert Example.name.default is MISSING
     assert Example.text.default == "x"

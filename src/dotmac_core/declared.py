@@ -11,10 +11,12 @@ from dotmac_core.values import Holder
 
 @final
 @dataclass(frozen=True, slots=True)
-class Declared[T]:
+class Declaration[Given, Taken]:
     """A field of a record, and what holds when its value is left out.
 
-    It tells the type checkers which type the value has in a record.
+    It tells the type checkers which type the value has in a record: the type that
+    is given and the one that is taken. Both are the same, and by naming them apart
+    every type checker also sees that ``tuple[int, ...]`` isn't ``tuple[int, int]``.
     """
 
     field: Field[object, object]
@@ -34,10 +36,10 @@ class Declared[T]:
         """On the class: the declaration itself."""
 
     @overload
-    def __get__(self, record: object, owner: type[object]) -> T:
+    def __get__(self, record: object, owner: type[object]) -> Given:
         """On a record: the value."""
 
-    def __get__(self, record: object, owner: type[object]) -> Self | T:
+    def __get__(self, record: object, owner: type[object]) -> Self | Given:
         """Give the declaration itself on the class, and the value on a record."""
         if record is None:
             return self
@@ -48,19 +50,23 @@ class Declared[T]:
         msg = "only a record holds values"
         raise AttributeError(msg)
 
-    def _is_mine(self, value: object) -> TypeGuard[T]:
+    def _is_mine(self, value: object) -> TypeGuard[Given]:
         # Its field accepted it before; this proves the type to the type checkers.
         return value is None or type(value) is self.field.value_type
 
-    def __set__(self, record: object, value: T) -> None:
+    def __set__(self, record: object, value: Taken) -> None:
         """Refuse: a record is never changed."""
         msg = "a value can't be set"
         raise AttributeError(msg)
 
 
-def is_declared(value: object) -> TypeGuard[Declared[object]]:
+#: What a record says: ``name: Declared[str] = field(...)``.
+type Declared[T] = Declaration[T, T]
+
+
+def is_declared(value: object) -> TypeGuard[Declaration[object, object]]:
     """Say whether something is a declaration."""
-    return type(value) is Declared
+    return type(value) is Declaration
 
 
 def check_name(name: object) -> None:
@@ -118,4 +124,4 @@ def field[T, F](
 ) -> Declared[T]:
     """Declare a field, directly in the class of its record."""
     here = currentframe()
-    return Declared(kind, default, _place(here and here.f_back))
+    return Declaration(kind, default, _place(here and here.f_back))
