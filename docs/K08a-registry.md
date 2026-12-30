@@ -6,7 +6,7 @@ itself in it.
 
     HERE = Registry((Owner("sample", (NODE, ITEM)), Owner("measure", (POINT,))))
 
-    HERE[Node]                  # DocType[Node], for both type checkers
+    HERE[Node].doctype          # DocType[Node], for both type checkers
     HERE.find("sample.node")    # Accepted[AnyDocType] | Rejected[UnknownDocType]
     HERE.doctypes               # all of them, in the order of their keys
 
@@ -24,7 +24,7 @@ itself in it.
     class Registry:               # final, frozen, slots
         owners: tuple[Owner, ...]            # kept in the order of their names
         doctypes: tuple[AnyDocType, ...]     # not given: derived
-        def __getitem__[R: Record](self, record: type[R]) -> DocType[R]: ...
+        def __getitem__[R: Record](self, record: type[R]) -> Defined[R]: ...
         def find(self, key: object) -> Accepted[AnyDocType] | Rejected[UnknownDocType]: ...
 
 | Rule | Otherwise `DefinitionError` |
@@ -54,18 +54,24 @@ Tried with both, strict, on K06b as built (`c295b2e`): owners with DocTypes of s
 records, also made inside the call, and the look-up through a `TypeGuard[DocType[R]]` on
 the class, without a cast or an `Any`.
 
-**The look-up is `HERE[Node]`, not a method.** With `HERE.of(Item)` Pyright took
-`save(HERE.of(Item), Node())` for a kind of `Item | Node`, as in D-021; overloads don't
-help. Between square brackets it can't, and both refuse it. `Ref(HERE[Item], id)` where a
-`Ref[Node]` belongs is refused by both too. **Limit,** the one of K06a: mypy accepts
-`wide: DocType[Record] = HERE[Item]`, the wide type that the author wrote; Pyright refuses.
+**The look-up is `HERE[Node].doctype`.** `HERE[Node]` gives a `Defined[Node]`, as `define`
+does, and the kind is read from it in a second step (D-041). Where the code around a call
+asks for `Record`, as `list[Record].extend` does, mypy read the class that stood between the
+brackets as `Record`, and a wrong record passed; behind `.doctype` that can't happen, and
+both checkers refuse `batch(HERE[Item].doctype, Node(...))` there too. Don't pass the
+`Defined` on: read `.doctype`. It stays between square brackets: with `HERE.of(Item)`
+Pyright took `save(HERE.of(Item), Node())` for a kind of `Item | Node`, as in D-021.
+`Ref(HERE[Item].doctype, id)` where a `Ref[Node]` belongs is refused by both too.
+**Limit,** close to the one of K06a: mypy accepts a wide type that the author writes at the
+look-up itself, `wide: Defined[Record] = HERE[Item]`; Pyright refuses. What is then done
+with `wide.doctype` is judged by the core when it runs.
 
-From a key to a `Ref`: `HERE[found.record]` is a `DocType[Record]`, and says honestly that
-the record shows only when the program runs.
+From a key to a `Ref`: `HERE[found.record].doctype` is a `DocType[Record]`, and says
+honestly that the record shows only when the program runs.
 
 ## Depends on
 
-K06a (`DocType`, `AnyDocType`), `check_doctype` of K06b, `shown` of `fields.py`. Shares no
+K06a (`DocType`, `AnyDocType`, `Defined`), `check_doctype` of K06b, `shown` of `fields.py`. Shares no
 file with K07a or K15a.
 
 ## Outside
@@ -100,7 +106,7 @@ file with K07a or K15a.
 | R6 | `find`: an unknown key, `""`, `None`, a number of 5000 digits, a list, a class of text of one's own, a reference to something gone: `UnknownDocType`, no exception |
 | R7 | an owner's name, a DocType and a class that can't be shown or are gone: `DefinitionError` |
 | R8 | adding, removing or replacing afterwards |
-| R9 | both type checkers: `HERE[int]`, `HERE[Node]` as a `DocType[Item]`, `save(HERE[Item], Node())` and `load(HERE[Item], Ref(HERE[Node], id))` with all made in the call, `find(...)` used without asking, `Registry((NODE,))`, a change of `doctypes` |
+| R9 | both type checkers: `HERE[int]`, `HERE[Node].doctype` as a `DocType[Item]`, `save(HERE[Item].doctype, Node())` and `load(HERE[Item].doctype, Ref(HERE[Node].doctype, id))` with all made in the call, `find(...)` used without asking, `Registry((NODE,))`, a change of `doctypes` |
 
 ## Accepted when
 

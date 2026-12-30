@@ -12,7 +12,7 @@ from fixed import assert_fixed
 
 from dotmac_core.decimal_field import DecimalField
 from dotmac_core.declared import Declared, field
-from dotmac_core.doctype import DocType
+from dotmac_core.doctype import Defined, DocType, define
 from dotmac_core.fields import (
     Absence,
     Accepted,
@@ -38,9 +38,9 @@ class Point(Record):
     name: Declared[str] = field(TextField(max_length=9))
 
 
-NODE = DocType("sample.node", 1, Node)
-ITEM = DocType("sample.item", 1, Item)
-POINT = DocType("measure.point", 1, Point)
+NODE = define("sample.node", 1, Node).doctype
+ITEM = define("sample.item", 1, Item).doctype
+POINT = define("measure.point", 1, Point).doctype
 SAMPLE = Owner("sample", (NODE, ITEM))
 MEASURE = Owner("measure", (POINT,))
 HERE = Registry((SAMPLE, MEASURE))
@@ -48,7 +48,8 @@ HERE = Registry((SAMPLE, MEASURE))
 
 @pytest.mark.parametrize(("record", "kind"), [(Node, NODE), (Item, ITEM)])
 def test_by_class_and_by_key(record: type[Record], kind: DocType[Record]) -> None:
-    assert HERE[record] is kind
+    assert type(HERE[record]) is Defined
+    assert HERE[record].doctype is kind
     found = HERE.find(kind.key)
     assert isinstance(found, Accepted)
     assert found.value is kind
@@ -72,8 +73,8 @@ def test_keys_are_in_order_also_where_one_owner_starts_as_another() -> None:
     class Other(Record):
         name: Declared[str] = field(TextField(max_length=9))
 
-    short = Owner("a", (DocType("a.z", 1, Item),))
-    longer = Owner("a_b", (DocType("a_b.a", 1, Other),))
+    short = Owner("a", (define("a.z", 1, Item).doctype,))
+    longer = Owner("a_b", (define("a_b.a", 1, Other).doctype,))
     assert [one.key for one in Registry((longer, short)).doctypes] == ["a.z", "a_b.a"]
 
 
@@ -91,20 +92,25 @@ def test_an_empty_one_and_an_owner_without_doctypes() -> None:
 
 def test_a_doctype_keeps_its_extended_schema() -> None:
     more = Schema("Made", (Member("shade", TextField(max_length=9), default="red"),))
-    full = DocType("sample.node", 1, Node, schema=schema_of(Node).extended("hr", more))
+    full = define(
+        "sample.node", 1, Node, schema=schema_of(Node).extended("hr", more)
+    ).doctype
     here = Registry((Owner("sample", (full,)),))
-    assert here[Node].schema is full.schema
-    assert [one.key for one in here[Node].schema.members] == ["name", "hr.shade"]
+    assert here[Node].doctype.schema is full.schema
+    assert [one.key for one in here[Node].doctype.schema.members] == [
+        "name",
+        "hr.shade",
+    ]
 
 
 def test_two_registries_know_nothing_of_each_other() -> None:
-    other = DocType("sample.node", 2, Item)
+    other = define("sample.node", 2, Item).doctype
     one = Registry((Owner("sample", (NODE,)),))
     two = Registry((Owner("sample", (other,)),))
     assert one != two
     assert one.find("sample.node") == Accepted(NODE)
     assert two.find("sample.node") == Accepted(other)
-    assert two[Item] is other
+    assert two[Item].doctype is other
     with pytest.raises(DefinitionError):
         two[Node]
     with pytest.raises(DefinitionError):
@@ -114,10 +120,13 @@ def test_two_registries_know_nothing_of_each_other() -> None:
 def test_equal_as_doctypes_are() -> None:
     again = Registry(
         (
-            Owner("measure", (DocType("measure.point", 1, Point),)),
+            Owner("measure", (define("measure.point", 1, Point).doctype,)),
             Owner(
                 "sample",
-                (DocType("sample.node", 1, Node), DocType("sample.item", 1, Item)),
+                (
+                    define("sample.node", 1, Node).doctype,
+                    define("sample.item", 1, Item).doctype,
+                ),
             ),
         )
     )
@@ -133,7 +142,7 @@ def test_not_equal_with_a_default_of_another_scale() -> None:
         kind = DecimalField(max_digits=5, decimal_places=2)
         more = Schema("Made", (Member("sum", kind, default=Decimal(value)),))
         schema = schema_of(Price).extended("hr", more)
-        doctype = DocType("sample.price", 1, Price, schema=schema)
+        doctype = define("sample.price", 1, Price, schema=schema).doctype
         return Registry((Owner("sample", (doctype,)),))
 
     assert added("1.00") == added("1.00")
@@ -162,10 +171,10 @@ def test_no_kind_is_asked_anything() -> None:
     class Count(Record):
         count: Declared[int] = field(Counting(), default=2)
 
-    kind = DocType("sample.count", 1, Count)
+    kind = define("sample.count", 1, Count).doctype
     Counting.asked.clear()
     here = Registry((Owner("sample", (kind,)),))
-    assert here[Count] is kind
+    assert here[Count].doctype is kind
     assert here.find("sample.count") == Accepted(kind)
     assert here.find("sample.other")
     assert here == Registry(here.owners)
@@ -199,7 +208,7 @@ def test_repr_shows_names_and_keys_and_no_default() -> None:
     for part in ("sample", "measure", "sample.node", "sample.item", "measure.point"):
         assert part in said
     assert "secret" not in said + repr(SAMPLE)
-    huge = DocType("sample.node", 10**5000, Node)
+    huge = define("sample.node", 10**5000, Node).doctype
     assert "sample.node" in repr(Registry((Owner("sample", (huge,)),)))
 
 
@@ -233,7 +242,7 @@ def _each_order(
 
 
 @pytest.mark.parametrize(
-    "second", [(NODE, ITEM), (DocType("sample.point", 1, Point),), ()]
+    "second", [(NODE, ITEM), (define("sample.point", 1, Point).doctype,), ()]
 )
 def test_an_owner_is_there_once(second: tuple[DocType[Record], ...]) -> None:
     said = all_orders(("sample", (NODE, ITEM)), ("sample", second))
@@ -242,7 +251,11 @@ def test_an_owner_is_there_once(second: tuple[DocType[Record], ...]) -> None:
 
 @pytest.mark.parametrize(
     "other",
-    [NODE, DocType("sample.node", 1, Item), DocType("sample.node", 2, Node)],
+    [
+        NODE,
+        define("sample.node", 1, Item).doctype,
+        define("sample.node", 2, Node).doctype,
+    ],
     ids=["same", "class", "revision"],
 )
 def test_a_key_is_there_once(other: DocType[Record]) -> None:
@@ -253,35 +266,35 @@ def test_a_key_is_there_once(other: DocType[Record]) -> None:
 def test_a_doctype_stands_with_its_owner() -> None:
     said = all_orders(("measure", (NODE,)))
     assert said == {"measure: must not own sample.node"}
-    like = DocType("samples.node", 1, Node)
+    like = define("samples.node", 1, Node).doctype
     assert all_orders(("sample", (like,))) == {"sample: must not own samples.node"}
 
 
 def test_a_class_has_one_key() -> None:
-    other = DocType("other.node", 1, Node)
+    other = define("other.node", 1, Node).doctype
     said = all_orders(("sample", (NODE,)), ("other", (other,)))
     assert said == {"Node: must have one key, not other.node and sample.node"}
-    again = DocType("sample.again", 1, Node)
-    third = DocType("sample.third", 1, Node)
+    again = define("sample.again", 1, Node).doctype
+    third = define("sample.third", 1, Node).doctype
     said = all_orders(("sample", (NODE, third, again)))
     assert said == {"Node: must have one key, not sample.again and sample.node"}
 
 
 def test_the_lowest_name_then_the_lowest_key_is_said_first() -> None:
-    wrong = DocType("zeta.node", 1, Item)
+    wrong = define("zeta.node", 1, Item).doctype
     assert all_orders(("alpha", (wrong,)), ("beta", ()), ("beta", ())) == {
         "alpha: must not own zeta.node"
     }
     assert all_orders(("alpha", ()), ("alpha", ()), ("beta", (wrong,))) == {
         "alpha: must be an owner once"
     }
-    pair = (DocType("a.x", 1, Node), DocType("a.y", 1, Node))
+    pair = (define("a.x", 1, Node).doctype, define("a.y", 1, Node).doctype)
     assert all_orders(("a", pair), ("b", (wrong,))) == {
         "Node: must have one key, not a.x and a.y"
     }
     # A key twice comes before what one of the two would bring along.
-    earlier = DocType("a.a", 1, Item)
-    twice = (DocType("b.x", 1, Item), DocType("b.x", 1, Point))
+    earlier = define("a.a", 1, Item).doctype
+    twice = (define("b.x", 1, Item).doctype, define("b.x", 1, Point).doctype)
     assert all_orders(("a", (earlier,)), ("b", twice)) == {"b.x: must be there once"}
 
 
@@ -475,7 +488,7 @@ def _of_metaclass(*, alike: bool) -> tuple[DocType[Record], DocType[Record]]:
     class Two(Record, metaclass=Meta):
         name: Declared[str] = field(TextField(max_length=9))
 
-    return DocType("sample.one", 1, One), DocType("sample.two", 1, Two)
+    return define("sample.one", 1, One).doctype, define("sample.two", 1, Two).doctype
 
 
 @pytest.mark.parametrize("alike", [False, True], ids=["unhashable", "equal"])
@@ -484,8 +497,8 @@ def test_classes_are_told_apart_by_identity(*, alike: bool) -> None:
     assert one.record is not two.record
     assert one.record == two.record
     here = Registry((Owner("sample", (one, two)),))
-    assert here[one.record] is one
-    assert here[two.record] is two
-    again = DocType("sample.again", 1, one.record)
+    assert here[one.record].doctype is one
+    assert here[two.record].doctype is two
+    again = define("sample.again", 1, one.record).doctype
     said = refused(lambda: Registry((Owner("sample", (one, two, again)),)))
     assert said == "One: must have one key, not sample.again and sample.one"

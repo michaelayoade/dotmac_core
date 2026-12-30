@@ -3,7 +3,7 @@
 A record says which fields there are. A `DocType` says **which kind of thing** that
 record is, under a name that stays the same when the Python class gets another name.
 
-    NODE = DocType("sample.node", 1, Node)
+    NODE = define("sample.node", 1, Node).doctype     # DocType[Node]
 
     NODE.key          # "sample.node": the owner and its own name for it
     NODE.revision     # 1: which version of the fields this is
@@ -12,8 +12,25 @@ record is, under a name that stays the same when the Python class gets another n
 
 With fields from elsewhere, the assembly gives the extended schema:
 
-    full = DocType("sample.node", 1, Node, schema=schema_of(Node).extended("hr", more))
+    schema = schema_of(Node).extended("hr", more)
+    full = define("sample.node", 1, Node, schema=schema).doctype
     record_from(full.record, given, full.schema)
+
+## Made in two steps
+
+    define(key, revision, record, *, schema=None) -> Defined[R]
+
+    class Defined[R: Record]:    # final, frozen; holds only this
+        doctype: DocType[R]
+
+`define` judges by the rules below, and the kind is read from what it gives. The reason:
+where the code around a call asks for `Record`, as `list[Record].extend` does, mypy reads a
+record class that is given in that very call as `Record`, and a wrong record passes with it.
+Behind `.doctype` that can't happen (D-041). The registry (K08a) gives the same `Defined`.
+
+`DocType(...)` itself is not for a program: both type checkers refuse every call, and it
+raises `DefinitionError`, `must be made by define`, when it runs. `Defined(...)` takes a
+DocType only, else `doctype: must be a DocType`.
 
 | Rule | Otherwise `DefinitionError` |
 |---|---|
@@ -26,7 +43,7 @@ With fields from elsewhere, the assembly gives the extended schema:
 - It never changes, and is equal to another one with the same four things. Schemas are
   the same as `record_from` takes them: same class, equal, and shown alike.
 - `repr` shows the key and the revision, never the schema: it has the defaults.
-- Making one reads nothing, asks no kind anything and registers nothing: two applications can each have their
+- Making one with `define` reads nothing, asks no kind anything and registers nothing: two applications can each have their
   own. Finding one by its key comes with K08a.
 - `NODE.checked(record)` gives the record back if it is one of this kind, by class and
   schema; otherwise `must have a record of this DocType`.
@@ -36,10 +53,12 @@ With fields from elsewhere, the assembly gives the extended schema:
   `AnyDocType`: key, revision, record and schema, to read only. `DocType` is built on it and
   is the only one; an object that merely looks like it, or is built on
   `AnyDocType`, is refused by both type checkers. `replace` is refused when it runs.
-- The class of the record alone says which kind it is, also when a DocType is made inside
-  a call. **Limit:** mypy doesn't refuse brackets or a wide type that contradict it at the
-  declaration itself, `DocType[Node]("sample.tag", 1, Tag)`; Pyright does. Mypy then takes
-  it for what it is, a kind of `Tag`, or for the wide type that the author wrote.
+- The class of the record alone says which kind it is.
+- **Read `.doctype`, don't pass a `Defined` on.** A function that takes a `Defined[R]` and a
+  record can be given a wrong record in one call. Take a `DocType[R]`.
+- **Limit:** a wide type that the author writes at the declaration itself,
+  `made: Defined[Record] = define("sample.tag", 1, Tag)`, is accepted by both checkers;
+  what is then done with `made.doctype` is judged by the core when it runs.
 - The key and the revision are the program's own. They are never made from the name of
   a class or a module.
 
@@ -55,7 +74,9 @@ Identity and versions of one record (K06b), one description of everything (K06c)
 - Existing tests keep their expectations. The rule of `record_from` moves to one shared
   function; its tests in `test_record.py` and `test_schema_extension.py` hold it.
 - Gates: one module in `tools/architecture.py`, one file in `TYPED`. Nothing is weakened.
-- No module depends on `DocType` yet.
+- Reopened for D-041: every test, typing example and wrong example of K06a, K06b and K06c
+  makes a kind with `define(...).doctype`; their meanings stay. New tests for `define`,
+  `Defined` and the refused constructor. No gate changes.
 
 ## Accepted when
 

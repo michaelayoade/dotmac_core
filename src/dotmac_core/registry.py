@@ -4,7 +4,7 @@ from dataclasses import dataclass, field
 from typing import TypeGuard, final
 
 from dotmac_core.declared import check_name
-from dotmac_core.doctype import AnyDocType, DocType, check_doctype
+from dotmac_core.doctype import AnyDocType, Defined, DocType, check_doctype
 from dotmac_core.fields import (
     Accepted,
     DefinitionError,
@@ -104,11 +104,11 @@ class Registry:
         object.__setattr__(self, "owners", owners)
         object.__setattr__(self, "doctypes", kinds)
 
-    def __getitem__[R: Record](self, record: type[R]) -> DocType[R]:
-        """Give the DocType of a class; one that isn't there is a program's mistake."""
+    def __getitem__[R: Record](self, record: type[R]) -> Defined[R]:
+        """Give the kind of a class; one that isn't there is a program's mistake."""
         for one in self.doctypes:
             if _is_of(one, record):
-                return one
+                return Defined(one)
         name = shown(record.__name__ if is_class(record) else record)
         raise DefinitionError(name, "must be in the registry")
 

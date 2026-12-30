@@ -19,7 +19,10 @@ from dotmac_core.datetime_field import DateTimeField
 from dotmac_core.decimal_field import DecimalField
 from dotmac_core.declared import Declared, field
 from dotmac_core.description import Constraint, Description, constraints_of
-from dotmac_core.doctype import DocType
+from dotmac_core.doctype import (
+    DocType,
+    define,
+)
 from dotmac_core.fields import (
     MISSING,
     Absence,
@@ -93,15 +96,15 @@ class Kept(FieldType[int, Absence]):
         return Accepted(value) if type(value) is int else absence(value)
 
 
-NODE = DocType("sample.node", 1, Node)
+NODE = define("sample.node", 1, Node).doctype
 ABOUT = Description(NODE)
 MADE = Schema("Made", (Member("shade", TextField(max_length=9), default="red"),))
-FULL = DocType(
+FULL = define(
     "sample.node",
     1,
     Node,
     schema=schema_of(Node).extended("hr", schema_of(Grading)).extended("custom", MADE),
-)
+).doctype
 
 
 def of(kind: FieldType[object, object]) -> tuple[Constraint, ...]:
@@ -192,7 +195,7 @@ def test_what_stands_beside_is_said_by_the_same_kind_of_line() -> None:
 
 
 def test_a_field_called_id_stays_apart_from_the_identity() -> None:
-    about = Description(DocType("sample.own", 1, Own))
+    about = Description(define("sample.own", 1, Own).doctype)
     assert [(one.name, one.value_type) for one in about.fields] == [("id", str)]
     assert [(one.name, one.value_type) for one in about.beside] == [
         ("id", UUID),
@@ -211,11 +214,11 @@ def test_what_it_says_is_what_happens() -> None:
 
 
 def test_it_is_compared_by_its_doctype() -> None:
-    same = Description(DocType("sample.node", 1, Node))
+    same = Description(define("sample.node", 1, Node).doctype)
     assert same == ABOUT
     assert hash(same) == hash(ABOUT)
     assert Description(FULL) != ABOUT
-    other = Description(DocType("sample.node", 2, Node))
+    other = Description(define("sample.node", 2, Node).doctype)
     assert other != ABOUT
 
 
@@ -248,7 +251,7 @@ def test_the_same_constraint_is_one() -> None:
 def test_it_shows_no_default_and_no_value() -> None:
     assert repr(Description(FULL)) == "Description(sample.node, revision 1)"
     assert repr(Constraint("limit", 10**5000)) == "Constraint(limit)"
-    later = Description(DocType("sample.node", 10**5000, Node))
+    later = Description(define("sample.node", 10**5000, Node).doctype)
     assert repr(later) == "Description(sample.node, revision int)"
 
 
@@ -256,7 +259,7 @@ def test_making_and_reading_one_asks_no_kind_anything() -> None:
     class Counting(Record):
         count: Declared[int] = field(Even(most=4), default=2)
 
-    doctype = DocType("sample.count", 1, Counting)
+    doctype = define("sample.count", 1, Counting).doctype
     Even.asked.clear()
     about = Description(doctype)
     for line in about.fields:
@@ -398,7 +401,7 @@ def test_a_value_that_can_change_is_refused(make: Callable[[], object]) -> None:
 def test_an_own_field_can_not_be_changed(kind: FieldType[object, object]) -> None:
     schema = Schema("Node", (Member("name", kind), *NODE.schema.members[1:]))
     with pytest.raises(DefinitionError) as refused:
-        DocType("sample.node", 1, Node, schema=schema)
+        define("sample.node", 1, Node, schema=schema)
     assert str(refused.value) == "sample.node: must have the schema of Node, extended"
 
 
@@ -416,6 +419,6 @@ def test_a_setting_that_python_can_not_compare_is_compared_too() -> None:
 def test_the_order_of_the_records_own_fields_stays_wherever_others_stand() -> None:
     added = Member("x", IntegerField(), source="hr")
     schema = Schema("Node", (added, *NODE.schema.members))
-    lines = Description(DocType("sample.node", 1, Node, schema=schema)).fields
+    lines = Description(define("sample.node", 1, Node, schema=schema).doctype).fields
     own = tuple(one for one in lines if not one.source)
     assert is_same(own, Description(NODE).fields)

@@ -1,7 +1,7 @@
 from uuid import UUID
 
 from dotmac_core.declared import Declared, field
-from dotmac_core.doctype import DocType
+from dotmac_core.doctype import DocType, define
 from dotmac_core.registry import Owner, Registry, UnknownDocType
 from dotmac_core.schema import Record
 from dotmac_core.snapshot import Ref
@@ -24,13 +24,24 @@ def save[R: Record](doctype: DocType[R], record: R) -> R:
     return doctype.checked(record)
 
 
-NODE = DocType("sample.node", 1, Node)
-ITEM = DocType("sample.item", 1, Item)
+def batch[R: Record](doctype: DocType[R], record: R) -> list[R]:
+    return [doctype.checked(record)]
+
+
+NODE = define("sample.node", 1, Node).doctype
+ITEM = define("sample.item", 1, Item).doctype
 HERE = Registry((Owner("sample", (NODE, ITEM)),))
 HERE[int]  # expect-mypy: type-var expect-pyright: reportArgumentType
-kind: DocType[Item] = HERE[Node]  # expect-mypy: index expect-pyright: reportAssignmentType
-save(HERE[Item], Node(name="a"))  # expect-mypy: misc expect-pyright: reportArgumentType
-load(HERE[Item], Ref(HERE[Node], UUID(int=7)))  # expect-mypy: misc expect-pyright: reportArgumentType
+kind: DocType[Item] = HERE[Node].doctype  # expect-mypy: assignment expect-pyright: reportAssignmentType
+save(HERE[Item].doctype, Node(name="a"))  # expect-mypy: misc expect-pyright: reportArgumentType
+load(HERE[Item].doctype, Ref(HERE[Node].doctype, UUID(int=7)))  # expect-mypy: misc expect-pyright: reportArgumentType
+rows: list[Record] = []
+rows.extend(batch(HERE[Item].doctype, Node(name="a")))  # expect-mypy: arg-type expect-pyright: reportArgumentType
+batch(HERE[Item].doctype, Node(name="a"))  # expect-mypy: misc expect-pyright: reportArgumentType
+rows.extend([save(HERE[Item].doctype, Node(name="a"))])  # expect-mypy: misc expect-pyright: reportArgumentType
+rows.extend(batch(ITEM, Node(name="a")))  # expect-mypy: arg-type expect-pyright: reportArgumentType
+rows.extend(batch(HERE[Item], Node(name="a")))  # expect-mypy: arg-type expect-pyright: reportArgumentType
+batch(HERE[Item], Node(name="a"))  # expect-mypy: arg-type expect-pyright: reportArgumentType
 HERE.find("sample.node").value  # expect-mypy: union-attr expect-pyright: reportUnknownMemberType expect-pyright: reportAttributeAccessIssue
 Registry((NODE,))  # expect-mypy: arg-type expect-pyright: reportArgumentType
 Owner("sample", (Node,))  # expect-mypy: arg-type expect-pyright: reportArgumentType
