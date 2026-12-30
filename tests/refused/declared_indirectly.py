@@ -11,6 +11,7 @@ WHEN: bool = len("ab") == NAME.max_length
 PREPARED = field(NAME)  # expect-declarations: place
 RENAMED = other(NAME)
 Base = Record  # expect-declarations: rename
+(Unpacked,) = (Record,)  # expect-declarations: rename
 
 
 def helper() -> Declared[str]:

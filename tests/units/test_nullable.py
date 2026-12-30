@@ -34,12 +34,18 @@ def test_null_is_an_answer_and_the_field_decides_the_rest(
     assert Nullable(NAME).validate(value) == outcome
 
 
+class Disguised:
+    __class__ = TextField
+
+
 class Alike:
     def validate(self, value: object) -> object:
         return value
 
 
-@pytest.mark.parametrize("field", [None, 5, "text", str, BooleanField, Alike()])
+@pytest.mark.parametrize(
+    "field", [None, 5, "text", str, BooleanField, Alike(), Disguised()]
+)
 def test_something_that_is_no_field_is_refused(field: object) -> None:
     with pytest.raises(DefinitionError) as refused:
         Nullable(field)

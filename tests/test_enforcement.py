@@ -99,6 +99,9 @@ class A(Record): a: Declared[int] = field(1)
     ("text", "kind"),
     [
         ("import dotmac_core.schema", "import"),
+        ("def f():\n from dotmac_core.declared import field", "import"),
+        ("if 1:\n from dotmac_core.schema import Record", "import"),
+        ("from dotmac_core.schema import Record\nkinds = [Record]", "rename"),
         ("import dotmac_core.schema as s", "import"),
         ("from dotmac_core import declared", "import"),
         ("from dotmac_core.declared import *", "import"),
@@ -118,6 +121,22 @@ class A(Record): a: Declared[int] = field(1)
 )
 def test_no_way_around_a_direct_declaration(text: str, kind: str) -> None:
     assert {said for _, said in declarations.refusals(text)} == {kind}
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "from dotmac_core.schema import Record, schema_of\nschema = schema_of(Record)",
+        """
+from dotmac_core.declared import Declared, field
+from dotmac_core.schema import Record
+class A(Record):
+    field: Declared[int] = field(1)
+""",
+    ],
+)
+def test_right_code_is_accepted(text: str) -> None:
+    assert declarations.refusals(text) == set()
 
 
 def test_other_code_is_left_alone() -> None:

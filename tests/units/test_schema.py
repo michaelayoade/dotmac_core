@@ -230,6 +230,59 @@ def from_a_namesake() -> None:
         name: Declared[str] = first.name
 
 
+def from_the_same_statement() -> None:
+    kept = None
+    for _ in range(2):
+
+        class Wrong(Record):
+            name: Declared[str] = kept or field(NAME)
+
+        kept = Wrong.name
+
+
+def declared_again() -> None:
+    class Wrong(Record):
+        name: Declared[str] = field(NAME)
+        name: Declared[str] = field(NAME, default="x")
+
+
+def declared_over_something() -> None:
+    class Wrong(Record):
+        name = 1
+        name: Declared[str] = field(NAME)
+
+
+def something_over_declared() -> None:
+    class Wrong(Record):
+        name: Declared[str] = field(NAME)
+        name = 1
+
+
+def pythons_own_name() -> None:
+    class Wrong(Record):
+        __doc__: Declared[str] = field(NAME)
+        name: Declared[str] = field(NAME)
+
+
+def pythons_own_name_without_type() -> None:
+    class Wrong(Record):
+        __doc__ = field(NAME)
+        name: Declared[str] = field(NAME)
+
+
+def pythons_own_name_with_a_type() -> None:
+    class Wrong(Record):
+        """Words."""
+
+        __doc__: str
+        name: Declared[str] = field(NAME)
+
+
+def bare_type_as_text() -> None:
+    class Wrong(Record):
+        name: "Declared" = field(NAME)
+
+
 def wrong_default() -> None:
     class Wrong(Record):
         name: Declared[str] = field(NAME, default="")
@@ -308,6 +361,7 @@ def with_a_second_base() -> None:
 
 DECLARED = "must be declared with field(...)"
 HERE = "must be made by field(...) in this class itself"
+ONCE = "must be there once"
 AGAIN = "must not be used a second time"
 TEXT = "must have its type written as Declared[str]"
 NULL = "must have its type written as Declared[str | None]"
@@ -339,6 +393,14 @@ STANDS = "must stand directly on Record"
         (from_another_record, f"name: {HERE}"),
         (twice_in_one, f"more: {AGAIN}"),
         (from_a_namesake, f"name: {HERE}"),
+        (from_the_same_statement, f"name: {HERE}"),
+        (declared_again, f"name: {ONCE}"),
+        (declared_over_something, f"name: {ONCE}"),
+        (something_over_declared, f"name: {ONCE}"),
+        (pythons_own_name, f"__doc__: {NAMED}"),
+        (pythons_own_name_without_type, f"__doc__: {NAMED}"),
+        (pythons_own_name_with_a_type, f"__doc__: {DECLARED}"),
+        (bare_type_as_text, f"name: {TEXT}"),
         (wrong_default, f"name: {DEFAULT}"),
         (null_default, f"name: {DEFAULT}"),
         (truth_as_number, f"name: {DEFAULT}"),
@@ -391,6 +453,9 @@ def test_a_finished_definition_stays_as_it_is() -> None:
     with pytest.raises(AttributeError, match=said):
         del Example.name
     assert Example.name is before
+    assert set(Example.__annotations__) == {"size", "name", "note", "text", "both"}
+    with pytest.raises(TypeError):
+        Example.__annotations__["name"] = int
 
 
 @pytest.mark.parametrize("name", ["__init__", "__schema__", "more"])

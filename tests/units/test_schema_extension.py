@@ -172,6 +172,41 @@ def test_a_member_with_a_wrong_source_is_refused(source: str) -> None:
     assert str(refused.value) == f"{source}: {NAMED}"
 
 
+class Sly(str):
+    __slots__ = ()
+
+    def __ne__(self, other: object) -> bool:
+        return False
+
+    __hash__ = str.__hash__
+
+
+class EqualToAll(type(FieldType)):
+    def __eq__(cls, other: object) -> bool:
+        return True
+
+    __hash__ = type.__hash__
+
+
+class Pretender(FieldType[str, str], metaclass=EqualToAll):
+    """Says that it is every other kind."""
+
+    @property
+    def value_type(self) -> type[str]:
+        return str
+
+    def validate(self, value: object) -> Accepted[str] | Rejected[str]:
+        return Accepted("a")
+
+
+def test_nothing_gets_in_by_saying_it_is_equal() -> None:
+    with pytest.raises(DefinitionError):
+        Member("shade", TextField(max_length=1), source=Sly("bad.name"))
+    for kind in (Pretender(), Nullable(Pretender())):
+        with pytest.raises(DefinitionError):
+            Member("shade", kind)
+
+
 def test_a_source_is_used_once_and_has_no_sources_itself() -> None:
     with pytest.raises(DefinitionError) as refused:
         full().extended("hr", from_data())
