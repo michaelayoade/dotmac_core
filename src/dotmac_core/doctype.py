@@ -1,7 +1,7 @@
 """Which kind of thing a record is, under a name that stays."""
 
 from abc import ABC, abstractmethod
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Final, TypeGuard, final, override
 
 from dotmac_core.declared import check_name
@@ -42,15 +42,15 @@ class AnyDocType(ABC):
     ``DocType`` is the only one: what merely looks like it is none.
     """
 
-    key: str
-    revision: int
-    record: type[Record]
-    schema: Schema
+    # Not for ``replace``: Pyright doesn't look at what that is given.
+    key: str = field(init=False)
+    revision: int = field(init=False)
+    record: type[Record] = field(init=False)
+    schema: Schema = field(init=False)
 
-    @override
     @abstractmethod
-    def __repr__(self) -> str:
-        """Show which kind."""
+    def _is_one(self) -> None:
+        """Only a DocType has this: the name is no business of a program."""
 
 
 @final
@@ -58,7 +58,7 @@ class AnyDocType(ABC):
 class DocType[R: Record](AnyDocType):
     """A kind of record: its key, its revision, its class and its schema."""
 
-    record: type[R]
+    record: type[R] = field(init=False)
 
     # The class of the record alone says which kind it is. With ``R`` itself, Pyright
     # took ``save(DocType(..., Tag), Node(...))`` for a kind of ``Tag | Node``.
@@ -116,6 +116,10 @@ class DocType[R: Record](AnyDocType):
     def __hash__(self) -> int:
         """Agree with what is equal."""
         return hash((self.key, self.revision, self.record))
+
+    @override
+    def _is_one(self) -> None:
+        """Say so."""
 
     @override
     def __repr__(self) -> str:

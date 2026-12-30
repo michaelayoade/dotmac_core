@@ -1,6 +1,6 @@
 """A kind of record under a name that stays."""
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from enum import StrEnum
 from typing import ClassVar, override
 from weakref import proxy
@@ -276,4 +276,12 @@ def test_a_revision_that_can_not_be_shown_is_named_by_its_class() -> None:
 def test_the_part_to_read_is_no_kind_by_itself() -> None:
     assert isinstance(DocType("sample.node", 1, Node), AnyDocType)
     with pytest.raises(TypeError):
-        AnyDocType("sample.node", 1, Node, OWN)
+        AnyDocType()
+
+
+def test_nothing_of_it_can_be_replaced() -> None:
+    """Pyright doesn't look at what ``replace`` is given."""
+    node = DocType("sample.node", 1, Node)
+    for changes in ({}, {"revision": 2}, {"record": Other, "schema": schema_of(Other)}):
+        with pytest.raises((TypeError, ValueError)):
+            replace(node, **changes)
