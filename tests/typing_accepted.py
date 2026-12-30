@@ -1,8 +1,13 @@
 """What the type checkers must accept. Read by them, never run."""
 
+from datetime import UTC, date, datetime
 from decimal import Decimal
 from typing import assert_never, assert_type
+from uuid import UUID
 
+from dotmac_core.boolean_field import BooleanFault, BooleanField
+from dotmac_core.date_field import DateFault, DateField
+from dotmac_core.datetime_field import DateTimeFault, DateTimeField, NotUtc
 from dotmac_core.decimal_field import (
     DecimalFault,
     DecimalField,
@@ -32,6 +37,7 @@ from dotmac_core.text_field import (
     TooLong,
     TooShort,
 )
+from dotmac_core.uuid_field import UuidFault, UuidField
 
 name = TextField(required=True, min_length=2, max_length=100)
 assert_type(name, TextField)
@@ -44,6 +50,14 @@ assert_type(quantity.validate(3), Accepted[int] | Rejected[IntegerFault])
 
 rate = DecimalField(required=True, max_digits=5, decimal_places=2)
 assert_type(rate.validate(Decimal(1)), Accepted[Decimal] | Rejected[DecimalFault])
+active = BooleanField(required=True)
+assert_type(active.validate(value=False), Accepted[bool] | Rejected[BooleanFault])
+born = DateField(required=True, minimum=date(1900, 1, 1))
+assert_type(born.validate(None), Accepted[date] | Rejected[DateFault])
+seen = DateTimeField(required=True, minimum=datetime(1900, 1, 1, tzinfo=UTC))
+assert_type(seen.validate(None), Accepted[datetime] | Rejected[DateTimeFault])
+key = UuidField(required=True)
+assert_type(key.validate(None), Accepted[UUID] | Rejected[UuidFault])
 
 
 def shout(value: object) -> str:
@@ -100,6 +114,17 @@ def nearest(error: DecimalFault) -> Decimal | int:
             return digits
         case TooSmall(minimum=end) | TooLarge(maximum=end):
             assert_type(end, Decimal)
+            return end
+        case _:
+            assert_never(error)
+
+
+def when(error: DateTimeFault | DateFault) -> date:
+    """Handle every fault of a day or a moment."""
+    match error:
+        case IsMissing() | IsNull() | WrongType() | NotUtc():
+            return date(1900, 1, 1)
+        case TooSmall(minimum=end) | TooLarge(maximum=end):
             return end
         case _:
             assert_never(error)

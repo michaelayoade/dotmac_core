@@ -1,8 +1,9 @@
 """What every field shares: the answers to a value, and a wrong definition."""
 
+from abc import abstractmethod
 from dataclasses import dataclass
 from enum import Enum, auto
-from typing import Final, final
+from typing import Final, Protocol, Self, final
 
 
 @final
@@ -99,3 +100,28 @@ def check_whole(setting: str, limit: object) -> None:
     """Refuse a limit that is not exactly a whole number."""
     if type(limit) is not int:
         raise DefinitionError(setting, "must be a whole number")
+
+
+class Ordered(Protocol):
+    """A type whose values stand in an order."""
+
+    @abstractmethod
+    def __lt__(self, other: Self, /) -> bool:
+        """Say whether this value comes before the other."""
+
+
+def check_order[T: Ordered](minimum: T | None, maximum: T | None) -> None:
+    """Refuse limits that no value can meet."""
+    if minimum is not None and maximum is not None and maximum < minimum:
+        raise DefinitionError(setting="maximum", rule="is below minimum")
+
+
+def outside[T: Ordered](
+    value: T, minimum: T | None, maximum: T | None
+) -> tuple[TooSmall[T] | TooLarge[T], ...]:
+    """Say which limit the value breaks, if any; a limit may be left out."""
+    if minimum is not None and value < minimum:
+        return (TooSmall(minimum),)
+    if maximum is not None and maximum < value:
+        return (TooLarge(maximum),)
+    return ()

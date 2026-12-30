@@ -1,9 +1,9 @@
 from datetime import UTC, date, datetime
 
 import pytest
-from dotmac_core.date_field import DateField
 from fixed import assert_fixed
 
+from dotmac_core.date_field import DateField
 from dotmac_core.fields import (
     MISSING,
     Accepted,

@@ -1,7 +1,7 @@
 import pytest
-from dotmac_core.boolean_field import BooleanField
 from fixed import assert_fixed
 
+from dotmac_core.boolean_field import BooleanField
 from dotmac_core.fields import (
     MISSING,
     Accepted,
@@ -34,7 +34,7 @@ def test_other_values_are_refused_with_their_reason(
 
 @pytest.mark.parametrize("required", [False, 1, None])
 def test_a_field_that_is_not_required_is_refused(required: object) -> None:
-    with pytest.raises(DefinitionError, match="^required: must be True$"):
+    with pytest.raises(DefinitionError, match=r"^required: must be True$"):
         BooleanField(required=required)
 
 

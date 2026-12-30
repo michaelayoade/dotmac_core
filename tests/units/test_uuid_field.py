@@ -1,7 +1,6 @@
 from uuid import UUID, uuid4
 
 import pytest
-from dotmac_core.uuid_field import UuidField
 from fixed import assert_fixed
 
 from dotmac_core.fields import (
@@ -13,6 +12,7 @@ from dotmac_core.fields import (
     Rejected,
     WrongType,
 )
+from dotmac_core.uuid_field import UuidField
 
 KEY = UUID("12345678-1234-4678-9234-567812345678")
 
@@ -45,7 +45,7 @@ def test_other_values_are_refused_with_their_reason(
 
 @pytest.mark.parametrize("required", [False, 1, None])
 def test_a_field_that_is_not_required_is_refused(required: object) -> None:
-    with pytest.raises(DefinitionError, match="^required: must be True$"):
+    with pytest.raises(DefinitionError, match=r"^required: must be True$"):
         UuidField(required=required)
 
 

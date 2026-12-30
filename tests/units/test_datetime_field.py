@@ -2,9 +2,9 @@ from datetime import UTC, date, datetime, timedelta, timezone
 from zoneinfo import ZoneInfo
 
 import pytest
-from dotmac_core.datetime_field import DateTimeField, NotUtc
 from fixed import assert_fixed
 
+from dotmac_core.datetime_field import DateTimeField, NotUtc
 from dotmac_core.fields import (
     MISSING,
     Accepted,

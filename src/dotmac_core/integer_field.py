@@ -11,8 +11,10 @@ from dotmac_core.fields import (
     TooLarge,
     TooSmall,
     absence,
+    check_order,
     check_required,
     check_whole,
+    outside,
 )
 
 #: The ends of a signed number of 64 bits.
@@ -39,16 +41,12 @@ class IntegerField:
             check_whole(setting, limit)
             if not LOWEST <= limit <= HIGHEST:
                 raise DefinitionError(setting, "must fit in 64 bits")
-        if self.maximum < self.minimum:
-            raise DefinitionError(setting="maximum", rule="is below minimum")
+        check_order(self.minimum, self.maximum)
 
     def validate(self, value: object) -> Accepted[int] | Rejected[IntegerFault]:
         """Say whether the value may be used, and if not, why."""
         # ``True`` is a kind of ``int`` in Python, and not a number here.
         if type(value) is not int:
             return absence(value)
-        if value < self.minimum:
-            return Rejected((TooSmall(self.minimum),))
-        if value > self.maximum:
-            return Rejected((TooLarge(self.maximum),))
-        return Accepted(value)
+        errors = outside(value, self.minimum, self.maximum)
+        return Rejected(errors) if errors else Accepted(value)

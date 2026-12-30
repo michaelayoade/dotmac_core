@@ -12,8 +12,10 @@ from dotmac_core.fields import (
     TooLarge,
     TooSmall,
     absence,
+    check_order,
     check_required,
     check_whole,
+    outside,
 )
 
 MOST_DIGITS: Final = 1000
@@ -71,25 +73,16 @@ class DecimalField:
             )
         self._check_limit("minimum", self.minimum)
         self._check_limit("maximum", self.maximum)
-        if (
-            self.minimum is not None
-            and self.maximum is not None
-            and self.maximum < self.minimum
-        ):
-            raise DefinitionError(setting="maximum", rule="is below minimum")
+        check_order(self.minimum, self.maximum)
 
     def validate(self, value: object) -> Accepted[Decimal] | Rejected[DecimalFault]:
         """Say whether the value may be used, and if not, everything wrong."""
         if type(value) is not Decimal:
             return absence(value)
-        errors: list[DecimalFault] = [*self._digit_faults(value)]
-        if not value.is_finite():  # it can't be compared
-            return Rejected(tuple(errors))
-        if self.minimum is not None and value < self.minimum:
-            errors.append(TooSmall(self.minimum))
-        if self.maximum is not None and value > self.maximum:
-            errors.append(TooLarge(self.maximum))
-        return Rejected(tuple(errors)) if errors else Accepted(value)
+        errors: tuple[DecimalFault, ...] = self._digit_faults(value)
+        if value.is_finite():  # anything else can't be compared
+            errors += outside(value, self.minimum, self.maximum)
+        return Rejected(errors) if errors else Accepted(value)
 
     def _check_limit(self, setting: str, limit: object) -> None:
         if limit is None:
