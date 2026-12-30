@@ -1,4 +1,4 @@
-from dataclasses import FrozenInstanceError
+from dataclasses import FrozenInstanceError, fields
 from enum import StrEnum
 
 import pytest
@@ -86,27 +86,54 @@ def test_an_error_never_shows_the_value() -> None:
     assert "secret" not in repr(NAME.validate("secret\x00"))
 
 
+ANSWERS = [
+    IsMissing(),
+    IsNull(),
+    WrongType(),
+    IsEmpty(),
+    ForbiddenCharacter(position=0),
+    TooShort(minimum=2, actual=1),
+    TooLong(maximum=5, actual=6),
+    Accepted("ab"),
+    Rejected((IsNull(),)),
+    NAME,
+]
+
+
+@pytest.mark.parametrize("answer", ANSWERS, ids=lambda one: type(one).__name__)
+def test_nothing_can_be_changed_or_added(answer: object) -> None:
+    for name in ["extra", *(field.name for field in fields(answer))]:
+        with pytest.raises((FrozenInstanceError, TypeError)):
+            setattr(answer, name, 1)
+    assert not hasattr(answer, "__dict__")
+
+
+WHOLE = "must be a whole number"
+
+
 @pytest.mark.parametrize(
-    ("rules", "reason"),
+    ("rules", "setting", "rule"),
     [
-        ({"required": False, "max_length": 5}, "required"),
-        ({"required": 1, "max_length": 5}, "required"),
-        ({"min_length": 0, "max_length": 5}, "min_length"),
-        ({"min_length": -1, "max_length": 5}, "min_length"),
-        ({"min_length": 3, "max_length": 2}, "max_length"),
-        ({"max_length": 0}, "max_length"),
-        ({"min_length": True, "max_length": 5}, "min_length"),
-        ({"min_length": "2", "max_length": 5}, "min_length"),
-        ({"max_length": True}, "max_length"),
-        ({"max_length": 5.0}, "max_length"),
-        ({"max_length": None}, "max_length"),
+        ({"required": False, "max_length": 5}, "required", "must be True"),
+        ({"required": 1, "max_length": 5}, "required", "must be True"),
+        ({"min_length": 0, "max_length": 5}, "min_length", "must be 1 or more"),
+        ({"min_length": -1, "max_length": 5}, "min_length", "must be 1 or more"),
+        ({"min_length": 3, "max_length": 2}, "max_length", "must be 3 or more"),
+        ({"max_length": 0}, "max_length", "must be 1 or more"),
+        ({"min_length": True, "max_length": 5}, "min_length", WHOLE),
+        ({"min_length": "2", "max_length": 5}, "min_length", WHOLE),
+        ({"max_length": True}, "max_length", WHOLE),
+        ({"max_length": 5.0}, "max_length", WHOLE),
+        ({"max_length": None}, "max_length", WHOLE),
     ],
 )
-def test_a_wrong_definition_is_refused(rules: dict[str, object], reason: str) -> None:
+def test_a_wrong_definition_is_refused(
+    rules: dict[str, object], setting: str, rule: str
+) -> None:
     with pytest.raises(DefinitionError) as refused:
         TextField(**{"required": True, **rules})
-    assert refused.value.setting == reason
-    assert str(refused.value).startswith(f"{reason}: ")
+    assert refused.value.setting == setting
+    assert str(refused.value) == f"{setting}: {rule}"
 
 
 @pytest.mark.parametrize("rules", [{}, {"required": True}, {"max_length": 5}])
@@ -120,9 +147,7 @@ def test_the_shortest_and_longest_may_be_the_same() -> None:
     assert exact.validate("ab") == Accepted("ab")
 
 
-def test_a_definition_cannot_be_changed() -> None:
-    with pytest.raises(FrozenInstanceError):
-        NAME.max_length = 9
-    assert NAME == TextField(required=True, min_length=2, max_length=5)
-    assert NAME != TextField(required=True, min_length=2, max_length=6)
+def test_equal_definitions_are_equal() -> None:
+    assert TextField(required=True, min_length=2, max_length=5) == NAME
+    assert TextField(required=True, min_length=2, max_length=6) != NAME
     assert repr(NAME) == "TextField(required=True, min_length=2, max_length=5)"

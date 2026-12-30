@@ -18,6 +18,10 @@ ROOT: Final = Path(__file__).resolve().parent.parent
 #: Module of the package: everything it may import.
 UNITS: Final[dict[str, frozenset[str]]] = {
     "dotmac_core": frozenset(),
+    "dotmac_core.fields": frozenset({"dataclasses", "enum", "typing"}),
+    "dotmac_core.text_field": frozenset(
+        {"dataclasses", "typing", "unicodedata", "dotmac_core.fields"}
+    ),
 }
 
 #: Names that make a type or an import invisible to the checks.

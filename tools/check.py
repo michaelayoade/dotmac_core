@@ -18,6 +18,7 @@ CHECKS: Final[dict[str, tuple[tuple[str, ...], ...]]] = {
     "architecture": ((sys.executable, "tools/architecture.py"),),
     "install": ((sys.executable, "tools/install.py"),),
     "enforcement": ((*PYTHON, "pytest", "-q", "tests/test_enforcement.py"),),
+    "faults": ((sys.executable, "tools/faults.py"),),
     "tests": (
         (*PYTHON, "coverage", "run", "-m", "pytest", "-q", "tests/units"),
         (*PYTHON, "coverage", "report"),
