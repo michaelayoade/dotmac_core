@@ -31,6 +31,9 @@ _ZONES: Final[tuple[type[object], ...]] = (type(None), timezone)
 # The same functions, with a result that has to be looked at before it is used.
 _held_by: Final[Callable[[object], Mapping[str, object]]] = vars
 _part_of: Final[Callable[[object, str, object], object]] = getattr
+_names_in: Final[Callable[[object, str, dict[str, object]], dict[str, object]]] = (
+    getattr
+)
 
 
 @runtime_checkable
@@ -99,7 +102,7 @@ def _has_itself(value: object, part: str) -> bool:
     slot = _part_of(type(value), part, None)
     if isinstance(slot, MemberDescriptorType):
         return hasattr(value, part)
-    return part in _held_by(value)
+    return part in _names_in(value, "__dict__", {})
 
 
 def _inside(value: object) -> tuple[object, ...] | None:

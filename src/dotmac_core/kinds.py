@@ -6,7 +6,6 @@ from dataclasses import dataclass
 from datetime import date, datetime
 from decimal import Decimal
 from typing import Final, Protocol, TypeGuard, final
-from uuid import UUID
 
 from dotmac_core.boolean_field import BooleanField
 from dotmac_core.date_field import DateField
@@ -71,15 +70,15 @@ def _check_code(code: object) -> None:
         check_name(part)
 
 
-#: What data may say about a kind: the classes of our own kinds.
-_PLAIN: Final[tuple[type[object], ...]] = (
-    bool,
-    int,
-    str,
-    Decimal,
-    datetime,
-    date,
-    UUID,
+#: What data may say about a kind is judged by one of these.
+_OURS: Final[tuple[type[object], ...]] = (
+    TextField,
+    IntegerField,
+    DecimalField,
+    BooleanField,
+    DateField,
+    DateTimeField,
+    UuidField,
 )
 
 
@@ -89,8 +88,16 @@ def _check_made(code: str, made: Field[object, object]) -> None:
         raise DefinitionError(code, "null is chosen when the kind is used")
 
 
-def _are_said(settings: object) -> TypeGuard[Mapping[str, object]]:
+def _is_mapping(settings: object) -> TypeGuard[Mapping[object, object]]:
     return isinstance(settings, Mapping)
+
+
+def _said(settings: object) -> dict[str, object] | None:
+    """Give names with values; ``None`` if it is something else."""
+    if not _is_mapping(settings):
+        return None
+    said = {name: one for name, one in settings.items() if type(name) is str}
+    return said if len(said) == len(settings) else None
 
 
 def _is_record(kind: object) -> bool:
@@ -161,7 +168,7 @@ class KindWithSettings[R: Record, T, F]:
         if not callable(self.make):
             raise DefinitionError(self.code, "must be made by a function")
         for one in schema_of(self.record).members:
-            if one.value_type not in _PLAIN:
+            if type(one.basic) not in _OURS:
                 rule = "a setting must be of one of our own kinds"
                 raise DefinitionError(one.name, rule)
 
@@ -281,11 +288,12 @@ class Kinds:
         """Make the field that data asks for, or say everything that is wrong."""
         if type(null) is not bool:
             return Rejected((WrongSetting("null", "must be true or false"),))
-        if not _are_said(settings):
+        said = _said(settings)
+        if said is None:
             return Rejected((WrongSetting("settings", "must be names with values"),))
         if type(code) is not str:
             return Rejected((UnknownKind(""),))
         for one in self.kinds:
             if one.code == code:
-                return one.build(settings, null=null)
+                return one.build(said, null=null)
         return Rejected((UnknownKind(code),))

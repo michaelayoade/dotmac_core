@@ -75,6 +75,7 @@ UNITS: Final[dict[str, frozenset[str]]] = {
         {
             "collections.abc",
             "dataclasses",
+            "itertools",
             "typing",
             "dotmac_core.fields",
             "dotmac_core.schema",
@@ -89,7 +90,6 @@ UNITS: Final[dict[str, frozenset[str]]] = {
             "datetime",
             "decimal",
             "typing",
-            "uuid",
             "dotmac_core.boolean_field",
             "dotmac_core.date_field",
             "dotmac_core.datetime_field",

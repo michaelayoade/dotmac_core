@@ -5,6 +5,7 @@ python -I prove.py <package> <folder with app.py> <where our package must be>
 
 import sys
 import unittest
+from copy import copy, deepcopy
 from importlib import import_module
 from pathlib import Path
 
@@ -122,6 +123,19 @@ class Proof(unittest.TestCase):
                 else:
                     assert answer == Rejected((Refused(name, (IsNull(),)),))
 
+    def test_a_record_is_like_every_other(self) -> None:
+        good, other = app.GOOD
+        one, same = (
+            record_from(app.Sample, self.given(good), self.full).value for _ in "ab"
+        )
+        assert one == same
+        assert hash(one) == hash(same)
+        assert copy(one) == deepcopy(one) == one
+        assert repr(good) not in repr(one)
+        for source in self.sources:
+            given = self.given(other, f"{source}value")
+            assert record_from(app.Sample, given, self.full).value != one
+
     def test_what_is_needed_cannot_be_left_out(self) -> None:
         for source in self.sources:
             for one in ("value", "maybe"):
@@ -134,8 +148,10 @@ class Proof(unittest.TestCase):
         assert Kinds(BUILT_IN).build(CODE, {}) == Rejected((UnknownKind(CODE),))
         said = KINDS.build(CODE, {"unknown": 1})
         assert said == Rejected((UnknownField("unknown"),))
-        answer = record_from(app.Sample, {**self.given(app.GOOD[0]), "custom.x": 1})
-        assert isinstance(answer, Rejected)
+        for source in self.sources:
+            given = self.given(1, f"{source}x")
+            answer = record_from(app.Sample, given, self.full)
+            assert answer == Rejected((UnknownField(f"{source}x"),))
         for wrong in ((theirs.KIND, theirs.KIND), (ReadyKind("text", built()),)):
             with self.assertRaises(DefinitionError):
                 Kinds(wrong)

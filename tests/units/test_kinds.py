@@ -1,9 +1,11 @@
 """The kinds that data may choose in one application."""
 
 from concurrent.futures import ThreadPoolExecutor
+from dataclasses import dataclass
 from datetime import UTC, date, datetime
 from decimal import Decimal
 from enum import Enum
+from weakref import WeakKeyDictionary
 
 import pytest
 from fixed import assert_fixed
@@ -16,12 +18,15 @@ from dotmac_core.datetime_field import DateTimeField
 from dotmac_core.decimal_field import DecimalField, TooManyPlaces, TooManyWholeDigits
 from dotmac_core.declared import Declared, field
 from dotmac_core.fields import (
+    Absence,
     Accepted,
     DefinitionError,
+    FieldType,
     IsMissing,
     IsNull,
     Rejected,
     WrongType,
+    absence,
 )
 from dotmac_core.integer_field import HIGHEST, LOWEST, IntegerField
 from dotmac_core.kinds import (
@@ -128,6 +133,8 @@ def test_f10_data_chooses_a_kind_by_its_code(
         (Text("text"), {}, "not text"),
         ("text", None, (WrongSetting("settings", "must be names with values"),)),
         ("boolean", None, (WrongSetting("settings", "must be names with values"),)),
+        ("integer", {int: 1}, (WrongSetting("settings", "must be names with values"),)),
+        ("map.home", {1: 1}, (WrongSetting("settings", "must be names with values"),)),
         ("map.home", [1], (WrongSetting("settings", "must be names with values"),)),
         ("text", {}, (Refused("max_length", (IsMissing(),)),)),
         (
@@ -277,6 +284,28 @@ def test_a_kind_that_breaks_the_rules_is_refused() -> None:
         wrong.build({}, null=False)
 
 
+@dataclass(frozen=True)
+class Named(FieldType[str, Absence]):
+    """Takes a class, and gives its name."""
+
+    @property
+    def value_type(self) -> type[str]:
+        return str
+
+    def validate(self, value: object) -> Accepted[str] | Rejected[Absence]:
+        return Accepted(str(value)) if value else absence(value)
+
+
+class Converted(Record):
+    of: Declared[str | None] = field(Nullable(Named()), default=None)
+
+
+def test_any_mapping_will_do() -> None:
+    assert Kinds(BUILT_IN).build("integer", WeakKeyDictionary()) == Accepted(
+        IntegerField()
+    )
+
+
 class Loose(Record):
     of: Declared[Point] = field(PointField())
 
@@ -309,9 +338,10 @@ def test_settings_are_made_by_something_that_can_be_called() -> None:
 
 
 def test_data_can_only_say_plain_things() -> None:
-    with pytest.raises(DefinitionError) as refused:
-        KindWithSettings("map.point", Loose, make_point)
-    assert str(refused.value) == "of: a setting must be of one of our own kinds"
+    for record in (Loose, Converted):
+        with pytest.raises(DefinitionError) as refused:
+            KindWithSettings("map.point", record, make_point)
+        assert str(refused.value) == "of: a setting must be of one of our own kinds"
 
 
 def test_the_settings_of_a_kind_are_described() -> None:

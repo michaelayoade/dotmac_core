@@ -2,6 +2,7 @@
 
 from collections.abc import Callable, Iterator
 from dataclasses import Field, dataclass, fields, is_dataclass, replace
+from itertools import zip_longest
 from typing import Final, TypeGuard
 
 from dotmac_core.fields import (
@@ -13,6 +14,7 @@ from dotmac_core.fields import (
     IsNull,
     Rejected,
     WrongType,
+    before_brackets,
     in_brackets,
 )
 from dotmac_core.schema import check_kind
@@ -48,26 +50,54 @@ def _is_set(value: object) -> TypeGuard[frozenset[object]]:
     return type(value) is frozenset
 
 
-def _broken(value: object, *, any_length: bool) -> Iterator[object]:
-    """Give the value with something unknown inside, in every place, however deep."""
-    if _is_tuple(value):
-        for place, part in enumerate(value):
-            for other in (object(), *_broken(part, any_length=True)):
-                yield (*value[:place], other, *value[place + 1 :])
-        if not any_length:
+def _with(value: _Data, name: str, other: object) -> tuple[object, ...]:
+    try:
+        return (replace(value, **{name: other}),)
+    except (TypeError, ValueError):
+        return ()  # the class refuses it itself
+
+
+def _in_data(value: _Data) -> Iterator[object]:
+    parts: tuple[Field[object], ...] = fields(value)
+    for one in parts:
+        for other in _instead(_part_of(value, one.name), None):
+            yield from _with(value, one.name, other)
+
+
+def _in_tuple(value: tuple[object, ...], written: object) -> Iterator[object]:
+    said = in_brackets(written)
+    any_length = ... in said
+    types = said[:1] * len(value) if any_length else said
+    for place, (part, one) in enumerate(zip_longest(value, types)):
+        for other in _instead(part, one):
+            yield (*value[:place], other, *value[place + 1 :])
+    if before_brackets(written) is tuple and not any_length:
+        yield (*value, *(value[-1:] or (object(),)))
+        if value:
             yield value[:-1]
-            yield (*value, *value[-1:])
+
+
+def _in_set(value: frozenset[object], written: object) -> Iterator[object]:
+    for part in value:
+        for one in in_brackets(written) or (None,):
+            for other in _instead(part, one):
+                yield (value - {part}) | {other}
+
+
+def _broken(value: object, written: object) -> Iterator[object]:
+    """Give the value with something unknown inside, in every place."""
+    if _is_tuple(value):
+        yield from _in_tuple(value, written)
     elif _is_set(value):
-        yield value | {object()}
+        yield from _in_set(value, written)
     elif _is_data(value):
-        parts: tuple[Field[object], ...] = fields(value)
-        for one in parts:
-            inside = _part_of(value, one.name)
-            for other in (object(), *_broken(inside, any_length=True)):
-                try:
-                    yield replace(value, **{one.name: other})
-                except (TypeError, ValueError):
-                    continue  # the class refuses it itself
+        yield from _in_data(value)
+
+
+def _instead(part: object, written: object) -> Iterator[object]:
+    """Give what may not stand in the place of a part, however deep."""
+    yield object()
+    yield from _broken(part, written)
 
 
 def _good_problems[T, F](kind: FieldType[T, F], value: T) -> Iterator[str]:
@@ -76,8 +106,7 @@ def _good_problems[T, F](kind: FieldType[T, F], value: T) -> Iterator[str]:
         yield "refused"
     elif answer.value is not value and answer.value != value:
         yield "changed"
-    any_length = ... in in_brackets(kind.written_type)
-    others = _broken(value, any_length=any_length)
+    others = _broken(value, kind.written_type)
     if any(isinstance(kind.validate(one), Accepted) for one in others):
         yield "accepted with something else inside"
 

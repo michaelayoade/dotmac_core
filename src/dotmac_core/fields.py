@@ -103,10 +103,10 @@ def needs_brackets(kind: object) -> bool:
     """Say whether a type doesn't tell what is inside its values."""
     # ``typing.Tuple`` says ``tuple`` in another way, and nothing more.
     bare = kind if before_brackets(kind) is None else before_brackets(kind)
-    if bare is tuple or bare is frozenset:
-        without = _part_of(kind, "__args__", None) is None
-        return without or _types(kind, "__parameters__", ()) != ()
-    return _types(kind, "__parameters__", ()) != ()
+    # ``tuple[()]`` does say it: nothing is inside.
+    untold = bare is tuple and _part_of(kind, "__args__", None) is None
+    empty = bare is frozenset and not in_brackets(kind)
+    return untold or empty or _types(kind, "__parameters__", ()) != ()
 
 
 def is_class(value: object) -> TypeGuard[type[object]]:
@@ -175,9 +175,10 @@ class FieldType[T, F](ABC):
         """
         for base in _types(type(self), "__orig_bases__", ()):
             if _is_kind(before_brackets(base)):
-                written = _without_null(in_brackets(base)[0])
-                if _is_said(written):
-                    return written
+                for one in in_brackets(base)[:1]:
+                    written = _without_null(one)
+                    if _is_said(written):
+                        return written
         return self.value_type
 
     @property

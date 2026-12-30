@@ -165,6 +165,7 @@ def test_f07_the_declaration_says_the_exact_type(define: object, null: str) -> N
         (tuple, tuple),
         (frozenset, frozenset),
         (Range, Range),
+        (frozenset, frozenset[()]),
         (tuple, frozenset[int]),
         (tuple, getattr(typing, "Tuple")),  # noqa: B009
         (frozenset, getattr(typing, "FrozenSet")),  # noqa: B009
@@ -365,6 +366,27 @@ def test_an_empty_tuple_has_brackets_too() -> None:
     assert Nothing(none=()).none == ()
     said = getattr(typing, "Tuple")[()]  # noqa: B009
     assert Member("a", written(tuple, said)).validate(()) == Accepted(())
+
+
+@dataclass(frozen=True)
+class Many[*Ts](FieldType[int, Absence]):
+    """Has brackets of its own, and any number of types in them."""
+
+    @property
+    def value_type(self) -> type[object]:
+        return int
+
+    def validate(self, value: object) -> Accepted[int] | Rejected[Absence]:
+        return Accepted(value) if type(value) is int else absence(value)
+
+
+@dataclass(frozen=True)
+class NoneOfMany(Many[()]):
+    """Says that there are none."""
+
+
+def test_brackets_with_nothing_in_them_say_nothing() -> None:
+    assert Member("a", NoneOfMany()).written_type is int
 
 
 class Labelled[T]:

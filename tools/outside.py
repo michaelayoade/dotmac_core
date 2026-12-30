@@ -26,7 +26,7 @@ ROOT: Final = Path(__file__).resolve().parent.parent
 OUTSIDE: Final = ROOT / "tests" / "outside"
 PACKAGES: Final = ("points", "pairs")
 PROVED: Final = re.compile(r"Ran (\d+) tests? in .*\n\nOK\n$")
-TESTS: Final = 8
+TESTS: Final = 9
 #: Nothing from outside may say where Python or a type checker looks.
 CLEAN: Final = {
     name: value

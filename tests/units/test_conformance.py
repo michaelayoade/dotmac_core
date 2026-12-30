@@ -241,6 +241,87 @@ def test_a_part_that_may_have_any_length_is_not_blamed() -> None:
     assert problems(Kind(Line, judging(line)), good=good, wrong=(Line(()),)) == ()
 
 
+def nested(said: object, judge: Judge, of: type[object] = tuple) -> Kind:
+    @dataclass(frozen=True)
+    class Nested(Kind):
+        @property
+        def written_type(self) -> type[object]:
+            return said
+
+    return Nested(of, judging(judge))
+
+
+def test_a_kind_of_the_empty_tuple_is_not_blamed() -> None:
+    def empty(value: object) -> Accepted[object] | Rejected[object]:
+        return Accepted(value) if value == () else absence(value)
+
+    assert problems(nested(tuple[()], empty), good=((),), wrong=((1,),)) == ()
+
+    def any_tuple(value: object) -> Accepted[object] | Rejected[object]:
+        return Accepted(value) if type(value) is tuple else absence(value)
+
+    said = problems(nested(tuple[()], any_tuple), good=((),), wrong=("1",))
+    assert said == (INSIDE,)
+
+
+def test_the_length_of_an_inner_tuple_counts() -> None:
+    def rows(value: object) -> Accepted[object] | Rejected[object]:
+        if type(value) is not tuple or not value:
+            return absence(value)
+        fine = all(isinstance(several(one), Accepted) for one in value)
+        return Accepted(value) if fine else absence(value)
+
+    for said in (tuple[tuple[int, int], ...], tuple[tuple[int, int]]):
+        found = problems(nested(said, rows), good=(((1, 2),),), wrong=((),))
+        assert found == (INSIDE,)
+
+
+def test_each_inner_tuple_has_a_length_of_its_own() -> None:
+    def rows(longest: tuple[int, int]) -> Judge:
+        """Looks at the length of the rows that are told."""
+
+        def judge(value: object) -> Accepted[object] | Rejected[object]:
+            if type(value) is not tuple or len(value) != 2:
+                return absence(value)
+            for row, length in zip(value, longest, strict=True):
+                if isinstance(several(row), Rejected) or len(row) > length:
+                    return absence(value)
+            return Accepted(value)
+
+        return judge
+
+    good = (((1,), (2,)),)
+    any_row, one = tuple[int, ...], tuple[int]
+    for said, longest, found in (
+        (tuple[any_row, one], (9, 1), ()),
+        (tuple[one, any_row], (1, 9), ()),
+        (tuple[any_row, one], (9, 9), (INSIDE,)),
+        (tuple[one, any_row], (9, 9), (INSIDE,)),
+    ):
+        kind = nested(said, rows(longest))
+        assert problems(kind, good=good, wrong=((),)) == found
+    kind = nested(tuple[one, ...], rows((1, 9)))
+    assert problems(kind, good=good, wrong=((),)) == (INSIDE,)
+
+
+def test_what_is_in_a_member_of_a_set_counts() -> None:
+    def sets(value: object) -> Accepted[object] | Rejected[object]:
+        if type(value) is not frozenset or any(type(one) is not tuple for one in value):
+            return absence(value)
+        return Accepted(value)
+
+    def lengths(value: object) -> Accepted[object] | Rejected[object]:
+        if type(value) is not frozenset:
+            return absence(value)
+        fine = all(isinstance(several(one), Accepted) for one in value)
+        return Accepted(value) if fine else absence(value)
+
+    long = nested(frozenset[tuple[int]], lengths, frozenset)
+    assert problems(long, good=(frozenset({(1,)}),), wrong=(1,)) == (INSIDE,)
+    kind = nested(frozenset[tuple[int]], sets, frozenset)
+    assert problems(kind, good=(frozenset({(1,)}),), wrong=(1,)) == (INSIDE,)
+
+
 def test_a_value_unlike_itself_is_not_changed() -> None:
     def numbers(value: object) -> Accepted[object] | Rejected[object]:
         return Accepted(value) if type(value) is float else absence(value)
