@@ -4,7 +4,7 @@ import copy
 import keyword
 import weakref
 from collections.abc import Callable
-from dataclasses import dataclass, replace
+from dataclasses import FrozenInstanceError, dataclass, replace
 from enum import Enum
 from typing import (
     Annotated,
@@ -14,6 +14,7 @@ from typing import (
     TypeVar,
     TypeVarTuple,
     final,
+    get_args,
     override,
 )
 from uuid import UUID
@@ -54,6 +55,7 @@ from dotmac_core.schema import (
 )
 from dotmac_core.snapshot import Ref
 from dotmac_core.text_field import TextField
+from dotmac_core.unchangeable import Spelling
 
 
 class Node(Record):
@@ -537,3 +539,46 @@ def test_what_is_no_member_is_refused(make: Callable[[], object]) -> None:
         with pytest.raises(DefinitionError) as wrong:
             ask(make())
         assert str(wrong.value) == "member: must be a Member"
+
+
+def test_a_link_says_the_ref_that_was_written_to_it() -> None:
+    class Good(Record):
+        name: Declared[str] = field(TextField(max_length=9))
+
+    class Meta(type):
+        """Calls its class the same as ``Good``, so Python's memory mixes them."""
+
+        def __eq__(cls, other: object) -> bool:
+            return cls is other or other is Good
+
+        @override
+        def __hash__(cls) -> int:
+            return hash(Good)
+
+    class Other(metaclass=Meta):
+        pass
+
+    original = Ref[Good]
+    link = Link("sample.good", original)
+    for number in range(300):  # until Python has forgotten ``Ref[Good]``
+        Ref[f"Forgotten{number}"]
+    assert get_args(Ref[Other])[0] is Other
+    assert link.written_type is original
+    assert copy.copy(link).written_type is original
+    assert copy.deepcopy(link).written_type is original
+    for number in range(300):
+        Ref[f"Forgotten{number}"]
+
+
+def test_only_a_link_keeps_a_spelling() -> None:
+    with pytest.raises(TypeError, match=r"^only Link makes a spelling$"):
+        Spelling()
+
+
+def test_a_spelling_stays_and_is_not_shown() -> None:
+    link = Link("sample.node", Ref[Record])
+    spelling = getattr(link, "_written")  # noqa: B009 - it has no public name
+    with pytest.raises(FrozenInstanceError):
+        spelling.alias = int
+    assert not hasattr(spelling, "__dict__")
+    assert "Spelling" not in repr(link)

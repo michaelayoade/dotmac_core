@@ -2,6 +2,7 @@
 
 import json
 import re
+import runpy
 import subprocess
 import sys
 from pathlib import Path
@@ -11,7 +12,9 @@ import pytest
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "tools"))
 import architecture  # noqa: E402
+import check  # noqa: E402
 import declarations  # noqa: E402
+import faults  # noqa: E402
 
 REFUSED = sorted((ROOT / "tests" / "refused").glob("*.py"))
 PROJECT = (ROOT / "pyproject.toml").read_text(encoding="utf-8")
@@ -32,7 +35,7 @@ def _expected(tool: str) -> set[Refusal]:
 
 def _run(*command: str) -> str:
     done = subprocess.run(  # noqa: S603
-        [sys.executable, "-m", *command, *map(str, REFUSED)],
+        [*command, *map(str, REFUSED)],
         cwd=ROOT,
         capture_output=True,
         text=True,
@@ -66,17 +69,33 @@ def test_every_example_names_its_refusal() -> None:
 
 
 def test_mypy_refuses_exactly_these() -> None:
-    said = map(json.loads, _run("mypy", "--no-incremental", "-O", "json").splitlines())
+    said = map(
+        json.loads, _run(*check.MYPY, "--no-incremental", "-O", "json").splitlines()
+    )
     found = {(Path(d["file"]).name, d["line"], d["code"]) for d in said}
     assert _for_types(found) == _expected("mypy")
 
 
 def test_pyright_refuses_exactly_these() -> None:
-    said = json.loads(_run("pyright", "--outputjson"))["generalDiagnostics"]
+    said = json.loads(_run(*check.PYRIGHT, "--outputjson"))["generalDiagnostics"]
     found = {
         (Path(d["file"]).name, d["range"]["start"]["line"] + 1, d["rule"]) for d in said
     }
     assert _for_types(found) == _expected("pyright")
+
+
+@pytest.mark.parametrize("version", ["3.12", "3.13", "3.99"])
+def test_the_checkers_are_asked_for_the_running_version(
+    version: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    running = (*map(int, version.split(".")), 0)
+    monkeypatch.setattr(sys, "version_info", running)
+    checks = runpy.run_path(str(ROOT / "tools" / "check.py"))["CHECKS"]
+    for name, option in (("mypy", "--python-version"), ("pyright", "--pythonversion")):
+        (command,) = checks[name]
+        assert command[command.index(option) + 1] == version
+    outside = runpy.run_path(str(ROOT / "tools" / "outside.py"))
+    assert outside["SETTINGS"]["pythonVersion"] == version
 
 
 def test_our_own_check_refuses_what_no_type_checker_sees() -> None:
@@ -201,8 +220,52 @@ def test_the_project_file_is_accepted_as_it_is() -> None:
         ("fail_under = 100", "fail_under = 90"),
         ("show_missing = true", 'exclude_also = ["raise"]'),
         ("[tool.pyright]", "[[tool.mypy.overrides]]\n[tool.pyright]"),
+        ("strict = true", 'python_version = "3.12"\nstrict = true'),
+        (
+            'typeCheckingMode = "strict"',
+            'pythonVersion = "3.12"\ntypeCheckingMode = "strict"',
+        ),
     ],
 )
 def test_a_weaker_project_file_is_refused(old: str, new: str) -> None:
     assert old in PROJECT
     assert architecture.setting_refusals(PROJECT.replace(old, new, 1))
+
+
+WRONG_ON_PURPOSE = """
+class Colour(Enum):
+    RED = 1
+
+class Pair:
+    one: UUID
+    other: UUID
+    colour: Colour
+
+def use(pair: Pair, first: UUID, x: object) -> None:
+    pair.one == first
+    pair.colour == Colour.RED
+    len(x) != 2
+    type(x) == Pair
+    type(x) is Pair
+    type(x) is not bool
+    type(x) is Colour
+"""
+
+
+def test_the_faults_that_reviewers_found_by_hand() -> None:
+    made = {said.partition(": ")[2] for said, _ in faults.faults(WRONG_ON_PURPOSE)}
+    assert {
+        "pair.one == first -> pair.one is first",
+        "pair.one -> pair.other",
+        "type(x) is Pair -> isinstance(x, Pair)",
+    } <= made
+    assert (
+        not {
+            "pair.colour == Colour.RED -> pair.colour is Colour.RED",
+            "len(x) != 2 -> len(x) is not 2",
+            "type(x) == Pair -> type(x) is Pair",
+            "type(x) is not bool -> not isinstance(x, bool)",
+            "type(x) is Colour -> isinstance(x, Colour)",
+        }
+        & made
+    )

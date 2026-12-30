@@ -9,13 +9,14 @@ from dotmac_core.fields import (
     Field,
     FieldType,
     Rejected,
+    derives,
 )
 
 
 def _check_inside(inside: object) -> None:
-    if issubclass(type(inside), Nullable):
+    if derives(type(inside), Nullable):
         raise DefinitionError(setting="field", rule="already accepts null")
-    if not issubclass(type(inside), FieldType):
+    if not derives(type(inside), FieldType):
         raise DefinitionError(setting="field", rule="must be a field")
 
 

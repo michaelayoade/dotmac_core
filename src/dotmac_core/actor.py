@@ -3,17 +3,18 @@
 import dataclasses
 from abc import ABC, abstractmethod
 from collections.abc import Callable
-from contextlib import suppress
 from dataclasses import dataclass
 from datetime import datetime
 from enum import Enum, auto
 from typing import Final, Never, Self, TypeGuard, final, override
 from uuid import UUID
 
+from dotmac_core._asking import asked as _asked
+from dotmac_core._unpicklable import unpicklable as _unpicklable
 from dotmac_core.choice_field import ChoiceField
 from dotmac_core.datetime_field import DateTimeField
 from dotmac_core.declared import Declared, field
-from dotmac_core.fields import Accepted, DefinitionError, Rejected
+from dotmac_core.fields import Accepted, DefinitionError, Rejected, derives
 from dotmac_core.same import is_tuple
 from dotmac_core.schema import Record, SchemaFault
 from dotmac_core.snapshot import ID
@@ -170,6 +171,8 @@ class NotSignedIn:
 class Actor:
     """Who acts. Only an entry makes one."""
 
+    __reduce_ex__ = __setstate__ = _unpicklable
+
     subject_id: UUID
     kind: ActorKind
     identity_id: UUID
@@ -207,13 +210,6 @@ class EntryError(Exception):
         """Name the part, and nothing that it said."""
         super().__init__(f"{part}: gave no answer")
         self.part: Final = part
-
-
-def _asked[T](part: str, ask: Callable[[], T]) -> T:
-    # What the host raised could hold evidence: nothing of it is kept or passed on.
-    with suppress(Exception):
-        return ask()
-    raise EntryError(part) from None
 
 
 def _is_accepted(answer: object) -> TypeGuard[Accepted[object]]:
@@ -317,17 +313,19 @@ def _is_function(value: object) -> bool:
 
 def _is_a_verifier(value: object) -> bool:
     # By its class: a reference to something that is gone can't be asked.
-    return issubclass(type(value), Verifier)
+    return derives(type(value), Verifier)
 
 
 def _is_a_directory(value: object) -> bool:
-    return issubclass(type(value), Directory)
+    return derives(type(value), Directory)
 
 
 @final
 @dataclass(frozen=True, slots=True, eq=False)
 class Entry[E]:
     """The way in for the evidence of one issuer."""
+
+    __reduce_ex__ = __setstate__ = _unpicklable
 
     issuer: str
     _verifier: Verifier[E] = dataclasses.field(repr=False)
@@ -373,13 +371,15 @@ class Entry[E]:
     def actor(self, evidence: E | None) -> Accepted[Actor] | Rejected[NotSignedIn]:
         """Say who acts, as verified just now, or why nobody is signed in."""
         _check_entry(self)
-        now = _asked("clock", self._clock)
+        now = _asked(self._clock, EntryError("clock"))
         if isinstance(_MOMENT.validate(now), Rejected):
             setting = "clock"
             raise DefinitionError(setting, "must give a datetime in UTC")
         if evidence is None:
             return _nobody(Reason.MISSING)
-        answer = _asked("verifier", lambda: self._verifier.verify(evidence, now))
+        answer = _asked(
+            lambda: self._verifier.verify(evidence, now), EntryError("verifier")
+        )
         found = _found_by(answer)
         if found is None:
             return _nobody(Reason.REFUSED)
@@ -387,8 +387,8 @@ class Entry[E]:
         if wrong is not None:
             return _nobody(wrong)
         pairs = _asked(
-            "directory",
             lambda: self._directory.find(found.issuer, found.outside_id),
+            EntryError("directory"),
         )
         judged = _judged(found, _known_by(pairs))
         if isinstance(judged, Reason):

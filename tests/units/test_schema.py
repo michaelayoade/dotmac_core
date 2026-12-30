@@ -1,10 +1,12 @@
 """The native road: a record declared as a class."""
 
 from collections.abc import Callable
+from dataclasses import dataclass
 from datetime import UTC, date, datetime
 from decimal import Decimal
 from enum import Enum
 from inspect import get_annotations
+from typing import override
 from uuid import UUID
 
 import pytest
@@ -674,3 +676,60 @@ def test_a_default_is_always_named() -> None:
 )
 def test_nothing_can_be_changed(answer: object) -> None:
     assert_fixed(answer)
+
+
+def _claiming(other: type[object], base: type[type]) -> type[type]:
+    """Give a metaclass whose classes call themselves ``other``."""
+
+    class Meta(base):
+        def __eq__(cls, one: object) -> bool:  # noqa: N805 - a metaclass
+            return cls is one or one is other
+
+        @override
+        def __hash__(cls) -> int:  # noqa: N805 - a metaclass
+            return hash(other)
+
+    return Meta
+
+
+def test_what_only_claims_to_be_a_field_stays_outside() -> None:
+    @dataclass(frozen=True)
+    class Plain:
+        value_type = int
+        written_type = int
+
+    class Genuine(FieldType[int, str], metaclass=_claiming(Plain, type(FieldType))):
+        pass
+
+    # Python now remembers the answer about ``Genuine`` for ``Plain`` too.
+    assert issubclass(Genuine, FieldType)
+    with pytest.raises(DefinitionError) as refused:
+        Member("x", Plain())
+    assert str(refused.value) == "x: must be a field"
+    with pytest.raises(DefinitionError) as refused:
+        Nullable(Plain())
+    assert str(refused.value) == "field: must be a field"
+
+
+def test_a_class_that_is_only_registered_is_no_field() -> None:
+    @dataclass(frozen=True)
+    class Registered:
+        value_type = int
+        written_type = int
+
+    FieldType.register(Registered)
+    with pytest.raises(DefinitionError) as refused:
+        Member("x", Registered())
+    assert str(refused.value) == "x: must be a field"
+
+
+def test_a_record_class_that_claims_to_be_record_is_no_base() -> None:
+    class Base(Record, metaclass=_claiming(Record, type(Record))):
+        name: Declared[str] = field(NAME)
+
+    with pytest.raises(DefinitionError) as refused:
+
+        class Below(Base):
+            pass
+
+    assert str(refused.value) == "Below: must stand directly on Record"

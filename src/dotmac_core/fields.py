@@ -39,6 +39,10 @@ class WrongType:
 #: What can be wrong with a value before its field looks at it.
 type Absence = IsMissing | IsNull | WrongType
 
+# The answers below have their ``__init__`` written out. From Python 3.13 a data class
+# gets a made ``__replace__``, and Pyright then refuses a narrow answer where a wide one
+# is asked; with a written ``__init__`` it doesn't.
+
 
 @final
 @dataclass(frozen=True, slots=True)
@@ -46,6 +50,10 @@ class TooSmall[T]:
     """The value is below the lowest allowed."""
 
     minimum: T
+
+    def __init__(self, minimum: T) -> None:
+        """Keep it."""
+        object.__setattr__(self, "minimum", minimum)
 
 
 @final
@@ -55,6 +63,10 @@ class TooLarge[T]:
 
     maximum: T
 
+    def __init__(self, maximum: T) -> None:
+        """Keep it."""
+        object.__setattr__(self, "maximum", maximum)
+
 
 @final
 @dataclass(frozen=True, slots=True)
@@ -63,6 +75,10 @@ class Accepted[T]:
 
     value: T
 
+    def __init__(self, value: T) -> None:
+        """Keep it."""
+        object.__setattr__(self, "value", value)
+
 
 @final
 @dataclass(frozen=True, slots=True)
@@ -70,6 +86,10 @@ class Rejected[F]:
     """The value does not obey the field, and why. The value itself is not kept."""
 
     errors: tuple[F, ...]
+
+    def __init__(self, errors: tuple[F, ...]) -> None:
+        """Keep it."""
+        object.__setattr__(self, "errors", errors)
 
 
 @final
@@ -173,7 +193,21 @@ class Field[T, F](Protocol):
         """Say whether the value may be used, and if not, why."""
 
 
-class FieldType[T, F](ABC):
+class KeepsIdentity:
+    """What never changes is its own copy: a part keeps which classes it holds."""
+
+    __slots__ = ()
+
+    def __copy__(self) -> Self:
+        """Give itself."""
+        return self
+
+    def __deepcopy__(self, memo: object, /) -> Self:
+        """Give itself."""
+        return self
+
+
+class FieldType[T, F](KeepsIdentity, ABC):
     """What every kind of field stands on, from here or from elsewhere.
 
     ``accepts`` takes a ``T`` and ``validate`` gives one. So the type checkers
@@ -218,8 +252,17 @@ class FieldType[T, F](ABC):
 _KIND: Final[type[object]] = FieldType
 
 
+def derives(kind: type[object], base: type[object]) -> bool:
+    """Say whether a class really stands on another.
+
+    ``issubclass`` remembers, for an abstract class, an answer about every class that
+    calls itself the same as one it was asked about.
+    """
+    return any(one is base for one in kind.__mro__)
+
+
 def _is_kind(kind: object) -> bool:
-    return is_class(kind) and issubclass(kind, _KIND)
+    return is_class(kind) and derives(kind, _KIND)
 
 
 def absence(value: object) -> Rejected[Absence]:

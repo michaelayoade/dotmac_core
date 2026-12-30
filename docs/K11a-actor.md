@@ -119,9 +119,7 @@ the host gave at assembly, says `made`.** K11b asks it when a context is made, a
 those are. An entry of another assembly with the same issuer has another mark.
 
 An actor never changes, so a copy of it, deep or not, is the actor itself: no new object, and nothing
-is taken from the `memo`. Otherwise a `memo` could give a foreign actor the mark of a trusted one. A
-stored actor is refused by the application's running entry. An entry that was itself loaded from
-storage, even together with that actor, is not the application's.
+is taken from the `memo`. Otherwise a `memo` could give a foreign actor the mark of a trusted one.
 
 **`actor` and `made` work only for an object whose class is exactly `Entry`.** They ask that first, before
 any part of the host, because a class built on `Entry` could be given the mark of a trusted actor. And
@@ -144,7 +142,7 @@ this into `Unavailable` for the caller is for the dispatcher (K16a).
 
 | Rule | Otherwise `DefinitionError` |
 |---|---|
-| an entry gets a `Verifier`, a `Directory` and a clock | `verifier: must be a Verifier`, `directory: must be a Directory`, `clock: must be a function` |
+| an entry gets a `Verifier`, a `Directory` (classes that really stand on them, not only registered ones) and a clock | `verifier: must be a Verifier`, `directory: must be a Directory`, `clock: must be a function` |
 | the issuer is one line of text; it is read once, when the entry is made | `verifier.issuer: must be one line of at most 512 characters` |
 | what the clock gives is accepted by `DateTimeField()` | `clock: must give a datetime in UTC` |
 | `verify` answers `Rejected`, or `Accepted` with a `Verified` | `verifier: must answer with a Verified` |
@@ -162,6 +160,13 @@ this into `Unavailable` for the caller is for the dispatcher (K16a).
 - `repr` of an actor leaves out the ID of the evidence and the mark. An entry shows neither its verifier
   nor its directory.
 - Two actors are equal by the five things before `origin`. Equal isn't the same as `made`.
+- **Neither an actor nor an entry is pickled** (D-060): every protocol ends in `TypeError`,
+  `actor: must not be pickled` or `entry: must not be pickled`, and so does setting a state on one, by
+  `__setstate__` or by a pickler's or unpickler's hooks. With those hooks, the trusted mark could be put on
+  another object. `copy` and `deepcopy` give the object itself.
+
+**The limit that stays:** code inside the process can find a live, genuine actor in memory and use it.
+That is for the review of installed modules ([K11.0](K11.0-access.md), section 1).
 
 A pair is exactly a `tuple`, and so is the answer: a `NamedTuple` passes the type checkers, and is a
 `DefinitionError` at once.
@@ -195,8 +200,8 @@ K04 and K05 for `Verified`, K01.1, K01.6, K01.8, and `ID` of K06b. Standard libr
   directory is made up by the test.
 - Asking again after a lock (K16b); the refusal record, and the answer to the caller, `Unavailable`
   included (K16a).
-- Names with underscores of Python, such as `__setstate__`, and a pickle that somebody made or changed on
-  purpose: reading one can run any code (TRUST 4).
+- Names with underscores of Python, such as `__init__` called again or `object.__setattr__`, and bytes of a
+  pickle that somebody wrote by hand: reading them can run any code (TRUST 4).
 
 ## Tests
 
@@ -233,17 +238,19 @@ clock is fixed.
 | R7 | the order: evidence with several things wrong gives the first; the directory isn't asked before 6 |
 | R8 | every row of "A wrong program", with its exact text |
 | R9 | an actor from its class, with and without values, by `replace`; on 3.13 `copy.replace` too |
-| R9a | `made`: false for an equal actor of another entry with the same issuer and directory, of an entry with a verifier that says yes to all, for a pickled one (also if the entry was pickled with it), for `None` and for a `Subject` |
+| R9a | `made`: false for an equal actor of another entry with the same issuer and directory, of an entry with a verifier that says yes to all, for `None` and for a `Subject` |
 | R9b | `copy` and `deepcopy` give the same object, also inside a list. A foreign actor copied with a `memo` that names the trusted `origin` for its own: `made` is still false. `replace` with the trusted `origin` makes none |
 | R9c | `copy` and `deepcopy` of an entry give the entry itself; an own entry copied with a `memo` that names the trusted mark makes nothing that the trusted entry takes |
 | R9d | a class built on `Entry` or `Actor` is refused when it is made. Where a class beside it keeps that away, also one of the standard library: `actor` and `made` of such an entry say `entry: must be an Entry` with the mark of a trusted actor, and ask no part of the host; only an object whose class is exactly `Actor` and that carries this entry's mark is `made` |
+| R9e | actor and entry, alone and inside a list, tuple, dict, set or frozen dataclass: every protocol of `pickle`, a `Pickler` with `persistent_id`, `reducer_override` or `dispatch_table`, `copyreg`, an `Unpickler` with `persistent_load` and a state set by hand end in the refusal and give no object |
 | R10 | the evidence and its ID are in no `repr` of actor, entry, `Verified` or refusal, and in none of our messages |
 | R11 | clock, verifier and directory each raise with the evidence in the message: `EntryError` names the part, and neither its text, nor the text of the full traceback, nor what `logger.exception` writes holds the evidence or the first exception. The evidence is made while the test runs: a traceback shows lines of source |
 | R12 | both type checkers: other evidence, with the entry made before or in the same line, and through `enter`; `Entry[object]`, `Entry[Badge | str]` and `Verifier[object]` for a badge; `Entry[str](BadgeVerifier(), ...)`; a time given to `actor`; no clock, a moment or a function that gives text as the clock; `.value` before asking which answer it is; an ID or a `Subject` for an `Actor`; `Actor()`, `Actor("x")` and `Actor(subject_id=...)`; an assignment to `kind`; `kind="user"` for a `Subject` |
 
 ## Test impact
 
-- New: the three files above. No existing test changes its expectation.
+- New: the three files above. Later, D-060 changed expectations, ordered by the access
+  review: a pickled actor or entry was "not `made`"; now pickling it is refused.
 - Gates: one module in `tools/architecture.py`, one file in `TYPED`, and `actor.py` among the files of the
   declaration check, since it declares a record. Nothing is weakened.
 

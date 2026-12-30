@@ -1,12 +1,15 @@
 """The kinds that data may choose in one application."""
 
+from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
 from configparser import ConfigParser
+from copy import copy, deepcopy
 from dataclasses import dataclass
 from datetime import UTC, date, datetime
 from decimal import Decimal
 from enum import Enum
 from types import MappingProxyType
+from typing import override
 from weakref import WeakKeyDictionary
 
 import pytest
@@ -392,3 +395,36 @@ def test_the_settings_of_a_kind_are_described() -> None:
     described = point().settings
     assert isinstance(described, Schema)
     assert described.members == (Member("highest", IntegerField(minimum=0), default=9),)
+
+
+@pytest.mark.parametrize("duplicate", [copy, deepcopy])
+def test_a_copy_of_a_kind_of_ours_is_still_ours(
+    duplicate: Callable[[object], object],
+) -> None:
+    assert Kinds(tuple(map(duplicate, BUILT_IN))).codes == Kinds(BUILT_IN).codes
+
+
+def test_a_setting_of_a_kind_that_claims_to_be_ours_is_refused() -> None:
+    class Meta(type(FieldType)):
+        def __eq__(cls, other: object) -> bool:
+            return cls is other or other is TextField
+
+        @override
+        def __hash__(cls) -> int:
+            return hash(TextField)
+
+    @dataclass(frozen=True)
+    class Claims(FieldType[str, Absence], metaclass=Meta):
+        @property
+        def value_type(self) -> type[str]:
+            return str
+
+        def validate(self, value: object) -> Accepted[str] | Rejected[Absence]:
+            return absence(value)
+
+    class Settings(Record):
+        name: Declared[str] = field(Claims())
+
+    with pytest.raises(DefinitionError) as refused:
+        KindWithSettings("sample.odd", Settings, lambda _: TextField(max_length=9))
+    assert str(refused.value) == "name: a setting must be of one of our own kinds"

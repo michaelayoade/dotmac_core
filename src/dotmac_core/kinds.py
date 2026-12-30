@@ -17,6 +17,7 @@ from dotmac_core.fields import (
     DefinitionError,
     Field,
     FieldType,
+    KeepsIdentity,
     Rejected,
     is_class,
     shown,
@@ -106,7 +107,8 @@ def _is_nullable(kind: object) -> TypeGuard[Nullable[object, object]]:
 
 
 def _is_ours(kind: object) -> bool:
-    return type(kind.field if _is_nullable(kind) else kind) in _OURS
+    of = type(kind.field if _is_nullable(kind) else kind)
+    return any(of is one for one in _OURS)
 
 
 def _is_record(kind: object) -> bool:
@@ -137,7 +139,7 @@ class Kind(Protocol):
 
 @final
 @dataclass(frozen=True, slots=True)
-class ReadyKind[T, F]:
+class ReadyKind[T, F](KeepsIdentity):
     """A field that is ready for use; data can't say anything about it."""
 
     code: str
@@ -162,7 +164,7 @@ class ReadyKind[T, F]:
 
 @final
 @dataclass(frozen=True, slots=True)
-class KindWithSettings[R: Record, T, F]:
+class KindWithSettings[R: Record, T, F](KeepsIdentity):
     """A kind that data may say something about: what stands in a record."""
 
     code: str
