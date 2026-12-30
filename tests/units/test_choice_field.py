@@ -1,9 +1,12 @@
 from collections import deque
 from collections.abc import Callable
+from copy import copy, deepcopy
 from dataclasses import dataclass
 from datetime import date
 from decimal import Decimal
 from enum import Enum, EnumType, Flag, IntEnum, StrEnum
+from functools import cached_property
+from pickle import dumps, loads
 from typing import Self
 from uuid import UUID
 
@@ -77,6 +80,14 @@ class AlsoFalse(metaclass=SaysItIs):
 AlsoFalse.__members__ = {"ONE": AlsoFalse()}
 
 
+def forged(*bases: type) -> type:
+    """A class of the right maker, but nothing was made by it."""
+    names = {"_member_type_": object, "_member_map_": {}}
+    made = type.__new__(EnumType, "Forged", bases, names)
+    made._member_map_["ONE"] = object.__new__(made)
+    return made
+
+
 def field() -> ChoiceField[State]:
     return ChoiceField(choices=State)
 
@@ -132,6 +143,8 @@ def test_a_list_with_only_a_zero_flag_has_a_choice() -> None:
         ({"choices": None}, "choices", "must be an enumeration with choices"),
         ({"choices": LooksAlike}, "choices", "must be an enumeration with choices"),
         ({"choices": AlsoFalse}, "choices", "must be an enumeration with choices"),
+        ({"choices": forged()}, "choices", "must be an enumeration with choices"),
+        ({"choices": forged(Enum)}, "choices", "must hold only what can't change"),
     ],
     ids=str,
 )
@@ -209,6 +222,81 @@ def test_fields_with_other_choices_are_not_equal() -> None:
     assert declared != ChoiceField(choices=door)
 
 
+class Unhashable(Enum):
+    A = 1
+    B = 2
+
+    def __eq__(self, other: object) -> bool:
+        return True
+
+    __hash__ = None
+
+
+def test_equality_does_not_ask_the_choices() -> None:
+    declared = ChoiceField(choices=Unhashable)
+    assert hash(declared) == hash(ChoiceField(choices=Unhashable))
+    assert declared == ChoiceField(choices=Unhashable)
+    kept = dict(Unhashable._member_map_)
+    Unhashable._member_map_.pop("A")
+    Unhashable._member_map_["C"] = kept["B"]
+    changed = ChoiceField(choices=Unhashable)
+    Unhashable._member_map_.clear()
+    Unhashable._member_map_.update(kept)
+    assert declared != changed
+
+
+@pytest.mark.parametrize("again", [copy, deepcopy, lambda one: loads(dumps(one))])
+def test_a_copy_is_as_good(again: Callable[[object], object]) -> None:
+    assert again(field()) == field()
+    assert again(field()).validate(State.OPEN) == Accepted(State.OPEN)
+
+
+@pytest.mark.parametrize("name", ["_value_", "label"])
+def test_a_choice_whose_content_is_replaced_is_no_longer_that_choice(name: str) -> None:
+    class Door(Enum):
+        OPEN = 1
+        SHUT = 2
+
+        def __init__(self, _: int) -> None:
+            self.label = "x"
+
+    declared = ChoiceField(choices=Door)
+    before = getattr(Door.OPEN, name)
+    setattr(Door.OPEN, name, [])
+    assert declared.validate(Door.OPEN) == Rejected((WrongType(),))
+    assert declared.validate(Door.SHUT) == Accepted(Door.SHUT)
+    setattr(Door.OPEN, name, before)
+    assert declared.validate(Door.OPEN) == Accepted(Door.OPEN)
+    delattr(Door.OPEN, name)
+    assert declared.validate(Door.OPEN) == Rejected((WrongType(),))
+
+
+def test_what_python_or_a_program_adds_later_does_not_matter() -> None:
+    class Late(Flag):
+        A = 1
+        B = 2
+
+        @cached_property
+        def more(self) -> list[int]:
+            return [1]
+
+    declared = ChoiceField(choices=Late)
+    assert Late.A.more == [1]
+    assert ~Late.A is Late.B
+    assert declared.validate(Late.A) == Accepted(Late.A)
+
+
+def test_missing_is_no_choice_even_in_disguise() -> None:
+    door = open_or_shut()
+    door._member_map_["MORE"] = MISSING
+    MISSING.__class__ = door
+    try:
+        with pytest.raises(DefinitionError):
+            ChoiceField(choices=door)
+    finally:
+        MISSING.__class__ = Missing
+
+
 # What a choice holds can't change.
 
 
@@ -280,9 +368,68 @@ def with_slots() -> type[Enum]:
     return Wrong
 
 
+def under_pythons_own_name(name: str) -> type[Enum]:
+    class Wrong(Enum):
+        A = 1
+
+        def __init__(self, _: int) -> None:
+            setattr(self, name, [])
+
+    return Wrong
+
+
+def opposite() -> type[Enum]:
+    return under_pythons_own_name("_inverted_")
+
+
+def owner() -> type[Enum]:
+    return under_pythons_own_name("__objclass__")
+
+
+def hides_what_it_holds() -> type[Enum]:
+    class Wrong(Enum):
+        A = ["x"]  # noqa: RUF012
+
+        @property
+        def __dict__(self) -> dict[str, object]:
+            return {"_value_": 1}
+
+    return Wrong
+
+
+def answers_for_itself() -> type[Enum]:
+    class Wrong(Enum):
+        A = ["x"]  # noqa: RUF012
+
+        def __getattribute__(self, name: str) -> object:
+            if name == "__dict__":
+                return {"_value_": 1}
+            return super().__getattribute__(name)
+
+    return Wrong
+
+
+def is_a_tuple_with_a_list() -> type[Enum]:
+    class Wrong(tuple, Enum):
+        __slots__ = ()
+        A = (1, ["x"])
+
+        def __new__(cls, *values: object) -> Self:
+            made = tuple.__new__(cls, values)
+            made._value_ = 1
+            return made
+
+    return Wrong
+
+
 @pytest.mark.parametrize(
     "made",
     [
+        opposite,
+        owner,
+        hides_what_it_holds,
+        answers_for_itself,
+        is_a_tuple_with_a_list,
         listed,
         deep_inside,
         data,
@@ -302,6 +449,16 @@ def test_a_choice_that_can_change_is_refused(made: Callable[[], type[Enum]]) -> 
 
 class Level(IntEnum):
     LOW = 1
+
+
+class Pair(tuple, Enum):
+    __slots__ = ()
+    A = (1, 2)
+    B = (1, (2, "x"))
+
+
+class Group(frozenset, Enum):
+    A = frozenset({1, 2})
 
 
 class Described(Enum):
@@ -336,7 +493,9 @@ FIXED = Enum(
 )
 
 
-@pytest.mark.parametrize("choices", [FIXED, Level, Described, Days, Nothing, State])
+@pytest.mark.parametrize(
+    "choices", [FIXED, Level, Described, Days, Nothing, State, Pair, Group]
+)
 def test_every_choice_that_cannot_change_is_taken(choices: type[Enum]) -> None:
     declared = ChoiceField(choices=choices)
     for one in choices:
