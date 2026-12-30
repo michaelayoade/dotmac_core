@@ -47,6 +47,11 @@ def _pairs(one: object, other: object) -> list[tuple[object, object]] | None:
     return None
 
 
+def _differ(one: object, other: object) -> bool:
+    # A whole number has one form only, and a very long one can't be shown.
+    return one != other or (type(one) is not int and repr(one) != repr(other))
+
+
 def is_same(one: object, other: object) -> bool:
     """Compare class and form of every part too, not only whether they are equal.
 
@@ -62,7 +67,7 @@ def is_same(one: object, other: object) -> bool:
         if type(first) is not type(second):
             return False
         pairs = _pairs(first, second)
-        if pairs is None and (first != second or repr(first) != repr(second)):
+        if pairs is None and _differ(first, second):
             return False
         waiting += pairs or ()
     return True

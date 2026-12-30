@@ -19,6 +19,9 @@ class Quiet:
 #: Equal, and in another order inside.
 ONE_WAY, OTHER_WAY = frozenset([0, 8]), frozenset([8, 0])
 
+#: More digits than Python is willing to show.
+LONG = 5000
+
 NOON = datetime(2026, 1, 1, 12, tzinfo=UTC)
 LATER = timezone(timedelta(hours=1))
 
@@ -51,11 +54,12 @@ def test_what_is_equal_may_be_something_else(one: object, other: object) -> None
         (NOON, datetime(2026, 1, 1, 12, tzinfo=UTC)),
         (("a", (1,)), ("a", (int("1"),))),
         (float("nan"),) * 2,
+        (10**LONG, 10**LONG),
         (ONE_WAY, OTHER_WAY),
         ((ONE_WAY,), (OTHER_WAY,)),
         (Quiet(ONE_WAY), Quiet(OTHER_WAY)),
     ],
-    ids=repr,
+    ids=lambda one: type(one).__name__,
 )
 def test_what_is_made_again_is_the_same(one: object, other: object) -> None:
     assert is_same(one, other)
