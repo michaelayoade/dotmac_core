@@ -71,6 +71,8 @@ findings are in the evidence of their rows. "Blocks" says whether it stops accep
 | D-064 | K11b `Gate` | P2 · identity, as D-055 | K11b: a `Delegations` | whether it is one was asked of ABC's memory, which takes a twin or a registered class for one | yes | Claude | `test_context.py` | in repair |
 | D-065 | K05.1b, message of a wrong declaration | P2 · validation | TRUST 2: `DefinitionError` | a written type that holds something Python can't show, such as a number of 5,000 digits, raised `ValueError` while the message was made | yes | Claude | `test_written_type.py` | in repair |
 | D-066 | K05.1c `Kinds` | P2 · validation | TRUST 2: `DefinitionError` | a reference to something gone raised `ReferenceError` | yes | Claude | `test_kinds.py` | in repair |
+| D-067 | K06a, K05 `is_same` | P2 · validation | K05, K06a: `DefinitionError` | two settings that each hold themselves were compared without end; one can be made with public names only (Codex's example), so TRUST 4 doesn't cover it. On main too | yes | Claude | `test_same.py` | in repair |
+| D-068 | K05.1b, K05.1c, K01.8 | P2 · validation, as D-065 and D-066 | TRUST 2: `DefinitionError` | something gone inside the brackets of a type still raised `ReferenceError`, through `Member`, `Record`, `check_kind`, the ready kinds and others | yes | Claude | `test_wrong_objects.py` | in repair |
 
 ## Three measures
 
@@ -78,11 +80,11 @@ Counted by ID, so that anybody can count again. State: 30 December 2026.
 
 | Measure | Count | Which |
 |---|---|---|
-| **Escaped:** in an accepted part, found after its acceptance | 22 of 64 | D-001, D-002, D-003, D-010, D-020, D-021, D-022, D-023, D-024, D-026, D-027, D-030, D-032, D-034, D-035, D-041, D-057, D-059, D-060, D-062, D-065, D-066 |
-| **Caused by a repair** | 13 of 64 | D-004 (by D-003), D-011 (by D-002), D-013 (by D-005), D-015 (by D-001), D-016 (by D-010), D-032 (by D-021), D-033 (by D-030), D-051 and D-052 (by D-037), D-053 and D-054 (by D-041), D-058 (by the decision on D-048), D-063 (by D-057) |
+| **Escaped:** in an accepted part, found after its acceptance | 24 of 66 | D-001, D-002, D-003, D-010, D-020, D-021, D-022, D-023, D-024, D-026, D-027, D-030, D-032, D-034, D-035, D-041, D-057, D-059, D-060, D-062, D-065 to D-068 |
+| **Caused by a repair** | 13 of 66 | D-004 (by D-003), D-011 (by D-002), D-013 (by D-005), D-015 (by D-001), D-016 (by D-010), D-032 (by D-021), D-033 (by D-030), D-051 and D-052 (by D-037), D-053 and D-054 (by D-041), D-058 (by the decision on D-048), D-063 (by D-057) |
 | **Accepted at the first review**, without a correction | 0 of the 8 rows accepted so far | — |
 
-- Of 64: all but D-017, which is no defect, and D-029, which waits for GitHub.
+- Of 66: all but D-017, which is no defect, and D-029, which waits for GitHub.
 - D-032 is in both. A fault that a repair brings into a row that was opened again, and that
   is found before the row is accepted again, hasn't escaped.
 - K01 to K05 were accepted before this register was kept, and aren't in the third measure.
