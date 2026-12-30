@@ -322,3 +322,18 @@ def test_missing_null_and_default_stay_apart_for_added_fields() -> None:
 def test_an_extended_schema_cannot_be_changed() -> None:
     assert_fixed(full())
     assert_fixed(full().members[-1])
+
+
+@pytest.mark.parametrize("name", [10**5000, (10**5000,)], ids=["int", "tuple"])
+def test_a_name_that_can_not_be_shown_is_refused_too(name: object) -> None:
+    what = type(name).__name__
+    for made, rule in (
+        (lambda: Schema(name, (Member("a", BooleanField()),)), "must be a name"),
+        (
+            lambda: Member(name, BooleanField()),
+            "must be ASCII letters, digits and _, starting with a letter",
+        ),
+    ):
+        with pytest.raises(DefinitionError) as refused:
+            made()
+        assert str(refused.value) == f"{what}: {rule}"

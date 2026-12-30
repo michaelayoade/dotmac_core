@@ -44,6 +44,8 @@ which is there without its underscore, and `check_doctype(doctype: object) -> No
 
 - Nothing changes afterwards: `next` gives a new snapshot, and the first one stays.
 - Equal by all they say. Two records with equal values and another ID are two records.
+  The values are compared by `is_same`: `Decimal("1.0")` isn't `Decimal("1.00")`.
+  Whether a value was given doesn't count.
 - A `Ref` holds the key and not the revision: it stays right after an upgrade. It can't
   change, so it may be a value in a record (K07a).
 - `repr` shows no value of the record.

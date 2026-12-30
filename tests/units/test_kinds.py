@@ -273,6 +273,9 @@ def test_f10_a_wrong_set_is_refused(kinds: object, message: str) -> None:
         ("a b", f"a b: {NAMED}"),
         (None, "None: must be a name, or a source and a name"),
         (Text("map.point"), "map.point: must be a name, or a source and a name"),
+        pytest.param(
+            10**5000, "int: must be a name, or a source and a name", id="too long"
+        ),
     ],
 )
 def test_f10_a_code_is_a_name(code: object, message: str) -> None:

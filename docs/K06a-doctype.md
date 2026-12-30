@@ -22,8 +22,9 @@ With fields from elsewhere, the assembly gives the extended schema:
 | the record is a class made on `Record`, with fields | `must have a record with fields` |
 | the schema is that of the record, or that one extended | `must have the schema of Node, extended` |
 
-- It never changes, and is equal to another one with the same four things.
-- Making one reads nothing and registers nothing: two applications can each have their
+- It never changes, and is equal to another one with the same four things. Schemas are
+  the same as `record_from` takes them: same class, equal, and shown alike.
+- Making one reads nothing, asks no kind anything and registers nothing: two applications can each have their
   own. Finding one by its key comes with K08a.
 - The key and the revision are the program's own. They are never made from the name of
   a class or a module.

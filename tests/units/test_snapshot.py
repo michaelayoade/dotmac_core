@@ -1,6 +1,9 @@
 """Which record it is, and how often it was changed."""
 
+from collections.abc import Callable
+from dataclasses import dataclass
 from decimal import Decimal
+from typing import ClassVar, final, override
 from uuid import UUID
 
 import pytest
@@ -9,12 +12,20 @@ from fixed import assert_fixed
 from dotmac_core.decimal_field import DecimalField
 from dotmac_core.declared import Declared, field
 from dotmac_core.doctype import DocType
-from dotmac_core.fields import Accepted, DefinitionError, Rejected
+from dotmac_core.fields import (
+    Absence,
+    Accepted,
+    DefinitionError,
+    FieldType,
+    Rejected,
+    absence,
+)
 from dotmac_core.integer_field import HIGHEST, IntegerField
 from dotmac_core.record import record_from, values_of
 from dotmac_core.schema import (
     Member,
     Record,
+    RecordError,
     Schema,
     UnknownField,
     schema_of,
@@ -31,6 +42,28 @@ class Node(Record):
 
 class Tag(Record):
     name: Declared[str] = field(TextField(max_length=20))
+
+
+@final
+@dataclass(frozen=True)
+class Counted(FieldType[int, Absence]):
+    """Counts how often it is asked."""
+
+    asked: ClassVar[list[object]] = []
+
+    @property
+    @override
+    def value_type(self) -> type[int]:
+        return int
+
+    @override
+    def validate(self, value: object) -> Accepted[int] | Rejected[Absence]:
+        self.asked.append(value)
+        return Accepted(value) if type(value) is int else absence(value)
+
+
+class Counting(Record):
+    count: Declared[int] = field(Counted(), default=1)
 
 
 class Versioned(Record):
@@ -70,6 +103,79 @@ def test_it_gives_what_it_was_given() -> None:
     assert (ONE.target, ONE.id) == ("sample.node", SEVEN)
     assert (one.doctype, one.ref, one.version) == (NODE, ONE, 3)
     assert one.record is node
+
+
+class Price(Record):
+    amount: Declared[Decimal] = field(DecimalField(max_digits=5, decimal_places=2))
+
+
+PRICE = DocType("sample.price", 1, Price)
+#: A number that Python refuses to show.
+HUGE = 10**5000
+
+
+def price(amount: str) -> Snapshot[Price]:
+    record = Price(amount=Decimal(amount))
+    return Snapshot(PRICE, Ref(PRICE, SEVEN), 1, record)
+
+
+def test_what_is_only_equal_is_not_the_same_snapshot() -> None:
+    one, other = price("1.00"), price("1.0")
+    assert one.record == other.record
+    assert one != other
+    assert len({one, other}) == 2
+    assert one == price("1.00")
+    assert one != "sample.price"
+
+
+def test_whether_a_value_was_given_does_not_count() -> None:
+    schema = amount("1.00")
+    full = DocType("sample.node", 1, Node, schema=schema)
+    records = []
+    for given in ({}, {"hr.amount": Decimal("1.00")}):
+        answer = record_from(Node, {"name": "a", **given}, schema)
+        assert isinstance(answer, Accepted)
+        records.append(answer.value)
+    one, other = (Snapshot(full, Ref(full, SEVEN), 1, each) for each in records)
+    assert one == other
+    assert hash(one) == hash(other)
+
+
+def test_making_them_asks_no_kind_of_the_record_anything() -> None:
+    schema = schema_of(Counting)
+    record = Counting()
+    doctype = DocType("sample.count", 1, Counting, schema=schema)
+    Counted.asked.clear()
+    Snapshot(doctype, Ref(doctype, SEVEN), 1, record).next(record)
+    assert Counted.asked == []
+
+
+@pytest.mark.parametrize(
+    ("make", "said"),
+    [
+        (lambda: Ref(HUGE, SEVEN), "doctype: must be a DocType"),
+        (lambda: Ref(NODE, HUGE), "sample.node: must have a UUID as its ID"),
+        (
+            lambda: Snapshot(NODE, HUGE, 1, Node(name="a")),
+            "ref: must be a Ref",
+        ),
+        (
+            lambda: Snapshot(NODE, ONE, HUGE, Node(name="a")),
+            "sample.node: must have a version from 1",
+        ),
+        (
+            lambda: Snapshot(NODE, ONE, 1, HUGE),
+            "sample.node: must have a record of this DocType",
+        ),
+    ],
+    ids=["doctype", "id", "ref", "version", "record"],
+)
+def test_what_can_not_be_shown_is_refused_too(
+    make: Callable[[], object], said: str
+) -> None:
+    with pytest.raises(DefinitionError) as refused:
+        make()
+    assert str(refused.value) == said
 
 
 def test_equal_records_with_other_ids_are_two_records() -> None:
@@ -237,6 +343,9 @@ def test_what_is_no_reference_is_refused(ref: object) -> None:
 def test_data_says_nothing_about_what_stands_beside(name: str) -> None:
     answer = record_from(Node, {"name": "a", name: 2})
     assert answer == Rejected((UnknownField(name),))
+    with pytest.raises(RecordError) as refused:
+        Node(**{"name": "a", name: 2})
+    assert refused.value.errors == (UnknownField(name),)
 
 
 def test_a_version_in_data_is_the_records_own() -> None:

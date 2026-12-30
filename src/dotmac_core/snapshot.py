@@ -1,12 +1,13 @@
 """Which record it is, and how often it was changed: what stands beside a record."""
 
 from dataclasses import dataclass
-from typing import Final, Self, final
+from typing import Final, Self, TypeGuard, final, override
 from uuid import UUID
 
 from dotmac_core.doctype import DocType, check_doctype
 from dotmac_core.fields import DefinitionError, Rejected
 from dotmac_core.integer_field import IntegerField
+from dotmac_core.record import values_of
 from dotmac_core.same import is_same
 from dotmac_core.schema import Member, Record, Schema
 from dotmac_core.uuid_field import UuidField
@@ -88,3 +89,27 @@ class Snapshot[R: Record]:
     def next(self, record: R) -> Self:
         """Give the next version of the same record; this one stays."""
         return type(self)(self.doctype, self.ref, self.version + 1, record)
+
+    @override
+    def __eq__(self, other: object) -> bool:
+        """Compare all it says, and the values by what a field may tell apart."""
+        return (
+            _is_snapshot(other)
+            and (self.doctype, self.ref) == (other.doctype, other.ref)
+            and self.version == other.version
+            and is_same(_said(self.record), _said(other.record))
+        )
+
+    @override
+    def __hash__(self) -> int:
+        """Agree with what is equal."""
+        return hash((self.doctype, self.ref, self.version))
+
+
+def _is_snapshot(value: object) -> TypeGuard[Snapshot[Record]]:
+    return type(value) is Snapshot
+
+
+def _said(record: Record) -> tuple[object, ...]:
+    # Whether a value was given doesn't count, as for two records.
+    return tuple(one.value for one in values_of(record).items)

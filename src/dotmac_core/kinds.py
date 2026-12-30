@@ -19,6 +19,7 @@ from dotmac_core.fields import (
     FieldType,
     Rejected,
     is_class,
+    shown,
 )
 from dotmac_core.integer_field import HIGHEST, LOWEST, IntegerField
 from dotmac_core.nullable import Nullable
@@ -65,7 +66,7 @@ _PARTS: Final = 2
 def _check_code(code: object) -> None:
     parts = code.split(".") if type(code) is str else []
     if not 1 <= len(parts) <= _PARTS:
-        raise DefinitionError(str(code), "must be a name, or a source and a name")
+        raise DefinitionError(shown(code), "must be a name, or a source and a name")
     for part in parts:
         check_name(part)
 

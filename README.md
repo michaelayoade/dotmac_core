@@ -21,7 +21,8 @@ It grows one accepted unit at a time.
 | K03 | Validation | met by K01: every field answers `Accepted` or `Rejected` with typed faults |
 | K04 | [Schema](docs/K04-schema.md) | accepted |
 | K05 | [Record](docs/K05-record.md) | accepted |
-| K05.1 | Field types from outside, by the same public contract | [K05.1a](docs/K05.1a-outside-field.md) accepted; K05.1b and K05.1c open; before K06 |
+| K05.1 | Field types from outside, by the same public contract | accepted: [K05.1a](docs/K05.1a-outside-field.md), [K05.1b](docs/K05.1b-types-with-brackets.md), [K05.1c](docs/K05.1c-allowed-kinds.md). The contracts of fields, schemas and records are [frozen](docs/kernel-plan/evidence/K05.1c.md#freeze) |
+| K06 | DocType, identity, description | [K06a](docs/K06a-doctype.md) accepted; K06b and K06c open |
 
     uv sync
     uv run python tools/check.py

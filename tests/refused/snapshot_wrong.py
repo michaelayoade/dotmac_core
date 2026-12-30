@@ -22,6 +22,7 @@ def load[R: Record](doctype: DocType[R], ref: Ref[R]) -> DocType[R]:
 NODE = DocType("sample.node", 1, Node)
 TAG = DocType("sample.tag", 1, Tag)
 one = Ref(NODE, UUID(int=7))
+Node(name="a", version=2)  # expect-mypy: call-arg expect-pyright: reportCallIssue
 load(TAG, one)  # expect-mypy: misc expect-pyright: reportArgumentType
 wide: Ref[Record] = one  # expect-mypy: assignment expect-pyright: reportAssignmentType
 other: Ref[Tag] = one  # expect-mypy: assignment expect-pyright: reportAssignmentType

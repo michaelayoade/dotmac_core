@@ -112,6 +112,7 @@ UNITS: Final[dict[str, frozenset[str]]] = {
             "typing",
             "dotmac_core.declared",
             "dotmac_core.fields",
+            "dotmac_core.same",
             "dotmac_core.schema",
         }
     ),
@@ -123,6 +124,7 @@ UNITS: Final[dict[str, frozenset[str]]] = {
             "dotmac_core.doctype",
             "dotmac_core.fields",
             "dotmac_core.integer_field",
+            "dotmac_core.record",
             "dotmac_core.same",
             "dotmac_core.schema",
             "dotmac_core.uuid_field",

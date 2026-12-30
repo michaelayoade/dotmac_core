@@ -5,7 +5,14 @@ from dataclasses import dataclass
 from inspect import currentframe
 from typing import Final, Protocol, Self, TypeGuard, final, overload, override
 
-from dotmac_core.fields import MISSING, DefinitionError, Field, FieldType, Missing
+from dotmac_core.fields import (
+    MISSING,
+    DefinitionError,
+    Field,
+    FieldType,
+    Missing,
+    shown,
+)
 from dotmac_core.values import Holder
 
 
@@ -78,7 +85,7 @@ def check_name(name: object) -> None:
         or name.startswith("_")
     ):
         rule = "must be ASCII letters, digits and _, starting with a letter"
-        raise DefinitionError(str(name), rule)
+        raise DefinitionError(shown(name), rule)
 
 
 @final
