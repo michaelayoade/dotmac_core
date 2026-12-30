@@ -143,6 +143,8 @@ Replace the focused test path with the row's tests. The last command is the exis
 - Reuse results only for the exact tested revision and matching dependency lock, interpreter, configuration and artifacts. During iteration use focused tests. A changed public contract reopens affected consumers, a changed gate reopens its protected evidence, and a migration change reopens upgrade and restore. Track transitive effects along the queue. The integrated candidate always gets a full run.
 - Mutation counts change as the code changes. Acceptance is all generated, meaningful faults detected, with the test generator itself protected. Missing tests, missing rules or a lower count need explanation. Do not use line counts or passing examples as a proxy for delivered behaviour.
 
+**G2, made precise on 30 December 2026** (K06b; by the plan and the independent reviewer, as the owner asked): Both type checkers must reject a wrong record when its incompatibility is known from the types supplied to the core. If the caller has already lost that distinction, for example through a mixed dictionary, the core must still reject the wrong record at runtime with `DefinitionError`.
+
 ## Tracking
 
 Use `Open → Assigned → Red → Review → Accepted`. Use `Blocked` with the unmet dependency and `Reopened` with the invalidated evidence. For a contract-only row use a failing design counterexample and an independently reviewed decision table. Only the coordinator changes the queue state. Link a report from every accepted row, for example `[Accepted](evidence/K05.1a.md)` once that file exists.

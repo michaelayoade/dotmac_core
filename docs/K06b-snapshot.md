@@ -71,6 +71,10 @@ field: without it `load(TAG, one)` would pass for `load[R](DocType[R], Ref[R])`.
 snapshot is made by a method of the `Ref`, for the same reason: there the kind is known
 already. `Ref[Record]` is no way round it, since a `DocType[Tag]` is no `DocType[Record]`.
 
+**Where a program has lost the type itself**, for example by a mixed dictionary of record
+classes, `checked` refuses the wrong record when it runs (G2 in
+[DELIVERY.md](kernel-plan/DELIVERY.md)).
+
 ## Depends on
 
 K06a, K05, K01.7, K01.2, and `is_same` of `same.py`. A `DocType` is exact about its record.
