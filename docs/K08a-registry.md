@@ -48,7 +48,9 @@ K06a, and `check_doctype` of K06b. Shares no file with K07a or K15a.
 
 ## Outside
 
-- Whether links find their target (K08b), and which module owns which key (K19a).
+- Whether links find their target (K08b).
+- **Two modules with one name.** A registry sees keys and no modules, and two DocTypes of
+  one owner are right. Whose a key is, and that an owner is there once, is K19a's.
 - **Rights and tenants:** a registry says what there is, not who may use it. K13a asks it
   whether a DocType exists; a refusal for lack of rights is made there.
 

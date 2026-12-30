@@ -29,7 +29,13 @@ nothing of the other side has to be there yet.
         def __init__(self, target: str, written: type[Ref[R]]) -> None: ...
         # value_type is Ref; written_type is Ref[...], as it was written
 
-    def link_of(member: Member) -> Link[Record] | None: ...   # also inside Nullable
+    class Pointer(Protocol):             # what can be read of every link
+        @property
+        def target(self) -> str: ...
+        @property
+        def to(self) -> type[object] | str: ...
+
+    def link_of(member: Member) -> Pointer | None: ...        # also inside Nullable
 
 ## How many
 
@@ -54,8 +60,9 @@ deleting either: what is pointed to may not be deleted. Only K07b knows an excep
 | a reference to another DocType | `WrongTarget("sample.node")`: it holds nothing of the value |
 | left out, null, a bare UUID, a snapshot | `IsMissing`, `IsNull`, `WrongType` |
 
-- **Between quotes** is for a class that comes later in the file, or the class itself.
-  Nothing is looked up. Write both places alike: `Ref[Node]` isn't `Ref["Node"]`.
+- **Between quotes** is for a class that comes later in the same file, or the class itself.
+  Nothing is looked up here; K08b holds the class to it. Write both places alike:
+  `Ref[Node]` isn't `Ref["Node"]`.
 - `Ref[Record]` says that the class shows only when the program runs. An application
   offers a link to data that way: `ReadyKind("sample.node_link", Link("sample.node",
   Ref[Record]))`.
@@ -68,6 +75,12 @@ class, null, defaults, and the wrong ones below. `Ref["Node"]` as an argument is
 gives `R`; a bare `Link("sample.node")` would believe any declaration. Two traps:
 `operator.getitem` and `ForwardRef` bring an `Any`; read `__class_getitem__` and
 `__forward_arg__` by `getattr` with a written type, as `unchangeable.py` does.
+`link_of` can't promise a `Link[Record]`: a `Link[Node]` isn't one. Every link is a
+`Pointer`, which only reads; both checkers take it.
+
+They see the class of a record, not its key. So they refuse a reference to **another
+record class** in the constructor and as a default. What comes from data, and two
+DocTypes of one class, are refused when the program runs.
 
 ## Depends on
 
@@ -94,11 +107,11 @@ A link never leaves its tenant: K12b and K07c see to that, the link says nothing
 
 | Must refuse | |
 |---|---|
-| R1 | a reference to another DocType: in the constructor, in data, as a default |
+| R1 | when it runs, a reference to another DocType: in the constructor, in data, as a default; also if that one has the same record class |
 | R2 | null and nothing for a required link; a bare UUID, text, a snapshot, a record |
 | R3 | target `node`, `a.b.c`, `""`, `None`; second argument `Ref`, `Node`, `Ref[int]`, `None` |
 | R4 | `Declared[Ref[Node]]` with a `Nullable`, with another class, with other quotes |
-| R5 | both type checkers: R1, and R4 but for the quotes, `Link("sample.node", Node)`, and `on_delete="cascade"` |
+| R5 | both type checkers: a reference to another record class in the constructor and as a default; R4 but for the quotes; `Link("sample.node", Node)`; `on_delete="cascade"` |
 
 ## Accepted when
 
