@@ -233,6 +233,8 @@ def test_a_weaker_project_file_is_refused(old: str, new: str) -> None:
 
 
 WRONG_ON_PURPOSE = """
+from datetime import timezone
+
 class Colour(Enum):
     RED = 1
 
@@ -249,6 +251,7 @@ def use(pair: Pair, first: UUID, x: object) -> None:
     type(x) is Pair
     type(x) is not bool
     type(x) is Colour
+    type(x) is timezone
 """
 
 
@@ -266,6 +269,7 @@ def test_the_faults_that_reviewers_found_by_hand() -> None:
             "type(x) == Pair -> type(x) is Pair",
             "type(x) is not bool -> not isinstance(x, bool)",
             "type(x) is Colour -> isinstance(x, Colour)",
+            "type(x) is timezone -> isinstance(x, timezone)",
         }
         & made
     )

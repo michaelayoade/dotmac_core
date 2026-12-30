@@ -11,7 +11,8 @@ Three faults are mistakes that reviewers found by hand:
   the class is that of the name before the point as its function writes it, or
   else the only one of the package with such an attribute;
 - ``type(x) is C`` becomes ``isinstance(x, C)``, unless Python lets no class be
-  built on ``C``: an enum of the package, or a built-in that refuses it.
+  built on ``C``: an enum of the package, or a class of Python or its library
+  that refuses it, as the module's own imports find it.
 """
 
 from __future__ import annotations
@@ -19,6 +20,7 @@ from __future__ import annotations
 import ast
 import builtins
 import copy
+import importlib
 import os
 import shutil
 import subprocess
@@ -102,9 +104,17 @@ def _scopes(tree: ast.Module) -> dict[int, Names]:
     return found
 
 
-def _takes_a_subclass(name: str) -> bool:
+def _takes_a_subclass(name: str, tree: ast.Module) -> bool:
+    found = getattr(builtins, name, object)
+    for node in tree.body:
+        if (
+            isinstance(node, ast.ImportFrom)
+            and node.module in sys.stdlib_module_names
+            and name in [one.name for one in node.names]
+        ):
+            found = getattr(importlib.import_module(node.module), name)
     try:
-        type("Beside", (getattr(builtins, name, object),), {})
+        type("Beside", (found,), {})
     except TypeError:
         return False
     return True
@@ -116,6 +126,7 @@ class _Reviewed:
     def __init__(self, text: str, tree: ast.Module) -> None:
         self.fields, self.enums = _classes((*_package(), text))
         self.scopes = _scopes(tree)
+        self.tree = tree
 
     def _class_of(self, node: ast.Attribute) -> str:
         names = self.scopes.get(id(node), {})
@@ -151,7 +162,7 @@ class _Reviewed:
                 left=ast.Call(func=ast.Name(id="type"), args=[one]),
                 ops=[ast.Is() | ast.IsNot() as op],
                 comparators=[ast.Name(id=kind) as of],
-            ) if kind not in self.enums and _takes_a_subclass(kind):
+            ) if kind not in self.enums and _takes_a_subclass(kind, self.tree):
                 test = ast.Call(ast.Name("isinstance"), [one, of], [])
                 negated = isinstance(op, ast.IsNot)
                 yield ast.UnaryOp(ast.Not(), test) if negated else test
