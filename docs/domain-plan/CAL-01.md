@@ -1,6 +1,6 @@
 # CAL-01 · What happens when a month has no 31st?
 
-**Worked discovery example.** Provisional, based on source inspection. These are predicted results, with no execution or policy approval implied. The first assignment is to verify and challenge this brief.
+**Archived example.** This records a previous research approach. It is excluded from domain research, specification, tests and qualification. All proposed examples, tasks and signatures below are inactive. Use the [current assignment](WORK.md#first-assignment).
 
 ## Follow one decision
 

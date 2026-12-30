@@ -4,9 +4,9 @@ Use this after the [decision brief](BRIEF.md). Match the rigour of the [Kernel w
 
 ## T · Prove the tests can reject a mistake
 
-1. Before implementation, write a test impact note. Map each approved rule to observable success and refusal cases. Derive new tests from the decisions, including at least one example absent from prior suites. Prior tests and historical outputs are evidence to examine. Keep old application fixtures, ORM models and copied suites out of the new tests.
+1. Before implementation, map the approved provisions and named policies to observable outcomes and typed refusals. Derive fresh tests from primary sources and hand calculations. Include an independently derived boundary case beyond the published examples. Keep earlier application code, tests, fixtures and outputs out of the exercise.
 2. Record the command, test ID, expected failure and actual assertion on the baseline or minimal typed stub. If behaviour already exists, demonstrate a passing baseline and a deliberate wrong variant caught by the intended assertion. An import error, crash, missing tool, timeout or empty collection proves nothing.
-3. Check each materially different historical result. Classify as intentional change with authority, distinct scope, earlier defect with evidence, or unresolved. A disagreement within the proposed guarantee blocks acceptance until explained.
+3. Reproduce applicable published test vectors faithfully and cite the edition and clause. Distinguish informative examples from mandatory requirements. Where no vectors exist, derive cases independently from each applicable provision. Test policy options separately and verify that changing policy preserves all shared invariants. An unexplained conflict with a governing requirement blocks acceptance.
 4. Have the reviewer challenge at least one expected result before seeing the implementation. Do not derive the expected value from the same helper, algorithm or fixture generator as production.
 
 ## I · Build and iterate
@@ -19,7 +19,7 @@ The package must supply a locked, reproducible check command and executable nega
 
 | Gate | Required demonstration | Deliberate failure to detect |
 |---|---|---|
-| Q1 · Decision | Every promised outcome and fault has an approved rule, an independent example and a test. Review decisions hidden in defaults and branches. | Swap two policies or change a tie-break. The discriminating case fails. |
+| Q1 · Decision | Every promised outcome and fault has an approved rule, an independent example and a test. Each rule names its source, version and clause, or says that it lies outside every standard. Conformance examples of the standards pass; a permitted variation is a named policy. Nothing claims conformity with a text that nobody read. Review decisions hidden in defaults and branches. | Swap two policies or change a tie-break. The discriminating case fails. |
 | Q2 · Types | Strict mypy and Pyright over public and internal code and a separately installed consumer. Ship `py.typed`. Assert exact inferred success and fault types, exhaustive handling and expected diagnostics for each invalid call. No untyped escapes or suppressions. | Supply a wrong unit or policy type and omit a required argument. Both checkers reject each statically expressible mistake for the expected reason. |
 | Q3 · Behaviour | Boundaries, invalid inputs, error precedence, deterministic replay, immutability, invariant and regression cases. Reject invalid data through the agreed typed contract. Document programmer errors separately. | Exercise an off-by-one limit, wrong sign, accidental input mutation or loss of the original anchor. Verify no partial result escapes. |
 | Q4 · Independence | Inspect wheel contents, metadata, transitive dependencies, import graph including initialisers and runtime calls. Install in a fresh environment outside the checkout without either Kernel, apps, web stack, workers or database. Run a consumer with no path injection. | Introduce a forbidden import through another file or a hidden dependency on local state. Show the check fails. Vary relevant ambient settings and call order, with identical explicit inputs. |
@@ -44,7 +44,8 @@ Keep a versioned evidence report and a defect register in the assigned domain wo
 ```text
 ID / phase / approved brief revision / decision authority / reviewer
 Source and candidate revisions / lock and wheel hashes / supported versions
-Rule IDs -> case IDs -> test IDs -> observed outcomes / historical differences
+Source, edition and clause or approved policy ID -> rule -> case -> test -> result
+Claimed scope, effective dates, justified exclusions and independent verification
 Red command and intended failure / green commands and actual results
 Strict checker diagnostics / boundary controls / isolated consumer results
 Collected tests / statements and branches / mutations by outcome and exclusions

@@ -8,17 +8,19 @@ Copy once per coherent rule. Keep it short enough for a domain owner to challeng
 - In one sentence, which decision changes a real outcome? Who relies on it? Give a concrete failure and its consequences.
 - Define the vocabulary, units, relevant dates, actors and distinctions that matter. State what is outside the decision.
 
-## 2. Evidence and history
+## 2. Sources that govern
 
-Search scoped Knowledge and retrieve relevant canonical decisions. Trace representative calls from the original request through validation, calculation, persistence, corrections and failure paths where relevant. Read specifications, ADRs, review outcomes, commit history, tests and implementations across the affected products. Include a conflicting or superseded source where one exists.
+Use the [order of authority](README.md#where-a-rule-comes-from). Link the primary text. Record jurisdiction, effective dates, amendments and adopted profile. Explain why the clause applies to this operation. Separate representation or interchange rules from business behaviour.
 
-| Source ID | Repository + revision + path/symbol or record + version/date | Scope and effective period | What it establishes | What it leaves open |
-|---|---|---|---|---|
-| E1 | … | … | … | … |
+| Source | Version and clause | Binding, standard or practice | What was read: text, preview, or another's account | What it requires | What it leaves open |
+|---|---|---|---|---|---|
+| S1 | … | … | … | … | … |
 
-Classify each claim as **authorised**, **observed**, **inferred**, **proposed** or **unresolved**. Name the authority and reason for an authorised claim. If the reason was lost, say so. Separate an inference about intent from an observed outcome. A copied test and the original test share one origin. A passing example, a newer commit or majority behaviour cannot settle a disputed policy.
-
-For an externally governed rule, verify the applicable primary authority, edition, jurisdiction and effective period. Flag any unresolved applicability for a qualified decision. Record missing access or a failed lookup. Never invent a historical rationale or include private customer data.
+- Give every mandatory requirement a clause ID. Distinguish recommendations and examples from obligations. Justify exclusions from the claimed scope.
+- For an uncovered choice record the sources checked and the gap. Identify each supported policy by ID, version, owner, rationale, approval status and effective dates. Never infer a default from an old application.
+- Identify the affected clauses, policy versions, consumers and cases to revisit when a source changes. Preserve enough information to explain earlier results.
+- Classify each claim as **required**, **permitted**, **practice**, **inferred** or **unresolved**. An inference is ours, and says so. Record a source that couldn't be read. A legal reading is for a qualified person.
+- No in-house code, test or earlier decision is evidence for a rule.
 
 ## 3. Challenge and disposition
 
@@ -43,11 +45,11 @@ List all invariants, dependencies and exclusions. Describe the choice of precisi
 |---|---|---|---|---|---|
 | C1 | R1 | … | … | … | … |
 
-Cover every decision branch and every typed fault. Include limits on both sides, a new adversarial case and a property across inputs. State how to verify that a refusal has no effects. Derive expectations by reasoning, a worked calculation or an independent reference. Never import the old implementation to generate expected answers.
+Separate conformance cases from policy cases. Link every mandatory provision in scope to an executable check. Cover every decision branch and every typed fault. Include limits on both sides, a new adversarial case and a property across inputs. State how to verify that a refusal has no effects. Derive expectations by reasoning, a worked calculation or an independent reference. Never import the old implementation to generate expected answers.
 
 ## 6. Decision and change impact
 
-- List affected consumers, prior tests and fixtures, missing protections, known differences and the reason to preserve or change each outcome. Record independent review of any revised expectation before implementation.
+- List the consumers, what the standards leave them to choose, and what each permitted policy means for them. Record independent review of any revised expectation before implementation.
 - State the effect on previously recorded results, compatibility, replay, versioning and rollback. No silent recalculation or data changes. Separate code version from policy identity and effective dates.
 - Link each rule to its evidence, test IDs and eventual qualification report. Include decision date, authority, reviewer, objections, resolution and superseded IDs. Preserve previous versions.
 - **Specification exit.** No unresolved choice can alter a promised output. An independent reviewer can derive the case table and reject a plausible incorrect design. Record approval for the bounded specification or return it for clarification. This does not certify code.
