@@ -4,7 +4,7 @@ import copy
 import keyword
 import weakref
 from collections.abc import Callable
-from dataclasses import dataclass, replace
+from dataclasses import FrozenInstanceError, dataclass, replace
 from enum import Enum
 from typing import (
     Annotated,
@@ -571,5 +571,14 @@ def test_a_link_says_the_ref_that_was_written_to_it() -> None:
 
 
 def test_only_a_link_keeps_a_spelling() -> None:
-    with pytest.raises(TypeError, match="only Link makes a spelling"):
+    with pytest.raises(TypeError, match=r"^only Link makes a spelling$"):
         Spelling()
+
+
+def test_a_spelling_stays_and_is_not_shown() -> None:
+    link = Link("sample.node", Ref[Record])
+    spelling = getattr(link, "_written")  # noqa: B009 - it has no public name
+    with pytest.raises(FrozenInstanceError):
+        spelling.alias = int
+    assert not hasattr(spelling, "__dict__")
+    assert "Spelling" not in repr(link)

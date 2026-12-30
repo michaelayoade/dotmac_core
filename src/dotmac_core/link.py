@@ -113,7 +113,7 @@ class Link[R: Record](FieldType[Ref[R], LinkFault]):
     target: str
     to: type[object] | str
     on_delete: OnDelete
-    _written: Spelling = field(init=False, repr=False, compare=False)
+    _written: Spelling = field(repr=False)
 
     def __init__(
         self,

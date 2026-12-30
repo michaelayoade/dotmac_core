@@ -7,6 +7,7 @@ from decimal import Decimal
 from enum import Enum, EnumType, IntEnum
 from types import GenericAlias
 from typing import Annotated, Any, Literal, Optional, Union, override
+from uuid import UUID
 
 import pytest
 
@@ -401,3 +402,38 @@ def test_choices_of_twin_classes_differ_between_brackets() -> None:
     one, two = make(), make()
     assert is_same_type(Literal[one.ONE], Literal[one.ONE])
     assert not is_same_type(Literal[one.ONE], Literal[two.ONE])
+
+
+@pytest.mark.parametrize(
+    ("make", "again"),
+    [
+        (lambda: float("1.5"), lambda: float("1.5")),
+        (lambda: list[int], lambda: list[int]),
+        (lambda: int | str, lambda: str | int),
+    ],
+    ids=["a number", "a type with brackets", "a union"],
+)
+def test_equal_things_in_a_note_that_cannot_change_are_the_same(
+    make: Callable[[], object], again: Callable[[], object]
+) -> None:
+    # In a dictionary, or Python gives the alias it remembers.
+    assert is_same_type(Annotated[int, {"a": make()}], Annotated[int, {"a": again()}])
+
+
+def test_one_that_can_change_is_not_the_same_as_one_that_cannot() -> None:
+    fixed = UUID(int=1)
+    loose = UUID(int=1, is_safe=[])
+    for one, other in ((fixed, loose), (loose, fixed)):
+        assert not is_same_type(
+            Annotated[int, {"a": one}], Annotated[int, {"a": other}]
+        )
+
+
+def test_classes_that_say_what_stands_between_brackets_stay_two() -> None:
+    class One:
+        __origin__ = int
+
+    class Two:
+        __origin__ = int
+
+    assert not is_same_type(One, Two)

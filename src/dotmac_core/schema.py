@@ -313,9 +313,10 @@ class _Definition(type):
     ) -> "_Definition":
         """Make a class whose records hold accepted values and nothing else."""
         # By identity, as everywhere: a class may call itself equal to ``Record``.
-        if len(bases) == 1 and bases[0] is Holder:  # ``Record`` itself
+        (base,) = bases if len(bases) == 1 else (None,)
+        if base is Holder:  # ``Record`` itself
             return super().__new__(cls, name, bases, body)
-        if len(bases) != 1 or bases[0] is not Record:
+        if base is not Record:
             raise DefinitionError(name, "must stand directly on Record")
         slotted: dict[str, object] = {**body, "__slots__": ()}
         return super().__new__(cls, name, bases, slotted)
@@ -323,7 +324,8 @@ class _Definition(type):
     def __init__(
         cls, name: str, bases: tuple[type, ...], body: dict[str, object]
     ) -> None:
-        if bases[0] is not Holder:
+        (base,) = bases
+        if base is not Holder:
             super().__setattr__("__schema__", Schema(name, tuple(_members(body))))
 
     @override
