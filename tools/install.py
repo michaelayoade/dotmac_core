@@ -8,13 +8,18 @@ import tempfile
 from pathlib import Path
 from typing import Final
 
+from architecture import UNITS
+
 ROOT: Final = Path(__file__).resolve().parent.parent
 
 #: Runs in the empty environment: every module loads, and nothing foreign is there.
 LOAD: Final = """
-import importlib, importlib.metadata, pkgutil, sys
+import importlib, importlib.metadata, importlib.resources, pkgutil, sys
 import dotmac_core
 names = [m.name for m in pkgutil.walk_packages(dotmac_core.__path__, "dotmac_core.")]
+expected = set(sys.argv[1:])
+assert {"dotmac_core", *names} == expected, expected ^ {"dotmac_core", *names}
+assert importlib.resources.files("dotmac_core").joinpath("py.typed").is_file()
 for name in names:
     importlib.import_module(name)
 installed = sorted(d.name for d in importlib.metadata.distributions())
@@ -37,7 +42,7 @@ def main() -> int:
             ("uv", "build", "-q", "--wheel", "-o", wheels),
             ("uv", "venv", "-q", "--python", sys.executable, f"{made}/env"),
             ("uv", "pip", "install", "-q", "--python", python, *offline),
-            (python, "-I", "-c", LOAD),
+            (python, "-I", "-c", LOAD, *UNITS),
         )
         for step in steps:
             done = subprocess.run(step, cwd=ROOT, check=False)

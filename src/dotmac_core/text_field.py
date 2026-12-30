@@ -23,11 +23,11 @@ from dotmac_core.fields import (
 _FORBIDDEN: Final = frozenset({"Cc", "Cs", "Zl", "Zp"})
 
 
-def _check_limit(setting: str, limit: object, lowest: int) -> None:
+def _check_limit(setting: str, limit: object) -> None:
     if type(limit) is not int:
         raise DefinitionError(setting, "must be a whole number")
-    if limit < lowest:
-        raise DefinitionError(setting, f"must be {lowest} or more")
+    if limit < 1:
+        raise DefinitionError(setting, "must be 1 or more")
 
 
 @final
@@ -36,16 +36,18 @@ class TextField:
     """Accept text of an allowed length, unchanged, and nothing else."""
 
     required: Literal[True]
-    min_length: int = 1
     max_length: int
+    min_length: int = 1
 
     def __post_init__(self) -> None:
         """Refuse a definition that makes no sense."""
         required: object = self.required
         if required is not True:
             raise DefinitionError(setting="required", rule="must be True")
-        _check_limit("min_length", self.min_length, 1)
-        _check_limit("max_length", self.max_length, self.min_length)
+        _check_limit("min_length", self.min_length)
+        _check_limit("max_length", self.max_length)
+        if self.max_length < self.min_length:
+            raise DefinitionError(setting="max_length", rule="is below min_length")
 
     def validate(self, value: object) -> Accepted[str] | Rejected:
         """Say whether the value may be used, and if not, everything wrong."""

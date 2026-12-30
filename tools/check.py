@@ -10,6 +10,7 @@ from typing import Final
 
 ROOT: Final = Path(__file__).resolve().parent.parent
 PYTHON: Final = (sys.executable, "-m")
+ENFORCE: Final = (*PYTHON, "pytest", "-q", "tests/test_enforcement.py")
 CHECKS: Final[dict[str, tuple[tuple[str, ...], ...]]] = {
     "format": ((*PYTHON, "ruff", "format", "--check", "."),),
     "lint": ((*PYTHON, "ruff", "check", "."),),
@@ -17,7 +18,9 @@ CHECKS: Final[dict[str, tuple[tuple[str, ...], ...]]] = {
     "pyright": ((*PYTHON, "pyright", "src", "tests/typing_accepted.py"),),
     "architecture": ((sys.executable, "tools/architecture.py"),),
     "install": ((sys.executable, "tools/install.py"),),
-    "enforcement": ((*PYTHON, "pytest", "-q", "tests/test_enforcement.py"),),
+    "refuse-mypy": ((*ENFORCE, "-k", "mypy_refuses"),),
+    "refuse-pyright": ((*ENFORCE, "-k", "pyright_refuses"),),
+    "refuse-rest": ((*ENFORCE, "-k", "not mypy_refuses and not pyright_refuses"),),
     "faults": ((sys.executable, "tools/faults.py"),),
     "tests": (
         (*PYTHON, "coverage", "run", "-m", "pytest", "-q", "tests/units"),
@@ -45,7 +48,7 @@ def main() -> int:
         results = list(pool.map(run, CHECKS))
     for name, passed, said in results:
         last = said.strip().splitlines()[-1] if said.strip() else ""
-        print(f"{'pass' if passed else 'FAIL'}  {name:13}{last if passed else ''}")
+        print(f"{'pass' if passed else 'FAIL'}  {name:15}{last if passed else ''}")
         if not passed:
             print(said)
     return not all(passed for _, passed, _ in results)

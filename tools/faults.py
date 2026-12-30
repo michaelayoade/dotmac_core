@@ -22,6 +22,7 @@ if TYPE_CHECKING:
 
 ROOT: Final = Path(__file__).resolve().parent.parent
 SOURCE: Final = ROOT / "src"
+NOTICED: Final = "noticed"
 PYTEST: Final = (sys.executable, "-m", "pytest", "-qx", "-p", "no:cacheprovider")
 OTHER: Final[dict[type[ast.cmpop], type[ast.cmpop]]] = {
     ast.Lt: ast.LtE,
@@ -105,13 +106,15 @@ def faults(text: str) -> Iterator[tuple[str, str]]:
             yield f"line {line}: {was} {to}", ast.unparse(changed)
 
 
-def noticed(path: Path, faulty: str) -> bool:
-    """Run the unit tests against a copy that holds one fault."""
+def outcome(path: Path, faulty: str) -> str:
+    """Run the unit tests against a copy that holds one fault.
+
+    Only a failing test counts as noticed: not a stop while loading, nor a timeout.
+    """
     with tempfile.TemporaryDirectory() as made:
         copied = Path(made) / "src"
         shutil.copytree(SOURCE, copied, ignore=shutil.ignore_patterns("__pycache__"))
         (copied / path.relative_to(SOURCE)).write_text(faulty, encoding="utf-8")
-        # A timeout is an answer too: the fault made the code run for ever.
         try:
             done = subprocess.run(
                 (*PYTEST, "-o", f"pythonpath={copied}", "tests/units"),
@@ -122,10 +125,8 @@ def noticed(path: Path, faulty: str) -> bool:
                 check=False,
             )
         except subprocess.TimeoutExpired:
-            return True
-        if done.returncode not in {0, 1, 2}:
-            raise RuntimeError(done.stdout.decode() + done.stderr.decode())
-        return done.returncode != 0
+            return "ran too long"
+        return {0: "not noticed", 1: NOTICED}.get(done.returncode, "did not load")
 
 
 def main() -> int:
@@ -136,16 +137,16 @@ def main() -> int:
         for said, faulty in faults(path.read_text(encoding="utf-8"))
     ]
     clean = SOURCE / "dotmac_core" / "__init__.py"
-    if noticed(clean, clean.read_text(encoding="utf-8")):
+    if outcome(clean, clean.read_text(encoding="utf-8")) != "not noticed":
         print("the tests already fail without a fault")
         return 1
     with ThreadPoolExecutor(max_workers=max(2, (os.cpu_count() or 4) // 2)) as pool:
-        seen = list(pool.map(lambda one: noticed(one[0], one[2]), tried))
-    for (path, said, _), was_seen in zip(tried, seen, strict=True):
-        if not was_seen:
-            print(f"not noticed: {path.name} {said}")
-    print(f"faults: {sum(seen)} of {len(seen)} noticed by a test")
-    return not all(seen)
+        seen = list(pool.map(lambda one: outcome(one[0], one[2]), tried))
+    for (path, said, _), what in zip(tried, seen, strict=True):
+        if what != NOTICED:
+            print(f"{what}: {path.name} {said}")
+    print(f"faults: {seen.count(NOTICED)} of {len(seen)} noticed by a test")
+    return seen.count(NOTICED) != len(seen)
 
 
 if __name__ == "__main__":

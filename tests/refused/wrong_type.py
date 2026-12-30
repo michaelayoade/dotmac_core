@@ -1,3 +1,1 @@
-# mypy: assignment
-# pyright: reportAssignmentType
-value: str = 1
+value: str = 1  # expect-mypy: assignment expect-pyright: reportAssignmentType

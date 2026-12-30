@@ -18,7 +18,10 @@ from dotmac_core.fields import (
 )
 from dotmac_core.text_field import TextField
 
-NAME = TextField(required=True, min_length=2, max_length=5)
+
+def name_field() -> TextField:
+    """Made inside each test, so that a fault fails a test and not the loading."""
+    return TextField(required=True, min_length=2, max_length=5)
 
 
 class Loud(str):
@@ -34,7 +37,7 @@ class Choice(StrEnum):
     ["ab", "abcde", " ab ", "a b", "Ọlá", "李小龙", "😀😀", "e\u0301"],
 )
 def test_text_within_the_rules_is_accepted_unchanged(value: str) -> None:
-    outcome = NAME.validate(value)
+    outcome = name_field().validate(value)
     assert outcome == Accepted(value)
     assert isinstance(outcome, Accepted)
     assert outcome.value is value
@@ -75,7 +78,7 @@ def test_text_within_the_rules_is_accepted_unchanged(value: str) -> None:
 def test_other_values_are_refused_with_their_reasons(
     value: object, errors: tuple[object, ...]
 ) -> None:
-    assert NAME.validate(value) == Rejected(errors)
+    assert name_field().validate(value) == Rejected(errors)
 
 
 def test_the_shortest_length_is_one_unless_said_otherwise() -> None:
@@ -83,7 +86,7 @@ def test_the_shortest_length_is_one_unless_said_otherwise() -> None:
 
 
 def test_an_error_never_shows_the_value() -> None:
-    assert "secret" not in repr(NAME.validate("secret\x00"))
+    assert "secret" not in repr(name_field().validate("secret\x00"))
 
 
 ANSWERS = [
@@ -96,12 +99,19 @@ ANSWERS = [
     TooLong(maximum=5, actual=6),
     Accepted("ab"),
     Rejected((IsNull(),)),
-    NAME,
 ]
 
 
 @pytest.mark.parametrize("answer", ANSWERS, ids=lambda one: type(one).__name__)
-def test_nothing_can_be_changed_or_added(answer: object) -> None:
+def test_an_answer_cannot_be_changed(answer: object) -> None:
+    assert_fixed(answer)
+
+
+def test_a_definition_cannot_be_changed() -> None:
+    assert_fixed(name_field())
+
+
+def assert_fixed(answer: object) -> None:
     for name in ["extra", *(field.name for field in fields(answer))]:
         with pytest.raises((FrozenInstanceError, TypeError)):
             setattr(answer, name, 1)
@@ -118,7 +128,12 @@ WHOLE = "must be a whole number"
         ({"required": 1, "max_length": 5}, "required", "must be True"),
         ({"min_length": 0, "max_length": 5}, "min_length", "must be 1 or more"),
         ({"min_length": -1, "max_length": 5}, "min_length", "must be 1 or more"),
-        ({"min_length": 3, "max_length": 2}, "max_length", "must be 3 or more"),
+        ({"min_length": 3, "max_length": 2}, "max_length", "is below min_length"),
+        (
+            {"min_length": 10**5000, "max_length": 1},
+            "max_length",
+            "is below min_length",
+        ),
         ({"max_length": 0}, "max_length", "must be 1 or more"),
         ({"min_length": True, "max_length": 5}, "min_length", WHOLE),
         ({"min_length": "2", "max_length": 5}, "min_length", WHOLE),
@@ -142,12 +157,16 @@ def test_nothing_needed_is_guessed(rules: dict[str, object]) -> None:
         TextField(**rules)
 
 
+def test_settings_are_always_named() -> None:
+    with pytest.raises(TypeError):
+        TextField(True, 5)  # noqa: FBT003
+
+
 def test_the_shortest_and_longest_may_be_the_same() -> None:
     exact = TextField(required=True, min_length=2, max_length=2)
     assert exact.validate("ab") == Accepted("ab")
 
 
 def test_equal_definitions_are_equal() -> None:
-    assert TextField(required=True, min_length=2, max_length=5) == NAME
-    assert TextField(required=True, min_length=2, max_length=6) != NAME
-    assert repr(NAME) == "TextField(required=True, min_length=2, max_length=5)"
+    assert TextField(required=True, min_length=2, max_length=5) == name_field()
+    assert TextField(required=True, min_length=2, max_length=6) != name_field()

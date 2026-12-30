@@ -7,6 +7,7 @@ not listed is refused, so a new module or dependency is always a decision.
 from __future__ import annotations
 
 import ast
+import re
 import sys
 import tokenize
 import tomllib
@@ -37,17 +38,54 @@ FORBIDDEN_NAMES: Final = frozenset(
         "TYPE_CHECKING",
     }
 )
-SUPPRESSIONS: Final = ("type:", "pyright:", "mypy:", "noqa", "ruff:", "pragma:")
+SUPPRESSION: Final = re.compile(
+    r"noqa|pragma|\b(type|pyright|mypy|ruff)\s*:", re.IGNORECASE
+)
 
-#: Settings that may not be weakened: tool, setting, value.
-SETTINGS: Final[tuple[tuple[str, str, object], ...]] = (
-    ("mypy", "strict", True),
-    ("mypy", "disallow_any_explicit", True),
-    ("mypy", "disallow_any_expr", True),
-    ("mypy", "disallow_any_decorated", True),
-    ("mypy", "disallow_any_unimported", True),
-    ("pyright", "typeCheckingMode", "strict"),
-    ("pyright", "enableTypeIgnoreComments", False),
+#: The settings of each tool, exactly: one more, less or other is refused.
+SETTINGS: Final[dict[str, object]] = {
+    "mypy": {
+        "python_version": "3.12",
+        "strict": True,
+        "warn_unreachable": True,
+        "disallow_any_explicit": True,
+        "disallow_any_expr": True,
+        "disallow_any_decorated": True,
+        "disallow_any_unimported": True,
+        "enable_error_code": [
+            "exhaustive-match",
+            "ignore-without-code",
+            "possibly-undefined",
+            "redundant-expr",
+            "truthy-bool",
+        ],
+    },
+    "pyright": {
+        "include": ["src"],
+        "pythonVersion": "3.12",
+        "typeCheckingMode": "strict",
+        "enableTypeIgnoreComments": False,
+        "reportUnnecessaryTypeIgnoreComment": "error",
+        "reportImplicitOverride": "error",
+    },
+    "coverage": {
+        "run": {"branch": True, "source": ["dotmac_core"]},
+        "report": {"fail_under": 100, "show_missing": True},
+    },
+}
+
+#: Files that a tool would read instead of the project file.
+OTHER_SETTINGS: Final = (
+    ".coveragerc",
+    ".mypy.ini",
+    ".pytest.ini",
+    ".ruff.toml",
+    "mypy.ini",
+    "pyrightconfig.json",
+    "pytest.ini",
+    "ruff.toml",
+    "setup.cfg",
+    "tox.ini",
 )
 
 
@@ -84,8 +122,7 @@ def refusals(path: Path, module: str) -> list[str]:
         found += [f"uses {name}" for name in _names(node) if name in FORBIDDEN_NAMES]
     with path.open("rb") as source:
         for token in tokenize.tokenize(source.readline):
-            words = token.string.lstrip("# ").lower()
-            if token.type == tokenize.COMMENT and words.startswith(SUPPRESSIONS):
+            if token.type == tokenize.COMMENT and SUPPRESSION.search(token.string):
                 found.append(f"suppresses a check: {token.string}")
     return [f"{path.name}: {what}" for what in found]
 
@@ -93,21 +130,19 @@ def refusals(path: Path, module: str) -> list[str]:
 def setting_refusals(text: str) -> list[str]:
     """Say which protections of the project file were weakened."""
     project = tomllib.loads(text)
-    tools = project["tool"]
     found = [
-        f"pyproject.toml: {tool}.{name} must be {value!r}"
-        for tool, name, value in SETTINGS
-        if tools[tool].get(name) != value
+        f"pyproject.toml: the settings of {tool} are not the agreed ones"
+        for tool, agreed in SETTINGS.items()
+        if project["tool"].get(tool) != agreed
     ]
     if project["project"]["dependencies"]:
         found.append("pyproject.toml: the package has no dependencies")
-    if "overrides" in tools["mypy"]:
-        found.append("pyproject.toml: mypy has no exceptions")
-    if tools["coverage"]["report"].get("fail_under") != 100:  # noqa: PLR2004
-        found.append("pyproject.toml: every line and branch is tested")
-    if "exclude_also" in tools["coverage"]["report"]:
-        found.append("pyproject.toml: no line is left out of the coverage")
     return found
+
+
+def settings_beside(folder: Path) -> list[str]:
+    """Name the files that would silently replace the project file."""
+    return [name for name in OTHER_SETTINGS if (folder / name).exists()]
 
 
 def module_name(path: Path, source: Path) -> str:
@@ -120,6 +155,7 @@ def main() -> int:
     """Check the whole package."""
     source = ROOT / "src"
     found = setting_refusals((ROOT / "pyproject.toml").read_text(encoding="utf-8"))
+    found += [f"{n}: settings live in pyproject.toml" for n in settings_beside(ROOT)]
     present: set[str] = set()
     for path in sorted(source.rglob("*.py")):
         name = module_name(path, source)
