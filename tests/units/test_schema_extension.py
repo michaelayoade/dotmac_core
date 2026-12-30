@@ -159,6 +159,13 @@ def test_a_wrong_name_from_data_is_refused(name: object) -> None:
     assert str(refused.value) == f"{name}: {NAMED}"
 
 
+@pytest.mark.parametrize("source", BAD_NAMES[1:-2])
+def test_a_member_with_a_wrong_source_is_refused(source: str) -> None:
+    with pytest.raises(DefinitionError) as refused:
+        Member("shade", TextField(max_length=1), source)
+    assert str(refused.value) == f"{source}: {NAMED}"
+
+
 def test_a_source_is_used_once_and_has_no_sources_itself() -> None:
     with pytest.raises(DefinitionError) as refused:
         full().extended("hr", from_data())

@@ -177,3 +177,17 @@ will be made: that proves the design, and is not K05.
 4. all tests of K01 pass unchanged;
 5. it loads alone; no `Any`, no suppression;
 6. an independent review: every finding repaired, or declined with a reason.
+
+## Review
+
+Codex, 30 December 2026, on the version before "Fields from elsewhere":
+**change**. Open until the form of a declaration is decided:
+
+- a field prepared first and used later (`name: TextField = NAME`) counts as a
+  default for both type checkers, so a forgotten value isn't seen;
+- a written type may be wider than its field;
+- a changeable field of an unknown kind gets in through `Optional`.
+
+To be said more exactly: type checkers take `True` for a whole number and a
+moment for a day, and don't look into `Example(**values)`. Both are refused when
+the program runs.

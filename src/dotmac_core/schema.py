@@ -61,6 +61,25 @@ _PYTHONS_OWN: Final = frozenset(
 )
 
 
+def _is_field(member: object) -> TypeGuard[Field[object, object]]:
+    return type(member) in FIELD_KINDS
+
+
+def _is_exactly[T](value: object, kind: type[T]) -> TypeGuard[T]:
+    return type(value) is kind
+
+
+def _check_name(name: object) -> None:
+    if (
+        type(name) is not str
+        or not name.isascii()
+        or not name.isidentifier()
+        or name.startswith("_")
+    ):
+        rule = "must be ASCII letters, digits and _, starting with a letter"
+        raise DefinitionError(str(name), rule)
+
+
 @final
 @dataclass(frozen=True, slots=True)
 class Value:
@@ -77,6 +96,16 @@ class Values:
     """The accepted values of all fields, in the order of the schema."""
 
     items: tuple[Value, ...]
+
+    def read[T](self, name: str, kind: type[T]) -> T | None:
+        """Give a value of a field that the type checkers don't know."""
+        for item in self.items:
+            if item.name == name:
+                if item.value is None or _is_exactly(item.value, kind):
+                    return item.value
+                msg = f"{name} is not of type {kind.__name__}"
+                raise TypeError(msg)
+        raise KeyError(name)
 
 
 @final
@@ -102,10 +131,24 @@ type SchemaFault = Refused | UnknownField
 @final
 @dataclass(frozen=True, slots=True)
 class Member:
-    """A field under its name."""
+    """A field under its name, and the source that added it."""
 
     name: str
     field: Field[object, object]
+    source: str = ""
+
+    def __post_init__(self) -> None:
+        """Refuse a definition that makes no sense, also one made from data."""
+        if not _is_field(self.field):
+            raise DefinitionError(self.name, "must be a field of a known kind")
+        _check_name(self.name)
+        if self.source:
+            _check_name(self.source)
+
+    @property
+    def key(self) -> str:
+        """The name in the whole schema: that of an added field has its source."""
+        return f"{self.source}.{self.name}" if self.source else self.name
 
     @property
     def value_type(self) -> type[object]:
@@ -145,6 +188,32 @@ class Schema:
     name: str
     members: tuple[Member, ...]
 
+    def __post_init__(self) -> None:
+        """Refuse a definition that makes no sense, also one made from data."""
+        if not self.members:
+            raise DefinitionError(self.name, "must have a field")
+        seen: set[str] = set()
+        for member in self.members:
+            if member.key in seen:
+                raise DefinitionError(member.key, "must be there once")
+            seen.add(member.key)
+
+    def extended(self, source: str, more: "Schema") -> "Schema":
+        """Give a new schema with the fields of another source added."""
+        _check_name(source)
+        if self.part(source):
+            raise DefinitionError(source, "is already a source")
+        if any(member.source for member in more.members):
+            raise DefinitionError(source, "must not have sources itself")
+        added = tuple(Member(one.name, one.field, source) for one in more.members)
+        return Schema(self.name, self.members + added)
+
+    def part(self, source: str) -> tuple[Member, ...]:
+        """Give the members of one source as they were declared there."""
+        return tuple(
+            Member(one.name, one.field) for one in self.members if one.source == source
+        )
+
     def validate(
         self, given: Mapping[str, object]
     ) -> Accepted[Values] | Rejected[SchemaFault]:
@@ -152,14 +221,14 @@ class Schema:
         values: list[Value] = []
         faults: list[SchemaFault] = []
         for member in self.members:
-            value = given.get(member.name, MISSING)
+            value = given.get(member.key, MISSING)
             answer = member.field.validate(value)
             if isinstance(answer, Accepted):
                 was_given = value is not MISSING
-                values.append(Value(member.name, answer.value, given=was_given))
+                values.append(Value(member.key, answer.value, given=was_given))
             else:
-                faults.append(Refused(member.name, answer.errors))
-        known = {member.name for member in self.members}
+                faults.append(Refused(member.key, answer.errors))
+        known = {member.key for member in self.members}
         faults += [UnknownField(name) for name in given if name not in known]
         return Rejected(tuple(faults)) if faults else Accepted(Values(tuple(values)))
 
@@ -173,10 +242,6 @@ def _are_types(written: object) -> TypeGuard[Mapping[str, object]]:
     return type(written) is dict
 
 
-def _is_field(member: object) -> TypeGuard[Field[object, object]]:
-    return type(member) in FIELD_KINDS
-
-
 def _is_written_as(written: object, field: object) -> bool:
     if isinstance(written, str):
         return written.partition("[")[0].rpartition(".")[2] == type(field).__name__
@@ -188,8 +253,6 @@ def _is_written_as(written: object, field: object) -> bool:
 def _member(name: str, field: object, written: Mapping[str, object]) -> Member:
     if not _is_field(field):
         raise DefinitionError(name, "must be a field of a known kind")
-    if name.startswith("_"):
-        raise DefinitionError(name, "must not start with an underscore")
     if name not in written:
         raise DefinitionError(name, "must have its type written beside it")
     if not _is_written_as(written[name], field):
@@ -213,8 +276,6 @@ class _Definition(type):
         written = types if _are_types(types) else _NONE_WRITTEN
         found = [one for one in body if one not in _PYTHONS_OWN]
         found += [one for one in written if one not in body]
-        if not found:
-            raise DefinitionError(name, "must have a field")
         members = tuple(_member(one, body.get(one), written) for one in found)
         cls.__schema__ = Schema(name, members)
 
