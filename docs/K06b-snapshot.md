@@ -1,0 +1,102 @@
+# K06b Identity and snapshot
+
+A record holds values. Which record it is, and how often it was changed, stands
+**beside** it: a `Ref` says which one, a `Snapshot` says which version of it.
+
+    one = Ref(NODE, UUID(int=7))                     # Ref[Node], the same in every version
+    first = Snapshot(NODE, one, 1, Node(name="a"))   # Snapshot[Node]
+    second = first.next(Node(name="b"))              # version 2, the same one
+
+    second.ref == first.ref                          # True
+    second.record.name                               # str, for both type checkers
+
+## Signatures
+
+`src/dotmac_core/snapshot.py`
+
+    BESIDE: Final[Schema]        # "Snapshot": id (UuidField), version (IntegerField(minimum=1))
+
+    class Ref[R: Record]:        # final, frozen, slots
+        target: str              # the key of the DocType
+        id: UUID
+        def __init__(self, kind: DocType[R], identity: UUID) -> None: ...
+        def expect(self, kind: DocType[R]) -> DocType[R]: ...
+
+    class Snapshot[R: Record]:   # final, frozen, slots
+        kind: DocType[R]
+        ref: Ref[R]
+        version: int
+        record: R
+        def next(self, record: R) -> Self: ...
+
+`doctype.py` gets two names that later rows need as well: `check_key(key: object) -> None`,
+which is there without its underscore, and `check_doctype(kind: object) -> None`.
+
+| Rule | Otherwise `DefinitionError` |
+|---|---|
+| the kind is a `DocType` | `kind: must be a DocType` |
+| the ID is one that `BESIDE` accepts | `sample.node: must have a UUID as its ID` |
+| `expect`, and a snapshot: the reference is of this DocType | `sample.tag: must be a reference to sample.node` |
+| the version is one that `BESIDE` accepts, after `next` too | `sample.node: must have a version from 1` |
+| the record is of the class of the DocType, made with its schema | `sample.node: must have a record of this DocType` |
+
+- Nothing changes afterwards: `next` gives a new snapshot, and the first one stays.
+- Equal by all they say. Two records with equal values and another ID are two records.
+- A `Ref` holds the key and not the revision: it stays right after an upgrade. It can't
+  change, so it may be a value in a record (K07a).
+- `repr` shows no value of the record.
+- **`BESIDE` is the only description of what stands beside a record.** `Ref` and
+  `Snapshot` ask its members, and K06c shows them.
+
+## From outside
+
+An ID in data is judged by `UuidField`, with a typed answer; only then is a `Ref` made.
+Nobody can say an ID or a version through a record: `record_from(Node, {"name": "a",
+"version": 2})` gives `UnknownField("version")`. If a record declares a field `version`
+itself, that is a value of its own, and never the version of the snapshot.
+
+## For the type checkers
+
+`expect` takes and gives a `DocType[R]`. That keeps `R` exact, as `accepts` does for a
+field: without it `load(TAG, one)` would pass for `load[R](DocType[R], Ref[R])`. A
+snapshot takes the `Ref`, not a bare UUID, for the same reason: with a UUID both type
+checkers took `Snapshot(TAG, id, 1, Node(...))` for a `Snapshot[Record]`.
+Tried with both, strict, on the draft of K06a: every wrong example below is refused.
+
+## Depends on
+
+K06a, K05, K01.7, K01.2. `DocType[Node]` must stay usable as `DocType[Record]`.
+
+## Outside
+
+- **Tenant:** a member of `BESIDE` and a part of `Snapshot`, added by K12a. Never in a
+  `Ref`, which always stays within one tenant, and never in a record.
+- Making IDs, the first save, stale versions (K09c, K14b), and rights (K13).
+
+## Tests
+
+`tests/units/test_snapshot.py`, `tests/typing_snapshot.py`, `tests/refused/snapshot_wrong.py`
+
+| Must succeed | |
+|---|---|
+| S1 | two equal records with other IDs: `record ==`, `ref !=`, snapshot `!=` |
+| S2 | `next` twice: versions 1, 2, 3, one `ref`, and the first snapshot as it was |
+| S3 | the same ID under two DocTypes: two different references |
+| S4 | a DocType of a later revision with the same key: `expect` gives it back |
+| S5 | a DocType with an extended schema takes a record made by `record_from` with it |
+| S6 | `assert_fixed` for both; `cannot_change(ref)` |
+| S7 | a record with a field `version` of its own keeps both apart |
+
+| Must refuse | |
+|---|---|
+| R1 | ID: text, a number, `None`, a UUID with a list as `is_safe` |
+| R2 | version: 0, -1, `True`, `1.0`, `"1"`, `None`; `next` at the highest number |
+| R3 | record: of another class, a dictionary, made without the extension, made with another one |
+| R4 | `Ref("sample.node", id)` and a snapshot with a reference to another DocType |
+| R5 | `id`, `version` and `tenant` in outside data: `UnknownField` |
+| R6 | both type checkers: `load(TAG, one)`, `Ref[Record]` or `Ref[Tag]` for a `Ref[Node]`, a snapshot of `TAG` with a `Node`, `next(Tag(...))`, `Ref(NODE, "x")`, an assignment to `version` |
+
+## Accepted when
+
+The row K06b of [the queue](kernel-plan/WORK.md) holds, the tests failed first, Gate B of
+[DELIVERY.md](kernel-plan/DELIVERY.md) passes, and an independent review agrees.
