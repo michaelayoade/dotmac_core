@@ -14,10 +14,11 @@ import pytest
 
 from dotmac_core.choice_field import ChoiceField
 from dotmac_core.declared import Declared, field
+from dotmac_core.description import Constraint
 from dotmac_core.fields import Absence, DefinitionError, FieldType, absence
 from dotmac_core.kinds import Kinds, ReadyKind
 from dotmac_core.nullable import Nullable
-from dotmac_core.schema import Record
+from dotmac_core.schema import Record, check_kind
 from dotmac_core.text_field import TextField
 
 NAME = TextField(max_length=9)
@@ -149,3 +150,92 @@ def test_the_message_comes_out_whatever_the_written_type_holds(
             x: Declared[bytes] = field(kind)
 
     assert str(refused.value) == f"x: must have its type written as Declared[{shown}]"
+
+
+# What is gone can also stand on a class, beside the values. What is on the class is
+# no part of a value; what is on a choice is, and has to be fixed.
+
+
+def test_something_gone_on_the_class_of_choices_is_not_looked_at() -> None:
+    class Choice(Enum):
+        A = 1
+
+    Choice.extra = gone()
+    Choice.A.extra = 2
+    assert ChoiceField(choices=Choice).value_type is Choice
+
+
+def test_something_gone_on_a_choice_is_refused() -> None:
+    class Choice(Enum):
+        A = 1
+
+    Choice.A.extra = gone()
+    with pytest.raises(DefinitionError) as refused:
+        ChoiceField(choices=Choice)
+    assert str(refused.value) == "choices: must hold only what can't change"
+
+
+@dataclass(frozen=True)
+class Plain:
+    part: int = 1
+
+
+@dataclass(frozen=True, slots=True)
+class Slotted:
+    part: int = 1
+
+
+def holding(kind: type[object]) -> type[object]:
+    """Give a copy of the class that has something gone on it."""
+
+    @dataclass(frozen=True, slots="__slots__" in vars(kind))
+    class Holds:
+        part: int = 1
+
+    Holds.extra = gone()
+    return Holds
+
+
+@pytest.mark.parametrize("kind", [Plain, Slotted])
+def test_something_gone_on_the_class_of_a_setting_is_not_looked_at(
+    kind: type[object],
+) -> None:
+    value = holding(kind)()
+    assert Constraint("a", value).value is value
+
+
+def values_of_class(held: type[object]) -> FieldType[object, Absence]:
+    """Give a kind whose values are of the class."""
+
+    @dataclass(frozen=True)
+    class Held(FieldType[object, Absence]):
+        @property
+        @override
+        def value_type(self) -> type[object]:
+            return held
+
+        @override
+        def validate(self, value: object) -> object:
+            return absence(value)
+
+    return Held()
+
+
+@pytest.mark.parametrize("kind", [Plain, Slotted])
+def test_something_gone_on_the_class_of_values_is_not_looked_at(
+    kind: type[object],
+) -> None:
+    check_kind("x", values_of_class(holding(kind)))
+
+
+def test_something_gone_on_a_base_with_slots_is_not_looked_at() -> None:
+    class Base:
+        __slots__ = ("kept",)
+
+    Base.extra = gone()
+
+    @dataclass(frozen=True)
+    class Value(Base):
+        part: int = 1
+
+    assert Constraint("a", Value()).value == Value()

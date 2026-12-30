@@ -117,12 +117,13 @@ def _is_fixed(value: object) -> bool:
 def _remembers(kind: type[object]) -> bool:
     """Say whether a value of this class keeps a result on itself later."""
     held = (one for base in kind.__mro__ for one in _held_by(base).values())
-    return any(isinstance(one, _LATER) for one in held)
+    # By its class: a reference to something that is gone can't be asked.
+    return any(issubclass(type(one), _LATER) for one in held)
 
 
 def _is_later(kind: type[object], name: str) -> bool:
     # A result that was kept meanwhile is the program's own.
-    return isinstance(_part_of(kind, name, None), _LATER)
+    return issubclass(type(_part_of(kind, name, None)), _LATER)
 
 
 def holds_only_fixed(choice: Enum) -> bool:
@@ -159,7 +160,7 @@ def _slots_of(value: object) -> dict[str, object]:
         name
         for base in type(value).__mro__
         for name, one in _held_by(base).items()
-        if isinstance(one, MemberDescriptorType) and hasattr(value, name)
+        if issubclass(type(one), MemberDescriptorType) and hasattr(value, name)
     ]
     return {name: _part_of(value, name, None) for name in slots}
 
