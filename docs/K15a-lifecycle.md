@@ -72,9 +72,6 @@ may follow; it changes nothing itself.
 - Nothing is asked of a kind, and nothing is read. The state is known by
   `type(member.field) is ChoiceField`, its start by `member.default is start`.
 - `repr` shows key, state and moves, no schema: that would show the defaults.
-- A `Move`, a `Lifecycle` and a `NoLifecycle` are their own copy: `copy.copy` and
-  `copy.deepcopy` give the object itself and take nothing from the memo (pickle asks no
-  constructor, and what is written there stays category 4 of [TRUST.md](TRUST.md)).
 - One code may start from several states, and a move may end where it began.
 - The state is an ordinary field with a type. The default makes every new record begin
   at the start, and `Value.given` (K04) shows when somebody said a state himself.

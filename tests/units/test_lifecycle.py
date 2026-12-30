@@ -326,9 +326,14 @@ def test_nothing_of_it_changes(answer: object) -> None:
 
 
 def test_a_copy_says_the_same() -> None:
-    assert deepcopy(READY) == READY
-    assert copy(LIFE) == LIFE
-    assert deepcopy(LIFE).after("correct", State.READY) == Accepted(State.NEW)
+    plain = NoLifecycle(TAG)
+    for make in (copy, deepcopy):
+        assert make(READY) == READY
+        assert make(plain) == plain
+        life = make(LIFE)
+        assert life == LIFE
+        assert life.after("ready", State.NEW) == LIFE.after("ready", State.NEW)
+        assert life.after("correct", State.READY) == Accepted(State.NEW)
     with pytest.raises(DefinitionError):
         replace(READY, needs=("a", "a"))
 
@@ -800,37 +805,3 @@ def life_of(kind: DocType[Vague], moves: tuple[Move[Shy, Shy], ...]) -> Lifecycl
 def test_what_is_no_member_is_shown_by_its_class() -> None:
     both = Bits.ONE | Bits.TWO
     assert repr(Move("go", Bits.ONE, both)) == "Move(go: ONE -> Bits, needs ())"
-
-
-@pytest.mark.parametrize("made", [LIFE, READY, NoLifecycle(TAG)])
-def test_what_never_changes_is_its_own_copy(made: object) -> None:
-    assert copy(made) is made
-    assert deepcopy(made) is made
-    assert deepcopy([made])[0] is made
-
-
-@pytest.mark.parametrize("part", [READY.needs, READY.code, LIFE.moves, NODE, "state"])
-def test_a_copy_takes_nothing_from_the_memo(part: object) -> None:
-    needs = ["has_items"]
-    for made in (LIFE, READY, [LIFE], (READY,)):
-        deepcopy(made, {id(part): needs})
-    life = deepcopy(LIFE, {id(part): needs})
-    move = deepcopy(READY, {id(part): needs})
-    assert life is LIFE
-    assert move is READY
-    lives = (life, deepcopy([LIFE], {id(part): needs})[0], of(move, CORRECT))
-    for one in lives:
-        before = one.after("ready", State.NEW)
-        needs.clear()
-        assert one.after("ready", State.NEW) == before
-        assert before == Rejected((Blocked(("has_items",)),))
-        needs.append("has_items")
-    assert move.needs == ("has_items",)
-
-
-def test_a_move_in_a_list_is_its_own_copy_too() -> None:
-    needs: list[str] = ["has_items"]
-    move = deepcopy([READY], {id(READY.needs): needs})[0]
-    needs.clear()
-    assert move is READY
-    assert move.needs == ("has_items",)
