@@ -188,6 +188,18 @@ UNITS: Final[dict[str, frozenset[str]]] = {
             "dotmac_core.schema",
         }
     ),
+    "dotmac_core.lifecycle": frozenset(
+        {
+            "collections.abc",
+            "dataclasses",
+            "enum",
+            "typing",
+            "dotmac_core.choice_field",
+            "dotmac_core.declared",
+            "dotmac_core.doctype",
+            "dotmac_core.fields",
+        }
+    ),
     "dotmac_core.same": frozenset(
         {"collections.abc", "dataclasses", "decimal", "itertools", "typing"}
     ),
