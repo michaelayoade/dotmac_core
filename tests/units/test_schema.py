@@ -1,14 +1,41 @@
+from datetime import date, datetime
+from decimal import Decimal
+from enum import Enum
 from pathlib import Path
+from uuid import UUID
 
 import pytest
-from dotmac_core.schema import FIELD_KINDS, Member, Record, Schema, schema_of
+from dotmac_core.schema import (
+    FIELD_KINDS,
+    Member,
+    Record,
+    Refused,
+    Schema,
+    UnknownField,
+    Value,
+    Values,
+    schema_of,
+)
 from fixed import assert_fixed
 
 from dotmac_core.boolean_field import BooleanField
-from dotmac_core.fields import DefinitionError
+from dotmac_core.choice_field import ChoiceField
+from dotmac_core.date_field import DateField
+from dotmac_core.datetime_field import DateTimeField
+from dotmac_core.decimal_field import DecimalField
+from dotmac_core.fields import (
+    MISSING,
+    Accepted,
+    DefinitionError,
+    IsMissing,
+    IsNull,
+    Rejected,
+    WrongType,
+)
 from dotmac_core.integer_field import IntegerField
 from dotmac_core.optional import Optional, WithDefault
-from dotmac_core.text_field import TextFault, TextField
+from dotmac_core.text_field import IsEmpty, TextFault, TextField
+from dotmac_core.uuid_field import UuidField
 
 NAME = TextField(max_length=9)
 
@@ -51,14 +78,17 @@ def test_every_kind_of_field_is_known() -> None:
 
 
 def test_one_record_does_not_change_another() -> None:
-    other = type("Other", (Record,), {"__annotations__": {"a": 1}, "a": NAME})
+    other = type("Other", (Record,), described(a=NAME))
     assert schema_of(other) == Schema("Other", (Member("a", NAME),))
     assert schema_of(Example).name == "Example"
 
 
 def described(**members: object) -> dict[str, object]:
     """The body of a class in which every member has its type written."""
-    return {"__annotations__": dict.fromkeys(members, "a type"), **members}
+    return {
+        "__annotations__": {name: type(member) for name, member in members.items()},
+        **members,
+    }
 
 
 class Unknown:
@@ -80,6 +110,21 @@ FIELD = "must be a field of a known kind"
         (described(name=None), "name", FIELD),
         (described(name=TextField), "name", FIELD),
         (described(name=Unknown()), "name", FIELD),
+        (
+            {"__annotations__": {"name": IntegerField}, "name": NAME},
+            "name",
+            "must be written as TextField",
+        ),
+        (
+            {"__annotations__": {"name": "IntegerField"}, "name": NAME},
+            "name",
+            "must be written as TextField",
+        ),
+        (
+            {"__annotations__": {"name": Optional[str, TextFault]}, "name": NAME},
+            "name",
+            "must be written as TextField",
+        ),
         (described(_name=NAME), "_name", "must not start with an underscore"),
         (described(name=NAME) | {"limit": 5}, "limit", FIELD),
         (described(name=NAME) | {"act": lambda _: 1}, "act", FIELD),
@@ -102,6 +147,159 @@ def test_a_record_is_defined_in_one_piece(bases: tuple[type, ...]) -> None:
     with pytest.raises(DefinitionError) as refused:
         type("Wrong", bases, described(more=NAME))
     assert str(refused.value) == "Wrong: must stand directly on Record"
+
+
+@pytest.mark.parametrize(
+    "written",
+    [
+        Optional,
+        Optional[str, TextFault],
+        "Optional[str, TextFault]",
+        "optional.Optional[str, a.B[c]]",
+    ],
+)
+def test_the_written_type_may_be_text(written: object) -> None:
+    made = type(
+        "Made",
+        (Record,),
+        {"__annotations__": {"name": written}, "name": Optional(NAME)},
+    )
+    assert schema_of(made).members[0].field == Optional(NAME)
+
+
+def test_a_finished_definition_stays_as_it_is() -> None:
+    with pytest.raises(AttributeError, match=r"^a finished record stays as it is$"):
+        Example.name = TextField(max_length=1)
+    with pytest.raises(AttributeError, match=r"^a finished record stays as it is$"):
+        Example.more = NAME
+    with pytest.raises(AttributeError, match=r"^a finished record stays as it is$"):
+        del Example.name
+    assert Example.name is NAME
+
+
+GOOD = {"size": 1, "name": "a"}
+
+
+def test_values_that_obey_come_in_the_order_of_the_schema() -> None:
+    given = {"text": "t", "note": "n", "name": "a", "size": 1}
+    assert schema_of(Example).validate(given) == Accepted(
+        Values(
+            (
+                Value("size", 1, given=True),
+                Value("name", "a", given=True),
+                Value("note", "n", given=True),
+                Value("text", "t", given=True),
+            )
+        )
+    )
+
+
+@pytest.mark.parametrize(
+    ("given", "note", "text"),
+    [
+        ({}, (None, False), ("x", False)),
+        ({"note": MISSING, "text": MISSING}, (None, False), ("x", False)),
+        ({"note": None}, (None, True), ("x", False)),
+        ({"text": "x"}, (None, False), ("x", True)),
+        ({"note": "n", "text": "t"}, ("n", True), ("t", True)),
+    ],
+)
+def test_missing_null_and_default_stay_apart(
+    given: dict[str, object], note: tuple[object, bool], text: tuple[object, bool]
+) -> None:
+    outcome = schema_of(Example).validate(GOOD | given)
+    assert isinstance(outcome, Accepted)
+    found = {one.name: (one.value, one.given) for one in outcome.value.items}
+    assert found["note"] == note
+    assert found["text"] == text
+
+
+def test_a_default_inside_which_null_is_allowed_keeps_all_three_apart() -> None:
+    field = WithDefault(Optional(NAME), default="x")
+    schema = schema_of(type("Made", (Record,), described(text=field)))
+    for given, value in (
+        ({}, Value("text", "x", given=False)),
+        ({"text": None}, Value("text", None, given=True)),
+        ({"text": "x"}, Value("text", "x", given=True)),
+    ):
+        assert schema.validate(given) == Accepted(Values((value,)))
+
+
+def test_everything_wrong_is_told_at_once() -> None:
+    given = {"more": 1, "note": "", "text": None, "size": "1", "other": None}
+    assert schema_of(Example).validate(given) == Rejected(
+        (
+            Refused("size", (WrongType(),)),
+            Refused("name", (IsMissing(),)),
+            Refused("note", (IsEmpty(),)),
+            Refused("text", (IsNull(),)),
+            UnknownField("more"),
+            UnknownField("other"),
+        )
+    )
+
+
+def test_a_schema_shows_what_it_holds() -> None:
+    size, name, note, text = schema_of(Example).members
+    assert [one.name for one in (size, name, note, text)] == [
+        "size",
+        "name",
+        "note",
+        "text",
+    ]
+    assert [one.value_type for one in (size, name, note, text)] == [int, str, str, str]
+    assert [one.required for one in (size, name, note, text)] == [
+        True,
+        True,
+        False,
+        False,
+    ]
+    assert [one.takes_null for one in (size, name, note, text)] == [
+        False,
+        False,
+        True,
+        False,
+    ]
+    assert [one.default for one in (size, name, note, text)] == [
+        MISSING,
+        MISSING,
+        MISSING,
+        "x",
+    ]
+    assert [one.basic for one in (name, note, text)] == [NAME, NAME, NAME]
+    assert note.basic.max_length == 9
+
+
+def test_a_default_of_no_value_is_a_default() -> None:
+    member = Member("text", WithDefault(Optional(NAME), default=None))
+    assert member.default is None
+    assert member.basic is NAME
+    assert not member.required
+
+
+class State(Enum):
+    OPEN = "open"
+
+
+@pytest.mark.parametrize(
+    ("field", "value_type"),
+    [
+        (NAME, str),
+        (IntegerField(), int),
+        (DecimalField(max_digits=1, decimal_places=0), Decimal),
+        (BooleanField(), bool),
+        (DateField(), date),
+        (DateTimeField(), datetime),
+        (UuidField(), UUID),
+        (ChoiceField(choices=State), State),
+    ],
+)
+def test_every_kind_knows_the_type_of_its_value(
+    field: object, value_type: type
+) -> None:
+    for around in (field, Optional(field), WithDefault(Optional(field), default=None)):
+        assert Member("name", around).value_type is value_type
+        assert Member("name", around).basic is field
 
 
 def test_record_itself_has_no_schema() -> None:
@@ -132,3 +330,12 @@ def test_a_field_gives_and_takes_no_value_through_an_object(field: object) -> No
 def test_a_schema_cannot_be_changed() -> None:
     assert_fixed(schema_of(Example))
     assert_fixed(schema_of(Example).members[0])
+
+
+@pytest.mark.parametrize(
+    "answer",
+    [Values(()), Value("a", 1, given=True), Refused("a", ()), UnknownField("a")],
+    ids=lambda one: type(one).__name__,
+)
+def test_an_answer_cannot_be_changed(answer: object) -> None:
+    assert_fixed(answer)

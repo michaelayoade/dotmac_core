@@ -21,84 +21,84 @@ class State(Enum):
 
 class Plain(Record):
     text: TextField = TextField(max_length=9)
-    integer: IntegerField = IntegerField(minimum=0)
-    decimal: DecimalField = DecimalField(max_digits=5, decimal_places=2)
-    boolean: BooleanField = BooleanField()
-    date: DateField = DateField()
-    datetime: DateTimeField = DateTimeField()
-    uuid: UuidField = UuidField()
-    choice: ChoiceField[State] = ChoiceField(choices=State)
+    whole: IntegerField = IntegerField(minimum=0)
+    exact: DecimalField = DecimalField(max_digits=5, decimal_places=2)
+    yes: BooleanField = BooleanField()
+    day: DateField = DateField()
+    moment: DateTimeField = DateTimeField()
+    key: UuidField = UuidField()
+    state: ChoiceField[State] = ChoiceField(choices=State)
 
 
 class MayBeEmpty(Record):
     text: Optional[str, TextFault] = Optional(TextField(max_length=9))
-    integer: Optional[int, IntegerFault] = Optional(IntegerField(minimum=0))
-    decimal: Optional[Decimal, DecimalFault] = Optional(DecimalField(max_digits=5, decimal_places=2))
-    boolean: Optional[bool, BooleanFault] = Optional(BooleanField())
-    date: Optional[date, DateFault] = Optional(DateField())
-    datetime: Optional[datetime, DateTimeFault] = Optional(DateTimeField())
-    uuid: Optional[UUID, UuidFault] = Optional(UuidField())
-    choice: Optional[State, ChoiceFault] = Optional(ChoiceField(choices=State))
+    whole: Optional[int, IntegerFault] = Optional(IntegerField(minimum=0))
+    exact: Optional[Decimal, DecimalFault] = Optional(DecimalField(max_digits=5, decimal_places=2))
+    yes: Optional[bool, BooleanFault] = Optional(BooleanField())
+    day: Optional[date, DateFault] = Optional(DateField())
+    moment: Optional[datetime, DateTimeFault] = Optional(DateTimeField())
+    key: Optional[UUID, UuidFault] = Optional(UuidField())
+    state: Optional[State, ChoiceFault] = Optional(ChoiceField(choices=State))
 
 
 class Preset(Record):
     text: WithDefault[str, TextFault] = WithDefault(TextField(max_length=9), default="a")
-    integer: WithDefault[int, IntegerFault] = WithDefault(IntegerField(minimum=0), default=1)
-    decimal: WithDefault[Decimal, DecimalFault] = WithDefault(DecimalField(max_digits=5, decimal_places=2), default=Decimal(1))
-    boolean: WithDefault[bool, BooleanFault] = WithDefault(BooleanField(), default=True)
-    date: WithDefault[date, DateFault] = WithDefault(DateField(), default=date(2026, 1, 1))
-    datetime: WithDefault[datetime, DateTimeFault] = WithDefault(DateTimeField(), default=datetime.max)
-    uuid: WithDefault[UUID, UuidFault] = WithDefault(UuidField(), default=UUID(int=1))
-    choice: WithDefault[State, ChoiceFault] = WithDefault(ChoiceField(choices=State), default=State.OPEN)
+    whole: WithDefault[int, IntegerFault] = WithDefault(IntegerField(minimum=0), default=1)
+    exact: WithDefault[Decimal, DecimalFault] = WithDefault(DecimalField(max_digits=5, decimal_places=2), default=Decimal(1))
+    yes: WithDefault[bool, BooleanFault] = WithDefault(BooleanField(), default=True)
+    day: WithDefault[date, DateFault] = WithDefault(DateField(), default=date(2026, 1, 1))
+    moment: WithDefault[datetime, DateTimeFault] = WithDefault(DateTimeField(), default=datetime.max)
+    key: WithDefault[UUID, UuidFault] = WithDefault(UuidField(), default=UUID(int=1))
+    state: WithDefault[State, ChoiceFault] = WithDefault(ChoiceField(choices=State), default=State.OPEN)
 
 
 Plain(
     text=1,  # expect-mypy: arg-type expect-pyright: reportArgumentType
-    integer="1",  # expect-mypy: arg-type expect-pyright: reportArgumentType
-    decimal=1.5,  # expect-mypy: arg-type expect-pyright: reportArgumentType
-    boolean="yes",  # expect-mypy: arg-type expect-pyright: reportArgumentType
-    date="2026-01-01",  # expect-mypy: arg-type expect-pyright: reportArgumentType
-    datetime=date(2026, 1, 1),  # expect-mypy: arg-type expect-pyright: reportArgumentType
-    uuid="1",  # expect-mypy: arg-type expect-pyright: reportArgumentType
-    choice="open",  # expect-mypy: arg-type expect-pyright: reportArgumentType
+    whole="1",  # expect-mypy: arg-type expect-pyright: reportArgumentType
+    exact=1.5,  # expect-mypy: arg-type expect-pyright: reportArgumentType
+    yes="yes",  # expect-mypy: arg-type expect-pyright: reportArgumentType
+    day="2026-01-01",  # expect-mypy: arg-type expect-pyright: reportArgumentType
+    moment=date(2026, 1, 1),  # expect-mypy: arg-type expect-pyright: reportArgumentType
+    key="1",  # expect-mypy: arg-type expect-pyright: reportArgumentType
+    state="open",  # expect-mypy: arg-type expect-pyright: reportArgumentType
 )
 MayBeEmpty(
     text=1,  # expect-mypy: arg-type expect-pyright: reportArgumentType
-    integer="1",  # expect-mypy: arg-type expect-pyright: reportArgumentType
-    decimal=1.5,  # expect-mypy: arg-type expect-pyright: reportArgumentType
-    boolean="yes",  # expect-mypy: arg-type expect-pyright: reportArgumentType
-    date="2026-01-01",  # expect-mypy: arg-type expect-pyright: reportArgumentType
-    datetime=date(2026, 1, 1),  # expect-mypy: arg-type expect-pyright: reportArgumentType
-    uuid="1",  # expect-mypy: arg-type expect-pyright: reportArgumentType
-    choice="open",  # expect-mypy: arg-type expect-pyright: reportArgumentType
+    whole="1",  # expect-mypy: arg-type expect-pyright: reportArgumentType
+    exact=1.5,  # expect-mypy: arg-type expect-pyright: reportArgumentType
+    yes="yes",  # expect-mypy: arg-type expect-pyright: reportArgumentType
+    day="2026-01-01",  # expect-mypy: arg-type expect-pyright: reportArgumentType
+    moment=date(2026, 1, 1),  # expect-mypy: arg-type expect-pyright: reportArgumentType
+    key="1",  # expect-mypy: arg-type expect-pyright: reportArgumentType
+    state="open",  # expect-mypy: arg-type expect-pyright: reportArgumentType
 )
 Preset(
     text=1,  # expect-mypy: arg-type expect-pyright: reportArgumentType
-    integer="1",  # expect-mypy: arg-type expect-pyright: reportArgumentType
-    decimal=1.5,  # expect-mypy: arg-type expect-pyright: reportArgumentType
-    boolean="yes",  # expect-mypy: arg-type expect-pyright: reportArgumentType
-    date="2026-01-01",  # expect-mypy: arg-type expect-pyright: reportArgumentType
-    datetime=date(2026, 1, 1),  # expect-mypy: arg-type expect-pyright: reportArgumentType
-    uuid="1",  # expect-mypy: arg-type expect-pyright: reportArgumentType
-    choice="open",  # expect-mypy: arg-type expect-pyright: reportArgumentType
+    whole="1",  # expect-mypy: arg-type expect-pyright: reportArgumentType
+    exact=1.5,  # expect-mypy: arg-type expect-pyright: reportArgumentType
+    yes="yes",  # expect-mypy: arg-type expect-pyright: reportArgumentType
+    day="2026-01-01",  # expect-mypy: arg-type expect-pyright: reportArgumentType
+    moment=date(2026, 1, 1),  # expect-mypy: arg-type expect-pyright: reportArgumentType
+    key="1",  # expect-mypy: arg-type expect-pyright: reportArgumentType
+    state="open",  # expect-mypy: arg-type expect-pyright: reportArgumentType
 )
 Plain(
     text=None,  # expect-mypy: arg-type expect-pyright: reportArgumentType
-    integer=None,  # expect-mypy: arg-type expect-pyright: reportArgumentType
-    decimal=None,  # expect-mypy: arg-type expect-pyright: reportArgumentType
-    boolean=None,  # expect-mypy: arg-type expect-pyright: reportArgumentType
-    date=None,  # expect-mypy: arg-type expect-pyright: reportArgumentType
-    datetime=None,  # expect-mypy: arg-type expect-pyright: reportArgumentType
-    uuid=None,  # expect-mypy: arg-type expect-pyright: reportArgumentType
-    choice=None,  # expect-mypy: arg-type expect-pyright: reportArgumentType
+    whole=None,  # expect-mypy: arg-type expect-pyright: reportArgumentType
+    exact=None,  # expect-mypy: arg-type expect-pyright: reportArgumentType
+    yes=None,  # expect-mypy: arg-type expect-pyright: reportArgumentType
+    day=None,  # expect-mypy: arg-type expect-pyright: reportArgumentType
+    moment=None,  # expect-mypy: arg-type expect-pyright: reportArgumentType
+    key=None,  # expect-mypy: arg-type expect-pyright: reportArgumentType
+    state=None,  # expect-mypy: arg-type expect-pyright: reportArgumentType
 )
 Preset(
     text=None,  # expect-mypy: arg-type expect-pyright: reportArgumentType
-    integer=None,  # expect-mypy: arg-type expect-pyright: reportArgumentType
-    decimal=None,  # expect-mypy: arg-type expect-pyright: reportArgumentType
-    boolean=None,  # expect-mypy: arg-type expect-pyright: reportArgumentType
-    date=None,  # expect-mypy: arg-type expect-pyright: reportArgumentType
-    datetime=None,  # expect-mypy: arg-type expect-pyright: reportArgumentType
-    uuid=None,  # expect-mypy: arg-type expect-pyright: reportArgumentType
-    choice=None,  # expect-mypy: arg-type expect-pyright: reportArgumentType
+    whole=None,  # expect-mypy: arg-type expect-pyright: reportArgumentType
+    exact=None,  # expect-mypy: arg-type expect-pyright: reportArgumentType
+    yes=None,  # expect-mypy: arg-type expect-pyright: reportArgumentType
+    day=None,  # expect-mypy: arg-type expect-pyright: reportArgumentType
+    moment=None,  # expect-mypy: arg-type expect-pyright: reportArgumentType
+    key=None,  # expect-mypy: arg-type expect-pyright: reportArgumentType
+    state=None,  # expect-mypy: arg-type expect-pyright: reportArgumentType
 )
