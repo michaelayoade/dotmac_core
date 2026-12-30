@@ -79,8 +79,11 @@ with the row that can carry it out.
   `Ref[Node]` isn't `Ref["Node"]`.
 - `Ref[Record]` says that the class shows only when the program runs. An application
   offers a link to data that way: `ReadyKind("sample.node_link", Link("sample.node",
-  Ref[Record]))`. It is filled by `record_from`; in a constructor both type checkers
-  refuse a `Ref[Node]` there, since a `Ref` is exact.
+  Ref[Record]))`. It is filled by `record_from`. In a constructor both type checkers
+  refuse a `Ref[Node]` that was named before, since a `Ref` is exact. A
+  `Ref(DocType(..., Node), ...)` made in that same call is refused by Pyright only: mypy
+  takes it for the wide type that was written, the limit K06a names. When it runs, a
+  reference to another key is refused (`WrongTarget`).
 - `link_of` and `may_be_null` look at the class of the field, `type(member.field)`, and ask
   no kind anything: not `validate`, and not `basic` of a kind from outside.
 - That the target exists, and has this class, is K08b. That the record exists is K07c.
@@ -96,9 +99,12 @@ gives `R`; a bare `Link("sample.node")` would believe any declaration. Two traps
 `link_of` can't promise a `Link[Record]`: a `Link[Node]` isn't one. Every link is a
 `Pointer`, which only reads; both checkers take it.
 
-They see the class of a record, not its key. So they refuse a reference to **another
-record class** in the constructor and as a default. What comes from data, and two
-DocTypes of one class, are refused when the program runs.
+They see the class of a record, not its key. So where the class is named, as in
+`Ref[Node]`, both refuse a reference to **another record class** in the constructor and
+as a default, also one made in the same line. For the wide `Ref[Record]` that the author
+wrote, mypy accepts a `Ref` whose DocType is made in the same call; Pyright refuses it.
+What comes from data, and two DocTypes of one class, are refused when the program runs,
+and so is any reference to another key.
 
 ## Depends on
 

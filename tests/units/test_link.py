@@ -5,7 +5,16 @@ import weakref
 from collections.abc import Callable
 from dataclasses import dataclass, replace
 from enum import Enum
-from typing import ClassVar, final, override
+from typing import (
+    Annotated,
+    Any,
+    ClassVar,
+    ForwardRef,
+    TypeVar,
+    TypeVarTuple,
+    final,
+    override,
+)
 from uuid import UUID
 
 import pytest
@@ -386,6 +395,90 @@ def test_what_is_not_written_as_a_ref_is_refused(make: Callable[[], object]) -> 
 def test_another_rule_for_deleting_is_refused(make: Callable[[], object]) -> None:
     said = wrong_link("sample.node", Ref[Node], make())
     assert said == "sample.node: must have a supported rule for deleting"
+
+
+Many = TypeVarTuple("Many")
+One = TypeVar("One", bound=Record)
+#: What Python itself makes of ``Ref[...]``, to make other forms of it.
+Alias = type(Ref[Node])
+
+
+@pytest.mark.parametrize(
+    "make",
+    [
+        lambda: Ref[*Many][Node, Text],
+        lambda: Ref[*Many][()],
+        lambda: Ref[*Many],
+        lambda: Alias(Ref, (Node, Text)),
+        lambda: Alias(Ref, ()),
+        lambda: Alias(list, (Node,)),
+        lambda: Ref[*tuple[Node]],
+        lambda: Ref[One],
+        lambda: Ref[Annotated[Node, "a"]],
+        lambda: Annotated[Ref[Node], "a"],
+        lambda: Ref[Node | None],
+        lambda: Ref[Ref[Node]],
+        lambda: Ref[type[Node]],
+        lambda: Ref[Any],
+        lambda: Ref[None],
+        lambda: Ref[...],
+        lambda: Ref[ForwardRef("Node", module="elsewhere")],
+    ],
+    ids=[
+        "two parts",
+        "no part",
+        "parts not said",
+        "made with two",
+        "made with none",
+        "another class of alias",
+        "an unpacked tuple",
+        "a type variable",
+        "annotated inside",
+        "annotated outside",
+        "null inside",
+        "a ref inside",
+        "a class of a class",
+        "anything",
+        "none",
+        "dots",
+        "a name of another module",
+    ],
+)
+def test_another_shape_of_ref_is_refused(make: Callable[[], object]) -> None:
+    said = wrong_link("sample.node", make(), OnDelete.RESTRICT)
+    assert said == "sample.node: must be written as Ref[...]"
+
+
+@pytest.mark.parametrize(
+    "make",
+    [lambda: Ref[*Many][Node], lambda: Ref[One][Node]],
+    ids=["one part", "a variable filled in"],
+)
+def test_what_python_makes_into_the_plain_ref_is_taken(
+    make: Callable[[], object],
+) -> None:
+    assert Link("sample.node", make()) == LINK
+
+
+class Open(Record):
+    to: Declared[Ref[Record]] = field(ANY)
+
+
+@pytest.mark.parametrize(
+    "value",
+    [OTHER, Ref(WIFE, SEVEN)],
+    ids=["the same class", "another class"],
+)
+def test_a_link_to_any_class_still_asks_the_key(value: object) -> None:
+    assert Open(to=ONE).to is ONE
+    fault = Refused("to", (WrongTarget("sample.node"),))
+    with pytest.raises(RecordError) as built:
+        Open(to=value)
+    assert built.value.errors == (fault,)
+    assert record_from(Open, {"to": value}) == Rejected((fault,))
+    with pytest.raises(DefinitionError) as wrong:
+        Member("to", ANY, default=value)
+    assert str(wrong.value) == "to: the default must be a value that the field accepts"
 
 
 def required_and_null() -> None:

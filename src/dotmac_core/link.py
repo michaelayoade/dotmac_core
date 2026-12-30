@@ -82,12 +82,18 @@ def _stood_in(written: object) -> type[object] | str | None:
     alias = _type_of(written) is _type_of(_sample())
     if not alias or before_brackets(written) is not Ref:
         return None
-    (part,) = in_brackets(written)  # ``Ref`` takes one
+    parts = in_brackets(written)
+    if len(parts) != 1:  # Python can make an alias with any number of them
+        return None
+    (part,) = parts
     if _is_record(part):
         return part
     # What stands for a class that is written between quotes.
     (later,) = in_brackets(_sample())
     if _type_of(part) is not _type_of(later):
+        return None
+    # A module of its own would be lost when ``Ref[...]`` is written again.
+    if _part_of(part, "__forward_module__") is not None:
         return None
     name = _part_of(part, "__forward_arg__")
     return name if type(name) is str and name.isidentifier() else None
