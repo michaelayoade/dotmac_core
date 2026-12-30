@@ -1,16 +1,22 @@
-from uuid import UUID, uuid4
+from enum import Enum
+from uuid import UUID, SafeUUID, uuid4
 
 import pytest
 from fixed import assert_fixed
 
+from dotmac_core.choice_field import ChoiceField
+from dotmac_core.declared import Declared, field
 from dotmac_core.fields import (
     MISSING,
     Accepted,
+    DefinitionError,
     IsMissing,
     IsNull,
     Rejected,
     WrongType,
 )
+from dotmac_core.record import record_from
+from dotmac_core.schema import Record, Refused
 from dotmac_core.uuid_field import UuidField
 
 KEY = UUID("12345678-1234-4678-9234-567812345678")
@@ -50,3 +56,30 @@ def test_settings_are_always_named() -> None:
 def test_a_definition_cannot_be_changed_and_equal_ones_are_equal() -> None:
     assert_fixed(UuidField())
     assert UuidField() == UuidField()
+
+
+class Number(int):
+    """Compares as a number, and can hold more."""
+
+    @property
+    def uuid(self) -> UUID:
+        return UUID(int=self)
+
+
+class Kept(Record):
+    key: Declared[UUID] = field(UuidField())
+
+
+def test_a_uuid_with_a_list_on_it_does_not_enter_a_record() -> None:
+    for loose in (UUID(int=0, is_safe=[]), Number(1).uuid):
+        answer = record_from(Kept, {"key": loose})
+        assert answer == Rejected((Refused("key", (WrongType(),)),))
+    for safe in SafeUUID:
+        key = UUID(int=0, is_safe=safe)
+        assert isinstance(record_from(Kept, {"key": key}), Accepted)
+
+
+def test_a_uuid_with_a_list_on_it_is_no_choice() -> None:
+    loose = Enum("Loose", {"KEY": UUID(int=0, is_safe=[])})
+    with pytest.raises(DefinitionError):
+        ChoiceField(choices=loose)

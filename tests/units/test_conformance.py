@@ -310,6 +310,64 @@ def test_lengths_are_shown_by_the_author() -> None:
     assert said == ("wrong value 1: accepted", "wrong value 2: accepted")
 
 
+def test_something_added_counts() -> None:
+    """One good part must not carry an unknown one along."""
+
+    def some_number(value: object) -> Accepted[object] | Rejected[object]:
+        fine = type(value) is of and any(type(one) is int for one in value)
+        return Accepted(value) if fine else absence(value)
+
+    for of, said in ((tuple, tuple[int, ...]), (frozenset, frozenset[int])):
+        kind = nested(said, some_number, of)
+        assert problems(kind, good=(of([1]),), wrong=(of(),)) == (INSIDE,)
+
+
+def test_an_empty_value_shows_what_is_let_in() -> None:
+    def anything(value: object) -> Accepted[object] | Rejected[object]:
+        return Accepted(value) if type(value) is of else absence(value)
+
+    for of, said in ((tuple, tuple[int, ...]), (frozenset, frozenset[int])):
+        kind = nested(said, anything, of)
+        assert problems(kind, good=(of(),), wrong=(1,)) == (INSIDE,)
+
+
+@dataclass(frozen=True)
+class Tidied:
+    """Makes something good of what is wrong."""
+
+    size: object
+
+    def __post_init__(self) -> None:
+        if type(self.size) is not int:
+            object.__setattr__(self, "size", 0)
+
+
+def test_a_class_that_tidies_its_parts_is_not_blamed() -> None:
+    def tidied(value: object) -> Accepted[object] | Rejected[object]:
+        fine = type(value) is Tidied and type(value.size) is int
+        return Accepted(value) if fine else absence(value)
+
+    kind = Kind(Tidied, judging(tidied))
+    assert problems(kind, good=(Tidied(1),), wrong=(1,)) == ()
+
+
+def test_a_data_class_itself_may_be_inside() -> None:
+    def classes(value: object) -> Accepted[object] | Rejected[object]:
+        fine = type(value) is tuple and all(isinstance(one, type) for one in value)
+        return Accepted(value) if fine else absence(value)
+
+    kind = nested(tuple[type[object], ...], classes)
+    assert problems(kind, good=((Checked,),), wrong=((1,),)) == ()
+
+
+def test_another_class_that_is_equal_is_a_change() -> None:
+    def truth(value: object) -> Accepted[object] | Rejected[object]:
+        return Accepted(value == 1) if type(value) is int else absence(value)
+
+    said = problems(Kind(int, judging(truth)), good=(1,), wrong=("1",))
+    assert said == ("good value 1: changed",)
+
+
 def test_a_value_unlike_itself_is_not_changed() -> None:
     def numbers(value: object) -> Accepted[object] | Rejected[object]:
         return Accepted(value) if type(value) is float else absence(value)

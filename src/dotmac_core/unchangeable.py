@@ -21,7 +21,6 @@ _FIXED: Final[tuple[type[object], ...]] = (
     bytes,
     Decimal,
     date,
-    UUID,
     object,
 )
 #: The same, though a choice doesn't hold them.
@@ -58,16 +57,25 @@ def _is_group(value: object) -> TypeGuard[tuple[object, ...] | frozenset[object]
     return _is_one_of(type(value), (tuple, frozenset))
 
 
+def _in_python(value: object) -> tuple[object, ...] | None:
+    """Give what Python's own values hold; ``None`` for all others."""
+    if _is_one_of(type(value), _FIXED):
+        return ()
+    if type(value) is UUID:
+        # Python takes anything for ``is_safe``, a list too.
+        return value.int, value.is_safe
+    return tuple(value) if _is_group(value) else None
+
+
 def _is_fixed(value: object) -> bool:
     """Judge what a choice holds; another choice in it is not looked into."""
     waiting = [value]
     while waiting:
         one = waiting.pop()
-        if isinstance(one, Enum) or _is_one_of(type(one), _FIXED):
-            continue
-        if not _is_group(one):
+        inside = () if isinstance(one, Enum) else _in_python(one)
+        if inside is None:
             return False
-        waiting += one
+        waiting += inside
     return True
 
 
@@ -109,12 +117,13 @@ def _inside(value: object) -> tuple[object, ...] | None:
     """Give what a value holds; ``None`` if it can change itself."""
     if isinstance(value, Enum):
         return (_held_by(value).get("_value_"),)
-    if _is_one_of(type(value), _FIXED + _FIXED_TOO) or is_class(value):
+    if _is_one_of(type(value), _FIXED_TOO) or is_class(value):
         return ()
     if type(value) is datetime or type(value) is time:
         return () if _is_one_of(type(value.tzinfo), _ZONES) else None
-    if _is_group(value):
-        return tuple(value)
+    inside = _in_python(value)
+    if inside is not None:
+        return inside
     names = _parts(type(value))
     if names is None or not all(_has_itself(value, one) for one in names):
         return None
@@ -138,5 +147,5 @@ def makes_unchangeable(kind: object) -> bool:
         return False
     if issubclass(kind, Enum):
         return all(map(cannot_change, kind.__members__.values()))
-    python = _FIXED + _FIXED_TOO + (datetime, time, tuple, frozenset)
+    python = _FIXED + _FIXED_TOO + (datetime, time, UUID, tuple, frozenset)
     return _is_one_of(kind, python) or _parts(kind) is not None

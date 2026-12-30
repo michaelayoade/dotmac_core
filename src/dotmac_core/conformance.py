@@ -18,6 +18,7 @@ from dotmac_core.schema import check_kind
 from dotmac_core.unchangeable import cannot_change
 
 _part_of: Final[Callable[[object, str], object]] = getattr
+_CLASS: Final[type[object]] = type
 
 #: What every kind says before it looks at its own rule.
 _NOT_THERE: Final = (
@@ -36,7 +37,7 @@ class _Data:
 
 
 def _is_data(value: object) -> TypeGuard[_Data]:
-    return is_dataclass(value)
+    return is_dataclass(value) and not isinstance(value, _CLASS)
 
 
 def _is_tuple(value: object) -> TypeGuard[tuple[object, ...]]:
@@ -49,39 +50,42 @@ def _is_set(value: object) -> TypeGuard[frozenset[object]]:
 
 def _with(value: _Data, name: str, other: object) -> tuple[object, ...]:
     try:
-        return (replace(value, **{name: other}),)
+        made = replace(value, **{name: other})
     except (TypeError, ValueError):
         return ()  # the class refuses it itself
+    # A class may also make something good of it.
+    return (made,) if _part_of(made, name) is other else ()
 
 
 def _broken(value: object) -> Iterator[object]:
-    """Give the value with an unknown object inside, in every place."""
+    """Give the value with an unknown object inside, in every place, however deep."""
     if _is_tuple(value):
+        yield (*value, object())
         for place, part in enumerate(value):
-            for other in _instead(part):
+            for other in (object(), *_broken(part)):
                 yield (*value[:place], other, *value[place + 1 :])
     elif _is_set(value):
+        yield value | {object()}
         for part in value:
-            for other in _instead(part):
+            for other in (object(), *_broken(part)):
                 yield (value - {part}) | {other}
     elif _is_data(value):
         parts: tuple[Field[object], ...] = fields(value)
         for one in parts:
-            for other in _instead(_part_of(value, one.name)):
+            for other in (object(), *_broken(_part_of(value, one.name))):
                 yield from _with(value, one.name, other)
 
 
-def _instead(part: object) -> Iterator[object]:
-    """Give what may not stand in the place of a part, however deep."""
-    yield object()
-    yield from _broken(part)
+def _is_same(one: object, other: object) -> bool:
+    # ``True == 1``, and a number that is none isn't equal to itself.
+    return one is other or (type(one) is type(other) and one == other)
 
 
 def _good_problems[T, F](kind: FieldType[T, F], value: T) -> Iterator[str]:
     answer = kind.validate(value)
     if isinstance(answer, Rejected):
         yield "refused"
-    elif answer.value is not value and answer.value != value:
+    elif not _is_same(answer.value, value):
         yield "changed"
     others = _broken(value)
     if any(isinstance(kind.validate(one), Accepted) for one in others):
