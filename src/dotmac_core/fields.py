@@ -39,6 +39,10 @@ class WrongType:
 #: What can be wrong with a value before its field looks at it.
 type Absence = IsMissing | IsNull | WrongType
 
+# The answers below have their ``__init__`` written out. From Python 3.13 a data class
+# gets a made ``__replace__``, and Pyright then refuses a narrow answer where a wide one
+# is asked; with a written ``__init__`` it doesn't.
+
 
 @final
 @dataclass(frozen=True, slots=True)
@@ -46,6 +50,10 @@ class TooSmall[T]:
     """The value is below the lowest allowed."""
 
     minimum: T
+
+    def __init__(self, minimum: T) -> None:
+        """Keep it."""
+        object.__setattr__(self, "minimum", minimum)
 
 
 @final
@@ -55,6 +63,10 @@ class TooLarge[T]:
 
     maximum: T
 
+    def __init__(self, maximum: T) -> None:
+        """Keep it."""
+        object.__setattr__(self, "maximum", maximum)
+
 
 @final
 @dataclass(frozen=True, slots=True)
@@ -63,6 +75,10 @@ class Accepted[T]:
 
     value: T
 
+    def __init__(self, value: T) -> None:
+        """Keep it."""
+        object.__setattr__(self, "value", value)
+
 
 @final
 @dataclass(frozen=True, slots=True)
@@ -70,6 +86,10 @@ class Rejected[F]:
     """The value does not obey the field, and why. The value itself is not kept."""
 
     errors: tuple[F, ...]
+
+    def __init__(self, errors: tuple[F, ...]) -> None:
+        """Keep it."""
+        object.__setattr__(self, "errors", errors)
 
 
 @final
@@ -137,9 +157,9 @@ def is_class(value: object) -> TypeGuard[type[object]]:
 def _without_null(written: object) -> object:
     """Give ``str`` for ``str | None``: null is said by the kind when it answers."""
     parts = in_brackets(written)
-    if is_class(before_brackets(written)) or type(None) not in parts:
-        return written
     rest = [one for one in parts if one is not type(None)]
+    if is_class(before_brackets(written)) or len(rest) == len(parts):
+        return written
     return rest.pop() if len(rest) == 1 else written
 
 

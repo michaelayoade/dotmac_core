@@ -11,6 +11,10 @@ from typing import Final
 ROOT: Final = Path(__file__).resolve().parent.parent
 PYTHON: Final = (sys.executable, "-m")
 ENFORCE: Final = (*PYTHON, "pytest", "-q", "tests/test_enforcement.py")
+#: The type checkers judge for the Python that runs: they differ between versions.
+VERSION: Final = f"{sys.version_info[0]}.{sys.version_info[1]}"
+MYPY: Final = (*PYTHON, "mypy", "--python-version", VERSION)
+PYRIGHT: Final = (*PYTHON, "pyright", "--pythonversion", VERSION)
 TYPED: Final = (
     "tests/typing_accepted.py",
     "tests/typing_schema.py",
@@ -18,6 +22,9 @@ TYPED: Final = (
     "tests/typing_doctype.py",
     "tests/typing_snapshot.py",
     "tests/typing_description.py",
+    "tests/typing_link.py",
+    "tests/typing_registry.py",
+    "tests/typing_lifecycle.py",
     "tests/typing_external.py",
     "tests/typing_actor.py",
     "tests/typing_context.py",
@@ -25,8 +32,8 @@ TYPED: Final = (
 CHECKS: Final[dict[str, tuple[tuple[str, ...], ...]]] = {
     "format": ((*PYTHON, "ruff", "format", "--check", "."),),
     "lint": ((*PYTHON, "ruff", "check", "."),),
-    "mypy": ((*PYTHON, "mypy", "src", *TYPED),),
-    "pyright": ((*PYTHON, "pyright", "src", *TYPED),),
+    "mypy": ((*MYPY, "src", *TYPED),),
+    "pyright": ((*PYRIGHT, "src", *TYPED),),
     "architecture": ((sys.executable, "tools/architecture.py"),),
     "declarations": (
         (

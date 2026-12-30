@@ -4,13 +4,19 @@ from collections.abc import Callable
 from dataclasses import Field, dataclass, fields, is_dataclass
 from decimal import Decimal
 from itertools import zip_longest
-from typing import Final, TypeGuard
+from types import UnionType
+from typing import Final, Literal, TypeGuard, Union
 
 # The same function, with a result that has to be looked at before it is used.
 part_of: Final[Callable[[object, str], object]] = getattr
 _CLASS: Final[type[object]] = type
 #: Stands where one of two values has no part. No value can hold it.
 _NOTHING: Final = object()
+_attribute: Final[Callable[[object, str, object], object]] = getattr
+_UNION: Final[object] = Union
+_LITERAL: Final[object] = Literal
+#: All that a type with brackets says, such as ``Annotated`` or ``*tuple[int]``.
+_SAID: Final = ("__origin__", "__args__", "__metadata__", "__unpacked__")
 
 
 @dataclass
@@ -21,6 +27,10 @@ class Data:
 def is_data(value: object) -> TypeGuard[Data]:
     """Say whether it is a value of a data class."""
     return is_dataclass(value) and not isinstance(value, _CLASS)
+
+
+def _is_class(value: object) -> bool:
+    return issubclass(type(value), _CLASS)
 
 
 def is_tuple(value: object) -> TypeGuard[tuple[object, ...]]:
@@ -55,6 +65,49 @@ def _differ(one: object, other: object) -> bool:
     return one != other or (type(one) is not int and repr(one) != repr(other))
 
 
+def _is_union(written: object) -> bool:
+    origin = _attribute(written, "__origin__", None)
+    return isinstance(written, UnionType) or origin is _UNION
+
+
+def _types_in(written: object) -> tuple[object, ...]:
+    args = _attribute(written, "__args__", None)
+    return args if is_tuple(args) else ()
+
+
+def _all_among(some: tuple[object, ...], others: tuple[object, ...]) -> bool:
+    return all(any(is_same_type(one, other) for other in others) for one in some)
+
+
+def _is_list(value: object) -> TypeGuard[list[object]]:
+    return type(value) is list
+
+
+def is_same_type(one: object, other: object) -> bool:
+    """Say whether two written types are the same, each class in them by identity.
+
+    ``==`` asks the metaclass, which may take one class for another.
+    """
+    if one is other or _is_class(one) or _is_class(other):
+        return one is other
+    if _is_union(one) and _is_union(other):  # in any order, and none is hashed
+        first, second = _types_in(one), _types_in(other)
+        return _all_among(first, second) and _all_among(second, first)
+    if type(one) is not type(other):
+        return False
+    if _is_list(one) and _is_list(other):  # as in ``Callable[[int], str]``
+        one, other = tuple(one), tuple(other)
+    if is_tuple(one) and is_tuple(other):
+        return len(one) == len(other) and all(map(is_same_type, one, other))
+    origin = _attribute(one, "__origin__", None)
+    if origin is None or origin is _LITERAL:  # no class can stand in it
+        return one == other
+    return all(
+        is_same_type(_attribute(one, name, None), _attribute(other, name, None))
+        for name in _SAID
+    )
+
+
 def is_same(one: object, other: object) -> bool:
     """Compare class and form of every part too, not only whether they are equal.
 
@@ -67,7 +120,8 @@ def is_same(one: object, other: object) -> bool:
         # By identity as well: a number that is none isn't equal to itself.
         if first is second:
             continue
-        if type(first) is not type(second):
+        # A class is itself only, whatever its metaclass calls equal.
+        if type(first) is not type(second) or _is_class(first):
             return False
         pairs = _pairs(first, second)
         if pairs is None and _differ(first, second):

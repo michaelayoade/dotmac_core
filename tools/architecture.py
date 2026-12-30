@@ -185,8 +185,45 @@ UNITS: Final[dict[str, frozenset[str]]] = {
             "dotmac_core.unchangeable",
         }
     ),
+    "dotmac_core.link": frozenset(
+        {
+            "abc",
+            "collections.abc",
+            "dataclasses",
+            "enum",
+            "keyword",
+            "typing",
+            "dotmac_core.doctype",
+            "dotmac_core.fields",
+            "dotmac_core.nullable",
+            "dotmac_core.schema",
+            "dotmac_core.snapshot",
+        }
+    ),
+    "dotmac_core.registry": frozenset(
+        {
+            "dataclasses",
+            "typing",
+            "dotmac_core.declared",
+            "dotmac_core.doctype",
+            "dotmac_core.fields",
+            "dotmac_core.schema",
+        }
+    ),
+    "dotmac_core.lifecycle": frozenset(
+        {
+            "collections.abc",
+            "dataclasses",
+            "enum",
+            "typing",
+            "dotmac_core.choice_field",
+            "dotmac_core.declared",
+            "dotmac_core.doctype",
+            "dotmac_core.fields",
+        }
+    ),
     "dotmac_core.same": frozenset(
-        {"collections.abc", "dataclasses", "decimal", "itertools", "typing"}
+        {"collections.abc", "dataclasses", "decimal", "itertools", "types", "typing"}
     ),
     "dotmac_core.record": frozenset(
         {
@@ -243,7 +280,6 @@ SUPPRESSION: Final = re.compile(
 #: The settings of each tool, exactly: one more, less or other is refused.
 SETTINGS: Final[dict[str, object]] = {
     "mypy": {
-        "python_version": "3.12",
         "strict": True,
         "warn_unreachable": True,
         "disallow_any_explicit": True,
@@ -260,7 +296,6 @@ SETTINGS: Final[dict[str, object]] = {
     },
     "pyright": {
         "include": ["src"],
-        "pythonVersion": "3.12",
         "typeCheckingMode": "strict",
         "enableTypeIgnoreComments": False,
         "reportUnnecessaryTypeIgnoreComment": "error",

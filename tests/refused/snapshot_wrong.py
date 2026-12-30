@@ -1,7 +1,7 @@
 from uuid import UUID
 
 from dotmac_core.declared import Declared, field
-from dotmac_core.doctype import DocType
+from dotmac_core.doctype import DocType, define
 from dotmac_core.schema import Record
 from dotmac_core.snapshot import Ref, Snapshot
 from dotmac_core.text_field import TextField
@@ -23,8 +23,8 @@ def save[R: Record](doctype: DocType[R], record: R) -> R:
     return doctype.checked(record)
 
 
-NODE = DocType("sample.node", 1, Node)
-TAG = DocType("sample.tag", 1, Tag)
+NODE = define("sample.node", 1, Node).doctype
+TAG = define("sample.tag", 1, Tag).doctype
 one = Ref(NODE, UUID(int=7))
 Node(name="a", version=2)  # expect-mypy: call-arg expect-pyright: reportCallIssue
 load(TAG, one)  # expect-mypy: misc expect-pyright: reportArgumentType
@@ -41,5 +41,5 @@ any_ref: Ref[Record] = Ref(TAG, UUID(int=7))  # expect-mypy: arg-type expect-pyr
 any_kind: DocType[Record] = TAG  # expect-mypy: assignment expect-pyright: reportAssignmentType
 save(TAG, Node(name="a"))  # expect-mypy: misc expect-pyright: reportArgumentType
 Ref[Tag](NODE, UUID(int=7))  # expect-mypy: arg-type expect-pyright: reportArgumentType
-save(DocType("sample.tag", 1, Tag), Node(name="a"))  # expect-mypy: misc expect-pyright: reportArgumentType
-load(DocType("sample.tag", 1, Tag), one)  # expect-mypy: misc expect-pyright: reportArgumentType
+save(define("sample.tag", 1, Tag).doctype, Node(name="a"))  # expect-mypy: misc expect-pyright: reportArgumentType
+load(define("sample.tag", 1, Tag).doctype, one)  # expect-mypy: misc expect-pyright: reportArgumentType

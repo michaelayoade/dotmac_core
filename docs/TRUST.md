@@ -12,6 +12,9 @@ reviewed against this page.
 
 - **The line:** a program that uses only public names, and doesn't lie about what it
   is, belongs to 1 to 3. Everything else is 4.
+- Writing entries into an opaque object of Python, such as the memo of
+  `copy.deepcopy`, is category 4, even when the argument itself is public. Objects
+  that decide about access keep their own protection.
 - An object of the program that a value only points to, such as its own enumeration
   class, stays the program's. What it says there may change; which one it is, not.
 - The state stored in a value is protected. Replacing an attribute or a slot on its
