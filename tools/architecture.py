@@ -39,7 +39,7 @@ FORBIDDEN_NAMES: Final = frozenset(
     }
 )
 SUPPRESSION: Final = re.compile(
-    r"noqa|pragma|\b(type|pyright|mypy|ruff)\s*:", re.IGNORECASE
+    r"\bnoqa\b|\bpragma\b|\b(type|pyright|mypy|ruff)\s*:", re.IGNORECASE
 )
 
 #: The settings of each tool, exactly: one more, less or other is refused.
@@ -70,7 +70,12 @@ SETTINGS: Final[dict[str, object]] = {
     },
     "coverage": {
         "run": {"branch": True, "source": ["dotmac_core"]},
-        "report": {"fail_under": 100, "show_missing": True},
+        "report": {
+            "fail_under": 100,
+            "show_missing": True,
+            "exclude_lines": [],
+            "partial_branches": [],
+        },
     },
 }
 

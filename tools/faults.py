@@ -22,6 +22,11 @@ if TYPE_CHECKING:
 
 ROOT: Final = Path(__file__).resolve().parent.parent
 SOURCE: Final = ROOT / "src"
+#: Without options from outside, which could change what an exit code means.
+CLEAN: Final = {
+    **{name: value for name, value in os.environ.items() if name != "PYTEST_ADDOPTS"},
+    "PYTHONDONTWRITEBYTECODE": "1",
+}
 NOTICED: Final = "noticed"
 PYTEST: Final = (sys.executable, "-m", "pytest", "-qx", "-p", "no:cacheprovider")
 OTHER: Final[dict[type[ast.cmpop], type[ast.cmpop]]] = {
@@ -119,7 +124,7 @@ def outcome(path: Path, faulty: str) -> str:
             done = subprocess.run(
                 (*PYTEST, "-o", f"pythonpath={copied}", "tests/units"),
                 cwd=ROOT,
-                env={**os.environ, "PYTHONDONTWRITEBYTECODE": "1"},
+                env=CLEAN,
                 capture_output=True,
                 timeout=30,
                 check=False,

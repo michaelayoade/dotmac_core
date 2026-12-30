@@ -91,6 +91,12 @@ def test_an_unlisted_module_is_refused() -> None:
     assert architecture.refusals(REFUSED[0], "dotmac_core.invoice")
 
 
+def test_an_innocent_word_is_no_suppression(tmp_path: Path) -> None:
+    path = tmp_path / "plain.py"
+    path.write_text("value = 1  # a pragmatic choice\n", "utf-8")
+    assert architecture.refusals(path, "dotmac_core") == []
+
+
 def test_the_project_file_is_accepted_as_it_is() -> None:
     assert architecture.setting_refusals(PROJECT) == []
 
@@ -105,6 +111,7 @@ def test_the_project_file_is_accepted_as_it_is() -> None:
         ("dependencies = []", 'dependencies = ["fastapi"]'),
         ("branch = true", "branch = false"),
         ("branch = true", 'branch = true\nomit = ["*/text_field.py"]'),
+        ("exclude_lines = []", ""),
         ("fail_under = 100", "fail_under = 90"),
         ("show_missing = true", 'exclude_also = ["raise"]'),
         ("[tool.pyright]", "[[tool.mypy.overrides]]\n[tool.pyright]"),
