@@ -23,12 +23,12 @@ from dotmac_core.schema import Member, Record, Schema, schema_of
 SECONDS = 5
 
 
-class TooLong(Exception):
+class TooLongError(Exception):
     pass
 
 
 def _stop(_number: int, _frame: FrameType | None) -> None:
-    raise TooLong
+    raise TooLongError
 
 
 @pytest.fixture(autouse=True)
