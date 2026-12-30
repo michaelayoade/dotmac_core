@@ -4,6 +4,7 @@ from abc import abstractmethod
 from collections.abc import Callable
 from dataclasses import dataclass
 from enum import Enum
+from keyword import iskeyword
 from typing import Final, Protocol, TypeGuard, final, override
 
 from dotmac_core.doctype import check_key
@@ -92,11 +93,12 @@ def _stood_in(written: object) -> type[object] | str | None:
     (later,) = in_brackets(_sample())
     if _type_of(part) is not _type_of(later):
         return None
-    # A module of its own would be lost when ``Ref[...]`` is written again.
-    if _part_of(part, "__forward_module__") is not None:
-        return None
     name = _part_of(part, "__forward_arg__")
-    return name if type(name) is str and name.isidentifier() else None
+    # A module of its own would be lost when ``Ref[...]`` is written again.
+    plain = _part_of(part, "__forward_module__") is None
+    if plain and type(name) is str and name.isidentifier() and not iskeyword(name):
+        return name
+    return None
 
 
 @final

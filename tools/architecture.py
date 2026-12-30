@@ -149,6 +149,7 @@ UNITS: Final[dict[str, frozenset[str]]] = {
             "collections.abc",
             "dataclasses",
             "enum",
+            "keyword",
             "typing",
             "dotmac_core.doctype",
             "dotmac_core.fields",

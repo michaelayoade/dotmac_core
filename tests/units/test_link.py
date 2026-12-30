@@ -1,6 +1,7 @@
 """A field that points to a record."""
 
 import copy
+import keyword
 import weakref
 from collections.abc import Callable
 from dataclasses import dataclass, replace
@@ -479,6 +480,16 @@ def test_a_link_to_any_class_still_asks_the_key(value: object) -> None:
     with pytest.raises(DefinitionError) as wrong:
         Member("to", ANY, default=value)
     assert str(wrong.value) == "to: the default must be a value that the field accepts"
+
+
+@pytest.mark.parametrize("name", keyword.kwlist)
+def test_a_keyword_between_quotes_is_no_class(name: str) -> None:
+    if name not in ("False", "None", "True"):
+        with pytest.raises(SyntaxError):  # Python doesn't write it itself
+            Ref[name]
+        return
+    said = wrong_link("sample.node", Ref[name], OnDelete.RESTRICT)
+    assert said == "sample.node: must be written as Ref[...]"
 
 
 def required_and_null() -> None:
