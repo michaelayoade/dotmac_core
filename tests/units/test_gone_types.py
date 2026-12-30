@@ -15,7 +15,13 @@ import pytest
 
 from dotmac_core.conformance import problems
 from dotmac_core.declared import Declared, field
-from dotmac_core.fields import Absence, DefinitionError, FieldType, absence
+from dotmac_core.fields import (
+    Absence,
+    DefinitionError,
+    FieldType,
+    absence,
+    needs_brackets,
+)
 from dotmac_core.integer_field import IntegerField
 from dotmac_core.kinds import Kinds, KindWithSettings, ReadyKind
 from dotmac_core.nullable import Nullable
@@ -190,3 +196,21 @@ def test_what_is_still_there_is_judged_as_before() -> None:
         (tuple[Annotated[int, Thing()], int], tuple),
     ):
         check_kind("x", kind_of(written, value_type))
+
+
+class Counting:
+    """A part that says how often it was read."""
+
+    def __init__(self) -> None:
+        self.reads = 0
+
+    @property
+    def __args__(self) -> tuple[object, ...]:
+        self.reads += 1
+        return ()
+
+
+def test_a_part_that_stands_in_many_places_is_read_once() -> None:
+    part = Counting()
+    assert not needs_brackets(GenericAlias(tuple, (part, GenericAlias(list, (part,)))))
+    assert part.reads == 1
