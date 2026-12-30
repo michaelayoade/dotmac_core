@@ -37,7 +37,7 @@ The error names the field, or the record if it is about the whole.
   `del Example.name` raise `AttributeError`. Every known kind is unchangeable
   too. Equal schemas are equal. The members stand in the order in which they were
   written.
-- `Record` itself has no schema.
+- `Record` itself has no schema, and stays as it is too.
 
 ## Values
 

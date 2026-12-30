@@ -393,6 +393,15 @@ def test_a_finished_definition_stays_as_it_is() -> None:
     assert Example.name is before
 
 
+@pytest.mark.parametrize("name", ["__init__", "__schema__", "more"])
+def test_record_itself_stays_as_it_is(name: str) -> None:
+    said = r"^a finished record stays as it is$"
+    with pytest.raises(AttributeError, match=said):
+        setattr(Record, name, None)
+    with pytest.raises(AttributeError, match=said):
+        delattr(Record, name)
+
+
 # Values.
 
 GOOD = {"size": 1, "name": "a", "note": "n"}

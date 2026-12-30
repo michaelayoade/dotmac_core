@@ -48,6 +48,9 @@ KNOWN_KINDS: Final[tuple[type[object], ...]] = (
 
 _NONE_WRITTEN: Final[Mapping[str, object]] = MappingProxyType({})
 
+#: Python puts this on ``Record`` after making it, for the type checkers only.
+_TOLD_TO_CHECKERS: Final = "__dataclass_transform__"
+
 #: What Python itself puts into every class.
 _PYTHONS_OWN: Final = frozenset(
     {
@@ -327,11 +330,11 @@ class _Definition(type):
             return
         if bases != (Record,):
             raise DefinitionError(name, "must stand directly on Record")
-        cls.__schema__ = Schema(name, tuple(_members(body)))
+        super().__setattr__("__schema__", Schema(name, tuple(_members(body))))
 
     @override
     def __setattr__(cls, name: str, value: object) -> None:
-        if cls.__schema__ is not None:
+        if name != _TOLD_TO_CHECKERS:
             msg = "a finished record stays as it is"
             raise AttributeError(msg)
         super().__setattr__(name, value)
