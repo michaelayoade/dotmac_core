@@ -48,7 +48,11 @@ def _pairs(one: object, other: object) -> list[tuple[object, object]] | None:
 
 
 def is_same(one: object, other: object) -> bool:
-    """Compare the class of every part too: ``True == 1``, but isn't the same."""
+    """Compare class and form of every part too, not only whether they are equal.
+
+    ``True == 1`` and ``Decimal("1.0") == Decimal("1.00")``, but a field may well
+    treat them otherwise.
+    """
     waiting = [(one, other)]
     while waiting:
         first, second = waiting.pop()
@@ -58,7 +62,7 @@ def is_same(one: object, other: object) -> bool:
         if type(first) is not type(second):
             return False
         pairs = _pairs(first, second)
-        if pairs is None and first != second:
+        if pairs is None and (first != second or repr(first) != repr(second)):
             return False
         waiting += pairs or ()
     return True

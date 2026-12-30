@@ -103,12 +103,18 @@ def _remembers(kind: type[object]) -> bool:
     return any(isinstance(one, _LATER) for one in held)
 
 
+def _is_later(kind: type[object], name: str) -> bool:
+    # A result that was kept meanwhile is the program's own.
+    return isinstance(_part_of(kind, name, None), _LATER)
+
+
 def holds_only_fixed(choice: Enum) -> bool:
     """Look at the value of a choice, and at what ``__init__`` put on it."""
     return all(
         _is_fixed(value)
         for name, value in _held_by(choice).items()
-        if name == "_value_" or not name.startswith("_")
+        if name == "_value_"
+        or not (name.startswith("_") or _is_later(type(choice), name))
     )
 
 

@@ -186,6 +186,7 @@ def test_what_a_choice_remembers_is_its_own() -> None:
     Late.A.seen.append(1)
     for kind in kinds:
         assert Member("a", kind).validate(Late.A) == Accepted(Late.A)
+    assert ChoiceField(choices=Late) == kinds[0]
 
 
 class Owner:
