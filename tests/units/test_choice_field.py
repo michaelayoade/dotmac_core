@@ -8,7 +8,7 @@ from enum import Enum, EnumType, Flag, IntEnum, StrEnum
 from functools import cached_property
 from pickle import dumps, loads
 from typing import Self
-from uuid import UUID, SafeUUID
+from uuid import UUID
 
 import pytest
 from fixed import assert_fixed
@@ -372,8 +372,9 @@ def data() -> type[Enum]:
     return Enum("Wrong", {"A": Data(1)})
 
 
-def identifier_with_a_list() -> type[Enum]:
-    return Enum("Wrong", {"A": UUID(int=1, is_safe=[])})
+def identifier() -> type[Enum]:
+    """Python lets a program take the number out of it."""
+    return Enum("Wrong", {"A": UUID(int=1)})
 
 
 def set_later() -> type[Enum]:
@@ -518,7 +519,7 @@ def is_a_tuple_with_a_list() -> type[Enum]:
         deep_inside,
         data,
         set_later,
-        identifier_with_a_list,
+        identifier,
         of_a_changeable_choice,
         is_a_list,
         is_a_queue,
@@ -570,8 +571,6 @@ FIXED = Enum(
         "RAW": b"x",
         "RATE": Decimal("0.075"),
         "DAY": date(2026, 1, 1),
-        "KEY": UUID(int=1),
-        "SAFE": UUID(int=1, is_safe=SafeUUID.safe),
         "BARE": object(),
         "OTHER": State.OPEN,
         "MORE": (1, "x", (None, frozenset({2, State.SHUT}))),

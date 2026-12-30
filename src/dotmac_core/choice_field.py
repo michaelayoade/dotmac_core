@@ -8,7 +8,6 @@ from enum import Enum
 from functools import partial
 from types import GetSetDescriptorType, MappingProxyType, MemberDescriptorType
 from typing import Final, NamedTuple, Self, TypeGuard, final, override
-from uuid import UUID
 
 from dotmac_core.fields import (
     MISSING,
@@ -32,7 +31,6 @@ _FIXED: Final[tuple[type[object], ...]] = (
     bytes,
     Decimal,
     date,
-    UUID,
     object,
 )
 _GROUPS: Final[tuple[type[object], ...]] = (tuple, frozenset)
@@ -150,8 +148,6 @@ def _contents(choice: object) -> tuple[_Content, ...]:
                 waiting += found[id(value)].inside()
         elif not _is_one_of(type(value), (*_FIXED, *_GROUPS)):
             raise _can_change()
-        if type(value) is UUID:  # it takes anything for these two
-            waiting += [value.int, value.is_safe]
         # Asked in the way of Python itself: a choice could show a part only.
         if _is_tuple(value):
             waiting += tuple[object, ...].__iter__(value)

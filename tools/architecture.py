@@ -36,7 +36,6 @@ UNITS: Final[dict[str, frozenset[str]]] = {
             "functools",
             "types",
             "typing",
-            "uuid",
             "dotmac_core.fields",
         }
     ),
