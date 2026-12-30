@@ -72,10 +72,11 @@ def _check_together(owners: tuple[Owner, ...]) -> None:
                 raise DefinitionError(owner.name, f"must not own {one.key}")
             if keys.count(one.key) > 1:
                 raise DefinitionError(one.key, "must be there once")
-            first = keyed.setdefault(id(one.record), one.key)
-            if first != one.key:
-                rule = f"must have one key, not {first} and {one.key}"
+            # Any key met before is another: each is there once.
+            if id(one.record) in keyed:
+                rule = f"must have one key, not {keyed[id(one.record)]} and {one.key}"
                 raise DefinitionError(one.record.__name__, rule)
+            keyed[id(one.record)] = one.key
 
 
 def _is_of[R: Record](doctype: AnyDocType, record: type[R]) -> TypeGuard[DocType[R]]:

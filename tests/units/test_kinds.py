@@ -13,7 +13,7 @@ from typing import override
 from weakref import WeakKeyDictionary
 
 import pytest
-from fixed import assert_fixed
+from fixed import anew, assert_fixed
 from outside import Point, PointField
 
 from dotmac_core.boolean_field import BooleanField
@@ -36,6 +36,7 @@ from dotmac_core.fields import (
 from dotmac_core.integer_field import HIGHEST, LOWEST, IntegerField
 from dotmac_core.kinds import (
     BUILT_IN,
+    Kind,
     Kinds,
     KindWithSettings,
     ReadyKind,
@@ -44,7 +45,7 @@ from dotmac_core.kinds import (
 )
 from dotmac_core.nullable import Nullable
 from dotmac_core.schema import Member, Record, Refused, Schema, UnknownField
-from dotmac_core.text_field import TextField
+from dotmac_core.text_field import TextFault, TextField
 from dotmac_core.uuid_field import UuidField
 
 
@@ -428,3 +429,88 @@ def test_a_setting_of_a_kind_that_claims_to_be_ours_is_refused() -> None:
     with pytest.raises(DefinitionError) as refused:
         KindWithSettings("sample.odd", Settings, lambda _: TextField(max_length=9))
     assert str(refused.value) == "name: a setting must be of one of our own kinds"
+
+
+class Settings(dict[str, object]):
+    """Honest subclasses of what ``build`` and ``Kinds`` take."""
+
+
+class Several(tuple[Kind, ...]):
+    __slots__ = ()
+
+
+@dataclass(frozen=True)
+class MoreNullable(Nullable[str, TextFault]):
+    pass
+
+
+class Optional(Record):
+    note: Declared[str | None] = field(
+        MoreNullable(TextField(max_length=9)), default=None
+    )
+
+
+@pytest.mark.parametrize(
+    ("given", "said"),
+    [
+        (
+            Settings(max_length=5),
+            WrongSetting("settings", "must be a dictionary of names"),
+        ),
+        (
+            {Text("max_length"): 5},
+            WrongSetting("settings", "must be a dictionary of names"),
+        ),
+    ],
+    ids=["dictionary", "name"],
+)
+def test_settings_are_exactly_a_dictionary_of_texts(
+    given: object, said: WrongSetting
+) -> None:
+    assert Kinds(BUILT_IN).build("text", given) == Rejected((said,))
+
+
+def test_the_kinds_are_exactly_a_tuple() -> None:
+    with pytest.raises(DefinitionError) as wrong:
+        Kinds(Several(BUILT_IN))
+    assert str(wrong.value) == "kinds: must be a tuple of kinds"
+
+
+def test_a_setting_of_a_class_built_on_nullable_is_not_ours() -> None:
+    with pytest.raises(DefinitionError) as wrong:
+        KindWithSettings("map.note", Optional, lambda _: TextField(max_length=1))
+    assert str(wrong.value) == "note: a setting must be of one of our own kinds"
+
+
+def test_a_code_read_from_data_is_found() -> None:
+    assert Kinds(BUILT_IN).build(anew("boolean"), {}) == Accepted(BooleanField())
+
+
+@pytest.mark.parametrize(
+    ("code", "made", "lowest", "highest"),
+    [
+        ("integer", IntegerField, 1, 2),
+        ("date", DateField, date(2026, 1, 1), date(2026, 2, 1)),
+        (
+            "datetime",
+            DateTimeField,
+            datetime(2026, 1, 1, tzinfo=UTC),
+            datetime(2026, 2, 1, tzinfo=UTC),
+        ),
+    ],
+)
+def test_the_lowest_and_the_highest_stay_apart(
+    code: str, made: Callable[..., object], lowest: object, highest: object
+) -> None:
+    answer = Kinds(BUILT_IN).build(code, {"minimum": lowest, "maximum": highest})
+    assert answer == Accepted(made(minimum=lowest, maximum=highest))
+
+
+def test_the_decimal_limits_stay_apart() -> None:
+    said = {
+        "max_digits": 5,
+        "decimal_places": 2,
+        "minimum": Decimal("1.00"),
+        "maximum": Decimal("2.00"),
+    }
+    assert Kinds(BUILT_IN).build("decimal", said) == Accepted(DecimalField(**said))

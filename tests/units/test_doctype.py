@@ -9,7 +9,7 @@ from typing import ClassVar, override
 from weakref import proxy
 
 import pytest
-from fixed import assert_fixed
+from fixed import anew, assert_fixed
 
 from dotmac_core.declared import Declared, field
 from dotmac_core.doctype import (
@@ -363,3 +363,18 @@ def test_a_copy_of_a_made_kind_is_equal_and_works() -> None:
 def test_a_made_kind_that_was_stored_comes_back_equal() -> None:
     made = define("sample.node", 1, Node)
     assert pickle.loads(pickle.dumps(made)) == made  # noqa: S301 - our own bytes
+
+
+class MoreSchema(Schema):
+    """An honest subclass, which is not exactly a ``Schema``."""
+
+
+def test_the_schema_is_exactly_one() -> None:
+    with pytest.raises(DefinitionError) as wrong:
+        define("sample.node", 1, Node, schema=MoreSchema(OWN.name, OWN.members))
+    assert str(wrong.value) == "sample.node: must have the schema of Node, extended"
+
+
+def test_a_schema_made_again_from_data_is_the_same() -> None:
+    again = Schema(anew(OWN.name), OWN.members)
+    assert define("sample.node", 1, Node, schema=again).doctype.schema is again

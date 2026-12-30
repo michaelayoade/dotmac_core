@@ -8,7 +8,7 @@ from itertools import permutations
 from typing import ClassVar, final, override
 
 import pytest
-from fixed import assert_fixed
+from fixed import anew, assert_fixed
 
 from dotmac_core.decimal_field import DecimalField
 from dotmac_core.declared import Declared, field
@@ -502,3 +502,18 @@ def test_classes_are_told_apart_by_identity(*, alike: bool) -> None:
     again = define("sample.again", 1, one.record).doctype
     said = refused(lambda: Registry((Owner("sample", (one, two, again)),)))
     assert said == "One: must have one key, not sample.again and sample.one"
+
+
+class Several(tuple[DocType[Record], ...]):
+    """An honest subclass, which is not exactly a tuple."""
+
+    __slots__ = ()
+
+
+def test_the_doctypes_of_an_owner_are_exactly_a_tuple() -> None:
+    said = refused(lambda: Owner("sample", Several((NODE,))))
+    assert said == "sample: must have a tuple of DocTypes"
+
+
+def test_a_key_read_from_data_is_found() -> None:
+    assert HERE.find(anew("sample.node")) == Accepted(NODE)

@@ -10,7 +10,7 @@ from typing import ClassVar, final, override
 from uuid import UUID
 
 import pytest
-from fixed import assert_fixed
+from fixed import anew, assert_fixed
 
 from dotmac_core.boolean_field import BooleanField
 from dotmac_core.choice_field import ChoiceField
@@ -422,3 +422,13 @@ def test_the_order_of_the_records_own_fields_stays_wherever_others_stand() -> No
     lines = Description(define("sample.node", 1, Node, schema=schema).doctype).fields
     own = tuple(one for one in lines if not one.source)
     assert is_same(own, Description(NODE).fields)
+
+
+class MoreConstraint(Constraint):
+    """An honest subclass, which is not exactly a ``Constraint``."""
+
+
+def test_a_constraint_is_equal_by_its_name_and_only_to_its_own_class() -> None:
+    plain = Constraint("max_length", 9)
+    assert plain == Constraint(anew("max_length"), 9)
+    assert not Constraint.__eq__(plain, MoreConstraint("max_length", 9))
