@@ -77,24 +77,28 @@ def assert_refused(word: str, call: Callable[[], object]) -> None:
 
 
 def assert_not_pickled(
-    word: str, one: object, mark: object, monkeypatch: pytest.MonkeyPatch
+    word: str,
+    one: object,
+    carried: object,
+    trusted: object,
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """``mark`` is what ``one`` carries, ``word`` what the refusal calls it."""
+    """``carried`` is the mark of ``one``, ``trusted`` the one wanted on it."""
     for protocol in PROTOCOLS:
         for held in (one, [one], (one,), {"a": one}, {one}, Holding(one)):
             assert_refused(word, lambda p=protocol, h=held: pickle.dumps(h, p))
         for pickler in (
-            lambda file, p: Out(file, p, mark),
-            lambda file, p: Swapping(file, p, mark, object()),
+            lambda file, p: Out(file, p, carried),
+            lambda file, p: Swapping(file, p, carried, trusted),
         ):
             assert_refused(
                 word, lambda p=protocol, m=pickler: m(io.BytesIO(), p).dump(one)
             )
-        table = Out(io.BytesIO(), protocol, mark)
+        table = Out(io.BytesIO(), protocol, carried)
         table.dispatch_table = {object: lambda _: (str, ("swapped",))}
         assert_refused(word, lambda t=table: t.dump(one))
-        _assert_no_state(word, one, mark, protocol, monkeypatch)
-    state = [mark] * 6
+        _assert_no_state(word, one, trusted, protocol, monkeypatch)
+    state = [trusted] * 6
     assert_refused(word, lambda: one.__setstate__(state))
     assert_refused(word, lambda: type(one).__setstate__(one, state))
     assert copy.copy(one) is one

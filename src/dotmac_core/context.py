@@ -167,10 +167,11 @@ class NotDelegated:
 
 
 @final
-@_unpicklable
 @dataclass(frozen=True, slots=True, eq=False)
 class Context:
     """Under whom something is done. Only a gate makes one."""
+
+    __reduce_ex__ = __setstate__ = _unpicklable
 
     actor: Actor
     correlation_id: UUID
@@ -270,10 +271,11 @@ def _is_function(value: object) -> bool:
 
 
 @final
-@_unpicklable
 @dataclass(frozen=True, slots=True, eq=False)
 class Gate:
     """The way in to a context, for the actors of these entries."""
+
+    __reduce_ex__ = __setstate__ = _unpicklable
 
     # ``Entry[Never]`` is any entry: the gate gives it no evidence, it asks ``made``.
     _entries: tuple[Entry[Never], ...] = dataclasses.field(repr=False)

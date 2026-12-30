@@ -176,7 +176,8 @@ def delegation(**other: object) -> Delegation:
         "service_id": anew(BOT),
         "tenant_id": anew(TENANT),
         "lines": both_lines(),
-        "valid_until": NOW + HOUR,
+        # Not the end of the evidence, so that neither is taken for the other.
+        "valid_until": NOW + 2 * HOUR,
         "withdrawn": False,
     }
     return Delegation(**{**said, **other})
@@ -344,11 +345,19 @@ def test_s5_one_correlation_and_two_entries() -> None:
     assert one.value != other.value
 
 
-def test_s6_just_before_both_ends() -> None:
-    desk = Desk(Store((delegation(valid_until=NOW + TICK), person())))
+def test_s6_just_before_the_end_of_the_evidence() -> None:
+    desk = Desk()
     desk.verifier.until = NOW + TICK
     assert desk.own().actor.valid_until == NOW + TICK
     context = desk.given()
+    assert context.delegation is not None
+    assert context.delegation.valid_until == NOW + 2 * HOUR
+
+
+def test_s6_just_before_the_end_of_the_delegation() -> None:
+    desk = Desk(Store((delegation(valid_until=NOW + TICK), person())))
+    context = desk.given()
+    assert context.actor.valid_until == NOW + HOUR
     assert context.delegation is not None
     assert context.delegation.valid_until == NOW + TICK
 
@@ -467,7 +476,7 @@ THIRD = UUID(int=8)
 def test_r2a_answers_that_contradict_themselves(
     found: UUID, giver: UUID, service: UUID, subject: UUID
 ) -> None:
-    one = delegation(id=found, giver_id=giver, service_id=service)
+    one = delegation(id=anew(found), giver_id=anew(giver), service_id=anew(service))
     desk = Desk(Store((one, person(subject))))
     answer = desk.gate.delegated(desk.actor("bot"), FLOW, anew(SAME))
     fits = found == SAME and subject == giver and giver != service
@@ -647,8 +656,8 @@ def test_r6_a_copy_is_itself() -> None:
 def test_r5_no_road_of_pickle(word: str, monkeypatch: pytest.MonkeyPatch) -> None:
     desk, foreign = Desk(), Desk()
     one: object = {"context": foreign.own(), "gate": foreign.gate}[word]
-    mark = desk.own().origin
-    assert_not_pickled(word, one, mark, monkeypatch)
+    carried = foreign.own().origin
+    assert_not_pickled(word, one, carried, desk.own().origin, monkeypatch)
     assert not desk.gate.made(one)
     assert not desk.gate.made(foreign.own())
 

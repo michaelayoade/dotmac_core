@@ -202,14 +202,14 @@ directory and delegations are made up, the clock is fixed.
 
 ## Test impact
 
-- New: the three files above. No existing test changes its expectation.
+- New: the three files above.
 - `_asked` leaves `actor.py` for a module of its own, `_asking.py`, since Pyright refuses a name with an
   underscore from another module: `asked(ask: Callable[[], T], otherwise: Exception) -> T`, called as
   `asked(self._clock, EntryError("clock"))`. The underscore says that it is internal; no page offers it.
   `EntryError` stays in `actor.py`, and its `part` can also be "delegations". What an entry does stays: its
-  tests ran unchanged with that move.
+  tests ran unchanged with that move. `_unpicklable.py` holds the refusal of pickling, once for the four.
 - D-060 changed expectations, ordered by the access review: a pickled actor, entry or context was "not
-  `made`"; now pickling it is refused. `_unpicklable.py` holds the refusal, once for the four.
+  `made`"; now pickling it is refused.
 - Gates: three modules in `tools/architecture.py`, one file in `TYPED`. Nothing is weakened.
 
 ## Accepted when

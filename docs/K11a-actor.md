@@ -119,9 +119,7 @@ the host gave at assembly, says `made`.** K11b asks it when a context is made, a
 those are. An entry of another assembly with the same issuer has another mark.
 
 An actor never changes, so a copy of it, deep or not, is the actor itself: no new object, and nothing
-is taken from the `memo`. Otherwise a `memo` could give a foreign actor the mark of a trusted one. A
-stored actor is refused by the application's running entry. An entry that was itself loaded from
-storage, even together with that actor, is not the application's.
+is taken from the `memo`. Otherwise a `memo` could give a foreign actor the mark of a trusted one.
 
 **`actor` and `made` work only for an object whose class is exactly `Entry`.** They ask that first, before
 any part of the host, because a class built on `Entry` could be given the mark of a trusted actor. And
@@ -251,7 +249,8 @@ clock is fixed.
 
 ## Test impact
 
-- New: the three files above. No existing test changes its expectation.
+- New: the three files above. Later, D-060 changed expectations, ordered by the access
+  review: a pickled actor or entry was "not `made`"; now pickling it is refused.
 - Gates: one module in `tools/architecture.py`, one file in `TYPED`, and `actor.py` among the files of the
   declaration check, since it declares a record. Nothing is weakened.
 

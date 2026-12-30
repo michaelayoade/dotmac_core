@@ -382,6 +382,24 @@ def test_the_entry_keeps_the_issuer_that_it_read() -> None:
     assert actor_of(way).subject_id == ADA
 
 
+class Changing(BadgeVerifier):
+    """Says another issuer each time that it is asked."""
+
+    reads = 0
+
+    @property
+    @override
+    def issuer(self) -> str:
+        self.reads += 1
+        return ISSUER if self.reads == 1 else OTHER_ISSUER
+
+
+def test_the_issuer_is_asked_for_once() -> None:
+    verifier = Changing()
+    way = entry(verifier=verifier)
+    assert (way.issuer, verifier.reads) == (ISSUER, 1)
+
+
 def test_the_clock_is_read_once_for_each_call() -> None:
     clock, verifier = Clock(), BadgeVerifier()
     way = entry(verifier=verifier, clock=clock)
@@ -620,8 +638,9 @@ def test_unknown(records: Records, name: str) -> None:
     [
         (identity(14, "ADA", withdrawn=True), subject()),
         (identity(14, of=BEN, withdrawn=True), subject()),
+        (identity(14, withdrawn=True), subject(kind=ActorKind.SERVICE)),
     ],
-    ids=["another outside ID", "another subject named"],
+    ids=["another outside ID", "another subject named", "said with another kind"],
 )
 def test_every_pair_of_an_answer_is_judged(beside: Known) -> None:
     for known in ((beside, ADAS), (ADAS, beside)):
@@ -777,6 +796,12 @@ class Finding(Directory):
         return self.answer
 
 
+class Answers(tuple[Known, ...]):
+    """A tuple of its own class, which is not exactly a tuple."""
+
+    __slots__ = ()
+
+
 class Pair(NamedTuple):
     identity: Identity
     subject: Subject
@@ -787,6 +812,7 @@ class Pair(NamedTuple):
     [
         None,
         [ADAS],
+        Answers((ADAS,)),
         ADAS,
         (list(ADAS),),
         (Pair(*ADAS),),
@@ -934,9 +960,10 @@ def test_an_entry_is_not_stored() -> None:
 @pytest.mark.parametrize("word", ["actor", "entry"])
 def test_r9e_no_road_of_pickle(word: str, monkeypatch: pytest.MonkeyPatch) -> None:
     trusted, other = entry(), entry()
-    one: object = {"actor": actor_of(other), "entry": other}[word]
+    foreign = actor_of(other)
+    one: object = {"actor": foreign, "entry": other}[word]
     mark = actor_of(trusted).origin
-    assert_not_pickled(word, one, mark, monkeypatch)
+    assert_not_pickled(word, one, foreign.origin, mark, monkeypatch)
     assert not trusted.made(one)
     assert not trusted.made(actor_of(other))
 

@@ -167,10 +167,11 @@ class NotSignedIn:
 
 
 @final
-@_unpicklable
 @dataclass(frozen=True, slots=True)
 class Actor:
     """Who acts. Only an entry makes one."""
+
+    __reduce_ex__ = __setstate__ = _unpicklable
 
     subject_id: UUID
     kind: ActorKind
@@ -320,10 +321,11 @@ def _is_a_directory(value: object) -> bool:
 
 
 @final
-@_unpicklable
 @dataclass(frozen=True, slots=True, eq=False)
 class Entry[E]:
     """The way in for the evidence of one issuer."""
+
+    __reduce_ex__ = __setstate__ = _unpicklable
 
     issuer: str
     _verifier: Verifier[E] = dataclasses.field(repr=False)
