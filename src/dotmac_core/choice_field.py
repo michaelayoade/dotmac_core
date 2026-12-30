@@ -104,7 +104,9 @@ class _Content(NamedTuple):
         ):
             raise _can_change()
         # Python itself fills this one, whenever it wants: it is no content.
-        content = tuple(one for one in held.items() if one[0] != "_inverted_")
+        content = tuple(
+            (name, held[name]) for name in sorted(held) if name != "_inverted_"
+        )
         if not _is_opposite(held, kind):
             raise _can_change()
         return cls(choice, content)

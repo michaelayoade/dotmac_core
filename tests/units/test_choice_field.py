@@ -222,6 +222,18 @@ def test_fields_with_other_choices_are_not_equal() -> None:
     assert declared != ChoiceField(choices=door)
 
 
+def test_the_order_in_which_attributes_were_set_does_not_matter() -> None:
+    door = open_or_shut()
+    door["OPEN"].first = "one"
+    door["OPEN"].second = "two"
+    declared = ChoiceField(choices=door)
+    del door["OPEN"].first
+    door["OPEN"].first = "one"
+    assert ChoiceField(choices=door) == declared
+    door["OPEN"].first, door["OPEN"].second = "two", "one"
+    assert ChoiceField(choices=door) != declared
+
+
 class Unhashable(Enum):
     A = 1
     B = 2
