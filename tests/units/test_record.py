@@ -1,6 +1,7 @@
 """Records: made of accepted values only, typed, and never changed."""
 
 from copy import copy, deepcopy
+from dataclasses import dataclass
 from enum import StrEnum
 from pickle import dumps, loads
 
@@ -10,12 +11,15 @@ from dotmac_core.boolean_field import BooleanField
 from dotmac_core.declared import Declared, field
 from dotmac_core.fields import (
     MISSING,
+    Absence,
     Accepted,
     DefinitionError,
+    FieldType,
     IsMissing,
     IsNull,
     Rejected,
     WrongType,
+    absence,
 )
 from dotmac_core.integer_field import IntegerField
 from dotmac_core.nullable import Nullable
@@ -309,3 +313,40 @@ def test_a_part_is_only_for_the_class_that_declared_it(
     with pytest.raises(DefinitionError) as refused:
         part_of(full(), source, part)
     assert str(refused.value) == f"{source}: is not a part declared by {part.__name__}"
+
+
+@dataclass(frozen=True)
+class Exact[T](FieldType[T, Absence]):
+    """Takes one value only. ``Exact(1) == Exact(True)``, as Python has it."""
+
+    allowed: T
+
+    @property
+    def value_type(self) -> type[object]:
+        return type(self.allowed)
+
+    def validate(self, value: object) -> Accepted[T] | Rejected[Absence]:
+        fine = type(value) is type(self.allowed) and value == self.allowed
+        return Accepted(self.allowed) if fine else absence(value)
+
+
+class Number(Record):
+    only: Declared[int] = field(Exact(1))
+
+
+class Truth(Record):
+    only: Declared[bool] = field(Exact(allowed=True))
+
+
+def test_what_python_takes_for_equal_is_not_the_same_schema() -> None:
+    assert schema_of(Number).members == schema_of(Truth).members
+    for right, wrong, value in ((Number, Truth, 1), (Truth, Number, True)):
+        posing = Schema(wrong.__name__, schema_of(right).members)
+        with pytest.raises(DefinitionError):
+            record_from(wrong, {"only": value}, posing)
+        full = schema_of(Example).extended("of", schema_of(right))
+        given = {"name": "a", "note": None, "of.only": value}
+        answer = record_from(Example, given, full)
+        with pytest.raises(DefinitionError):
+            part_of(answer.value, "of", wrong)
+        assert part_of(answer.value, "of", right).only is value

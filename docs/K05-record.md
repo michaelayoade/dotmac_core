@@ -37,7 +37,8 @@ names and types are those of K04, by the same code, with the same faults.
 | made from data | `values_of(one).read("custom.shade", str)` | what the reader says, checked when it runs |
 
 - A schema that isn't that of `Example`, extended, by its name and its fields, is
-  refused with `DefinitionError`. In which order it was extended doesn't matter.
+  refused with `DefinitionError`, also where Python takes a setting for equal, as `1`
+  and `True`. In which order it was extended doesn't matter.
 - `part_of` refuses with `DefinitionError` when the record has no such source, or when
   its fields are declared otherwise in the class that is asked for.
 - `part_of` keeps what was given and what was filled in.

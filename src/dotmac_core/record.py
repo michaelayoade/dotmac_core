@@ -5,6 +5,7 @@ from dataclasses import replace
 
 from dotmac_core.declared import check_name
 from dotmac_core.fields import Accepted, DefinitionError, Rejected
+from dotmac_core.same import is_same
 from dotmac_core.schema import Record, Schema, SchemaFault, schema_of
 from dotmac_core.values import Values
 
@@ -22,7 +23,7 @@ def record_from[R: Record](
     """Make a record from data, or say everything that is wrong."""
     own = schema_of(record)
     judge = own if schema is None else schema
-    if (judge.name, judge.part("")) != (own.name, own.members):
+    if judge.name != own.name or not is_same(judge.part(""), own.members):
         rule = f"must be the schema of {record.__name__}, extended"
         raise DefinitionError(judge.name, rule)
     answer = judge.validate(given)
@@ -40,7 +41,7 @@ def part_of[P: Record](record: Record, source: str, part: type[P]) -> P:
     """Give the fields of one source as the record that declared them."""
     check_name(source)
     own = schema_of(part)
-    if record.__described__.part(source) != own.members:
+    if not is_same(record.__described__.part(source), own.members):
         raise DefinitionError(source, f"is not a part declared by {part.__name__}")
     before = f"{source}."
     held = tuple(

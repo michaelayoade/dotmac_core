@@ -455,6 +455,16 @@ def test_a_change_is_seen_where_it_is() -> None:
     assert giving(Pair(one, second=yes)) == []
 
 
+def test_a_part_that_stands_for_nothing_is_a_change_too() -> None:
+    def adding(value: object) -> Accepted[object] | Rejected[object]:
+        answer = several(value)
+        return Accepted((*value, MISSING)) if isinstance(answer, Accepted) else answer
+
+    kind = nested(tuple[int, ...], adding)
+    said = problems(kind, good=((1,),), wrong=((),))
+    assert said == ("good value 1: changed",)
+
+
 def test_none_in_a_set_does_not_hide_what_is_added() -> None:
     def with_none(value: object) -> Accepted[object] | Rejected[object]:
         fine = type(value) is frozenset and None in value

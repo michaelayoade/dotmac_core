@@ -4,6 +4,8 @@ from dataclasses import dataclass, field
 from enum import Enum
 from functools import cached_property
 from typing import ClassVar
+from uuid import UUID
+from weakref import proxy
 
 import pytest
 
@@ -19,6 +21,7 @@ from dotmac_core.fields import (
 )
 from dotmac_core.schema import Member
 from dotmac_core.unchangeable import cannot_change, makes_unchangeable
+from dotmac_core.uuid_field import UuidField
 
 
 @dataclass(frozen=True)
@@ -137,7 +140,7 @@ class KindThatRemembers(Of):
 
 @pytest.mark.parametrize(
     "kind",
-    [Remembers, Inherits, RemembersToo, Late],
+    [Remembers, Inherits, RemembersToo],
     ids=lambda one: one.__name__,
 )
 def test_a_class_that_changes_later_makes_no_values(kind: type[object]) -> None:
@@ -149,7 +152,7 @@ def test_a_class_that_changes_later_makes_no_values(kind: type[object]) -> None:
 
 @pytest.mark.parametrize(
     "value",
-    [Remembers(), Late.A, Adds([]), Adds(([],)), AddsInSlot([1])],
+    [Remembers(), Adds([]), Adds(([],)), AddsInSlot([1])],
     ids=str,
 )
 def test_what_is_carried_can_change(value: object) -> None:
@@ -178,7 +181,19 @@ def test_a_kind_that_remembers_is_refused() -> None:
     assert str(refused.value) == "a: must be a field that can't change"
 
 
-def test_a_choice_that_remembers_is_refused() -> None:
-    with pytest.raises(DefinitionError) as refused:
-        ChoiceField(choices=Late)
-    assert str(refused.value) == "choices: must hold only what can't change"
+def test_what_a_choice_remembers_is_its_own() -> None:
+    kinds = (ChoiceField(choices=Late), Of(Late))
+    Late.A.seen.append(1)
+    for kind in kinds:
+        assert Member("a", kind).validate(Late.A) == Accepted(Late.A)
+
+
+class Owner:
+    """Is gone at once."""
+
+
+def test_a_reference_to_what_is_gone_gets_an_answer() -> None:
+    gone = proxy(Owner())
+    assert not cannot_change(gone)
+    answer = Member("a", UuidField()).validate(UUID(int=0, is_safe=gone))
+    assert answer == Rejected((WrongType(),))

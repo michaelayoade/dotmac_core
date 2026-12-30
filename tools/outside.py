@@ -150,7 +150,9 @@ def prove(made: Path) -> str:
         run(*install, *links, f"outside-{name}", cwd=made)
         check_package(name, python, made)
         same("our package", (digest(wheel), digest(installed)), before)
-    return f"{len(PACKAGES)} packages from outside; ours stayed {before[0][:12]}"
+    wheel_hash, installed_hash = before
+    said = f"{len(PACKAGES)} packages from outside; ours stayed the same"
+    return f"{said}\nwheel     {wheel_hash}\ninstalled {installed_hash}"
 
 
 def main() -> int:

@@ -55,6 +55,11 @@ def _is_one_of(kind: type[object], kinds: tuple[type[object], ...]) -> bool:
     return any(kind is one for one in kinds)
 
 
+def _is_choice(value: object) -> TypeGuard[Enum]:
+    # By its class: a reference to something that is gone can't be asked.
+    return issubclass(type(value), Enum)
+
+
 def _is_group(value: object) -> TypeGuard[tuple[object, ...] | frozenset[object]]:
     return _is_one_of(type(value), (tuple, frozenset))
 
@@ -85,7 +90,7 @@ def _is_fixed(value: object) -> bool:
     waiting = [value]
     while waiting:
         one = waiting.pop()
-        inside = () if isinstance(one, Enum) else _in_python(one)
+        inside = () if _is_choice(one) else _in_python(one)
         if inside is None:
             return False
         waiting += inside
@@ -100,7 +105,7 @@ def _remembers(kind: type[object]) -> bool:
 
 def holds_only_fixed(choice: Enum) -> bool:
     """Look at the value of a choice, and at what ``__init__`` put on it."""
-    return not _remembers(type(choice)) and all(
+    return all(
         _is_fixed(value)
         for name, value in _held_by(choice).items()
         if name == "_value_" or not name.startswith("_")
@@ -145,10 +150,9 @@ def _carried_by(value: object, parts: tuple[str, ...]) -> tuple[object, ...] | N
 
 def _inside(value: object) -> tuple[object, ...] | None:
     """Give what a value holds; ``None`` if it can change itself."""
-    if isinstance(value, Enum):
+    if _is_choice(value):
         # What the program puts on a choice afterwards is its own.
-        fixed = not _remembers(type(value))
-        return (_held_by(value).get("_value_"),) if fixed else None
+        return (_held_by(value).get("_value_"),)
     if _is_one_of(type(value), _FIXED_TOO) or is_class(value):
         return ()
     for look in (_in_python, _in_time):

@@ -1,10 +1,9 @@
 """What a kind of field has to prove, for the tests of the package that makes it."""
 
 from collections.abc import Callable, Iterator
-from dataclasses import Field, dataclass, fields, is_dataclass, replace
+from dataclasses import Field, fields, replace
 from functools import partial
-from itertools import zip_longest
-from typing import Final, TypeGuard
+from typing import Final
 
 from dotmac_core.fields import (
     MISSING,
@@ -16,11 +15,10 @@ from dotmac_core.fields import (
     Rejected,
     WrongType,
 )
+from dotmac_core.same import Data, is_data, is_same, is_set, is_tuple, part_of
 from dotmac_core.schema import check_kind
 from dotmac_core.unchangeable import cannot_change
 
-_part_of: Final[Callable[[object, str], object]] = getattr
-_CLASS: Final[type[object]] = type
 #: How a class says no to a part; anything else is a fault of the class, and is seen.
 _ORDINARY: Final = (
     ArithmeticError,
@@ -46,23 +44,6 @@ _FOREIGN: Final[tuple[object, ...]] = (
 )
 
 
-@dataclass
-class _Data:
-    """Stands for any data class."""
-
-
-def _is_data(value: object) -> TypeGuard[_Data]:
-    return is_dataclass(value) and not isinstance(value, _CLASS)
-
-
-def _is_tuple(value: object) -> TypeGuard[tuple[object, ...]]:
-    return type(value) is tuple
-
-
-def _is_set(value: object) -> TypeGuard[frozenset[object]]:
-    return type(value) is frozenset
-
-
 def _in_tuple(value: tuple[object, ...], at: int, other: object) -> object:
     return (*value[:at], other, *value[at + 1 :])
 
@@ -71,7 +52,7 @@ def _in_set(value: frozenset[object], part: object, other: object) -> object:
     return (value - {part}) | {other}
 
 
-def _in_data(value: _Data, name: str, other: object) -> object:
+def _in_data(value: Data, name: str, other: object) -> object:
     return replace(value, **{name: other})
 
 
@@ -81,16 +62,16 @@ type _Place = tuple[object, Callable[[object], object]]
 
 def _places(value: object) -> list[_Place]:
     """Give every place in a value; ``None`` stands where something is added."""
-    if _is_tuple(value):
+    if is_tuple(value):
         found = enumerate((*value, None))
         return [(part, partial(_in_tuple, value, at)) for at, part in found]
-    if _is_set(value):
+    if is_set(value):
         inside = [(part, partial(_in_set, value, part)) for part in value]
         return [*inside, (None, partial(_in_set, value, MISSING))]
-    if _is_data(value):
+    if is_data(value):
         parts: tuple[Field[object], ...] = fields(value)
         return [
-            (_part_of(value, one.name), partial(_in_data, value, one.name))
+            (part_of(value, one.name), partial(_in_data, value, one.name))
             for one in parts
         ]
     return []
@@ -130,42 +111,11 @@ def _broken(value: object) -> Iterator[object]:
                 yield made
 
 
-def _pairs(one: object, other: object) -> list[tuple[object, object]] | None:
-    """Give what has to be the same inside two values; ``None`` for simple ones."""
-    if _is_tuple(one) and _is_tuple(other):
-        return list(zip_longest(one, other, fillvalue=MISSING))
-    if _is_set(one) and _is_set(other):
-        same = {part: part for part in other}
-        inside = [(part, same.get(part, MISSING)) for part in one]
-        return [(len(one), len(other)), *inside]
-    if _is_data(one):
-        parts: tuple[Field[object], ...] = fields(one)
-        names = [part.name for part in parts if part.compare]
-        return [(_part_of(one, name), _part_of(other, name)) for name in names]
-    return None
-
-
-def _is_same(one: object, other: object) -> bool:
-    # ``True == 1``, and a number that is none isn't equal to itself.
-    waiting = [(one, other)]
-    while waiting:
-        first, second = waiting.pop()
-        if first is second:
-            continue
-        if type(first) is not type(second):
-            return False
-        pairs = _pairs(first, second)
-        if pairs is None and first != second:
-            return False
-        waiting += pairs or ()
-    return True
-
-
 def _good_problems[T, F](kind: FieldType[T, F], value: T) -> Iterator[str]:
     answer = kind.validate(value)
     if isinstance(answer, Rejected):
         yield "refused"
-    elif not _is_same(answer.value, value):
+    elif not is_same(answer.value, value):
         yield "changed"
     elif not cannot_change(answer.value):
         yield "can change"
