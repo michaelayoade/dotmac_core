@@ -110,6 +110,8 @@ Use `Open → Assigned → Red → Review → Accepted`. Use `Blocked` with the 
 
 Report progress as accepted rows out of all rows, open dependencies, blocked cases and next eligible IDs. Each row is counted once. This measures verification coverage, not effort or time remaining.
 
+Report beside it, from the [register](DEFECTS.md#three-measures): escaped defects, defects caused by a repair, and rows accepted at their first review. A finding goes into the register when it is confirmed, also while its row is still being built. For each one, say whether its part was accepted before, and which repair caused it, if any: test that on the earlier version, don't guess. Every repair of an accepted part is reviewed with the rows that stand on it.
+
 ### Evidence template
 
 ```text
