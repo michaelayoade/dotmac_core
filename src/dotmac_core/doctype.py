@@ -1,0 +1,64 @@
+"""Which kind of thing a record is, under a name that stays."""
+
+from dataclasses import dataclass
+from typing import final
+
+from dotmac_core.declared import check_name
+from dotmac_core.fields import DefinitionError, is_class
+from dotmac_core.schema import Record, Schema, extends, schema_of
+
+
+def _check_key(key: object) -> None:
+    rule = "must be an owner and a name"
+    if type(key) is not str:
+        raise DefinitionError(str(key), rule)
+    owner, _, name = key.partition(".")
+    try:
+        check_name(owner)
+        check_name(name)  # empty without a point, not a name with two
+    except DefinitionError:
+        raise DefinitionError(key, rule) from None
+
+
+def _has_fields(record: object) -> bool:
+    # Only ``Record`` itself is made on ``Record`` without fields.
+    return is_class(record) and issubclass(record, Record) and record is not Record
+
+
+def _is_schema_of(schema: object, own: Schema) -> bool:
+    return type(schema) is Schema and extends(schema, own)
+
+
+@final
+@dataclass(frozen=True, slots=True)
+class DocType[R: Record]:
+    """A kind of record: its key, its revision, its class and its schema."""
+
+    key: str
+    revision: int
+    record: type[R]
+    schema: Schema
+
+    def __init__(
+        self,
+        key: str,
+        revision: int,
+        record: type[R],
+        *,
+        schema: Schema | None = None,
+    ) -> None:
+        """Refuse a definition that makes no sense, also one made from data."""
+        _check_key(key)
+        if type(revision) is not int or revision < 1:
+            raise DefinitionError(key, "must have a whole number from 1")
+        if not _has_fields(record):
+            raise DefinitionError(key, "must have a record with fields")
+        own = schema_of(record)
+        given = own if schema is None else schema
+        if not _is_schema_of(given, own):
+            rule = f"must have the schema of {record.__name__}, extended"
+            raise DefinitionError(key, rule)
+        object.__setattr__(self, "key", key)
+        object.__setattr__(self, "revision", revision)
+        object.__setattr__(self, "record", record)
+        object.__setattr__(self, "schema", given)

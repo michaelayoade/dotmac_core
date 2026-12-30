@@ -5,7 +5,7 @@ from dataclasses import replace
 
 from dotmac_core.declared import check_name
 from dotmac_core.fields import Accepted, DefinitionError, Rejected
-from dotmac_core.schema import Record, Schema, SchemaFault, schema_of
+from dotmac_core.schema import Record, Schema, SchemaFault, extends, schema_of
 from dotmac_core.values import Values
 
 
@@ -22,7 +22,7 @@ def record_from[R: Record](
     """Make a record from data, or say everything that is wrong."""
     own = schema_of(record)
     judge = own if schema is None else schema
-    if (judge.name, judge.part("")) != (own.name, own.members):
+    if not extends(judge, own):
         rule = f"must be the schema of {record.__name__}, extended"
         raise DefinitionError(judge.name, rule)
     answer = judge.validate(given)

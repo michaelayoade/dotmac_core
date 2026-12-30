@@ -231,6 +231,11 @@ class Schema:
         return Rejected(tuple(faults)) if faults else Accepted(Values(tuple(values)))
 
 
+def extends(schema: Schema, own: Schema) -> bool:
+    """Say whether a schema is that of a record, or that one extended."""
+    return (schema.name, schema.part("")) == (own.name, own.members)
+
+
 def _are_types(written: object) -> TypeGuard[Mapping[str, object]]:
     return type(written) is dict
 
