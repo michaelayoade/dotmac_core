@@ -8,6 +8,7 @@ import logging
 import pickle
 import sys
 import traceback
+import types
 from collections.abc import Callable
 from datetime import UTC, datetime, timedelta, timezone
 from typing import NamedTuple, override
@@ -113,19 +114,26 @@ class BadgeVerifier(Verifier[Badge]):
         self, evidence: Badge, now: datetime
     ) -> Accepted[Verified] | Rejected[EvidenceFault]:
         self.asked.append(now)
-        if type(evidence) is not Badge or evidence.seal != seal_of(evidence):
+        # Before the seal: what isn't a name may not even be shown.
+        if type(evidence) is not Badge or type(evidence.name) is not str:
+            return Rejected((Forged(),))
+        if evidence.seal != seal_of(evidence) or evidence.issued.tzinfo is None:
             return Rejected((Forged(),))
         if evidence.issued > now:
             return Rejected((IssuedInFuture(),))
-        claims: dict[str, object] = {
+        own: dict[str, object] = {
             "issuer": evidence.issuer,
             "outside_id": evidence.name,
             "kind": evidence.kind,
             "evidence_id": evidence.number,
             "valid_from": self._moment(evidence.start),
             "valid_until": self._moment(evidence.end),
-            **dict(evidence.extra),
         }
+        given = [*own.items(), *evidence.extra]
+        claims = dict(given)
+        # A claim given twice could replace the one that was judged.
+        if len(claims) != len(given):
+            return Rejected((Forged(),))
         return record_from(Verified, claims)
 
 
@@ -377,6 +385,12 @@ def changed(**other: object) -> Badge:
         "administrator",
         badge(extra=(("role", "administrator"),)),
         badge(extra=(("tenant", 7),)),
+        badge(extra=(("issuer", ISSUER),)),
+        badge(extra=(("outside_id", "bot"),)),
+        badge(extra=(("kind", ActorKind.SERVICE),)),
+        badge(end=NOW, extra=(("valid_until", NOW + HOUR),)),
+        badge(issued=NOW.replace(tzinfo=None)),
+        changed(name=HUGE),
     ],
     ids=[
         "name",
@@ -389,6 +403,12 @@ def changed(**other: object) -> Badge:
         "word",
         "role",
         "tenant",
+        "issuer twice",
+        "outside ID twice",
+        "kind twice",
+        "expiry twice",
+        "naive issue date",
+        "huge name",
     ],
 )
 def test_the_verifier_refuses(evidence: Badge) -> None:
@@ -768,6 +788,31 @@ def test_whose_actor() -> None:
 @pytest.mark.parametrize("value", [None, subject(), ADA, BIG, GONE, Unshown()])
 def test_what_is_no_actor_was_not_made(value: object) -> None:
     assert entry().made(value) is False
+
+
+def test_an_entry_loaded_from_storage_is_another_one() -> None:
+    trusted = entry()
+    stored: tuple[Entry[Badge], Actor] = pickle.loads(  # noqa: S301
+        pickle.dumps((trusted, actor_of(trusted)))
+    )
+    loaded, actor = stored
+    assert loaded.made(actor)
+    assert not trusted.made(actor)
+    assert not loaded.made(actor_of(trusted))
+
+
+def built_on(base: type) -> list[Callable[[], object]]:
+    return [
+        lambda: type("Other", (base,), {}),
+        lambda: dataclasses.make_dataclass("Other", [], bases=(base,), frozen=True),
+        lambda: types.new_class("Other", (base,), {"more": 1}),
+    ]
+
+
+@pytest.mark.parametrize(("base", "name"), [(Entry, "entry"), (Actor, "actor")])
+def test_nothing_is_built_on_them(base: type, name: str) -> None:
+    for make in built_on(base):
+        assert said(make) == f"{name}: must not be built on"
 
 
 def test_a_copy_of_an_actor_is_the_actor() -> None:

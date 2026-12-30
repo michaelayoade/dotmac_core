@@ -119,8 +119,12 @@ the host gave at assembly, says `made`.** K11b asks it when a context is made, a
 those are. An entry of another assembly with the same issuer has another mark.
 
 An actor never changes, so a copy of it, deep or not, is the actor itself: no new object, and nothing
-is taken from the `memo`. Otherwise a `memo` could give a foreign actor the mark of a trusted one. An
-actor that was pickled and read again has lost the mark, so a stored one is nobody's.
+is taken from the `memo`. Otherwise a `memo` could give a foreign actor the mark of a trusted one. A
+stored actor is refused by the application's running entry. An entry that was itself loaded from
+storage, even together with that actor, is not the application's.
+
+**No class is built on `Actor` or `Entry`**, also not at runtime, where `final` alone says nothing: a
+data class on `Entry` would take the mark of a trusted actor in its constructor.
 
 A copy of an entry is the entry too. The mark of an actor is in sight, so a `memo` that names the
 trusted `origin` for the own one could otherwise give a whole copied entry the trusted mark.
@@ -146,12 +150,16 @@ this into `Unavailable` for the caller is for the dispatcher (K16a).
 | the kind is an `ActorKind`, not its text | `subject.kind: must be an ActorKind` |
 | yes or no is a `bool`: `"false"` would count as true | `subject.active: must be a bool`; `identity.withdrawn` alike |
 | an actor is made by an entry, not by its class | `actor: must be made by Entry.actor` |
+| no class is built on `Entry` or `Actor` | `entry: must not be built on`, `actor: must not be built on` |
 
 - `Actor()`, `Actor(subject_id=...)`, `dataclasses.replace(actor, ...)` and `copy.replace` of Python 3.13
   end in Python's own `TypeError`: nothing fits but one value, and that one is refused as above.
 - `repr` of an actor leaves out the ID of the evidence and the mark. An entry shows neither its verifier
   nor its directory.
 - Two actors are equal by the five things before `origin`. Equal isn't the same as `made`.
+
+A pair is exactly a `tuple`, and so is the answer: a `NamedTuple` passes the type checkers, and is a
+`DefinitionError` at once.
 
 ## From outside
 
@@ -205,7 +213,7 @@ synthetic: badges with a seal over all they say, for people and for programs. Th
 | Must refuse | |
 |---|---|
 | R1 | no evidence: `MISSING`, and neither verifier nor directory is asked |
-| R2 | under the first seal another name, kind or end; a badge without a name; a bare ID and "administrator" instead of a badge; claims with a role or a tenant: `REFUSED` |
+| R2 | under the first seal another name, kind or end; a badge without a name; a bare ID and "administrator" instead of a badge; claims with a role or a tenant; a claim given twice (issuer, outside ID, kind, end); an issue date without a zone; a name of 10**5000: `REFUSED` |
 | R2a | issued one microsecond after now, with a right seal: `REFUSED` |
 | R2b | an interval that is handed on with another zone than UTC, or without one: `REFUSED` |
 | R3 | a good badge of another issuer: `WRONG_ISSUER` |
@@ -216,9 +224,10 @@ synthetic: badges with a seal over all they say, for people and for programs. Th
 | R7 | the order: evidence with several things wrong gives the first; the directory isn't asked before 6 |
 | R8 | every row of "A wrong program", with its exact text |
 | R9 | an actor from its class, with and without values, by `replace`; on 3.13 `copy.replace` too |
-| R9a | `made`: false for an equal actor of another entry with the same issuer and directory, of an entry with a verifier that says yes to all, for a pickled one, for `None` and for a `Subject` |
+| R9a | `made`: false for an equal actor of another entry with the same issuer and directory, of an entry with a verifier that says yes to all, for a pickled one (also if the entry was pickled with it), for `None` and for a `Subject` |
 | R9b | `copy` and `deepcopy` give the same object, also inside a list. A foreign actor copied with a `memo` that names the trusted `origin` for its own: `made` is still false. `replace` with the trusted `origin` makes none |
 | R9c | `copy` and `deepcopy` of an entry give the entry itself; an own entry copied with a `memo` that names the trusted mark makes nothing that the trusted entry takes |
+| R9d | no class is built on `Entry` or `Actor`, by any way of making a class |
 | R10 | the evidence and its ID are in no `repr` of actor, entry, `Verified` or refusal, and in none of our messages |
 | R11 | clock, verifier and directory each raise with the evidence in the message: `EntryError` names the part, and neither its text, nor the text of the full traceback, nor what `logger.exception` writes holds the evidence or the first exception. The evidence is made while the test runs: a traceback shows lines of source |
 | R12 | both type checkers: other evidence, with the entry made before or in the same line, and through `enter`; `Entry[object]`, `Entry[Badge | str]` and `Verifier[object]` for a badge; `Entry[str](BadgeVerifier(), ...)`; a time given to `actor`; no clock, a moment or a function that gives text as the clock; `.value` before asking which answer it is; an ID or a `Subject` for an `Actor`; `Actor()`, `Actor("x")` and `Actor(subject_id=...)`; an assignment to `kind`; `kind="user"` for a `Subject` |

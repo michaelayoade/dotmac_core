@@ -7,7 +7,7 @@ from contextlib import suppress
 from dataclasses import dataclass
 from datetime import datetime
 from enum import Enum, auto
-from typing import Final, Never, Self, TypeGuard, final
+from typing import Final, Never, Self, TypeGuard, final, override
 from uuid import UUID
 
 from dotmac_core.choice_field import ChoiceField
@@ -178,6 +178,12 @@ class Actor:
     #: The mark of the entry that made it, compared by identity alone.
     origin: object = dataclasses.field(repr=False, compare=False)
 
+    @override
+    def __init_subclass__(cls, **_: object) -> None:
+        """Refuse at runtime too: a subclass could take a mark in its constructor."""
+        setting = "actor"
+        raise DefinitionError(setting, "must not be built on")
+
     def __init__(self, seal: Never, /) -> None:
         """Refuse: no value is a ``Never``, so both type checkers refuse every call."""
         del seal
@@ -328,6 +334,12 @@ class Entry[E]:
     _directory: Directory = dataclasses.field(repr=False)
     _clock: Clock = dataclasses.field(repr=False)
     _mark: object = dataclasses.field(repr=False)
+
+    @override
+    def __init_subclass__(cls, **_: object) -> None:
+        """Refuse at runtime too: a subclass could take a mark in its constructor."""
+        setting = "entry"
+        raise DefinitionError(setting, "must not be built on")
 
     def __init__(
         self, verifier: Verifier[E], directory: Directory, clock: Clock
