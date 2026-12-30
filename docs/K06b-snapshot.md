@@ -19,22 +19,22 @@ A record holds values. Which record it is, and how often it was changed, stands
     class Ref[R: Record]:        # final, frozen, slots
         target: str              # the key of the DocType
         id: UUID
-        def __init__(self, kind: DocType[R], identity: UUID) -> None: ...
-        def expect(self, kind: DocType[R]) -> DocType[R]: ...
+        def __init__(self, doctype: DocType[R], identity: UUID) -> None: ...
+        def expect(self, doctype: DocType[R]) -> DocType[R]: ...
 
     class Snapshot[R: Record]:   # final, frozen, slots
-        kind: DocType[R]
+        doctype: DocType[R]
         ref: Ref[R]
         version: int
         record: R
         def next(self, record: R) -> Self: ...
 
 `doctype.py` gets two names that later rows need as well: `check_key(key: object) -> None`,
-which is there without its underscore, and `check_doctype(kind: object) -> None`.
+which is there without its underscore, and `check_doctype(doctype: object) -> None`.
 
 | Rule | Otherwise `DefinitionError` |
 |---|---|
-| the kind is a `DocType` | `kind: must be a DocType` |
+| the first is a `DocType` | `doctype: must be a DocType` |
 | the ID is one that `BESIDE` accepts | `sample.node: must have a UUID as its ID` |
 | `expect`, and a snapshot: the reference is of this DocType | `sample.tag: must be a reference to sample.node` |
 | the version is one that `BESIDE` accepts, after `next` too | `sample.node: must have a version from 1` |

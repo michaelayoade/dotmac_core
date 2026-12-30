@@ -20,7 +20,7 @@ reads it in one place. There is no second list that could say something else.
     def constraints_of(member: Member) -> tuple[Constraint, ...]: ...
 
     class Description:            # final, frozen, slots
-        kind: DocType[Record]
+        doctype: DocType[Record]
         @property
         def fields(self) -> tuple[Member, ...]: ...
         @property
@@ -35,19 +35,20 @@ A `Member` (K04) is the description of a field already. Nothing of it is copied:
 | type | `written_type`, `value_type` |
 | required, may be null, default | `required`, `takes_null`, `default` |
 | length, range, digits, choices | `constraints_of(member)` |
-| key and revision of the DocType | `about.kind` |
+| key and revision of the DocType | `about.doctype` |
 | identity and version | `about.beside`, the members of `BESIDE` (K06b), of the same class |
 
 - `constraints_of` gives the settings of the field without `Nullable`, in the order of
   its class. A kind is a frozen data class (K05.1a), so a kind from outside answers
   in the same way, and no kind is named here. A setting with an underscore isn't given.
+  A limit that nobody set is there too, as `None` or as the end of its range.
 - `fields` and `beside` stay apart, since a record may have a field called `version`.
 - **Nothing can be said to a description.** It takes a DocType and no more; all else
   is read when it is asked for. So it can't differ from what is judged.
 
 | Rule | Otherwise `DefinitionError` |
 |---|---|
-| it is made of a `DocType` | `kind: must be a DocType` |
+| it is made of a `DocType` | `doctype: must be a DocType` |
 
 An extension only adds: the first lines of `Description(full).fields` are exactly those
 of `Description(NODE).fields`. A changed field needs a changed record, and K06a refuses
