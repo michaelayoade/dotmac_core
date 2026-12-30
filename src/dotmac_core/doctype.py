@@ -42,11 +42,10 @@ class AnyDocType(ABC):
     ``DocType`` is the only one: what merely looks like it is none.
     """
 
-    # Not for ``replace``: Pyright doesn't look at what that is given.
-    key: str = field(init=False)
-    revision: int = field(init=False)
-    record: type[Record] = field(init=False)
-    schema: Schema = field(init=False)
+    key: str
+    revision: int
+    record: type[Record]
+    schema: Schema
 
     @abstractmethod
     def _is_one(self) -> None:
@@ -58,6 +57,7 @@ class AnyDocType(ABC):
 class DocType[R: Record](AnyDocType):
     """A kind of record: its key, its revision, its class and its schema."""
 
+    # So ``replace`` is refused: Pyright doesn't look at what that is given.
     record: type[R] = field(init=False)
 
     # The class of the record alone says which kind it is. With ``R`` itself, Pyright

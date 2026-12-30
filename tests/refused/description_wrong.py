@@ -42,5 +42,5 @@ total = constraints_of(about.fields[0])[0].value + 1  # expect-mypy: operator ex
 size: int = constraints_of(about.fields[0])[0].value  # expect-mypy: assignment expect-pyright: reportAssignmentType
 Constraint("limit", 1).value = 2  # expect-mypy: misc expect-pyright: reportAttributeAccessIssue
 Description(Info())  # expect-mypy: arg-type expect-pyright: reportArgumentType
-AnyDocType()  # expect-mypy: abstract expect-pyright: reportAbstractUsage
-Description(Other())  # expect-mypy: abstract expect-pyright: reportAbstractUsage
+AnyDocType("sample.node", 1, Node, schema_of(Node))  # expect-mypy: abstract expect-pyright: reportAbstractUsage
+Description(Other("sample.node", 1, Node, schema_of(Node)))  # expect-mypy: abstract expect-pyright: reportAbstractUsage

@@ -276,7 +276,7 @@ def test_a_revision_that_can_not_be_shown_is_named_by_its_class() -> None:
 def test_the_part_to_read_is_no_kind_by_itself() -> None:
     assert isinstance(DocType("sample.node", 1, Node), AnyDocType)
     with pytest.raises(TypeError):
-        AnyDocType()
+        AnyDocType("sample.node", 1, Node, OWN)
 
 
 def test_nothing_of_it_can_be_replaced() -> None:
