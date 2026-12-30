@@ -24,7 +24,7 @@ It knows no storage, page, right, or business.
 | the written type is that of the field | `name: IntegerField = TextField(...)` |
 | only fields, and a description of the class | methods, other values, slots |
 | a field is one of the known kinds: the eight of K01, `Optional`, `WithDefault` | anything else |
-| a name doesn't start with an underscore | `_name` |
+| a name is ASCII and doesn't start with an underscore | `_name`, `größe` |
 | a record is defined in one piece, directly on `Record` | on another record, or with a second base |
 
 The error names the field, or the record if it is about the whole.
@@ -77,6 +77,56 @@ can leave alone what nobody mentioned, and empty what somebody emptied.
 | `required` | whether leaving it out is refused |
 | `default` | the default, or `MISSING` if there is none |
 | `basic` | the field without `Optional` and `WithDefault`; its settings, such as `max_length`, are its constraints |
+
+## Fields from elsewhere
+
+A schema can be extended without touching its declaration. The result is a new
+schema; the first one, and its class, stay as they were.
+
+    class Grading(Record):                       # declared by a module
+        grade: TextField = TextField(max_length=5)
+
+    colours = Schema("Colours", (Member("shade", TextField(max_length=9)),))  # from data
+
+    full = schema_of(Example).extended("hr", schema_of(Grading))
+    full = full.extended("custom", colours)
+    full.validate({"name": "Ada", "hr.grade": "A1", "custom.shade": "red"})
+
+| | declared in | known to the type checkers | known when the program runs |
+|---|---|---|---|
+| native field | the record itself | yes | yes |
+| field of a module | a typed class of the module | yes, through that class | yes |
+| field made from data, such as a customer's own | data | no: it can't be | yes |
+
+**All three take the same road.** The schema doesn't know what a module or a
+customer is; it only knows a source.
+
+| Rule | Refused with `DefinitionError` |
+|---|---|
+| an added field is called by its source and its name: `hr.grade` | |
+| a source is used once | a second time |
+| a source and a name are ASCII letters, digits and `_`, not starting with a digit or `_` | anything else, a point too |
+| what is added has no sources of its own | an extended schema |
+| a schema has at least one member, each name once | none, a name twice |
+| a member is a field of a known kind | anything else |
+
+- Because the source is in the name, a field that the record or another module
+  gets later never meets one that was added.
+- A schema made from data obeys the same rules as a declared one, and is judged
+  by the same code: there is no second, weaker road.
+- Without the module its field doesn't exist: a value for it is an
+  `UnknownField`.
+- `member.source` says where a field comes from, `""` for the record itself;
+  `schema.part("hr")` gives exactly the members that the module declared.
+
+**Reading a value whose type only shows when the program runs:**
+`values.read("custom.shade", str)` gives `str | None` to the type checkers. It
+raises `TypeError` if the value is of another type, `True` for a number too, and
+`KeyError` for an unknown name. Nothing is converted.
+
+Not here: where such definitions are kept, who may make or change them, what
+happens to existing records then, and how they look. Which source belongs to
+whom, so that nobody poses as a module, is settled by composition (K19).
 
 ## What both type checkers must agree on
 

@@ -105,6 +105,7 @@ class Unknown:
 
 
 FIELD = "must be a field of a known kind"
+NAMED = "must be ASCII letters, digits and _, starting with a letter"
 
 
 @pytest.mark.parametrize(
@@ -133,7 +134,8 @@ FIELD = "must be a field of a known kind"
             "name",
             "must be written as TextField",
         ),
-        (described(_name=NAME), "_name", "must not start with an underscore"),
+        (described(_name=NAME), "_name", NAMED),
+        (described(größe=NAME), "größe", NAMED),
         (described(name=NAME) | {"limit": 5}, "limit", FIELD),
         (described(name=NAME) | {"act": lambda _: 1}, "act", FIELD),
         (described(name=NAME) | {"__init__": print}, "__init__", FIELD),

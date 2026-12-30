@@ -1,0 +1,237 @@
+"""Native fields, those of a module, and those made from data, in one schema."""
+
+from datetime import UTC, date, datetime
+from decimal import Decimal
+
+import pytest
+from fixed import assert_fixed
+
+from dotmac_core.boolean_field import BooleanField
+from dotmac_core.date_field import DateField
+from dotmac_core.fields import (
+    MISSING,
+    Accepted,
+    DefinitionError,
+    IsMissing,
+    IsNull,
+    Rejected,
+)
+from dotmac_core.integer_field import IntegerField
+from dotmac_core.optional import Optional, WithDefault
+from dotmac_core.schema import (
+    Member,
+    Record,
+    Refused,
+    Schema,
+    UnknownField,
+    Value,
+    Values,
+    schema_of,
+)
+from dotmac_core.text_field import IsEmpty, TextFault, TextField
+
+
+class Example(Record):
+    name: TextField = TextField(max_length=9)
+
+
+class Grading(Record):
+    """Declared by a module that knows nothing of ``Example``."""
+
+    grade: TextField = TextField(max_length=2)
+    name: Optional[str, TextFault] = Optional(TextField(max_length=9))
+
+
+def from_data() -> Schema:
+    """What will later come from stored definitions."""
+    stored = [("shade", "text", 5), ("size", "number", 0)]
+    kinds = {
+        "text": lambda limit: Optional(TextField(max_length=limit)),
+        "number": lambda limit: WithDefault(IntegerField(minimum=limit), default=1),
+    }
+    return Schema(
+        "Colours",
+        tuple(Member(name, kinds[kind](limit)) for name, kind, limit in stored),
+    )
+
+
+def full() -> Schema:
+    return (
+        schema_of(Example)
+        .extended("hr", schema_of(Grading))
+        .extended("custom", from_data())
+    )
+
+
+def test_the_original_stays_as_it_was() -> None:
+    before = schema_of(Example)
+    full()
+    assert schema_of(Example) is before
+    assert before == Schema("Example", (Member("name", TextField(max_length=9)),))
+    assert before.validate({"name": "a", "hr.grade": "A"}) == Rejected(
+        (UnknownField("hr.grade"),)
+    )
+
+
+def test_every_field_says_where_it_comes_from() -> None:
+    schema = full()
+    assert schema.name == "Example"
+    assert [(one.source, one.name, one.key) for one in schema.members] == [
+        ("", "name", "name"),
+        ("hr", "grade", "hr.grade"),
+        ("hr", "name", "hr.name"),
+        ("custom", "shade", "custom.shade"),
+        ("custom", "size", "custom.size"),
+    ]
+
+
+def test_a_part_is_exactly_what_was_declared() -> None:
+    schema = full()
+    assert schema.part("") == schema_of(Example).members
+    assert schema.part("hr") == schema_of(Grading).members
+    assert schema.part("custom") == from_data().members
+    assert schema.part("other") == ()
+
+
+def test_all_sources_are_judged_alike() -> None:
+    given = {"name": "a", "hr.grade": "A1", "custom.shade": None}
+    assert full().validate(given) == Accepted(
+        Values(
+            (
+                Value("name", "a", given=True),
+                Value("hr.grade", "A1", given=True),
+                Value("hr.name", None, given=False),
+                Value("custom.shade", None, given=True),
+                Value("custom.size", 1, given=False),
+            )
+        )
+    )
+    given = {"hr.grade": "", "custom.size": None, "size": 1, "hr.more": 1}
+    assert full().validate(given) == Rejected(
+        (
+            Refused("name", (IsMissing(),)),
+            Refused("hr.grade", (IsEmpty(),)),
+            Refused("custom.size", (IsNull(),)),
+            UnknownField("size"),
+            UnknownField("hr.more"),
+        )
+    )
+
+
+def test_an_added_field_can_be_looked_into() -> None:
+    size = full().members[-1]
+    assert size.value_type is int
+    assert size.default == 1
+    assert not size.takes_null
+    assert size.basic == IntegerField(minimum=0)
+
+
+def test_the_order_of_extending_is_the_order_of_the_members() -> None:
+    turned = (
+        schema_of(Example)
+        .extended("custom", from_data())
+        .extended("hr", schema_of(Grading))
+    )
+    assert [one.source for one in turned.members] == [
+        "",
+        "custom",
+        "custom",
+        "hr",
+        "hr",
+    ]
+
+
+NAMED = "must be ASCII letters, digits and _, starting with a letter"
+BAD_NAMES = ["", "_a", "1a", "a.b", "a b", "größe", "a-b", "a\n", None, 5]
+
+
+@pytest.mark.parametrize("source", BAD_NAMES)
+def test_a_wrong_source_is_refused(source: object) -> None:
+    with pytest.raises(DefinitionError) as refused:
+        schema_of(Example).extended(source, schema_of(Grading))
+    assert str(refused.value) == f"{source}: {NAMED}"
+
+
+@pytest.mark.parametrize("name", BAD_NAMES)
+def test_a_wrong_name_from_data_is_refused(name: object) -> None:
+    with pytest.raises(DefinitionError) as refused:
+        Member(name, TextField(max_length=1))
+    assert str(refused.value) == f"{name}: {NAMED}"
+
+
+def test_a_source_is_used_once_and_has_no_sources_itself() -> None:
+    with pytest.raises(DefinitionError) as refused:
+        full().extended("hr", from_data())
+    assert str(refused.value) == "hr: is already a source"
+    with pytest.raises(DefinitionError) as refused:
+        schema_of(Example).extended("more", full())
+    assert str(refused.value) == "more: must not have sources itself"
+
+
+@pytest.mark.parametrize("field", [None, "text", TextField, IntegerField])
+def test_from_data_only_known_kinds_are_taken(field: object) -> None:
+    with pytest.raises(DefinitionError) as refused:
+        Member("shade", field)
+    assert str(refused.value) == "shade: must be a field of a known kind"
+
+
+def test_a_schema_from_data_has_members_each_name_once() -> None:
+    with pytest.raises(DefinitionError) as refused:
+        Schema("Empty", ())
+    assert str(refused.value) == "Empty: must have a field"
+    one = Member("shade", BooleanField())
+    with pytest.raises(DefinitionError) as refused:
+        Schema("Twice", (one, Member("shade", IntegerField())))
+    assert str(refused.value) == "shade: must be there once"
+
+
+def test_reading_by_name_checks_the_type() -> None:
+    schema = full().extended(
+        "more",
+        Schema("More", (Member("yes", BooleanField()), Member("day", DateField()))),
+    )
+    outcome = schema.validate(
+        {"name": "a", "hr.grade": "A", "more.yes": True, "more.day": date(2026, 1, 1)}
+    )
+    assert isinstance(outcome, Accepted)
+    values = outcome.value
+    assert values.read("name", str) == "a"
+    assert values.read("custom.size", int) == 1
+    assert values.read("custom.shade", str) is None
+    assert values.read("more.yes", bool) is True
+    for key, wrong in (
+        ("name", int),
+        ("more.yes", int),
+        ("more.day", datetime),
+        ("custom.size", Decimal),
+        ("custom.size", object),
+    ):
+        with pytest.raises(TypeError, match=f"^{key} is not of type {wrong.__name__}$"):
+            values.read(key, wrong)
+    with pytest.raises(KeyError):
+        values.read("shade", str)
+
+
+def test_a_moment_is_not_read_as_a_day() -> None:
+    now = datetime(2026, 1, 1, tzinfo=UTC)
+    with pytest.raises(TypeError):
+        Values((Value("at", now, given=True),)).read("at", date)
+
+
+def test_missing_null_and_default_stay_apart_for_added_fields() -> None:
+    schema = full()
+    for given, shade, size in (
+        ({}, (None, False), (1, False)),
+        ({"custom.shade": MISSING}, (None, False), (1, False)),
+        ({"custom.shade": None, "custom.size": 1}, (None, True), (1, True)),
+    ):
+        outcome = schema.validate({"name": "a", "hr.grade": "A"} | given)
+        assert isinstance(outcome, Accepted)
+        found = {one.name: (one.value, one.given) for one in outcome.value.items}
+        assert found["custom.shade"] == shade
+        assert found["custom.size"] == size
+
+
+def test_an_extended_schema_cannot_be_changed() -> None:
+    assert_fixed(full())
+    assert_fixed(full().members[-1])

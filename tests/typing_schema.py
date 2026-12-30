@@ -238,3 +238,20 @@ assert_type(both.state, State | None)
 assert_type(Both.state, WithDefault[State | None, ChoiceFault])
 assert_type(schema_of(Plain), Schema)
 assert_type(schema_of(Plain).validate({}), Accepted[Values] | Rejected[SchemaFault])
+
+
+class Grading(Record):
+    """Declared by a module, for a record that it doesn't know."""
+
+    grade: TextField = TextField(max_length=2)
+
+
+extended = schema_of(Plain).extended("hr", schema_of(Grading))
+assert_type(extended, Schema)
+assert_type(Grading.grade, TextField)
+assert_type(Grading(grade="A").grade, str)
+assert_type(Plain.text, TextField)
+answer = extended.validate({"hr.grade": "A"})
+if isinstance(answer, Accepted):
+    assert_type(answer.value.read("hr.grade", str), str | None)
+    assert_type(answer.value.read("custom.size", int), int | None)
