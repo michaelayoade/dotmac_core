@@ -2,12 +2,13 @@
 
 from dataclasses import dataclass
 from datetime import date
-from typing import final
+from typing import Self, final
 
 from dotmac_core.fields import (
     Absence,
     Accepted,
     DefinitionError,
+    InRecord,
     Rejected,
     TooLarge,
     TooSmall,
@@ -21,7 +22,7 @@ type DateFault = Absence | TooSmall[date] | TooLarge[date]
 
 @final
 @dataclass(frozen=True, slots=True, kw_only=True)
-class DateField:
+class DateField(InRecord[date]):
     """Accept a day between two limits, unchanged, and nothing else."""
 
     minimum: date | None = None
@@ -33,6 +34,15 @@ class DateField:
             if limit is not None and type(limit) is not date:
                 raise DefinitionError(setting, "must be a date")
         check_order(self.minimum, self.maximum)
+
+    @property
+    def value_type(self) -> type[date]:
+        """The type of an accepted value."""
+        return date
+
+    def basic(self) -> Self:
+        """Give the field itself: nothing is around it."""
+        return self
 
     def validate(self, value: object) -> Accepted[date] | Rejected[DateFault]:
         """Say whether the value may be used, and if not, why."""

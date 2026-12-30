@@ -6,8 +6,6 @@ from enum import Enum
 from typing import assert_type
 from uuid import UUID
 
-from dotmac_core.schema import Record, Schema, SchemaFault, Values, schema_of
-
 from dotmac_core.boolean_field import BooleanFault, BooleanField
 from dotmac_core.choice_field import ChoiceFault, ChoiceField
 from dotmac_core.date_field import DateFault, DateField
@@ -16,6 +14,7 @@ from dotmac_core.decimal_field import DecimalFault, DecimalField
 from dotmac_core.fields import Accepted, Rejected
 from dotmac_core.integer_field import IntegerFault, IntegerField
 from dotmac_core.optional import Optional, WithDefault
+from dotmac_core.schema import Record, Schema, SchemaFault, Values, schema_of
 from dotmac_core.text_field import TextFault, TextField
 from dotmac_core.uuid_field import UuidFault, UuidField
 

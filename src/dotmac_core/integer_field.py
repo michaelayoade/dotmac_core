@@ -1,12 +1,13 @@
 """One required whole number."""
 
 from dataclasses import dataclass
-from typing import Final, final
+from typing import Final, Self, final
 
 from dotmac_core.fields import (
     Absence,
     Accepted,
     DefinitionError,
+    InRecord,
     Rejected,
     TooLarge,
     TooSmall,
@@ -26,7 +27,7 @@ type IntegerFault = Absence | TooSmall[int] | TooLarge[int]
 
 @final
 @dataclass(frozen=True, slots=True, kw_only=True)
-class IntegerField:
+class IntegerField(InRecord[int]):
     """Accept a whole number between two limits, unchanged, and nothing else."""
 
     minimum: int = LOWEST
@@ -39,6 +40,15 @@ class IntegerField:
             if not LOWEST <= limit <= HIGHEST:
                 raise DefinitionError(setting, "must fit in 64 bits")
         check_order(self.minimum, self.maximum)
+
+    @property
+    def value_type(self) -> type[int]:
+        """The type of an accepted value."""
+        return int
+
+    def basic(self) -> Self:
+        """Give the field itself: nothing is around it."""
+        return self
 
     def validate(self, value: object) -> Accepted[int] | Rejected[IntegerFault]:
         """Say whether the value may be used, and if not, why."""

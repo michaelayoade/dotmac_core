@@ -2,12 +2,13 @@
 
 from dataclasses import dataclass
 from decimal import Decimal
-from typing import Final, final
+from typing import Final, Self, final
 
 from dotmac_core.fields import (
     Absence,
     Accepted,
     DefinitionError,
+    InRecord,
     Rejected,
     TooLarge,
     TooSmall,
@@ -50,7 +51,7 @@ type DecimalFault = Absence | DigitFault | TooSmall[Decimal] | TooLarge[Decimal]
 
 @final
 @dataclass(frozen=True, slots=True, kw_only=True)
-class DecimalField:
+class DecimalField(InRecord[Decimal]):
     """Accept a decimal number that fits, never rounded, and nothing else."""
 
     max_digits: int
@@ -71,6 +72,15 @@ class DecimalField:
         self._check_limit("minimum", self.minimum)
         self._check_limit("maximum", self.maximum)
         check_order(self.minimum, self.maximum)
+
+    @property
+    def value_type(self) -> type[Decimal]:
+        """The type of an accepted value."""
+        return Decimal
+
+    def basic(self) -> Self:
+        """Give the field itself: nothing is around it."""
+        return self
 
     def validate(self, value: object) -> Accepted[Decimal] | Rejected[DecimalFault]:
         """Say whether the value may be used, and if not, everything wrong."""

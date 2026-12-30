@@ -3,7 +3,7 @@
 from abc import abstractmethod
 from dataclasses import dataclass
 from enum import Enum, auto
-from typing import Final, Protocol, Self, final
+from typing import Final, Protocol, Self, final, overload
 
 
 @final
@@ -84,9 +84,44 @@ class DefinitionError(ValueError):
 class Field[T, F](Protocol):
     """What a field is to everything that is built with it."""
 
+    @property
+    @abstractmethod
+    def value_type(self) -> type[object]:
+        """The type of a value that is there."""
+
+    @abstractmethod
+    def basic(self) -> "Field[object, object]":
+        """Give the field without the parts around it."""
+
     @abstractmethod
     def validate(self, value: object) -> Accepted[T] | Rejected[F]:
         """Say whether the value may be used, and if not, why."""
+
+
+class InRecord[T]:
+    """Tell the type checkers which type a field's value has in a record."""
+
+    __slots__ = ()
+
+    @overload
+    def __get__(self, record: None, owner: type[object]) -> Self:
+        """On the class: the field itself."""
+
+    @overload
+    def __get__(self, record: object, owner: type[object]) -> T:
+        """On a record: the value."""
+
+    def __get__(self, record: object, owner: type[object]) -> Self | T:
+        """Give the field itself on the class."""
+        if record is None:
+            return self
+        msg = "only a record holds values"
+        raise AttributeError(msg)
+
+    def __set__(self, record: object, value: T) -> None:
+        """Refuse: a record is never changed."""
+        msg = "a value can't be set"
+        raise AttributeError(msg)
 
 
 def absence(value: object) -> Rejected[Absence]:

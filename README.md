@@ -17,7 +17,7 @@ It grows one accepted unit at a time.
 | K01.9 | [Optional values and defaults](docs/K01.9-optional-values.md) | accepted |
 | K02 | Constraints | met by K01: required, length, range and precision are settings of the fields |
 | K03 | Validation | met by K01: every field answers `Accepted` or `Rejected` with typed faults |
-| K04 | [Schema](docs/K04-schema.md) | in progress |
+| K04 | [Schema](docs/K04-schema.md) | in review |
 
     uv sync
     uv run python tools/check.py

@@ -2,13 +2,14 @@
 
 from dataclasses import dataclass
 from enum import Enum
-from typing import final
+from typing import Self, final
 
 from dotmac_core.fields import (
     MISSING,
     Absence,
     Accepted,
     DefinitionError,
+    InRecord,
     Rejected,
     absence,
 )
@@ -18,7 +19,7 @@ type ChoiceFault = Absence
 
 @final
 @dataclass(frozen=True, slots=True, kw_only=True)
-class ChoiceField[E: Enum]:
+class ChoiceField[E: Enum](InRecord[E]):
     """Accept one of the choices, unchanged, and nothing else."""
 
     choices: type[E]
@@ -39,6 +40,15 @@ class ChoiceField[E: Enum]:
         return MISSING not in members and any(
             type(one) is self.choices for one in members
         )
+
+    @property
+    def value_type(self) -> type[E]:
+        """The type of an accepted value."""
+        return self.choices
+
+    def basic(self) -> Self:
+        """Give the field itself: nothing is around it."""
+        return self
 
     def validate(self, value: object) -> Accepted[E] | Rejected[ChoiceFault]:
         """Say whether the value may be used, and if not, why."""

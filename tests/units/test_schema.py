@@ -5,17 +5,6 @@ from pathlib import Path
 from uuid import UUID
 
 import pytest
-from dotmac_core.schema import (
-    FIELD_KINDS,
-    Member,
-    Record,
-    Refused,
-    Schema,
-    UnknownField,
-    Value,
-    Values,
-    schema_of,
-)
 from fixed import assert_fixed
 
 from dotmac_core.boolean_field import BooleanField
@@ -34,6 +23,17 @@ from dotmac_core.fields import (
 )
 from dotmac_core.integer_field import IntegerField
 from dotmac_core.optional import Optional, WithDefault
+from dotmac_core.schema import (
+    FIELD_KINDS,
+    Member,
+    Record,
+    Refused,
+    Schema,
+    UnknownField,
+    Value,
+    Values,
+    schema_of,
+)
 from dotmac_core.text_field import IsEmpty, TextFault, TextField
 from dotmac_core.uuid_field import UuidField
 
@@ -67,14 +67,22 @@ def test_on_the_class_a_name_is_the_field_itself() -> None:
 
 
 def test_every_kind_of_field_is_known() -> None:
-    specifiers = Record.__dataclass_transform__["field_specifiers"]
-    assert specifiers == FIELD_KINDS
+    told = Record.__dataclass_transform__
+    assert told["field_specifiers"] == FIELD_KINDS
+    assert told["kw_only_default"]
+    assert told["frozen_default"]
     folder = Path(__file__).resolve().parents[2]
     made = {path.stem for path in (folder / "src/dotmac_core").glob("*_field.py")}
     assert len(FIELD_KINDS) == len(made) + 2
     proven = (folder / "tests" / "typing_schema.py").read_text("utf-8")
     for kind in FIELD_KINDS:
         assert proven.count(f"{kind.__name__}(") >= 4
+
+
+def test_what_python_adds_to_a_class_is_no_member() -> None:
+    own = {"__firstlineno__": 1, "__static_attributes__": (), "__module__": "a"}
+    made = type("Made", (Record,), described(a=NAME) | own)
+    assert schema_of(made).members == (Member("a", NAME),)
 
 
 def test_one_record_does_not_change_another() -> None:
