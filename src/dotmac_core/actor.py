@@ -333,8 +333,7 @@ class Entry[E]:
     _verifier: Verifier[E] = dataclasses.field(repr=False)
     _directory: Directory = dataclasses.field(repr=False)
     _clock: Clock = dataclasses.field(repr=False)
-    #: No constructor takes it, not even one that a data class on this one would get.
-    _mark: object = dataclasses.field(init=False, repr=False)
+    _mark: object = dataclasses.field(repr=False)
 
     @override
     def __init_subclass__(cls, **_: object) -> None:
@@ -373,6 +372,7 @@ class Entry[E]:
 
     def actor(self, evidence: E | None) -> Accepted[Actor] | Rejected[NotSignedIn]:
         """Say who acts, as verified just now, or why nobody is signed in."""
+        _check_entry(self)
         now = _asked("clock", self._clock)
         if isinstance(_MOMENT.validate(now), Rejected):
             setting = "clock"
@@ -397,4 +397,12 @@ class Entry[E]:
 
     def made(self, actor: object) -> bool:
         """Say whether this very entry made the actor."""
+        _check_entry(self)
         return type(actor) is Actor and actor.origin is self._mark
+
+
+def _check_entry(value: object) -> None:
+    # The cause, whatever road led here: a class built on ``Entry`` may have a mark.
+    if type(value) is not Entry:
+        setting = "entry"
+        raise DefinitionError(setting, "must be an Entry")

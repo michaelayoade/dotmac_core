@@ -123,9 +123,12 @@ is taken from the `memo`. Otherwise a `memo` could give a foreign actor the mark
 stored actor is refused by the application's running entry. An entry that was itself loaded from
 storage, even together with that actor, is not the application's.
 
-**No class is built on `Actor` or `Entry`**, also not at runtime, where `final` alone says nothing: a
-data class on `Entry` would take the mark of a trusted actor in its constructor. The mark itself
-is for no constructor, so a class that gets past the refusal has no use of it.
+**`actor` and `made` work only for an object whose class is exactly `Entry`.** They ask that first, before
+any part of the host, because a class built on `Entry` could be given the mark of a trusted actor. And
+only an object whose class is exactly `Actor` and that carries this entry's mark is `made`.
+
+Making a class on `Actor` or `Entry` is refused at once, at runtime too, where `final` alone says nothing.
+That is an early message and not the protection: a class beside it can keep the refusal from being asked.
 
 A copy of an entry is the entry too. The mark of an actor is in sight, so a `memo` that names the
 trusted `origin` for the own one could otherwise give a whole copied entry the trusted mark.
@@ -151,7 +154,8 @@ this into `Unavailable` for the caller is for the dispatcher (K16a).
 | the kind is an `ActorKind`, not its text | `subject.kind: must be an ActorKind` |
 | yes or no is a `bool`: `"false"` would count as true | `subject.active: must be a bool`; `identity.withdrawn` alike |
 | an actor is made by an entry, not by its class | `actor: must be made by Entry.actor` |
-| no class is built on `Entry` or `Actor` | `entry: must not be built on`, `actor: must not be built on` |
+| no class is built on `Entry` or `Actor`, as far as Python asks them | `entry: must not be built on`, `actor: must not be built on` |
+| `actor` and `made` are asked of an `Entry` itself | `entry: must be an Entry` |
 
 - `Actor()`, `Actor(subject_id=...)`, `dataclasses.replace(actor, ...)` and `copy.replace` of Python 3.13
   end in Python's own `TypeError`: nothing fits but one value, and that one is refused as above.
@@ -214,7 +218,7 @@ synthetic: badges with a seal over all they say, for people and for programs. Th
 | Must refuse | |
 |---|---|
 | R1 | no evidence: `MISSING`, and neither verifier nor directory is asked |
-| R2 | under the first seal another name, kind or end; a badge without a name; a bare ID and "administrator" instead of a badge; claims with a role or a tenant; a claim given twice (issuer, outside ID, kind, end); an issue date without a zone; a name of 10**5000: `REFUSED` |
+| R2 | under the first seal another name, kind or end; a badge without a name; a bare ID and "administrator" instead of a badge; claims with a role or a tenant; a claim given twice (issuer, outside ID, kind, end); an issue date without a zone; and in every claim and the seal each kind of wrong value, such as 10**5000, a zone that gives no offset or something that cannot be shown: `REFUSED` |
 | R2a | issued one microsecond after now, with a right seal: `REFUSED` |
 | R2b | an interval that is handed on with another zone than UTC, or without one: `REFUSED` |
 | R3 | a good badge of another issuer: `WRONG_ISSUER` |
@@ -228,7 +232,7 @@ synthetic: badges with a seal over all they say, for people and for programs. Th
 | R9a | `made`: false for an equal actor of another entry with the same issuer and directory, of an entry with a verifier that says yes to all, for a pickled one (also if the entry was pickled with it), for `None` and for a `Subject` |
 | R9b | `copy` and `deepcopy` give the same object, also inside a list. A foreign actor copied with a `memo` that names the trusted `origin` for its own: `made` is still false. `replace` with the trusted `origin` makes none |
 | R9c | `copy` and `deepcopy` of an entry give the entry itself; an own entry copied with a `memo` that names the trusted mark makes nothing that the trusted entry takes |
-| R9d | no class is built on `Entry` or `Actor`, by any way of making a class. Where a class beside it keeps that refusal away, no constructor takes a mark |
+| R9d | a class built on `Entry` or `Actor` is refused when it is made. Where a class beside it keeps that away, also one of the standard library: `actor` and `made` of such an entry say `entry: must be an Entry` with the mark of a trusted actor, and ask no part of the host; only an object whose class is exactly `Actor` and that carries this entry's mark is `made` |
 | R10 | the evidence and its ID are in no `repr` of actor, entry, `Verified` or refusal, and in none of our messages |
 | R11 | clock, verifier and directory each raise with the evidence in the message: `EntryError` names the part, and neither its text, nor the text of the full traceback, nor what `logger.exception` writes holds the evidence or the first exception. The evidence is made while the test runs: a traceback shows lines of source |
 | R12 | both type checkers: other evidence, with the entry made before or in the same line, and through `enter`; `Entry[object]`, `Entry[Badge | str]` and `Verifier[object]` for a badge; `Entry[str](BadgeVerifier(), ...)`; a time given to `actor`; no clock, a moment or a function that gives text as the clock; `.value` before asking which answer it is; an ID or a `Subject` for an `Actor`; `Actor()`, `Actor("x")` and `Actor(subject_id=...)`; an assignment to `kind`; `kind="user"` for a `Subject` |

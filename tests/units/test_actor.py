@@ -1,5 +1,6 @@
 """Who acts: only an entry of the application says so."""
 
+import contextlib
 import copy
 import dataclasses
 import hashlib
@@ -9,8 +10,10 @@ import pickle
 import sys
 import traceback
 import types
+import warnings
+from asyncio import AbstractChildWatcher
 from collections.abc import Callable
-from datetime import UTC, datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta, timezone, tzinfo
 from typing import NamedTuple, override
 from uuid import UUID, uuid4
 from weakref import proxy
@@ -35,6 +38,7 @@ from dotmac_core.actor import (
     Verified,
     Verifier,
 )
+from dotmac_core.datetime_field import DateTimeField
 from dotmac_core.fields import Accepted, DefinitionError, Rejected
 from dotmac_core.record import record_from
 
@@ -104,10 +108,14 @@ class BadgeVerifier(Verifier[Badge]):
     def issuer(self) -> str:
         return self.name
 
-    def _moment(self, one: datetime) -> datetime:
-        if self.as_written or one.tzinfo is None:
+    def _moment(self, one: object) -> object:
+        # Only a zone of Python's own is asked anything; every other stays.
+        if self.as_written or type(one) is not datetime:
             return one
-        return one.astimezone(UTC)
+        if type(one.tzinfo) is timezone:
+            with contextlib.suppress(OverflowError):
+                return one.astimezone(UTC)
+        return one
 
     @override
     def verify(
@@ -115,12 +123,8 @@ class BadgeVerifier(Verifier[Badge]):
     ) -> Accepted[Verified] | Rejected[EvidenceFault]:
         self.asked.append(now)
         # Before the seal: what isn't a name may not even be shown.
-        if type(evidence) is not Badge or type(evidence.name) is not str:
+        if type(evidence) is not Badge:
             return Rejected((Forged(),))
-        if evidence.seal != seal_of(evidence) or evidence.issued.tzinfo is None:
-            return Rejected((Forged(),))
-        if evidence.issued > now:
-            return Rejected((IssuedInFuture(),))
         own: dict[str, object] = {
             "issuer": evidence.issuer,
             "outside_id": evidence.name,
@@ -134,7 +138,20 @@ class BadgeVerifier(Verifier[Badge]):
         # A claim given twice could replace the one that was judged.
         if len(claims) != len(given):
             return Rejected((Forged(),))
-        return record_from(Verified, claims)
+        # The core's fields judge every claim before anything else looks at one.
+        answer = record_from(Verified, claims)
+        if isinstance(answer, Rejected):
+            return answer
+        issued = self._moment(evidence.issued)
+        if (
+            isinstance(DateTimeField().validate(issued), Rejected)
+            or type(evidence.seal) is not str
+            or evidence.seal != seal_of(evidence)
+        ):
+            return Rejected((Forged(),))
+        if issued > now:
+            return Rejected((IssuedInFuture(),))
+        return answer
 
 
 class Records(Directory):
@@ -414,6 +431,60 @@ def changed(**other: object) -> Badge:
 def test_the_verifier_refuses(evidence: Badge) -> None:
     records = Records(ADAS)
     way = Entry(BadgeVerifier(), records, Clock())
+    assert refused(way, evidence) is Reason.REFUSED
+    assert records.asked == []
+
+
+@dataclasses.dataclass(frozen=True)
+class NoOffset(tzinfo):
+    """A zone that says nothing: the time is as good as one without a zone."""
+
+    @override
+    def utcoffset(self, when: datetime | None) -> None:
+        return None
+
+
+class Unshowable:
+    @override
+    def __repr__(self) -> str:
+        raise RuntimeError
+
+
+#: Each is wrong for every claim.
+WRONG: dict[str, object] = {
+    "null": None,
+    "huge": HUGE,
+    "bytes": b"x",
+    "empty": "",
+    "naive": NOW.replace(tzinfo=None),
+    "zone without offset": NOW.replace(tzinfo=NoOffset()),
+    "before the first moment": datetime.min.replace(tzinfo=timezone(HOUR)),
+    "cannot be shown": Unshowable(),
+    "gone": proxy(Unshown()),
+}
+
+
+def with_wrong(claim: str, value: object) -> Badge:
+    """A badge with one wrong claim, under the seal where one can be made."""
+    wrong = dataclasses.replace(badge(), **{claim: value})
+    with contextlib.suppress(Exception):
+        return sealed(wrong)
+    return wrong
+
+
+@pytest.mark.parametrize(
+    "claim", ["name", "kind", "number", "start", "end", "issued", "issuer", "seal"]
+)
+@pytest.mark.parametrize("wrong", list(WRONG))
+def test_any_wrong_claim_is_refused(claim: str, wrong: str) -> None:
+    records = Records(ADAS)
+    way = Entry(BadgeVerifier(), records, Clock())
+    value = WRONG[wrong]
+    evidence = (
+        dataclasses.replace(badge(), seal=value)
+        if claim == "seal"
+        else with_wrong(claim, value)
+    )
     assert refused(way, evidence) is Reason.REFUSED
     assert records.asked == []
 
@@ -815,17 +886,64 @@ def test_nothing_is_built_on_them(base: type, name: str) -> None:
         assert said(make) == f"{name}: must not be built on"
 
 
-def test_no_constructor_takes_a_mark() -> None:
-    """Also not where a class beside it keeps the refusal of subclasses away."""
+class Beside:
+    """Says nothing about its subclasses, so their refusal is never reached."""
 
-    class Beside:
-        def __init_subclass__(cls, **_: object) -> None:
-            """Say nothing."""
+    def __init_subclass__(cls, **_: object) -> None:
+        pass
 
-    made = type("Other", (Beside, Entry), {})
-    other = dataclasses.dataclass(frozen=True)(made)
-    takes = [one.name for one in dataclasses.fields(other) if one.init]
-    assert "_mark" not in takes
+
+def beside_by_statement(base: type) -> type:
+    return dataclasses.dataclass(frozen=True)(type("Other", (Beside, base), {}))
+
+
+def beside_by_function(base: type) -> type:
+    return dataclasses.make_dataclass("Other", [], bases=(Beside, base), frozen=True)
+
+
+def beside_the_standard_library(base: type) -> type:
+    # It is deprecated, and as public as any class that doesn't ask further.
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore", DeprecationWarning)
+        made = types.new_class("Other", (AbstractChildWatcher, base))
+    return dataclasses.dataclass(frozen=True)(made)
+
+
+@pytest.mark.parametrize(
+    "build", [beside_by_statement, beside_by_function, beside_the_standard_library]
+)
+def test_only_an_entry_itself_makes_or_knows_actors(
+    build: Callable[[type], Callable[..., Entry[Badge]]],
+) -> None:
+    trusted = entry()
+    actor = actor_of(trusted)
+    records = Records((identity(15, "ada", BEN), subject(BEN)))
+    clock, verifier = Clock(), BadgeVerifier()
+    other = build(Entry)
+    own = other(ISSUER, verifier, records, clock, actor.origin)
+    calls: list[Callable[[], object]] = [
+        lambda: own.actor(badge()),
+        lambda: own.actor(None),
+        lambda: own.made(actor),
+        lambda: Entry.actor(own, badge()),
+        lambda: Entry.made(own, actor),
+    ]
+    for call in calls:
+        assert said(call) == "entry: must be an Entry"
+    assert (clock.reads, verifier.asked, records.asked) == (0, [], [])
+
+
+@pytest.mark.parametrize(
+    "build", [beside_by_statement, beside_by_function, beside_the_standard_library]
+)
+def test_only_an_actor_itself_was_made(build: Callable[[type], type]) -> None:
+    trusted = entry()
+    actor = actor_of(trusted)
+    other = object.__new__(build(Actor))
+    for one in dataclasses.fields(Actor):
+        object.__setattr__(other, one.name, getattr(actor, one.name))
+    assert isinstance(other, Actor)
+    assert trusted.made(other) is False
 
 
 def test_a_copy_of_an_actor_is_the_actor() -> None:
