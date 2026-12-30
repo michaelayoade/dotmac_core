@@ -37,11 +37,11 @@ Do not weaken a check or self-accept. Stop at independent review.
 
 | Stage | What the agent runs | Exit decision |
 |---|---|---|
-| A · Development | Run the failing example first, then affected unit tests, both type checkers on changed contracts and the relevant architecture checks. Expand to affected consumers when shared code changes. | A deliberate red test is valid evidence. Coverage and fault detection may grow during iteration. Independent work can continue. |
+| A · Development | Run the failing example first, then affected unit tests, both type checkers on changed contracts, and the relevant architecture and declaration checks. Expand to affected consumers when shared code changes. | A deliberate red test is valid evidence. Coverage and fault detection may grow during iteration. Independent work can continue. |
 | B · Component acceptance | Run all applicable G1–G6 checks on the exact candidate, including the full package check, supported Python versions, negative fixtures, regression tests and independent review. | Require 100% statement and branch coverage, 100% of deliberate faults detected, all compulsory criteria met and zero unresolved blocking findings. Record evidence before accepting the row. |
 | C · Integrated qualification | At a package or subsystem handoff and at K19e, run the full integrated regression and fault suites plus the applicable composition, installation, isolation, recovery, concurrency and performance cases. | Verify the combined behaviour independently. A component result alone cannot qualify the assembled Kernel. |
 
-Keep architecture, business independence, strict typing, tenant and permission safeguards in force throughout. Never disable a check, lower a threshold, remove a negative example or suppress a failure to make a stage pass. A full qualification run is unnecessary after each edit. Reuse an identical qualifying run across stages when it covers the required cases and matches the revision, dependencies, environment and artifacts.
+Keep architecture, business independence, declared dependencies only, strict typing, tenant and permission safeguards in force throughout. Never disable a check, lower a threshold, remove a negative example or suppress a failure to make a stage pass. A full qualification run is unnecessary after each edit. Reuse an identical qualifying run across stages when it covers the required cases and matches the revision, dependencies, environment and artifacts.
 
 ## Classify findings before repair
 
