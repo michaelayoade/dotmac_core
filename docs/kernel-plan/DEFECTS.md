@@ -13,9 +13,9 @@ findings are in the evidence of their rows. "Blocks" says whether it stops accep
 | D-006 | K05.1c `Kinds.build` | P1 · validation | data that is wrong gets a typed answer | names that aren't text, and mappings that fail when read | yes | Claude | `test_kinds.py` | repaired `6dc2b50` |
 | D-007 | K05.1c `KindWithSettings` | P2 · validation | settings are of our own kinds | a field from outside could pose as one by its `basic` | yes | Claude | `test_kinds.py` | repaired `6dc2b50` |
 | D-008 | K05.1c `conformance` | P2 · false alarm, came back in five rounds | an honest kind has no problems | the helper worked out lengths from written types and blamed honest kinds | yes | Claude | `test_conformance.py` | decided `f3c4a2d`: it doesn't read types |
-| D-009 | K05.1c `conformance` | P3 · speed | none | a value nested thousands deep takes long to check | no | — | — | open, not planned |
+| D-009 | K05.1c `conformance` | P3 · speed | none | a value nested thousands deep takes long to check | no | Claude | — | open; decided at K19e at the latest, sooner if a real value nests that deep |
 | D-010 | K05 `record_from`, `part_of` | P1 · validation | K05: fields declared otherwise are refused | settings that Python takes for equal, `1` and `True`, passed as the same schema; then `1.0` and `1.00` too | yes | Claude | `test_record.py`, `test_same.py` | **decided after round three:** the same means same class, equal and shown alike, `8654110` |
-| D-011 | K05.1a `unchangeable` | P2 · validation | TRUST: always a typed answer | a reference to something gone, inside a UUID, raised an exception | yes | Claude | `test_carried.py` | repaired `1756a78` |
+| D-011 | K05.1a `unchangeable` | P2 · regression by D-002 | TRUST: always a typed answer | a reference to something gone, inside a UUID, raised an exception | yes | Claude | `test_carried.py` | repaired `1756a78` |
 | D-012 | K05.1c `conformance` | P2 · missed fault | a good value is accepted unchanged | a value with `MISSING` added passed as unchanged | yes | Claude | `test_conformance.py` | repaired `1756a78` |
 | D-013 | K05.1b `Declared` | P3 · public surface, caused by D-005 | none | `isinstance(x, Declared)` raises: it is for writing only | no | Claude | — | documented: `is_declared` |
 | D-014 | K05.1c `tools/outside.py` | P3 · evidence | F11: record the hashes | only a shortened one was shown | yes | Claude | — | both are shown in full |
@@ -36,7 +36,27 @@ findings are in the evidence of their rows. "Blocks" says whether it stops accep
 | D-029 | K00 | Pending | release needs the hosted, protected process | the checks run locally only; there is no repository on GitHub | release, not the core | owner decides when | — | before release qualification |
 | D-030 | K06a `DocType` | P3 · disclosure, cause of D-025 | none | `repr` of a DocType shows the defaults of its schema, so every holder has to hide it | no | Claude, found by the architect | `test_doctype.py` | repaired with K06c |
 | D-031 | K06c | P3 · specification | row K06c doesn't ask for it | the specification promised that a record's own fields come first; a schema put together by hand may have them elsewhere | yes | Claude | `test_description.py` | the promise is now what holds: same fields, same order. Frozen `extends` stays |
-| D-032 | K06a `AnyDocType` | P2 · typing | G2: both type checkers refuse a wrong use | an object with the same four names was taken for a DocType | yes | Claude | `refused/description_wrong.py` | repaired: a real base class. Round two: a program could build its own on it; the base now asks for a method whose name is internal to the package (TRUST 4), so both checkers refuse it |
+| D-032 | K06a `AnyDocType` | P2 · typing, caused by D-021 | G2: both type checkers refuse a wrong use | an object with the same four names was taken for a DocType | yes | Claude | `refused/description_wrong.py` | repaired: a real base class. Round two: a program could build its own on it; the base now asks for a method whose name is internal to the package (TRUST 4), so both checkers refuse it |
 | D-033 | K06a `DocType` | P2 · regression by D-030 | `repr` never fails | a revision too long to show raised `ValueError` | yes | Claude | `test_doctype.py` | repaired: `shown` |
 | D-034 | K05 `is_same` | P2 · validation | TRUST: no exception | a signalling `NaN`, which Python can't compare, raised `InvalidOperation` | yes | Claude | `test_same.py` | repaired: a decimal is judged by what it shows, which is all it says |
 | D-035 | K06a `DocType` | P2 · typing | G2: both type checkers refuse a wrong record | `replace(node, record=Tag, ...)`: Pyright doesn't look at what `replace` is given, and a kind of `Tag` came out as one of `Node` | yes | Claude | `test_doctype.py` | repaired: `replace` is refused when it runs |
+| D-036 | K11a `Entry` | **P0** · access | K11a: only the application's own entry makes its actors | a class built on `Entry` could take the mark of a trusted actor, and its actors then counted as the trusted entry's. Back in round two, by a class beside it and by the public metadata of a data class | yes | Claude | `test_actor.py` | **open**, in repair: only what is exactly an `Entry` gives actors |
+| D-037 | K11a, the verifier of the tests | P1 · validation | K11a: forged evidence is refused | a claim given twice counted by its last value; some wrong claims gave `EntryError` instead of a refusal | yes | Claude | `test_actor.py` | **open**, in repair: every claim is judged by the fields of the core |
+| D-038 | K11a | P2 · specification | a stored actor is nobody's | an entry and an actor stored and loaded together still belonged to each other | yes | Claude | `test_actor.py` | repaired: only the running entry of the application counts. Confirmed by the reviewer |
+| D-039 | K11a `Directory` | P2 · specification | what the host must give is written down | a `NamedTuple` passed both type checkers and was refused when it ran | yes | Claude | `test_actor.py` | repaired: written down and tested. Confirmed by the reviewer |
+| D-040 | K11a | P2 · specification | — | it promised that no constructor takes a mark; one of a class built on `Actor` does, though `made` refuses the result | yes | Claude | `test_actor.py` | **open**, in repair: the promise becomes what holds |
+
+## Three measures
+
+Counted by ID, so that anybody can count again. State: 30 December 2026, 7 rows accepted.
+
+| Measure | Count | Which |
+|---|---|---|
+| **Escaped:** in an accepted part, found after its acceptance | 15 of 38 | D-001, D-002, D-003, D-010, D-020, D-021, D-022, D-023, D-024, D-026, D-027, D-030, D-032, D-034, D-035 |
+| **Caused by a repair** | 7 of 38 | D-004 (by D-003), D-011 (by D-002), D-013 (by D-005), D-015 (by D-001), D-016 (by D-010), D-032 (by D-021), D-033 (by D-030) |
+| **Accepted at the first review**, without a correction | 0 of 7 rows | — |
+
+- Of 38: all but D-017, which is no defect, and D-029, which waits for GitHub.
+- D-032 is in both. A fault that a repair brings into a row that was opened again, and that
+  is found before the row is accepted again, hasn't escaped.
+- K01 to K05 were accepted before this register was kept, and aren't in the third measure.
