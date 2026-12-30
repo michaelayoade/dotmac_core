@@ -258,7 +258,6 @@ SUPPRESSION: Final = re.compile(
 #: The settings of each tool, exactly: one more, less or other is refused.
 SETTINGS: Final[dict[str, object]] = {
     "mypy": {
-        "python_version": "3.12",
         "strict": True,
         "warn_unreachable": True,
         "disallow_any_explicit": True,
@@ -275,7 +274,6 @@ SETTINGS: Final[dict[str, object]] = {
     },
     "pyright": {
         "include": ["src"],
-        "pythonVersion": "3.12",
         "typeCheckingMode": "strict",
         "enableTypeIgnoreComments": False,
         "reportUnnecessaryTypeIgnoreComment": "error",
