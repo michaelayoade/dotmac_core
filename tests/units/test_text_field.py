@@ -23,7 +23,7 @@ from dotmac_core.text_field import (
 
 def name_field() -> TextField:
     """Made inside each test, so that a fault fails a test and not the loading."""
-    return TextField(required=True, min_length=2, max_length=5)
+    return TextField(min_length=2, max_length=5)
 
 
 class Loud(str):
@@ -84,7 +84,7 @@ def test_other_values_are_refused_with_their_reasons(
 
 
 def test_the_shortest_length_is_one_unless_said_otherwise() -> None:
-    assert TextField(required=True, max_length=1).validate("a") == Accepted("a")
+    assert TextField(max_length=1).validate("a") == Accepted("a")
 
 
 def test_an_error_never_shows_the_value() -> None:
@@ -119,8 +119,6 @@ WHOLE = "must be a whole number"
 @pytest.mark.parametrize(
     ("rules", "setting", "rule"),
     [
-        ({"required": False, "max_length": 5}, "required", "must be True"),
-        ({"required": 1, "max_length": 5}, "required", "must be True"),
         ({"min_length": 0, "max_length": 5}, "min_length", "must be 1 or more"),
         ({"min_length": -1, "max_length": 5}, "min_length", "must be 1 or more"),
         ({"min_length": 3, "max_length": 2}, "max_length", "is below min_length"),
@@ -141,27 +139,26 @@ def test_a_wrong_definition_is_refused(
     rules: dict[str, object], setting: str, rule: str
 ) -> None:
     with pytest.raises(DefinitionError) as refused:
-        TextField(**{"required": True, **rules})
+        TextField(**rules)
     assert refused.value.setting == setting
     assert str(refused.value) == f"{setting}: {rule}"
 
 
-@pytest.mark.parametrize("rules", [{}, {"required": True}, {"max_length": 5}])
-def test_nothing_needed_is_guessed(rules: dict[str, object]) -> None:
+def test_the_longest_length_is_not_guessed() -> None:
     with pytest.raises(TypeError):
-        TextField(**rules)
+        TextField()
 
 
 def test_settings_are_always_named() -> None:
     with pytest.raises(TypeError):
-        TextField(True, 5)  # noqa: FBT003
+        TextField(5)
 
 
 def test_the_shortest_and_longest_may_be_the_same() -> None:
-    exact = TextField(required=True, min_length=2, max_length=2)
+    exact = TextField(min_length=2, max_length=2)
     assert exact.validate("ab") == Accepted("ab")
 
 
 def test_equal_definitions_are_equal() -> None:
-    assert TextField(required=True, min_length=2, max_length=5) == name_field()
-    assert TextField(required=True, min_length=2, max_length=6) != name_field()
+    assert TextField(min_length=2, max_length=5) == name_field()
+    assert TextField(min_length=2, max_length=6) != name_field()

@@ -26,7 +26,7 @@ class Choice(IntEnum):
 
 def field() -> IntegerField:
     """Made inside each test, so that a fault fails a test and not the loading."""
-    return IntegerField(required=True, minimum=-2, maximum=5)
+    return IntegerField(minimum=-2, maximum=5)
 
 
 @pytest.mark.parametrize("value", [-2, -1, 0, 1, 5])
@@ -62,7 +62,7 @@ def test_other_values_are_refused_with_their_reason(
 
 
 def test_without_limits_a_number_has_64_bits() -> None:
-    whole = IntegerField(required=True)
+    whole = IntegerField()
     assert whole.validate(LOWEST) == Accepted(LOWEST)
     assert whole.validate(HIGHEST) == Accepted(HIGHEST)
     assert whole.validate(LOWEST - 1) == Rejected((TooSmall(minimum=LOWEST),))
@@ -76,8 +76,6 @@ BITS = "must fit in 64 bits"
 @pytest.mark.parametrize(
     ("rules", "setting", "rule"),
     [
-        ({"required": False}, "required", "must be True"),
-        ({"required": 1}, "required", "must be True"),
         ({"minimum": True}, "minimum", WHOLE),
         ({"minimum": None}, "minimum", WHOLE),
         ({"maximum": 2.0}, "maximum", WHOLE),
@@ -93,20 +91,18 @@ def test_a_wrong_definition_is_refused(
     rules: dict[str, object], setting: str, rule: str
 ) -> None:
     with pytest.raises(DefinitionError) as refused:
-        IntegerField(**{"required": True, **rules})
+        IntegerField(**rules)
     assert refused.value.setting == setting
     assert str(refused.value) == f"{setting}: {rule}"
 
 
-def test_required_is_always_said_and_settings_are_named() -> None:
+def test_settings_are_always_named() -> None:
     with pytest.raises(TypeError):
-        IntegerField()
-    with pytest.raises(TypeError):
-        IntegerField(True)  # noqa: FBT003
+        IntegerField(1)
 
 
 def test_the_lowest_and_highest_may_be_the_same() -> None:
-    exact = IntegerField(required=True, minimum=2, maximum=2)
+    exact = IntegerField(minimum=2, maximum=2)
     assert exact.validate(2) == Accepted(2)
 
 
@@ -117,5 +113,5 @@ def test_an_answer_cannot_be_changed(answer: object) -> None:
 
 def test_a_definition_cannot_be_changed_and_equal_ones_are_equal() -> None:
     assert_fixed(field())
-    assert IntegerField(required=True, minimum=-2, maximum=5) == field()
-    assert IntegerField(required=True, minimum=-2, maximum=6) != field()
+    assert IntegerField(minimum=-2, maximum=5) == field()
+    assert IntegerField(minimum=-2, maximum=6) != field()

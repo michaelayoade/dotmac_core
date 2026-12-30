@@ -24,7 +24,7 @@ LAST = datetime(2026, 12, 31, tzinfo=UTC)
 
 def field() -> DateTimeField:
     """Made inside each test, so that a fault fails a test and not the loading."""
-    return DateTimeField(required=True, minimum=FIRST, maximum=LAST)
+    return DateTimeField(minimum=FIRST, maximum=LAST)
 
 
 @pytest.mark.parametrize(
@@ -61,13 +61,12 @@ def test_other_values_are_refused_with_their_reason(
     "value", [datetime.min.replace(tzinfo=UTC), datetime.max.replace(tzinfo=UTC)]
 )
 def test_without_limits_every_value_is_accepted(value: datetime) -> None:
-    assert DateTimeField(required=True).validate(value) == Accepted(value)
+    assert DateTimeField().validate(value) == Accepted(value)
 
 
 @pytest.mark.parametrize(
     ("rules", "setting", "rule"),
     [
-        ({"required": False}, "required", "must be True"),
         ({"minimum": date(2026, 6, 30)}, "minimum", "must be a datetime in UTC"),
         ({"minimum": "2026"}, "minimum", "must be a datetime in UTC"),
         ({"minimum": datetime(2026, 6, 30)}, "minimum", "must be a datetime in UTC"),
@@ -102,27 +101,25 @@ def test_a_wrong_definition_is_refused(
     rules: dict[str, object], setting: str, rule: str
 ) -> None:
     with pytest.raises(DefinitionError) as refused:
-        DateTimeField(**{"required": True, **rules})
+        DateTimeField(**rules)
     assert refused.value.setting == setting
     assert str(refused.value) == f"{setting}: {rule}"
 
 
 def test_the_first_and_last_may_be_the_same() -> None:
-    exact = DateTimeField(required=True, minimum=FIRST, maximum=FIRST)
+    exact = DateTimeField(minimum=FIRST, maximum=FIRST)
     assert exact.validate(FIRST) == Accepted(FIRST)
 
 
-def test_required_is_always_said_and_named() -> None:
+def test_settings_are_always_named() -> None:
     with pytest.raises(TypeError):
-        DateTimeField()
-    with pytest.raises(TypeError):
-        DateTimeField(True)  # noqa: FBT003
+        DateTimeField(datetime(2026, 1, 1, tzinfo=UTC))
 
 
 def test_a_definition_cannot_be_changed_and_equal_ones_are_equal() -> None:
     assert_fixed(field())
-    assert DateTimeField(required=True, minimum=FIRST, maximum=LAST) == field()
-    assert DateTimeField(required=True, minimum=FIRST) != field()
+    assert DateTimeField(minimum=FIRST, maximum=LAST) == field()
+    assert DateTimeField(minimum=FIRST) != field()
 
 
 def test_the_answer_cannot_be_changed() -> None:

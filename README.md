@@ -28,3 +28,8 @@ stays out.
 **What a field trusts:** a genuine Python object of exactly the right type. Broken
 objects that both type checkers already refuse to make, such as `UUID(int=1.5)`,
 are not looked for (review of K01.4 to K01.7, 30 December 2026).
+
+**A field is required, always.** The first eight units had a setting
+`required=True`. It was taken out on 30 December 2026, with Michael's yes: a
+switch inside a field can't be typed without a suppression, and beside
+`Optional(...)` it would contradict itself.

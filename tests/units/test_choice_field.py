@@ -41,7 +41,7 @@ class Pretender:
 
 
 def field() -> ChoiceField[State]:
-    return ChoiceField(required=True, choices=State)
+    return ChoiceField(choices=State)
 
 
 @pytest.mark.parametrize("value", [State.OPEN, State.SHUT, State.CLOSED])
@@ -72,7 +72,7 @@ def test_other_values_are_refused_with_their_reason(
 
 
 def test_a_combination_is_not_a_choice() -> None:
-    day = ChoiceField(required=True, choices=Days)
+    day = ChoiceField(choices=Days)
     assert day.validate(Days.MONDAY) == Accepted(Days.MONDAY)
     assert day.validate(Days.MONDAY | Days.TUESDAY) == Rejected((WrongType(),))
 
@@ -80,7 +80,6 @@ def test_a_combination_is_not_a_choice() -> None:
 @pytest.mark.parametrize(
     ("rules", "setting", "rule"),
     [
-        ({"required": False}, "required", "must be True"),
         ({"choices": Empty}, "choices", "must be an enumeration with choices"),
         ({"choices": ["a"]}, "choices", "must be an enumeration with choices"),
         ({"choices": State.OPEN}, "choices", "must be an enumeration with choices"),
@@ -95,21 +94,19 @@ def test_a_wrong_definition_is_refused(
     rules: dict[str, object], setting: str, rule: str
 ) -> None:
     with pytest.raises(DefinitionError) as refused:
-        ChoiceField(**{"required": True, "choices": State, **rules})
+        ChoiceField(**{"choices": State, **rules})
     assert refused.value.setting == setting
     assert str(refused.value) == f"{setting}: {rule}"
 
 
 def test_everything_is_said_and_named() -> None:
     with pytest.raises(TypeError):
-        ChoiceField(required=True)
+        ChoiceField()
     with pytest.raises(TypeError):
-        ChoiceField(choices=State)
-    with pytest.raises(TypeError):
-        ChoiceField(True, State)  # noqa: FBT003
+        ChoiceField(State)
 
 
 def test_a_definition_cannot_be_changed_and_equal_ones_are_equal() -> None:
     assert_fixed(field())
-    assert ChoiceField(required=True, choices=State) == field()
-    assert ChoiceField(required=True, choices=Other) != field()
+    assert ChoiceField(choices=State) == field()
+    assert ChoiceField(choices=Other) != field()

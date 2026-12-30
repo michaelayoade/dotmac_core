@@ -29,7 +29,6 @@ class Loud(Decimal):
 def field() -> DecimalField:
     """Made inside each test, so that a fault fails a test and not the loading."""
     return DecimalField(
-        required=True,
         max_digits=5,
         decimal_places=2,
         minimum=Decimal("-1.5"),
@@ -38,7 +37,7 @@ def field() -> DecimalField:
 
 
 def plain() -> DecimalField:
-    return DecimalField(required=True, max_digits=5, decimal_places=2)
+    return DecimalField(max_digits=5, decimal_places=2)
 
 
 @pytest.mark.parametrize(
@@ -125,7 +124,7 @@ def test_the_whole_part_has_what_the_places_leave() -> None:
 
 
 def test_all_digits_may_stand_behind_the_point() -> None:
-    share = DecimalField(required=True, max_digits=2, decimal_places=2)
+    share = DecimalField(max_digits=2, decimal_places=2)
     assert share.validate(Decimal("0.99")) == Accepted(Decimal("0.99"))
     assert share.validate(Decimal(1)) == Rejected(
         (TooManyWholeDigits(maximum=0, actual=1),)
@@ -133,9 +132,7 @@ def test_all_digits_may_stand_behind_the_point() -> None:
 
 
 def test_the_precision_for_calculating_changes_nothing() -> None:
-    exact = DecimalField(
-        required=True, max_digits=40, decimal_places=2, maximum=Decimal("9" * 38)
-    )
+    exact = DecimalField(max_digits=40, decimal_places=2, maximum=Decimal("9" * 38))
     with localcontext(prec=1):
         assert exact.validate(Decimal("9" * 38)) == Accepted(Decimal("9" * 38))
         assert exact.validate(Decimal("9" * 38 + ".01")) == Rejected(
@@ -152,7 +149,6 @@ DIGITS = {"max_digits": 5, "decimal_places": 2}
 @pytest.mark.parametrize(
     ("rules", "setting", "rule"),
     [
-        ({"required": False}, "required", "must be True"),
         ({"max_digits": True}, "max_digits", WHOLE),
         ({"max_digits": "5"}, "max_digits", WHOLE),
         ({"max_digits": 0}, "max_digits", "must be 1 to 1000"),
@@ -180,14 +176,14 @@ def test_a_wrong_definition_is_refused(
     rules: dict[str, object], setting: str, rule: str
 ) -> None:
     with pytest.raises(DefinitionError) as refused:
-        DecimalField(**{"required": True, **DIGITS, **rules})
+        DecimalField(**{**DIGITS, **rules})
     assert refused.value.setting == setting
     assert str(refused.value) == f"{setting}: {rule}"
 
 
-@pytest.mark.parametrize("left_out", ["required", "max_digits", "decimal_places"])
+@pytest.mark.parametrize("left_out", ["max_digits", "decimal_places"])
 def test_nothing_needed_is_guessed(left_out: str) -> None:
-    rules: dict[str, object] = {"required": True, **DIGITS}
+    rules: dict[str, object] = {**DIGITS}
     del rules[left_out]
     with pytest.raises(TypeError):
         DecimalField(**rules)
@@ -195,16 +191,14 @@ def test_nothing_needed_is_guessed(left_out: str) -> None:
 
 def test_settings_are_always_named() -> None:
     with pytest.raises(TypeError):
-        DecimalField(True, 5, 2)  # noqa: FBT003
+        DecimalField(5, 2)
 
 
 def test_the_ends_of_every_rule_are_allowed() -> None:
     one = Decimal(1)
-    exact = DecimalField(
-        required=True, max_digits=1, decimal_places=0, minimum=one, maximum=one
-    )
+    exact = DecimalField(max_digits=1, decimal_places=0, minimum=one, maximum=one)
     assert exact.validate(one) == Accepted(one)
-    DecimalField(required=True, max_digits=1000, decimal_places=1000)
+    DecimalField(max_digits=1000, decimal_places=1000)
 
 
 @pytest.mark.parametrize(
@@ -222,5 +216,5 @@ def test_an_answer_cannot_be_changed(answer: object) -> None:
 
 def test_a_definition_cannot_be_changed_and_equal_ones_are_equal() -> None:
     assert_fixed(plain())
-    assert DecimalField(required=True, max_digits=5, decimal_places=2) == plain()
-    assert DecimalField(required=True, max_digits=5, decimal_places=1) != plain()
+    assert DecimalField(max_digits=5, decimal_places=2) == plain()
+    assert DecimalField(max_digits=5, decimal_places=1) != plain()

@@ -41,24 +41,24 @@ from dotmac_core.text_field import (
 )
 from dotmac_core.uuid_field import UuidFault, UuidField
 
-name = TextField(required=True, min_length=2, max_length=100)
+name = TextField(min_length=2, max_length=100)
 assert_type(name, TextField)
 assert_type(name.max_length, int)
 assert_type(name.validate("Ada"), Accepted[str] | Rejected[TextFault])
 assert_type(name.validate(MISSING), Accepted[str] | Rejected[TextFault])
 
-quantity = IntegerField(required=True, minimum=0)
+quantity = IntegerField(minimum=0)
 assert_type(quantity.validate(3), Accepted[int] | Rejected[IntegerFault])
 
-rate = DecimalField(required=True, max_digits=5, decimal_places=2)
+rate = DecimalField(max_digits=5, decimal_places=2)
 assert_type(rate.validate(Decimal(1)), Accepted[Decimal] | Rejected[DecimalFault])
-active = BooleanField(required=True)
+active = BooleanField()
 assert_type(active.validate(value=False), Accepted[bool] | Rejected[BooleanFault])
-born = DateField(required=True, minimum=date(1900, 1, 1))
+born = DateField(minimum=date(1900, 1, 1))
 assert_type(born.validate(None), Accepted[date] | Rejected[DateFault])
-seen = DateTimeField(required=True, minimum=datetime(1900, 1, 1, tzinfo=UTC))
+seen = DateTimeField(minimum=datetime(1900, 1, 1, tzinfo=UTC))
 assert_type(seen.validate(None), Accepted[datetime] | Rejected[DateTimeFault])
-key = UuidField(required=True)
+key = UuidField()
 assert_type(key.validate(None), Accepted[UUID] | Rejected[UuidFault])
 
 
@@ -69,7 +69,7 @@ class State(Enum):
     CLOSED = "closed"
 
 
-state = ChoiceField(required=True, choices=State)
+state = ChoiceField(choices=State)
 assert_type(state, ChoiceField[State])
 assert_type(state.validate(None), Accepted[State] | Rejected[ChoiceFault])
 

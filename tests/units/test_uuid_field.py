@@ -6,7 +6,6 @@ from fixed import assert_fixed
 from dotmac_core.fields import (
     MISSING,
     Accepted,
-    DefinitionError,
     IsMissing,
     IsNull,
     Rejected,
@@ -23,7 +22,7 @@ class Loud(UUID):
 
 @pytest.mark.parametrize("value", [KEY, uuid4(), UUID(int=0), UUID(int=2**128 - 1)])
 def test_a_right_value_is_accepted_unchanged(value: object) -> None:
-    outcome = UuidField(required=True).validate(value)
+    outcome = UuidField().validate(value)
     assert isinstance(outcome, Accepted)
     assert outcome.value is value
 
@@ -40,22 +39,14 @@ def test_a_right_value_is_accepted_unchanged(value: object) -> None:
 def test_other_values_are_refused_with_their_reason(
     value: object, error: object
 ) -> None:
-    assert UuidField(required=True).validate(value) == Rejected((error,))
+    assert UuidField().validate(value) == Rejected((error,))
 
 
-@pytest.mark.parametrize("required", [False, 1, None])
-def test_a_field_that_is_not_required_is_refused(required: object) -> None:
-    with pytest.raises(DefinitionError, match=r"^required: must be True$"):
-        UuidField(required=required)
-
-
-def test_required_is_always_said_and_named() -> None:
+def test_settings_are_always_named() -> None:
     with pytest.raises(TypeError):
-        UuidField()
-    with pytest.raises(TypeError):
-        UuidField(True)  # noqa: FBT003
+        UuidField(KEY)
 
 
 def test_a_definition_cannot_be_changed_and_equal_ones_are_equal() -> None:
-    assert_fixed(UuidField(required=True))
-    assert UuidField(required=True) == UuidField(required=True)
+    assert_fixed(UuidField())
+    assert UuidField() == UuidField()
