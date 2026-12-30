@@ -23,6 +23,9 @@ UNITS: Final[dict[str, frozenset[str]]] = {
     "dotmac_core.text_field": frozenset(
         {"dataclasses", "typing", "unicodedata", "dotmac_core.fields"}
     ),
+    "dotmac_core.integer_field": frozenset(
+        {"dataclasses", "typing", "dotmac_core.fields"}
+    ),
 }
 
 #: Names that make a type or an import invisible to the checks.

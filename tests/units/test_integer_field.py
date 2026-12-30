@@ -1,6 +1,7 @@
 from enum import IntEnum
 
 import pytest
+from fixed import assert_fixed
 
 from dotmac_core.fields import (
     MISSING,
@@ -12,7 +13,6 @@ from dotmac_core.fields import (
     WrongType,
 )
 from dotmac_core.integer_field import IntegerField, TooLarge, TooSmall
-from tests.units.fixed import assert_fixed
 
 LOWEST = -9223372036854775808
 HIGHEST = 9223372036854775807

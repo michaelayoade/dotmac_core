@@ -34,41 +34,8 @@ class WrongType:
     """The value is not of the field's type."""
 
 
-@final
-@dataclass(frozen=True, slots=True)
-class IsEmpty:
-    """The text is empty, or holds only white space."""
-
-
-@final
-@dataclass(frozen=True, slots=True)
-class ForbiddenCharacter:
-    """The first character that one line of text can't hold, counted from 0."""
-
-    position: int
-
-
-@final
-@dataclass(frozen=True, slots=True)
-class TooShort:
-    """The text has fewer characters than allowed."""
-
-    minimum: int
-    actual: int
-
-
-@final
-@dataclass(frozen=True, slots=True)
-class TooLong:
-    """The text has more characters than allowed."""
-
-    maximum: int
-    actual: int
-
-
-type ValueFault = (
-    IsMissing | IsNull | WrongType | IsEmpty | ForbiddenCharacter | TooShort | TooLong
-)
+#: What can be wrong with a value before its field looks at it.
+type Absence = IsMissing | IsNull | WrongType
 
 
 @final
@@ -81,10 +48,10 @@ class Accepted[T]:
 
 @final
 @dataclass(frozen=True, slots=True)
-class Rejected:
-    """The value does not obey the field. The value itself is not kept."""
+class Rejected[F]:
+    """The value does not obey the field, and why. The value itself is not kept."""
 
-    errors: tuple[ValueFault, ...]
+    errors: tuple[F, ...]
 
 
 @final
@@ -95,3 +62,24 @@ class DefinitionError(ValueError):
         """Name the setting and the rule that it breaks."""
         super().__init__(f"{setting}: {rule}")
         self.setting: Final = setting
+
+
+def absence(value: object) -> Rejected[Absence]:
+    """Say why a value that is not of the field's type is refused."""
+    if value is MISSING:
+        return Rejected((IsMissing(),))
+    if value is None:
+        return Rejected((IsNull(),))
+    return Rejected((WrongType(),))
+
+
+def check_required(required: object) -> None:
+    """Refuse a field that says anything but ``required=True``."""
+    if required is not True:
+        raise DefinitionError(setting="required", rule="must be True")
+
+
+def check_whole(setting: str, limit: object) -> None:
+    """Refuse a limit that is not exactly a whole number."""
+    if type(limit) is not int:
+        raise DefinitionError(setting, "must be a whole number")

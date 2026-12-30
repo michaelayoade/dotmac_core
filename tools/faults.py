@@ -46,8 +46,10 @@ OTHER: Final[dict[type[ast.cmpop], type[ast.cmpop]]] = {
 def _variants(node: ast.AST) -> Iterator[ast.AST | None]:
     """Say every wrong form of one piece of code; ``None`` leaves it out."""
     match node:
-        case ast.Compare(left=left, ops=[op], comparators=right):
-            yield ast.Compare(left, [OTHER[type(op)]()], right)
+        case ast.Compare(left=left, ops=ops, comparators=right):
+            for place, op in enumerate(ops):
+                wrong = [*ops[:place], OTHER[type(op)](), *ops[place + 1 :]]
+                yield ast.Compare(left, wrong, right)
         case ast.UnaryOp(op=ast.Not(), operand=operand):
             yield operand
         case ast.Constant(value=bool(value)):

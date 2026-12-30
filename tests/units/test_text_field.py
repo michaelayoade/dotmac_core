@@ -1,22 +1,24 @@
-from dataclasses import FrozenInstanceError, fields
 from enum import StrEnum
 
 import pytest
+from fixed import assert_fixed
 
 from dotmac_core.fields import (
     MISSING,
     Accepted,
     DefinitionError,
-    ForbiddenCharacter,
-    IsEmpty,
     IsMissing,
     IsNull,
     Rejected,
-    TooLong,
-    TooShort,
     WrongType,
 )
-from dotmac_core.text_field import TextField
+from dotmac_core.text_field import (
+    ForbiddenCharacter,
+    IsEmpty,
+    TextField,
+    TooLong,
+    TooShort,
+)
 
 
 def name_field() -> TextField:
@@ -109,13 +111,6 @@ def test_an_answer_cannot_be_changed(answer: object) -> None:
 
 def test_a_definition_cannot_be_changed() -> None:
     assert_fixed(name_field())
-
-
-def assert_fixed(answer: object) -> None:
-    for name in ["extra", *(field.name for field in fields(answer))]:
-        with pytest.raises((FrozenInstanceError, TypeError)):
-            setattr(answer, name, 1)
-    assert not hasattr(answer, "__dict__")
 
 
 WHOLE = "must be a whole number"

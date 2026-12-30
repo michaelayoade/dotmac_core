@@ -5,29 +5,52 @@ from typing import Final, Literal, final
 from unicodedata import category
 
 from dotmac_core.fields import (
-    MISSING,
+    Absence,
     Accepted,
     DefinitionError,
-    ForbiddenCharacter,
-    IsEmpty,
-    IsMissing,
-    IsNull,
     Rejected,
-    TooLong,
-    TooShort,
-    ValueFault,
-    WrongType,
+    absence,
+    check_required,
+    check_whole,
 )
 
 #: Control characters, half characters, and breaks of a line or paragraph.
 _FORBIDDEN: Final = frozenset({"Cc", "Cs", "Zl", "Zp"})
 
 
-def _check_limit(setting: str, limit: object) -> None:
-    if type(limit) is not int:
-        raise DefinitionError(setting, "must be a whole number")
-    if limit < 1:
-        raise DefinitionError(setting, "must be 1 or more")
+@final
+@dataclass(frozen=True, slots=True)
+class IsEmpty:
+    """The text is empty, or holds only white space."""
+
+
+@final
+@dataclass(frozen=True, slots=True)
+class ForbiddenCharacter:
+    """The first character that one line of text can't hold, counted from 0."""
+
+    position: int
+
+
+@final
+@dataclass(frozen=True, slots=True)
+class TooShort:
+    """The text has fewer characters than allowed."""
+
+    minimum: int
+    actual: int
+
+
+@final
+@dataclass(frozen=True, slots=True)
+class TooLong:
+    """The text has more characters than allowed."""
+
+    maximum: int
+    actual: int
+
+
+type TextFault = Absence | IsEmpty | ForbiddenCharacter | TooShort | TooLong
 
 
 @final
@@ -41,30 +64,29 @@ class TextField:
 
     def __post_init__(self) -> None:
         """Refuse a definition that makes no sense."""
-        required: object = self.required
-        if required is not True:
-            raise DefinitionError(setting="required", rule="must be True")
-        _check_limit("min_length", self.min_length)
-        _check_limit("max_length", self.max_length)
+        check_required(self.required)
+        for setting, limit in (
+            ("min_length", self.min_length),
+            ("max_length", self.max_length),
+        ):
+            check_whole(setting, limit)
+            if limit < 1:
+                raise DefinitionError(setting, "must be 1 or more")
         if self.max_length < self.min_length:
             raise DefinitionError(setting="max_length", rule="is below min_length")
 
-    def validate(self, value: object) -> Accepted[str] | Rejected:
+    def validate(self, value: object) -> Accepted[str] | Rejected[TextFault]:
         """Say whether the value may be used, and if not, everything wrong."""
-        if value is MISSING:
-            return Rejected((IsMissing(),))
-        if value is None:
-            return Rejected((IsNull(),))
         # A subclass could answer differently each time it is asked.
         if type(value) is not str:
-            return Rejected((WrongType(),))
+            return absence(value)
         if not value.strip():
             return Rejected((IsEmpty(),))
         errors = self._faults(value)
         return Rejected(errors) if errors else Accepted(value)
 
-    def _faults(self, text: str) -> tuple[ValueFault, ...]:
-        errors: list[ValueFault] = []
+    def _faults(self, text: str) -> tuple[TextFault, ...]:
+        errors: list[TextFault] = []
         for position, character in enumerate(text):
             if category(character) in _FORBIDDEN:
                 errors.append(ForbiddenCharacter(position))
