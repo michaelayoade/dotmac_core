@@ -613,6 +613,20 @@ def test_every_kind_works_in_every_form(
         assert preset.validate(MISSING) == Accepted(value)
 
 
+def test_a_schema_keeps_the_choices_it_was_declared_with() -> None:
+    door = Enum("Door", {"OPEN": "open"})
+    for kind in (ChoiceField(choices=door), Nullable(ChoiceField(choices=door))):
+        required = Schema("Made", (Member("door", kind),))
+        preset = Schema("Made", (Member("door", kind, default=door["OPEN"]),))
+        door._member_map_["MORE"] = MISSING
+        assert required.validate({}) == Rejected((Refused("door", (IsMissing(),)),))
+        assert required.validate({"door": MISSING}) == required.validate({})
+        assert preset.validate({}) == Accepted(
+            Values((Value("door", door["OPEN"], given=False),))
+        )
+        del door._member_map_["MORE"]
+
+
 # What isn't there yet, and what never changes.
 
 
