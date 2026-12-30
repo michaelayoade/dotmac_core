@@ -321,13 +321,10 @@ def test_nothing_of_it_changes(answer: object) -> None:
     assert_fixed(answer)
 
 
-def test_a_copy_says_the_same_and_replace_judges_anew() -> None:
+def test_a_copy_says_the_same() -> None:
     assert deepcopy(READY) == READY
     assert copy(LIFE) == LIFE
-    with pytest.raises(DefinitionError):
-        replace(LIFE, moves=())
-    with pytest.raises(DefinitionError):
-        replace(LIFE, start=State.READY)
+    assert deepcopy(LIFE).after("correct", State.READY) == Accepted(State.NEW)
     with pytest.raises(DefinitionError):
         replace(READY, needs=("a", "a"))
 
@@ -626,3 +623,155 @@ def test_a_move_from_elsewhere() -> None:
     assert LIFE.after("ready", State.READY, ITEMS) == Rejected((NotFromHere(),))
     assert LIFE.after("correct", State.NEW) == Rejected((NotFromHere(),))
     assert LIFE.after("ready", State.DONE) == Rejected((NotFromHere(),))
+
+
+class Fold(str):
+    """A text that takes another spelling for itself."""
+
+    __slots__ = ()
+
+    @override
+    def __eq__(self, other: object) -> bool:
+        return isinstance(other, str) and self.casefold() == other.casefold()
+
+    @override
+    def __hash__(self) -> int:
+        return hash(self.casefold())
+
+
+class Refusing(str):
+    """A text that refuses to be compared with a plain one."""
+
+    __slots__ = ()
+
+    @override
+    def __eq__(self, other: object) -> bool:
+        if type(other) is str:
+            raise TypeError
+        return self is other
+
+    @override
+    def __hash__(self) -> int:
+        return str.__hash__(self)
+
+
+@pytest.mark.parametrize(
+    "element", [Fold("HAS_ITEMS"), Refusing("has_items"), Text("has_items")]
+)
+def test_only_a_plain_text_says_that_a_need_is_met(element: str) -> None:
+    blocked = Rejected((Blocked(("has_items",)),))
+    assert LIFE.after("ready", State.NEW, frozenset({element})) == blocked
+
+
+def test_other_elements_do_not_hide_a_plain_one() -> None:
+    met = frozenset({"has_items", Refusing("x"), 7})
+    assert LIFE.after("ready", State.NEW, met) == Accepted(State.READY)
+
+
+class Named:
+    """Something beside."""
+
+    __slots__ = ()
+
+
+@dataclass(frozen=True)
+class Labelled(Lifecycle[State]):
+    """A data class built on it: its constructor judges nothing."""
+
+
+class Plainly(Lifecycle[State]):
+    """A plain class built on it."""
+
+
+class Mixed(Named, Lifecycle[State]):
+    """A class built on it and on another."""
+
+
+@pytest.mark.parametrize(
+    "make",
+    [
+        lambda: Plainly(NODE, Node.state, start=State.NEW, moves=(READY, CORRECT)),
+        lambda: Mixed(NODE, Node.state, start=State.NEW, moves=(CORRECT,)),
+        lambda: Labelled(
+            NODE, start=State.NEW, moves=(Move("go", State.NEW, Other.DONE),)
+        ),
+    ],
+    ids=["plain", "mixin", "data"],
+)
+def test_a_class_built_on_it_judges_no_move(
+    make: Callable[[], Lifecycle[State]],
+) -> None:
+    built = make()
+    said = refused(lambda: built.after("go", State.NEW))
+    assert said == "lifecycle: must be a Lifecycle"
+
+
+@pytest.mark.parametrize(
+    ("part", "value", "said"),
+    [
+        ("needs", ["has_items"], "ready: must have a tuple of needs"),
+        ("needs", ("a b",), f"a b: {NAME}"),
+        ("needs", ("has_items", "has_items"), "has_items: must be there once"),
+        ("code", "a b", f"a b: {NAME}"),
+    ],
+)
+def test_each_move_is_judged_again(part: str, value: object, said: str) -> None:
+    before = READY.needs if part == "needs" else READY.code
+    swapped = deepcopy(READY, {id(before): value})
+    assert getattr(swapped, part) is value
+    assert refused(lambda: of(swapped)) == said
+
+
+@pytest.mark.parametrize(
+    "changes",
+    [
+        {},
+        {"moves": (CORRECT,)},
+        {"doctype": TAG},
+    ],
+)
+def test_replace_is_refused(changes: dict[str, object]) -> None:
+    with pytest.raises(TypeError):
+        replace(LIFE, **changes)
+
+
+def test_replace_of_the_state_is_refused_too() -> None:
+    with pytest.raises((TypeError, ValueError)) as caught:
+        replace(LIFE, doctype=TAG, state=Tag.state, start=State.NEW)
+    assert caught.type is not DefinitionError
+
+
+class Shy(Enum):
+    """Choices whose public name is the program's own, and fails."""
+
+    ONE = 10**5000
+    TWO = 2
+
+    @property
+    @override
+    def name(self) -> str:
+        return str(self.value)
+
+
+class Vague(Record):
+    state: Declared[Shy] = field(ChoiceField(choices=Shy), default=Shy.ONE)
+
+
+def test_the_name_of_a_state_is_not_asked_of_it() -> None:
+    kind = DocType("sample.vague", 1, Vague)
+    go = Move("go", Shy.ONE, Shy.TWO)
+    assert repr(go) == "Move(go: ONE -> TWO, needs ())"
+    life = life_of(kind, (go,))
+    assert "ONE -> TWO" in repr(life)
+    again = Move("go", Shy.ONE, Shy.ONE)
+    said = refused(lambda: life_of(kind, (go, again)))
+    assert said == "go: must leave ONE once"
+
+
+def life_of(kind: DocType[Vague], moves: tuple[Move[Shy, Shy], ...]) -> Lifecycle[Shy]:
+    return Lifecycle(kind, Vague.state, start=Shy.ONE, moves=moves)
+
+
+def test_what_is_no_member_is_shown_by_its_class() -> None:
+    both = Bits.ONE | Bits.TWO
+    assert repr(Move("go", Bits.ONE, both)) == "Move(go: ONE -> Bits, needs ())"
