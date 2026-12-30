@@ -69,9 +69,10 @@ Making a description and reading it asks no kind to judge and does no I/O. One
 answer of a member is not the description's own: `takes_null` asks the kind about
 `None` each time, as K04 decided.
 
-An extension only adds: the first lines of `Description(full).fields` are exactly those
-of `Description(NODE).fields`. A changed field needs a changed record, and K06a refuses
-that schema for the old one.
+An extension only adds: among `Description(full).fields`, those without a source are exactly
+those of `Description(NODE).fields`, in the same order, and `Schema.extended` puts the added
+ones after them. A changed field needs a changed record, and K06a refuses that schema for
+the old one.
 
 ## For the type checkers
 
@@ -102,7 +103,7 @@ K06b (`BESIDE`, `check_doctype`), K06a, K05.1a (`cannot_change`), K04.
 | D5 | `beside` is `id`, `version`; both required, not null, and the same objects as in `BESIDE` |
 | D6 | a record with a field `id` of text: once in `fields`, as text, and once in `beside`, as a UUID |
 | D7 | what the description says is what happens: for each line, leaving it out and null get the answer it foretells |
-| D8 | `Description(full).fields` starts with the lines of `NODE`, by `is_same`; those of `NODE` stay as they were |
+| D8 | the lines of `Description(full)` without a source are those of `NODE`, by `is_same` and in the same order, wherever others stand; those of `NODE` stay as they were |
 
 | Must refuse | |
 |---|---|

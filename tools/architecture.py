@@ -144,7 +144,7 @@ UNITS: Final[dict[str, frozenset[str]]] = {
         }
     ),
     "dotmac_core.same": frozenset(
-        {"collections.abc", "dataclasses", "itertools", "typing"}
+        {"collections.abc", "dataclasses", "decimal", "itertools", "typing"}
     ),
     "dotmac_core.record": frozenset(
         {

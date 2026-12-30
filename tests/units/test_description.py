@@ -405,3 +405,17 @@ def test_an_own_field_can_not_be_changed(kind: FieldType[object, object]) -> Non
 def test_the_stand_ins_do_claim_what_they_say() -> None:
     one: object = StandIn(str)
     assert isinstance(one, str)
+
+
+def test_a_setting_that_python_can_not_compare_is_compared_too() -> None:
+    odd, plain = Constraint("x", Decimal("sNaN")), Constraint("x", Decimal(1))
+    assert odd != plain
+    assert len({odd, plain}) == 2
+
+
+def test_the_order_of_the_records_own_fields_stays_wherever_others_stand() -> None:
+    added = Member("x", IntegerField(), source="hr")
+    schema = Schema("Node", (added, *NODE.schema.members))
+    lines = Description(DocType("sample.node", 1, Node, schema=schema)).fields
+    own = tuple(one for one in lines if not one.source)
+    assert is_same(own, Description(NODE).fields)

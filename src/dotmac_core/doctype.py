@@ -1,8 +1,8 @@
 """Which kind of thing a record is, under a name that stays."""
 
-from abc import abstractmethod
-from dataclasses import dataclass, field
-from typing import Final, Protocol, TypeGuard, final, override
+from abc import ABC, abstractmethod
+from dataclasses import dataclass
+from typing import Final, TypeGuard, final, override
 
 from dotmac_core.declared import check_name
 from dotmac_core.fields import DefinitionError, is_class, shown
@@ -35,39 +35,30 @@ def _is_schema_of(schema: object, own: Schema) -> bool:
     return type(schema) is Schema and extends(schema, own)
 
 
-class AnyDocType(Protocol):
-    """What may be read of a DocType without knowing its record."""
+@dataclass(frozen=True, slots=True)
+class AnyDocType(ABC):
+    """What may be read of a DocType without knowing its record.
 
-    @property
-    @abstractmethod
-    def key(self) -> str:
-        """Its owner and its own name."""
+    ``DocType`` is the only one: what merely looks like it is none.
+    """
 
-    @property
-    @abstractmethod
-    def revision(self) -> int:
-        """Which version of the fields."""
+    key: str
+    revision: int
+    record: type[Record]
+    schema: Schema
 
-    @property
+    @override
     @abstractmethod
-    def record(self) -> type[Record]:
-        """The class of its records."""
-
-    @property
-    @abstractmethod
-    def schema(self) -> Schema:
-        """The fields."""
+    def __repr__(self) -> str:
+        """Show which kind."""
 
 
 @final
 @dataclass(frozen=True, slots=True)
-class DocType[R: Record]:
+class DocType[R: Record](AnyDocType):
     """A kind of record: its key, its revision, its class and its schema."""
 
-    key: str
-    revision: int
     record: type[R]
-    schema: Schema = field(repr=False)  # it has the defaults
 
     # The class of the record alone says which kind it is. With ``R`` itself, Pyright
     # took ``save(DocType(..., Tag), Node(...))`` for a kind of ``Tag | Node``.
@@ -125,6 +116,11 @@ class DocType[R: Record]:
     def __hash__(self) -> int:
         """Agree with what is equal."""
         return hash((self.key, self.revision, self.record))
+
+    @override
+    def __repr__(self) -> str:
+        """Show which kind, and no default of its schema."""
+        return f"DocType({self.key}, revision {shown(self.revision)})"
 
 
 def _is_doctype(value: object) -> TypeGuard[AnyDocType]:

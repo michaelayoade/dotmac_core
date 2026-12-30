@@ -9,7 +9,7 @@ import pytest
 from fixed import assert_fixed
 
 from dotmac_core.declared import Declared, field
-from dotmac_core.doctype import DocType, check_doctype, check_key
+from dotmac_core.doctype import AnyDocType, DocType, check_doctype, check_key
 from dotmac_core.fields import (
     Absence,
     Accepted,
@@ -264,4 +264,16 @@ def test_it_shows_no_default() -> None:
 
     shown = repr(DocType("sample.node", 7, Hidden))
     assert "hidden words" not in shown
-    assert "key='sample.node', revision=7, record=<class" in shown
+    assert shown == "DocType(sample.node, revision 7)"
+
+
+def test_a_revision_that_can_not_be_shown_is_named_by_its_class() -> None:
+    assert repr(DocType("sample.node", 7, Node)) == "DocType(sample.node, revision 7)"
+    huge = DocType("sample.node", 10**5000, Node)
+    assert repr(huge) == "DocType(sample.node, revision int)"
+
+
+def test_the_part_to_read_is_no_kind_by_itself() -> None:
+    assert isinstance(DocType("sample.node", 1, Node), AnyDocType)
+    with pytest.raises(TypeError):
+        AnyDocType("sample.node", 1, Node, OWN)
