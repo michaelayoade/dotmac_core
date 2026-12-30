@@ -80,10 +80,9 @@ with the row that can carry it out.
 - `Ref[Record]` says that the class shows only when the program runs. An application
   offers a link to data that way: `ReadyKind("sample.node_link", Link("sample.node",
   Ref[Record]))`. It is filled by `record_from`. In a constructor both type checkers
-  refuse a `Ref[Node]` that was named before, since a `Ref` is exact. A
-  `Ref(DocType(..., Node), ...)` made in that same call is refused by Pyright only: mypy
-  takes it for the wide type that was written, the limit K06a names. When it runs, a
-  reference to another key is refused (`WrongTarget`).
+  refuse a `Ref[Node]`, since a `Ref` is exact: one that was named before, and a
+  `Ref(define(..., Node).doctype, ...)` made in that same call. When it runs, a reference
+  to another key is refused (`WrongTarget`).
 - `link_of` and `may_be_null` look at the class of the field, `type(member.field)`, and ask
   no kind anything: not `validate`, and not `basic` of a kind from outside.
 - That the target exists, and has this class, is K08b. That the record exists is K07c.
@@ -91,8 +90,8 @@ with the row that can carry it out.
 ## For the type checkers
 
 Tried with both, strict, on K06b as built (`c295b2e`), and run on 3.12 and 3.13:
-self-reference, a later class, null, defaults, `Ref(NODE, ...)` and `Ref(DocType(...), ...)`
-made inside the call, and the wrong ones below. `Ref["Node"]` as an argument is what
+self-reference, a later class, null, defaults, `Ref(NODE, ...)` and
+`Ref(define(...).doctype, ...)` made inside the call, and the wrong ones below. `Ref["Node"]` as an argument is what
 gives `R`; a bare `Link("sample.node")` would believe any declaration. Two traps:
 `operator.getitem` and `ForwardRef` bring an `Any`; read `__class_getitem__` and
 `__forward_arg__` by `getattr` with a written type, as `unchangeable.py` does.
@@ -101,10 +100,9 @@ gives `R`; a bare `Link("sample.node")` would believe any declaration. Two traps
 
 They see the class of a record, not its key. So where the class is named, as in
 `Ref[Node]`, both refuse a reference to **another record class** in the constructor and
-as a default, also one made in the same line. For the wide `Ref[Record]` that the author
-wrote, mypy accepts a `Ref` whose DocType is made in the same call; Pyright refuses it.
-What comes from data, and two DocTypes of one class, are refused when the program runs,
-and so is any reference to another key.
+as a default, also one made in the same line. The wide `Ref[Record]` that the author wrote
+takes no `Ref` of a named class either. What comes from data, and two DocTypes of one
+class, are refused when the program runs, and so is any reference to another key.
 
 ## Depends on
 
@@ -138,7 +136,7 @@ A link never leaves its tenant: K12b and K07c see to that, the link says nothing
 | R4 | `Declared[Ref[Node]]` with a `Nullable`, with another class, with other quotes |
 | R4a | a rule: `"restrict"`, `"cascade"`, `None`, a choice of another enumeration |
 | R4b | target, `Ref[...]`, rule and value that can't be shown, such as a number of 5000 digits, or that are a reference to something gone: `DefinitionError`, and `WrongType` for a value |
-| R5 | both type checkers: a reference to another record class in the constructor and as a default, also with the `Ref` and its DocType made in the same line; R4 but for the quotes; `Link("sample.node", Node)`; `on_delete="cascade"` |
+| R5 | both type checkers: a reference to another record class in the constructor and as a default, also with the `Ref` and its DocType made in the same line; a `Ref` of a named class for `Ref[Record]`; R4 but for the quotes; `Link("sample.node", Node)`; `on_delete="cascade"` |
 
 ## Test impact
 

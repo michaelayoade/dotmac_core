@@ -4,7 +4,7 @@ from typing import assert_type
 from uuid import UUID
 
 from dotmac_core.declared import Declared, field
-from dotmac_core.doctype import DocType
+from dotmac_core.doctype import define
 from dotmac_core.link import (
     Link,
     OnDelete,
@@ -42,8 +42,8 @@ class Later(Record):
     item: Declared[Ref[Item]] = field(Link("sample.item", Ref[Item]))
 
 
-NODE = DocType("sample.node", 1, Node)
-LATER = DocType("sample.later", 1, Later)
+NODE = define("sample.node", 1, Node).doctype
+LATER = define("sample.later", 1, Later).doctype
 SEVEN = UUID(int=7)
 
 assert_type(Node().parent, Ref[Node] | None)
@@ -53,7 +53,7 @@ assert_type(item.node, Ref[Node])
 assert_type(item.other, Ref[Later])
 assert_type(item.data, Ref[Record] | None)
 # The Ref and its DocType made in the same call.
-Node(parent=Ref(DocType("sample.node", 1, Node), SEVEN))
+Node(parent=Ref(define("sample.node", 1, Node).doctype, SEVEN))
 record_from(Item, {"node": Ref(NODE, SEVEN)})
 
 link = Link("sample.node", Ref[Node])

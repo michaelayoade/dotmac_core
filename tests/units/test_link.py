@@ -23,7 +23,7 @@ from fixed import assert_fixed
 
 from dotmac_core.conformance import problems
 from dotmac_core.declared import Declared, field
-from dotmac_core.doctype import DocType
+from dotmac_core.doctype import define
 from dotmac_core.fields import (
     Absence,
     Accepted,
@@ -78,10 +78,10 @@ class Text(Record):
     name: Declared[str] = field(TextField(max_length=9))
 
 
-NODE = DocType("sample.node", 1, Node)
-TWIN = DocType("sample.twin", 1, Node)
-WIFE = DocType("sample.wife", 1, Wife)
-HUSBAND = DocType("sample.husband", 1, Husband)
+NODE = define("sample.node", 1, Node).doctype
+TWIN = define("sample.twin", 1, Node).doctype
+WIFE = define("sample.wife", 1, Wife).doctype
+HUSBAND = define("sample.husband", 1, Husband).doctype
 SEVEN = UUID(int=7)
 ONE = Ref(NODE, SEVEN)
 #: The same record class under another key.
@@ -189,7 +189,7 @@ def test_what_can_be_asked_of_a_member(
 @pytest.mark.parametrize("revision", [1, 2], ids=["same", "later"])
 def test_another_revision_or_more_fields_change_nothing(revision: int) -> None:
     schema = schema_of(Node).extended("hr", schema_of(Text))
-    later = DocType("sample.node", revision, Node, schema=schema)
+    later = define("sample.node", revision, Node, schema=schema).doctype
     assert Item(node=Ref(later, SEVEN)).node == ONE
 
 
