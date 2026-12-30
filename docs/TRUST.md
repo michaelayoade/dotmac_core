@@ -14,6 +14,8 @@ reviewed against this page.
   is, belongs to 1 to 3. Everything else is 4.
 - An object of the program that a value only points to, such as its own enumeration
   class, stays the program's. What it says there may change; which one it is, not.
+- The state stored in a value is protected. Replacing an attribute or a slot on its
+  class can change what existing values show, and remains the program's responsibility.
 - Python can't stop 4. A program that does it can also change this package.
 - A finding in 4 is no reason to refuse acceptance. Where protection against it
   comes for free, it may stay; code is never added for it.

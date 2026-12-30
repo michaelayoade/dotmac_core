@@ -88,16 +88,24 @@ def _check_made(code: str, made: Field[object, object]) -> None:
         raise DefinitionError(code, "null is chosen when the kind is used")
 
 
-def _is_mapping(settings: object) -> TypeGuard[Mapping[object, object]]:
-    return isinstance(settings, Mapping)
+def _is_dictionary(settings: object) -> TypeGuard[dict[object, object]]:
+    return type(settings) is dict
 
 
 def _said(settings: object) -> dict[str, object] | None:
     """Give names with values; ``None`` if it is something else."""
-    if not _is_mapping(settings):
+    if not _is_dictionary(settings):
         return None
     said = {name: one for name, one in settings.items() if type(name) is str}
     return said if len(said) == len(settings) else None
+
+
+def _is_nullable(kind: object) -> TypeGuard[Nullable[object, object]]:
+    return type(kind) is Nullable
+
+
+def _is_ours(kind: object) -> bool:
+    return type(kind.field if _is_nullable(kind) else kind) in _OURS
 
 
 def _is_record(kind: object) -> bool:
@@ -168,7 +176,7 @@ class KindWithSettings[R: Record, T, F]:
         if not callable(self.make):
             raise DefinitionError(self.code, "must be made by a function")
         for one in schema_of(self.record).members:
-            if type(one.basic) not in _OURS:
+            if not _is_ours(one.field):
                 rule = "a setting must be of one of our own kinds"
                 raise DefinitionError(one.name, rule)
 
@@ -290,7 +298,9 @@ class Kinds:
             return Rejected((WrongSetting("null", "must be true or false"),))
         said = _said(settings)
         if said is None:
-            return Rejected((WrongSetting("settings", "must be names with values"),))
+            return Rejected(
+                (WrongSetting("settings", "must be a dictionary of names"),)
+            )
         if type(code) is not str:
             return Rejected((UnknownKind(""),))
         for one in self.kinds:

@@ -1,10 +1,12 @@
 """The kinds that data may choose in one application."""
 
 from concurrent.futures import ThreadPoolExecutor
+from configparser import ConfigParser
 from dataclasses import dataclass
 from datetime import UTC, date, datetime
 from decimal import Decimal
 from enum import Enum
+from types import MappingProxyType
 from weakref import WeakKeyDictionary
 
 import pytest
@@ -131,11 +133,19 @@ def test_f10_data_chooses_a_kind_by_its_code(
         (None, {}, "not text"),
         (["text"], {}, "not text"),
         (Text("text"), {}, "not text"),
-        ("text", None, (WrongSetting("settings", "must be names with values"),)),
-        ("boolean", None, (WrongSetting("settings", "must be names with values"),)),
-        ("integer", {int: 1}, (WrongSetting("settings", "must be names with values"),)),
-        ("map.home", {1: 1}, (WrongSetting("settings", "must be names with values"),)),
-        ("map.home", [1], (WrongSetting("settings", "must be names with values"),)),
+        ("text", None, (WrongSetting("settings", "must be a dictionary of names"),)),
+        ("boolean", None, (WrongSetting("settings", "must be a dictionary of names"),)),
+        (
+            "integer",
+            {int: 1},
+            (WrongSetting("settings", "must be a dictionary of names"),),
+        ),
+        (
+            "map.home",
+            {1: 1},
+            (WrongSetting("settings", "must be a dictionary of names"),),
+        ),
+        ("map.home", [1], (WrongSetting("settings", "must be a dictionary of names"),)),
         ("text", {}, (Refused("max_length", (IsMissing(),)),)),
         (
             "text",
@@ -300,10 +310,39 @@ class Converted(Record):
     of: Declared[str | None] = field(Nullable(Named()), default=None)
 
 
-def test_any_mapping_will_do() -> None:
-    assert Kinds(BUILT_IN).build("integer", WeakKeyDictionary()) == Accepted(
-        IntegerField()
-    )
+def test_settings_come_in_a_plain_dictionary() -> None:
+    """Nothing else is read, so that no other code can run or fail meanwhile."""
+    unread = ConfigParser()
+    unread.read_dict({"a": {"unknown": "%(missing)s"}})
+    for settings in (WeakKeyDictionary(), unread["a"], MappingProxyType({})):
+        answer = Kinds(BUILT_IN).build("integer", settings)
+        assert answer == Rejected(
+            (WrongSetting("settings", "must be a dictionary of names"),)
+        )
+
+
+class Wrapped(FieldType[int, Absence]):
+    """Gives one of our own as its basic field, and is another."""
+
+    __slots__ = ()
+
+    @property
+    def value_type(self) -> type[int]:
+        return int
+
+    @property
+    def basic(self) -> IntegerField:
+        return IntegerField()
+
+    def validate(self, value: object) -> Accepted[int] | Rejected[Absence]:
+        return Accepted(value) if type(value) is int else absence(value)
+
+
+WrappedField = dataclass(frozen=True)(Wrapped)
+
+
+class Hidden(Record):
+    of: Declared[int] = field(WrappedField(), default=1)
 
 
 class Loose(Record):
@@ -338,7 +377,7 @@ def test_settings_are_made_by_something_that_can_be_called() -> None:
 
 
 def test_data_can_only_say_plain_things() -> None:
-    for record in (Loose, Converted):
+    for record in (Loose, Converted, Hidden):
         with pytest.raises(DefinitionError) as refused:
             KindWithSettings("map.point", record, make_point)
         assert str(refused.value) == "of: a setting must be of one of our own kinds"

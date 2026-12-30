@@ -3,7 +3,7 @@
 from collections.abc import Callable, Iterator
 from dataclasses import Field, dataclass, fields, is_dataclass, replace
 from itertools import zip_longest
-from typing import Final, TypeGuard
+from typing import Final, TypeGuard, Unpack
 
 from dotmac_core.fields import (
     MISSING,
@@ -20,7 +20,7 @@ from dotmac_core.fields import (
 from dotmac_core.schema import check_kind
 from dotmac_core.unchangeable import cannot_change
 
-_part_of: Final[Callable[[object, str], object]] = getattr
+_part_of: Final[Callable[[object, str, object], object]] = getattr
 
 #: What every kind says before it looks at its own rule.
 _NOT_THERE: Final = (
@@ -60,14 +60,21 @@ def _with(value: _Data, name: str, other: object) -> tuple[object, ...]:
 def _in_data(value: _Data) -> Iterator[object]:
     parts: tuple[Field[object], ...] = fields(value)
     for one in parts:
-        for other in _instead(_part_of(value, one.name), None):
+        written: object = one.type
+        for other in _instead(_part_of(value, one.name, None), written):
             yield from _with(value, one.name, other)
+
+
+def _is_open(one: object) -> bool:
+    """Say whether it stands for any number of types: ``...`` or ``*tuple[...]``."""
+    unpacked = _part_of(one, "__unpacked__", None) or before_brackets(one) is Unpack
+    return one is ... or bool(unpacked)
 
 
 def _in_tuple(value: tuple[object, ...], written: object) -> Iterator[object]:
     said = in_brackets(written)
-    any_length = ... in said
-    types = said[:1] * len(value) if any_length else said
+    any_length = any(map(_is_open, said))
+    types = said[:1] * len(value) if ... in said else said[: len(value)]
     for place, (part, one) in enumerate(zip_longest(value, types)):
         for other in _instead(part, one):
             yield (*value[:place], other, *value[place + 1 :])
@@ -78,6 +85,7 @@ def _in_tuple(value: tuple[object, ...], written: object) -> Iterator[object]:
 
 
 def _in_set(value: frozenset[object], written: object) -> Iterator[object]:
+    yield value | {object()}
     for part in value:
         for one in in_brackets(written) or (None,):
             for other in _instead(part, one):

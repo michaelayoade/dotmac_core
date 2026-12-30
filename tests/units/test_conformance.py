@@ -3,6 +3,7 @@
 from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import date
+from typing import Unpack
 
 import pytest
 from outside import Point, PointField
@@ -302,6 +303,42 @@ def test_each_inner_tuple_has_a_length_of_its_own() -> None:
         assert problems(kind, good=good, wrong=((),)) == found
     kind = nested(tuple[one, ...], rows((1, 9)))
     assert problems(kind, good=good, wrong=((),)) == (INSIDE,)
+
+
+@dataclass(frozen=True)
+class Box:
+    pair: tuple[int, int]
+
+
+def test_the_types_of_a_data_class_are_known() -> None:
+    def box(value: object) -> Accepted[object] | Rejected[object]:
+        if type(value) is not Box or isinstance(several(value.pair), Rejected):
+            return absence(value)
+        return Accepted(value)
+
+    said = problems(Kind(Box, judging(box)), good=(Box((1, 2)),), wrong=(Box(()),))
+    assert said == (INSIDE,)
+
+
+def test_a_tail_of_any_length_is_not_blamed() -> None:
+    def tail(value: object) -> Accepted[object] | Rejected[object]:
+        if type(value) is not tuple or not value or type(value[0]) is not int:
+            return absence(value)
+        fine = all(type(one) is str for one in value[1:])
+        return Accepted(value) if fine else absence(value)
+
+    older = tuple[int, Unpack[tuple[str, ...]]]  # noqa: UP044
+    for said in (tuple[int, *tuple[str, ...]], older):
+        kind = nested(said, tail)
+        assert problems(kind, good=((1, "a"), (1,)), wrong=(("a",),)) == ()
+
+
+def test_an_empty_set_shows_it_too() -> None:
+    def any_set(value: object) -> Accepted[object] | Rejected[object]:
+        return Accepted(value) if type(value) is frozenset else absence(value)
+
+    kind = nested(frozenset[int], any_set, frozenset)
+    assert problems(kind, good=(frozenset(),), wrong=(1,)) == (INSIDE,)
 
 
 def test_what_is_in_a_member_of_a_set_counts() -> None:
