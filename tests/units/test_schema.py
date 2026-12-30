@@ -627,6 +627,23 @@ def test_a_schema_keeps_the_choices_it_was_declared_with() -> None:
         del door._member_map_["MORE"]
 
 
+def test_a_default_is_judged_each_time_like_any_other_value() -> None:
+    door = Enum("Door", {"OPEN": "open"})
+
+    class Made(Record):
+        state: Declared[door] = field(ChoiceField(choices=door), default=door.OPEN)
+
+    member = Member("state", ChoiceField(choices=door), default=door.OPEN)
+    contributed = schema_of(Example).extended("more", schema_of(Made))
+    door.OPEN._value_ = []
+    refused = (WrongType(),)
+    for schema in (schema_of(Made), Schema("Made", (member,))):
+        assert schema.validate({}) == Rejected((Refused("state", refused),))
+        assert schema.validate({"state": door.OPEN}) == schema.validate({})
+    given = {"size": 1, "name": "a", "note": None}
+    assert contributed.validate(given) == Rejected((Refused("more.state", refused),))
+
+
 # What isn't there yet, and what never changes.
 
 

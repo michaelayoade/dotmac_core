@@ -1,5 +1,5 @@
 from collections import deque
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
 from copy import copy, deepcopy
 from dataclasses import dataclass
 from datetime import date
@@ -271,6 +271,30 @@ def test_a_choice_whose_content_is_replaced_is_no_longer_that_choice(name: str) 
     assert declared.validate(Door.OPEN) == Rejected((WrongType(),))
 
 
+@pytest.mark.parametrize("name", ["_inverted_", "__objclass__"])
+def test_pythons_own_names_cannot_take_something_else_later(name: str) -> None:
+    class Two(Flag):
+        A = 1
+        B = 2
+
+    declared = ChoiceField(choices=Two)
+    assert ~Two.A is Two.B
+    before = getattr(Two.A, name)
+    setattr(Two.A, name, [])
+    assert declared.validate(Two.A) == Rejected((WrongType(),))
+    setattr(Two.A, name, before)
+    assert declared.validate(Two.A) == Accepted(Two.A)
+
+
+@pytest.mark.parametrize("again", [copy, deepcopy])
+def test_a_copy_judges_like_the_original(again: Callable[[object], object]) -> None:
+    door = open_or_shut()
+    declared = ChoiceField(choices=door)
+    door["OPEN"]._value_ = "other"
+    assert again(declared) == declared
+    assert again(declared).validate(door["OPEN"]) == Rejected((WrongType(),))
+
+
 def test_what_python_or_a_program_adds_later_does_not_matter() -> None:
     class Late(Flag):
         A = 1
@@ -390,6 +414,29 @@ def with_slots() -> type[Enum]:
     return Wrong
 
 
+def shows_only_a_part(base: type, whole: object) -> type[Enum]:
+    class Wrong(base, Enum):
+        A = 1
+
+        def __new__(cls, value: int) -> Self:
+            made = base.__new__(cls, whole)
+            made._value_ = value
+            return made
+
+        def __iter__(self) -> Iterator[object]:
+            return iter(())
+
+    return Wrong
+
+
+def tuple_that_shows_a_part() -> type[Enum]:
+    return shows_only_a_part(tuple, (1, []))
+
+
+def set_that_shows_a_part() -> type[Enum]:
+    return shows_only_a_part(frozenset, {(1, data()["A"])})
+
+
 def under_pythons_own_name(name: str) -> type[Enum]:
     class Wrong(Enum):
         A = 1
@@ -452,6 +499,8 @@ def is_a_tuple_with_a_list() -> type[Enum]:
         hides_what_it_holds,
         answers_for_itself,
         is_a_tuple_with_a_list,
+        tuple_that_shows_a_part,
+        set_that_shows_a_part,
         listed,
         deep_inside,
         data,
