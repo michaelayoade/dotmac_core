@@ -18,6 +18,7 @@ TYPED: Final = (
     "tests/typing_doctype.py",
     "tests/typing_snapshot.py",
     "tests/typing_description.py",
+    "tests/typing_link.py",
     "tests/typing_external.py",
     "tests/typing_actor.py",
 )
