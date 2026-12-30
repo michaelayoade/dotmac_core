@@ -201,7 +201,10 @@ K04 and K05 for `Verified`, K01.1, K01.6, K01.8, and `ID` of K06b. Standard libr
 ## Tests
 
 `tests/units/test_actor.py`, `tests/typing_actor.py`, `tests/refused/actor_wrong.py`. The verifier is
-synthetic: badges with a seal over all they say, for people and for programs. The clock is fixed.
+synthetic, and a badge is what evidence really is, bytes: a seal and, under it, a JSON text, for people and
+for programs. The verifier checks the seal over exactly those bytes, refuses a name given twice, reads
+the times with their offset and turns them into UTC; whatever reading the text raises is `Forged`. The
+clock is fixed.
 
 | Must succeed | |
 |---|---|
@@ -213,12 +216,12 @@ synthetic: badges with a seal over all they say, for people and for programs. Th
 | S6 | `assert_fixed` for the actor, `NotSignedIn`, `Forged`, `IssuedInFuture`, `Subject`, `Identity` |
 | S7 | a verifier whose issuer changes later: the entry keeps the first |
 | S8 | the clock is read exactly once for each call, and the verifier gets that moment |
-| S9 | a badge written in another zone, turned into UTC by the verifier: accepted and refused at the same two moments as S2 and R4 |
+| S9 | a badge with the offset +01:00, turned into UTC by the verifier: accepted with the same moment in UTC, and refused at the same two moments as S2 and R4 |
 
 | Must refuse | |
 |---|---|
 | R1 | no evidence: `MISSING`, and neither verifier nor directory is asked |
-| R2 | under the first seal another name, kind or end; a badge without a name; a bare ID and "administrator" instead of a badge; claims with a role or a tenant; a claim given twice (issuer, outside ID, kind, end); an issue date without a zone; and in every claim and the seal each kind of wrong value, such as 10**5000, a zone that gives no offset or something that cannot be shown: `REFUSED` |
+| R2 | under the first seal another name, kind or end; a badge without a name, or with any claim left out; a bare ID and "administrator" instead of a badge; claims with a role or a tenant; a claim given twice (issuer, outside ID, kind, end); in every claim each kind of wrong value in JSON, such as null, a list, a number of 5000 digits or a time without an offset; and bytes that are empty, cut off, not UTF-8, no JSON object or nested very deep, or no bytes at all: `REFUSED` |
 | R2a | issued one microsecond after now, with a right seal: `REFUSED` |
 | R2b | an interval that is handed on with another zone than UTC, or without one: `REFUSED` |
 | R3 | a good badge of another issuer: `WRONG_ISSUER` |

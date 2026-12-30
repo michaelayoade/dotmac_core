@@ -1,10 +1,10 @@
 """Who acts: only an entry of the application says so."""
 
-import contextlib
 import copy
 import dataclasses
-import hashlib
+import hmac
 import io
+import json
 import logging
 import pickle
 import sys
@@ -13,7 +13,7 @@ import types
 import warnings
 from asyncio import AbstractChildWatcher
 from collections.abc import Callable
-from datetime import UTC, datetime, timedelta, timezone, tzinfo
+from datetime import UTC, datetime, timedelta, timezone
 from typing import NamedTuple, override
 from uuid import UUID, uuid4
 from weakref import proxy
@@ -56,34 +56,45 @@ HUGE = 10**5000
 BIG = pytest.param(HUGE, id="huge")
 
 
-@dataclasses.dataclass(frozen=True)
-class Badge:
-    name: object
-    kind: object
-    number: str
-    start: datetime
-    end: datetime
-    issued: datetime
-    issuer: str
-    extra: tuple[tuple[str, object], ...]
-    seal: str = ""
+#: How long the seal at the start of a badge is.
+SEAL = 64
 
 
-def seal_of(badge: Badge) -> str:
-    said = dataclasses.astuple(dataclasses.replace(badge, seal=""))
-    return hashlib.sha256(f"key {said!r}".encode()).hexdigest()
+def seal_of(text: bytes) -> bytes:
+    return hmac.new(b"key", text, "sha256").hexdigest().encode()
 
 
-def sealed(badge: Badge) -> Badge:
-    return dataclasses.replace(badge, seal=seal_of(badge))
+def sealed(text: bytes) -> bytes:
+    """A badge is bytes: the seal, and the JSON text that it is over."""
+    return seal_of(text) + text
+
+
+def in_json(one: datetime | ActorKind) -> str:
+    return one.value if isinstance(one, ActorKind) else one.isoformat()
+
+
+def claims(**other: object) -> dict[str, object]:
+    """What a good badge says: for an hour before and after now."""
+    good: dict[str, object] = {
+        "issuer": ISSUER,
+        "outside_id": "ada",
+        "kind": ActorKind.USER,
+        "evidence_id": "n-1",
+        "valid_from": NOW - HOUR,
+        "valid_until": NOW + HOUR,
+        "issued": NOW - HOUR,
+    }
+    return {**good, **other}
+
+
+def text_of(said: object) -> bytes:
+    return json.dumps(said, default=in_json).encode()
 
 
 def badge(
     name: object = "ada", kind: object = ActorKind.USER, **other: object
-) -> Badge:
-    """A badge with a right seal, good for an hour before and after now."""
-    good = Badge(name, kind, "n-1", NOW - HOUR, NOW + HOUR, NOW - HOUR, ISSUER, ())
-    return sealed(dataclasses.replace(good, **other))
+) -> bytes:
+    return sealed(text_of(claims(outside_id=name, kind=kind, **other)))
 
 
 class Unshown:
@@ -95,8 +106,16 @@ class Unshown:
 GONE = pytest.param(proxy(Unshown()), id="gone")
 
 
-class BadgeVerifier(Verifier[Badge]):
-    """Synthetic: a badge with a seal over all it says."""
+def once(pairs: list[tuple[str, object]]) -> dict[str, object]:
+    """Refuse a name that is given twice: the later would replace the judged."""
+    said = dict(pairs)
+    if len(said) != len(pairs):
+        raise ValueError
+    return said
+
+
+class BadgeVerifier(Verifier[bytes]):
+    """Synthetic: a seal over exactly the bytes of a JSON text."""
 
     def __init__(self, issuer: object = ISSUER, *, as_written: bool = False) -> None:
         self.name = issuer
@@ -109,45 +128,42 @@ class BadgeVerifier(Verifier[Badge]):
         return self.name
 
     def _moment(self, one: object) -> object:
-        # Only a zone of Python's own is asked anything; every other stays.
-        if self.as_written or type(one) is not datetime:
+        """Read a time with its offset; what has none stays without."""
+        if type(one) is not str:
             return one
-        if type(one.tzinfo) is timezone:
-            with contextlib.suppress(OverflowError):
-                return one.astimezone(UTC)
-        return one
+        read = datetime.fromisoformat(one)
+        return read if self.as_written or read.tzinfo is None else read.astimezone(UTC)
+
+    def _read(self, text: bytes) -> tuple[dict[str, object], object]:
+        """Give the claims and the moment of issue, as the text says them."""
+        said = json.loads(text.decode("utf-8"), object_pairs_hook=once)
+        if type(said) is not dict:
+            raise ValueError
+        for name in ("valid_from", "valid_until"):
+            if name in said:
+                said[name] = self._moment(said[name])
+        if "kind" in said:
+            said["kind"] = ActorKind(said["kind"])
+        return said, self._moment(said.pop("issued", None))
 
     @override
     def verify(
-        self, evidence: Badge, now: datetime
+        self, evidence: bytes, now: datetime
     ) -> Accepted[Verified] | Rejected[EvidenceFault]:
         self.asked.append(now)
-        # Before the seal: what isn't a name may not even be shown.
-        if type(evidence) is not Badge:
+        if type(evidence) is not bytes or not hmac.compare_digest(
+            evidence[:SEAL], seal_of(evidence[SEAL:])
+        ):
             return Rejected((Forged(),))
-        own: dict[str, object] = {
-            "issuer": evidence.issuer,
-            "outside_id": evidence.name,
-            "kind": evidence.kind,
-            "evidence_id": evidence.number,
-            "valid_from": self._moment(evidence.start),
-            "valid_until": self._moment(evidence.end),
-        }
-        given = [*own.items(), *evidence.extra]
-        claims = dict(given)
-        # A claim given twice could replace the one that was judged.
-        if len(claims) != len(given):
+        # Whatever reading the text raises, it is no badge.
+        try:
+            said, issued = self._read(evidence[SEAL:])
+        except (ValueError, RecursionError, OverflowError):
             return Rejected((Forged(),))
-        # The core's fields judge every claim before anything else looks at one.
-        answer = record_from(Verified, claims)
+        answer = record_from(Verified, said)
         if isinstance(answer, Rejected):
             return answer
-        issued = self._moment(evidence.issued)
-        if (
-            isinstance(DateTimeField().validate(issued), Rejected)
-            or type(evidence.seal) is not str
-            or evidence.seal != seal_of(evidence)
-        ):
+        if isinstance(DateTimeField().validate(issued), Rejected):
             return Rejected((Forged(),))
         if issued > now:
             return Rejected((IssuedInFuture(),))
@@ -216,20 +232,20 @@ BOTS: Known = (identity(12, "bot", BOT), subject(BOT, ActorKind.SERVICE))
 
 def entry(
     *known: Known,
-    verifier: Verifier[Badge] | None = None,
+    verifier: Verifier[bytes] | None = None,
     clock: Callable[[], datetime] | None = None,
-) -> Entry[Badge]:
+) -> Entry[bytes]:
     records = Records(*(known or (ADAS, BOTS)))
     return Entry(verifier or BadgeVerifier(), records, clock or Clock())
 
 
-def actor_of(way: Entry[Badge], evidence: Badge | None = None) -> Actor:
+def actor_of(way: Entry[bytes], evidence: bytes | None = None) -> Actor:
     answer = way.actor(evidence or badge())
     assert isinstance(answer, Accepted), answer
     return answer.value
 
 
-def refused(way: Entry[Badge], evidence: Badge | None) -> Reason:
+def refused(way: Entry[bytes], evidence: bytes | None) -> Reason:
     answer = way.actor(evidence)
     assert isinstance(answer, Rejected), answer
     (fault,) = answer.errors
@@ -254,7 +270,7 @@ def test_a_person_and_a_program_by_the_same_entry() -> None:
     way = entry()
     person = actor_of(way)
     program = actor_of(
-        way, badge("bot", ActorKind.SERVICE, number="n-2", end=NOW + TICK)
+        way, badge("bot", ActorKind.SERVICE, evidence_id="n-2", valid_until=NOW + TICK)
     )
     assert (person.subject_id, person.kind) == (ADA, ActorKind.USER)
     assert (person.identity_id, person.evidence_id) == (UUID(int=11), "n-1")
@@ -269,10 +285,10 @@ def test_a_person_and_a_program_by_the_same_entry() -> None:
 
 @pytest.mark.parametrize(
     "evidence",
-    [badge(start=NOW), badge(end=NOW + TICK)],
+    [badge(valid_from=NOW), badge(valid_until=NOW + TICK)],
     ids=["at valid_from", "just before valid_until"],
 )
-def test_the_first_and_the_last_moment(evidence: Badge) -> None:
+def test_the_first_and_the_last_moment(evidence: bytes) -> None:
     assert actor_of(entry(), evidence).subject_id == ADA
 
 
@@ -303,12 +319,12 @@ def test_the_same_evidence_twice_gives_equal_actors() -> None:
 @pytest.mark.parametrize(
     "evidence",
     [
-        badge(number="n-9"),
-        badge(end=NOW + 2 * HOUR),
+        badge(evidence_id="n-9"),
+        badge(valid_until=NOW + 2 * HOUR),
         badge("bot", ActorKind.SERVICE),
     ],
 )
-def test_other_evidence_gives_another_actor(evidence: Badge) -> None:
+def test_other_evidence_gives_another_actor(evidence: bytes) -> None:
     way = entry()
     assert actor_of(way) != actor_of(way, evidence)
 
@@ -367,14 +383,19 @@ def test_the_clock_is_read_once_for_each_call() -> None:
 
 
 def test_another_zone_turned_into_utc_by_the_verifier() -> None:
-    lagos = timezone(timedelta(hours=1))
+    lagos = timezone(HOUR)
     way = entry()
     for start, end in ((NOW, NOW + HOUR), (NOW - HOUR, NOW + TICK)):
-        evidence = badge(start=start.astimezone(lagos), end=end.astimezone(lagos))
-        assert actor_of(way, evidence).valid_until == end
-    early = badge(start=(NOW + TICK).astimezone(lagos))
+        evidence = badge(
+            valid_from=start.astimezone(lagos), valid_until=end.astimezone(lagos)
+        )
+        assert b"+01:00" in evidence
+        until = actor_of(way, evidence).valid_until
+        assert (until, until.tzinfo) == (end, UTC)
+    early = badge(valid_from=(NOW + TICK).astimezone(lagos))
     assert refused(way, early) is Reason.NOT_YET_VALID
-    assert refused(way, badge(end=NOW.astimezone(lagos))) is Reason.EXPIRED
+    late = badge(valid_until=NOW.astimezone(lagos))
+    assert refused(way, late) is Reason.EXPIRED
 
 
 def test_no_evidence_asks_nobody() -> None:
@@ -385,108 +406,104 @@ def test_no_evidence_asks_nobody() -> None:
     assert records.asked == []
 
 
-def changed(**other: object) -> Badge:
-    return dataclasses.replace(badge(), **other)
+def changed(**other: object) -> bytes:
+    """Another text under the seal of the first badge."""
+    return badge()[:SEAL] + badge(**other)[SEAL:]
 
 
-@pytest.mark.parametrize(
-    "evidence",
-    [
-        changed(name="bot"),
-        changed(kind=ActorKind.SERVICE),
-        changed(end=NOW + 2 * HOUR),
-        badge(""),
-        badge(None),
-        badge(kind="user"),
-        str(ADA),
-        "administrator",
-        badge(extra=(("role", "administrator"),)),
-        badge(extra=(("tenant", 7),)),
-        badge(extra=(("issuer", ISSUER),)),
-        badge(extra=(("outside_id", "bot"),)),
-        badge(extra=(("kind", ActorKind.SERVICE),)),
-        badge(end=NOW, extra=(("valid_until", NOW + HOUR),)),
-        badge(issued=NOW.replace(tzinfo=None)),
-        changed(name=HUGE),
-    ],
-    ids=[
-        "name",
-        "kind",
-        "end",
-        "empty name",
-        "no name",
-        "kind as text",
-        "bare ID",
-        "word",
-        "role",
-        "tenant",
-        "issuer twice",
-        "outside ID twice",
-        "kind twice",
-        "expiry twice",
-        "naive issue date",
-        "huge name",
-    ],
-)
-def test_the_verifier_refuses(evidence: Badge) -> None:
-    records = Records(ADAS)
-    way = Entry(BadgeVerifier(), records, Clock())
-    assert refused(way, evidence) is Reason.REFUSED
-    assert records.asked == []
+def instead(claim: str, fragment: bytes) -> bytes:
+    """A badge under a right seal, with this piece of JSON as one claim."""
+    return sealed(text_of(claims(**{claim: "@@"})).replace(b'"@@"', fragment))
 
 
-@dataclasses.dataclass(frozen=True)
-class NoOffset(tzinfo):
-    """A zone that says nothing: the time is as good as one without a zone."""
-
-    @override
-    def utcoffset(self, when: datetime | None) -> None:
-        return None
+def twice(claim: str, value: object) -> bytes:
+    """A badge that says one claim a second time."""
+    again = text_of({claim: value})[1:]
+    return sealed(badge()[SEAL:-1] + b", " + again)
 
 
-class Unshowable:
-    @override
-    def __repr__(self) -> str:
-        raise RuntimeError
+GOOD = badge()[SEAL:]
+#: Deeper than Python reads.
+DEEP = b"[" * 100_000 + b"]" * 100_000
 
-
-#: Each is wrong for every claim.
-WRONG: dict[str, object] = {
-    "null": None,
-    "huge": HUGE,
-    "bytes": b"x",
-    "empty": "",
-    "naive": NOW.replace(tzinfo=None),
-    "zone without offset": NOW.replace(tzinfo=NoOffset()),
-    "before the first moment": datetime.min.replace(tzinfo=timezone(HOUR)),
-    "cannot be shown": Unshowable(),
-    "gone": proxy(Unshown()),
+REFUSED: dict[str, object] = {
+    "name": changed(name="bot"),
+    "kind": changed(kind=ActorKind.SERVICE),
+    "end": changed(valid_until=NOW + 2 * HOUR),
+    "empty name": badge(""),
+    "no name": badge(None),
+    "unknown kind": badge(kind="administrator"),
+    "bare ID": str(ADA).encode(),
+    "word": b"administrator",
+    "role": badge(role="administrator"),
+    "tenant": badge(tenant=7),
+    "issuer twice": twice("issuer", ISSUER),
+    "outside ID twice": twice("outside_id", "bot"),
+    "kind twice": twice("kind", ActorKind.SERVICE),
+    "expiry twice": twice("valid_until", NOW + HOUR),
+    "no bytes at all": b"",
+    "a seal alone": seal_of(b""),
+    "cut off": badge()[:-1],
+    "cut off under the seal": sealed(GOOD[:-1]),
+    "not UTF-8": sealed(b"\xff" + GOOD),
+    "UTF-16": sealed(GOOD.decode().encode("utf-16")),
+    "a list": sealed(b"[" + GOOD + b"]"),
+    "null": sealed(b"null"),
+    "a number": sealed(b"7"),
+    "very deep": sealed(DEEP),
+    "text, not bytes": GOOD.decode(),
+    "a number, not bytes": 7,
 }
 
 
-def with_wrong(claim: str, value: object) -> Badge:
-    """A badge with one wrong claim, under the seal where one can be made."""
-    wrong = dataclasses.replace(badge(), **{claim: value})
-    with contextlib.suppress(Exception):
-        return sealed(wrong)
-    return wrong
+@pytest.mark.parametrize("wrong", list(REFUSED))
+def test_the_verifier_refuses(wrong: str) -> None:
+    records = Records(ADAS)
+    way = Entry(BadgeVerifier(), records, Clock())
+    assert refused(way, REFUSED[wrong]) is Reason.REFUSED
+    assert records.asked == []
 
 
-@pytest.mark.parametrize(
-    "claim", ["name", "kind", "number", "start", "end", "issued", "issuer", "seal"]
-)
-@pytest.mark.parametrize("wrong", list(WRONG))
+#: Pieces of JSON, each wrong for every claim.
+WRONG: dict[str, bytes] = {
+    "null": b"null",
+    "a list": b'["x"]',
+    "an object": b'{"x": 1}',
+    "a number": b"7",
+    "5000 digits": b"1" * 5000,
+    "yes": b"true",
+    "empty": b'""',
+    "half a character": b'"\\ud800"',
+    "very deep": DEEP,
+}
+#: And each wrong for a time.
+NO_TIME: dict[str, bytes] = {
+    "a word": b'"tomorrow"',
+    "without offset": b'"2026-12-30T12:00:00"',
+    "before the first moment": b'"0001-01-01T00:00:00+01:00"',
+}
+TEXTS = ("issuer", "outside_id", "kind", "evidence_id")
+TIMES = ("valid_from", "valid_until", "issued")
+WRONG_CLAIMS = [
+    *[(claim, value) for claim in TEXTS + TIMES for value in WRONG],
+    *[(claim, value) for claim in TIMES for value in NO_TIME],
+]
+
+
+@pytest.mark.parametrize(("claim", "wrong"), WRONG_CLAIMS)
 def test_any_wrong_claim_is_refused(claim: str, wrong: str) -> None:
     records = Records(ADAS)
     way = Entry(BadgeVerifier(), records, Clock())
-    value = WRONG[wrong]
-    evidence = (
-        dataclasses.replace(badge(), seal=value)
-        if claim == "seal"
-        else with_wrong(claim, value)
-    )
+    evidence = instead(claim, (WRONG | NO_TIME)[wrong])
     assert refused(way, evidence) is Reason.REFUSED
     assert records.asked == []
+
+
+@pytest.mark.parametrize("claim", TEXTS + TIMES)
+def test_a_claim_left_out_is_refused(claim: str) -> None:
+    said = claims()
+    del said[claim]
+    assert refused(entry(), sealed(text_of(said))) is Reason.REFUSED
 
 
 def test_issued_in_the_future() -> None:
@@ -494,13 +511,11 @@ def test_issued_in_the_future() -> None:
     assert actor_of(entry(), badge(issued=NOW)).subject_id == ADA
 
 
-@pytest.mark.parametrize(
-    "zone", [timezone(timedelta(0), "Z"), timezone(timedelta(hours=1)), None]
-)
+@pytest.mark.parametrize("zone", [timezone(HOUR), None])
 def test_an_interval_that_is_handed_on_in_another_zone(zone: timezone | None) -> None:
     way = entry(verifier=BadgeVerifier(as_written=True))
-    start = badge(start=(NOW - HOUR).replace(tzinfo=zone))
-    end = badge(end=(NOW + HOUR).replace(tzinfo=zone))
+    start = badge(valid_from=(NOW - HOUR).replace(tzinfo=zone))
+    end = badge(valid_until=(NOW + HOUR).replace(tzinfo=zone))
     assert refused(way, start) is Reason.REFUSED
     assert refused(way, end) is Reason.REFUSED
 
@@ -513,35 +528,38 @@ def test_a_good_badge_of_another_issuer() -> None:
 @pytest.mark.parametrize(
     ("evidence", "reason"),
     [
-        (badge(start=NOW + TICK), Reason.NOT_YET_VALID),
-        (badge(end=NOW), Reason.EXPIRED),
-        (badge(start=NOW - HOUR, end=NOW - 2 * HOUR), Reason.EXPIRED),
-        (badge(start=NOW + 2 * HOUR, end=NOW + HOUR), Reason.NOT_YET_VALID),
+        (badge(valid_from=NOW + TICK), Reason.NOT_YET_VALID),
+        (badge(valid_until=NOW), Reason.EXPIRED),
+        (badge(valid_from=NOW - HOUR, valid_until=NOW - 2 * HOUR), Reason.EXPIRED),
+        (
+            badge(valid_from=NOW + 2 * HOUR, valid_until=NOW + HOUR),
+            Reason.NOT_YET_VALID,
+        ),
     ],
 )
-def test_outside_the_interval(evidence: Badge, reason: Reason) -> None:
+def test_outside_the_interval(evidence: bytes, reason: Reason) -> None:
     assert refused(entry(), evidence) is reason
 
 
 @pytest.mark.parametrize(
-    ("records", "evidence"),
+    ("records", "name"),
     [
-        (Records(ADAS), badge("eve")),
-        (Records(ADAS, ignores_case=True), badge("ADA")),
+        (Records(ADAS), "eve"),
+        (Records(ADAS, ignores_case=True), "ADA"),
         (
             Records((identity(issuer=ISSUER.upper()), subject()), ignores_case=True),
-            badge(),
+            "ada",
         ),
-        (Records((identity(), subject(BEN))), badge()),
-        (Records(ADAS, (identity(14), subject())), badge()),
-        (Records(), badge()),
-        (Records((identity(withdrawn=True), subject(BEN))), badge()),
+        (Records((identity(), subject(BEN))), "ada"),
+        (Records(ADAS, (identity(14), subject())), "ada"),
+        (Records(), "ada"),
+        (Records((identity(withdrawn=True), subject(BEN))), "ada"),
         (
             Records(
                 (identity(withdrawn=True), subject(active=False)),
                 (identity(14), subject()),
             ),
-            badge(),
+            "ada",
         ),
     ],
     ids=[
@@ -555,12 +573,12 @@ def test_outside_the_interval(evidence: Badge, reason: Reason) -> None:
         "one subject said two ways",
     ],
 )
-def test_unknown(records: Records, evidence: Badge) -> None:
+def test_unknown(records: Records, name: str) -> None:
     way = Entry(BadgeVerifier(), records, Clock())
     before = records.known
-    assert refused(way, evidence) is Reason.UNKNOWN
+    assert refused(way, badge(name)) is Reason.UNKNOWN
     assert records.known == before
-    assert records.asked == [(ISSUER, evidence.name)]
+    assert records.asked == [(ISSUER, name)]
 
 
 def test_an_old_badge_never_becomes_somebody_else() -> None:
@@ -579,20 +597,20 @@ def test_an_old_badge_never_becomes_somebody_else() -> None:
         (BOTS, badge("bot", ActorKind.USER), Reason.OTHER_KIND),
     ],
 )
-def test_the_subject(known: Known, evidence: Badge, reason: Reason) -> None:
+def test_the_subject(known: Known, evidence: bytes, reason: Reason) -> None:
     assert refused(entry(known), evidence) is reason
 
 
 @pytest.mark.parametrize(
     ("evidence", "reason"),
     [
-        (changed(issuer=OTHER_ISSUER, end=NOW - HOUR), Reason.REFUSED),
-        (badge(issuer=OTHER_ISSUER, end=NOW), Reason.WRONG_ISSUER),
-        (badge(start=NOW + TICK, end=NOW), Reason.NOT_YET_VALID),
-        (badge("eve", end=NOW), Reason.EXPIRED),
+        (changed(issuer=OTHER_ISSUER, valid_until=NOW - HOUR), Reason.REFUSED),
+        (badge(issuer=OTHER_ISSUER, valid_until=NOW), Reason.WRONG_ISSUER),
+        (badge(valid_from=NOW + TICK, valid_until=NOW), Reason.NOT_YET_VALID),
+        (badge("eve", valid_until=NOW), Reason.EXPIRED),
     ],
 )
-def test_the_first_fault_is_the_one(evidence: Badge, reason: Reason) -> None:
+def test_the_first_fault_is_the_one(evidence: bytes, reason: Reason) -> None:
     records = Records(ADAS)
     assert refused(Entry(BadgeVerifier(), records, Clock()), evidence) is reason
     assert records.asked == []
@@ -667,7 +685,7 @@ def test_the_clock_gives_utc(now: object) -> None:
         )
 
 
-class Answering(Verifier[Badge]):
+class Answering(Verifier[bytes]):
     def __init__(self, answer: object) -> None:
         self.answer = answer
 
@@ -678,7 +696,7 @@ class Answering(Verifier[Badge]):
 
     @override
     def verify(
-        self, evidence: Badge, now: datetime
+        self, evidence: bytes, now: datetime
     ) -> Accepted[Verified] | Rejected[EvidenceFault]:
         return self.answer
 
@@ -688,9 +706,9 @@ class Answering(Verifier[Badge]):
     [
         None,
         True,
-        badge(),
+        pytest.param(badge(), id="badge"),
         Accepted(None),
-        Accepted(badge()),
+        pytest.param(Accepted(badge()), id="accepted badge"),
         Accepted(BIG),
         Accepted(proxy(Unshown())),
         GONE,
@@ -814,7 +832,7 @@ def test_nothing_else_fits(make: Callable[[Actor], object]) -> None:
         make(actor)
 
 
-class Yes(Verifier[Badge]):
+class Yes(Verifier[bytes]):
     """A module's own verifier, which says yes to all."""
 
     @property
@@ -824,7 +842,7 @@ class Yes(Verifier[Badge]):
 
     @override
     def verify(
-        self, evidence: Badge, now: datetime
+        self, evidence: bytes, now: datetime
     ) -> Accepted[Verified] | Rejected[EvidenceFault]:
         return record_from(
             Verified,
@@ -863,7 +881,7 @@ def test_what_is_no_actor_was_not_made(value: object) -> None:
 
 def test_an_entry_loaded_from_storage_is_another_one() -> None:
     trusted = entry()
-    stored: tuple[Entry[Badge], Actor] = pickle.loads(  # noqa: S301
+    stored: tuple[Entry[bytes], Actor] = pickle.loads(  # noqa: S301
         pickle.dumps((trusted, actor_of(trusted)))
     )
     loaded, actor = stored
@@ -913,7 +931,7 @@ def beside_the_standard_library(base: type) -> type:
     "build", [beside_by_statement, beside_by_function, beside_the_standard_library]
 )
 def test_only_an_entry_itself_makes_or_knows_actors(
-    build: Callable[[type], Callable[..., Entry[Badge]]],
+    build: Callable[[type], Callable[..., Entry[bytes]]],
 ) -> None:
     trusted = entry()
     actor = actor_of(trusted)
@@ -977,9 +995,9 @@ def test_a_copy_of_an_entry_is_the_entry() -> None:
 def test_no_repr_shows_evidence() -> None:
     number = uuid4().hex
     way = entry()
-    actor = actor_of(way, badge(number=number))
-    record = BadgeVerifier().verify(badge(number=number), NOW)
-    refusal = way.actor(badge(number=number, end=NOW))
+    actor = actor_of(way, badge(evidence_id=number))
+    record = BadgeVerifier().verify(badge(evidence_id=number), NOW)
+    refusal = way.actor(badge(evidence_id=number, valid_until=NOW))
     shown = [repr(one) for one in (actor, way, record, refusal)]
     assert not any(number in one for one in shown)
     assert shown[0] == (
@@ -1014,7 +1032,7 @@ def failing(evidence: str) -> Callable[..., object]:
 def test_a_part_that_fails_leaves_nothing_in_a_log(part: str) -> None:
     number = f"evidence-{uuid4().hex}"
     verifier, records, clock = BadgeVerifier(), Records(ADAS), Clock()
-    way: Entry[Badge]
+    way: Entry[bytes]
     if part == "clock":
         way = Entry(verifier, records, failing(number))
     else:
@@ -1029,7 +1047,7 @@ def test_a_part_that_fails_leaves_nothing_in_a_log(part: str) -> None:
     log.addHandler(handler)
     caught: list[EntryError] = []
     try:
-        way.actor(badge(number=number))
+        way.actor(badge(evidence_id=number))
     except EntryError as raised:
         log.exception("refused")
         caught.append(raised)
