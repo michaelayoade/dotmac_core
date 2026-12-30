@@ -131,6 +131,18 @@ UNITS: Final[dict[str, frozenset[str]]] = {
             "dotmac_core.uuid_field",
         }
     ),
+    "dotmac_core.description": frozenset(
+        {
+            "dataclasses",
+            "typing",
+            "dotmac_core.doctype",
+            "dotmac_core.fields",
+            "dotmac_core.same",
+            "dotmac_core.schema",
+            "dotmac_core.snapshot",
+            "dotmac_core.unchangeable",
+        }
+    ),
     "dotmac_core.same": frozenset(
         {"collections.abc", "dataclasses", "itertools", "typing"}
     ),

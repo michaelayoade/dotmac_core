@@ -1,7 +1,7 @@
 """Which kind of thing a record is, under a name that stays."""
 
 from abc import abstractmethod
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Final, Protocol, TypeGuard, final, override
 
 from dotmac_core.declared import check_name
@@ -67,7 +67,7 @@ class DocType[R: Record]:
     key: str
     revision: int
     record: type[R]
-    schema: Schema
+    schema: Schema = field(repr=False)  # it has the defaults
 
     # The class of the record alone says which kind it is. With ``R`` itself, Pyright
     # took ``save(DocType(..., Tag), Node(...))`` for a kind of ``Tag | Node``.

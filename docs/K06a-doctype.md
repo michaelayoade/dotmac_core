@@ -25,6 +25,7 @@ With fields from elsewhere, the assembly gives the extended schema:
 
 - It never changes, and is equal to another one with the same four things. Schemas are
   the same as `record_from` takes them: same class, equal, and shown alike.
+- `repr` shows the key, the revision and the class, never the schema: it has the defaults.
 - Making one reads nothing, asks no kind anything and registers nothing: two applications can each have their
   own. Finding one by its key comes with K08a.
 - `NODE.checked(record)` gives the record back if it is one of this kind, by class and

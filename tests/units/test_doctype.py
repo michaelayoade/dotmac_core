@@ -256,3 +256,12 @@ def test_what_only_stands_for_a_text_is_named_by_its_class() -> None:
         DocType(proxy(Key.NODE), 1, Node)
     said = f"{type(proxy(Key.NODE)).__name__}: must be an owner and a name"
     assert str(refused.value) == said
+
+
+def test_it_shows_no_default() -> None:
+    class Hidden(Record):
+        name: Declared[str] = field(TextField(max_length=20), default="hidden words")
+
+    shown = repr(DocType("sample.node", 7, Hidden))
+    assert "hidden words" not in shown
+    assert "key='sample.node', revision=7, record=<class" in shown

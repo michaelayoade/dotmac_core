@@ -1,0 +1,24 @@
+from dotmac_core.declared import Declared, field
+from dotmac_core.description import Constraint, Description, constraints_of
+from dotmac_core.doctype import DocType
+from dotmac_core.schema import Record
+from dotmac_core.text_field import TextField
+
+
+class Node(Record):
+    name: Declared[str] = field(TextField(max_length=9))
+
+
+NODE = DocType("sample.node", 1, Node)
+about = Description(NODE)
+Description(Node)  # expect-mypy: arg-type expect-pyright: reportArgumentType
+Description(NODE, NODE)  # expect-mypy: call-arg expect-pyright: reportCallIssue
+Description(NODE).fields = ()  # expect-mypy: misc expect-pyright: reportAttributeAccessIssue
+about.doctype = NODE  # expect-mypy: misc expect-pyright: reportAttributeAccessIssue
+kind: DocType[Record] = about.doctype  # expect-mypy: assignment expect-pyright: reportAssignmentType
+exact: DocType[Node] = Description(DocType("sample.node", 1, Node)).doctype  # expect-mypy: assignment expect-pyright: reportAssignmentType
+Constraint(7, 1)  # expect-mypy: arg-type expect-pyright: reportArgumentType
+constraints_of(NODE)  # expect-mypy: arg-type expect-pyright: reportArgumentType
+total = constraints_of(about.fields[0])[0].value + 1  # expect-mypy: operator expect-pyright: reportOperatorIssue expect-pyright: reportUnknownVariableType
+size: int = constraints_of(about.fields[0])[0].value  # expect-mypy: assignment expect-pyright: reportAssignmentType
+Constraint("limit", 1).value = 2  # expect-mypy: misc expect-pyright: reportAttributeAccessIssue

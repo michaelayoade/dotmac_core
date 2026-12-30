@@ -1,6 +1,6 @@
 """Which record it is, and how often it was changed: what stands beside a record."""
 
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from typing import Final, TypeGuard, final, override
 from uuid import UUID
 
@@ -61,7 +61,7 @@ class Ref[R: Record]:
 class Snapshot[R: Record]:
     """One version of a record."""
 
-    doctype: DocType[R] = field(repr=False)  # its schema has the defaults
+    doctype: DocType[R]
     ref: Ref[R]
     version: int
     record: R
