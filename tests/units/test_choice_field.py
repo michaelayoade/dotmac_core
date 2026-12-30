@@ -8,7 +8,7 @@ from enum import Enum, EnumType, Flag, IntEnum, StrEnum
 from functools import cached_property
 from pickle import dumps, loads
 from typing import Self
-from uuid import UUID
+from uuid import UUID, SafeUUID
 
 import pytest
 from fixed import assert_fixed
@@ -295,6 +295,15 @@ def test_a_copy_judges_like_the_original(again: Callable[[object], object]) -> N
     assert again(declared).validate(door["OPEN"]) == Rejected((WrongType(),))
 
 
+def test_a_deleted_attribute_is_noticed_whatever_it_was() -> None:
+    door = open_or_shut()
+    door["OPEN"].label = MISSING
+    declared = ChoiceField(choices=door)
+    assert declared.validate(door["OPEN"]) == Accepted(door["OPEN"])
+    del door["OPEN"].label
+    assert declared.validate(door["OPEN"]) == Rejected((WrongType(),))
+
+
 def test_what_python_or_a_program_adds_later_does_not_matter() -> None:
     class Late(Flag):
         A = 1
@@ -361,6 +370,10 @@ def deep_inside() -> type[Enum]:
 
 def data() -> type[Enum]:
     return Enum("Wrong", {"A": Data(1)})
+
+
+def identifier_with_a_list() -> type[Enum]:
+    return Enum("Wrong", {"A": UUID(int=1, is_safe=[])})
 
 
 def set_later() -> type[Enum]:
@@ -505,6 +518,7 @@ def is_a_tuple_with_a_list() -> type[Enum]:
         deep_inside,
         data,
         set_later,
+        identifier_with_a_list,
         of_a_changeable_choice,
         is_a_list,
         is_a_queue,
@@ -557,6 +571,7 @@ FIXED = Enum(
         "RATE": Decimal("0.075"),
         "DAY": date(2026, 1, 1),
         "KEY": UUID(int=1),
+        "SAFE": UUID(int=1, is_safe=SafeUUID.safe),
         "BARE": object(),
         "OTHER": State.OPEN,
         "MORE": (1, "x", (None, frozenset({2, State.SHUT}))),

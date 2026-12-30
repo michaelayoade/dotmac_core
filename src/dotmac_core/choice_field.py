@@ -130,7 +130,7 @@ class _Content(NamedTuple):
         return (
             _are_names(held)
             and _is_opposite(held, type(self.choice))
-            and all(held.get(name, MISSING) is value for name, value in self.held)
+            and all(name in held and held[name] is value for name, value in self.held)
         )
 
 
@@ -150,6 +150,8 @@ def _contents(choice: object) -> tuple[_Content, ...]:
                 waiting += found[id(value)].inside()
         elif not _is_one_of(type(value), (*_FIXED, *_GROUPS)):
             raise _can_change()
+        if type(value) is UUID:  # it takes anything for these two
+            waiting += [value.int, value.is_safe]
         # Asked in the way of Python itself: a choice could show a part only.
         if _is_tuple(value):
             waiting += tuple[object, ...].__iter__(value)
