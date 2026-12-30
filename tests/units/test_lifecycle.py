@@ -1,5 +1,7 @@
 """Which states a record may have, and which moves there are between them."""
 
+import io
+import pickle
 import weakref
 from collections.abc import Callable
 from copy import copy, deepcopy
@@ -324,9 +326,14 @@ def test_nothing_of_it_changes(answer: object) -> None:
 
 
 def test_a_copy_says_the_same() -> None:
-    assert deepcopy(READY) == READY
-    assert copy(LIFE) == LIFE
-    assert deepcopy(LIFE).after("correct", State.READY) == Accepted(State.NEW)
+    plain = NoLifecycle(TAG)
+    for make in (copy, deepcopy):
+        assert make(READY) == READY
+        assert make(plain) == plain
+        life = make(LIFE)
+        assert life == LIFE
+        assert life.after("ready", State.NEW) == LIFE.after("ready", State.NEW)
+        assert life.after("correct", State.READY) == Accepted(State.NEW)
     with pytest.raises(DefinitionError):
         replace(READY, needs=("a", "a"))
 
@@ -708,18 +715,39 @@ def test_a_class_built_on_it_judges_no_move(
     assert said == "lifecycle: must be a Lifecycle"
 
 
+def through_a_pickle(move: object, part: object, value: object) -> Move[State, State]:
+    """Read a move back with one part swapped: pickle asks no constructor."""
+
+    class Out(pickle.Pickler):
+        @override
+        def persistent_id(self, obj: object) -> str | None:
+            return "swapped" if obj is part else None
+
+    class In(pickle.Unpickler):
+        @override
+        def persistent_load(self, pid: object) -> object:
+            return value
+
+    written = io.BytesIO()
+    Out(written).dump(move)
+    written.seek(0)
+    return In(written).load()
+
+
 @pytest.mark.parametrize(
     ("part", "value", "said"),
     [
-        ("needs", ["has_items"], "ready: must have a tuple of needs"),
+        ("needs", ["has_items"], "begin: must have a tuple of needs"),
         ("needs", ("a b",), f"a b: {NAME}"),
         ("needs", ("has_items", "has_items"), "has_items: must be there once"),
         ("code", "a b", f"a b: {NAME}"),
     ],
 )
 def test_each_move_is_judged_again(part: str, value: object, said: str) -> None:
-    before = READY.needs if part == "needs" else READY.code
-    swapped = deepcopy(READY, {id(before): value})
+    # A code of its own: "ready" is also the value of a state.
+    move = Move("begin", State.NEW, State.READY, needs=("has_items",))
+    before = move.needs if part == "needs" else move.code
+    swapped = through_a_pickle(move, before, value)
     assert getattr(swapped, part) is value
     assert refused(lambda: of(swapped)) == said
 
