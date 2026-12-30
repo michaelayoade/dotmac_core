@@ -1,0 +1,161 @@
+"""Whatever a kind gives as its written type, the answer is one of the two.
+
+Every public name of some modules of Python stands there, also as a proxy, as
+something gone, as an instance, and between the brackets of ``tuple``. Each
+entrance accepts it or raises its own refusal; nothing else comes out.
+"""
+
+import builtins
+import collections.abc
+import dataclasses
+import enum
+import functools
+import gc
+import types
+import typing
+import warnings
+import weakref
+from collections.abc import Callable, Iterator
+
+import pytest
+from test_gone_types import ENTRANCES, kind_of
+
+from dotmac_core.conformance import problems
+from dotmac_core.fields import DefinitionError
+from dotmac_core.unchangeable import makes_unchangeable
+from dotmac_core.values import Value, Values
+
+MODULES = (builtins, types, typing, collections.abc, weakref, enum, dataclasses)
+# A call of these asks, ends, writes or waits.
+NOT_CALLED = frozenset(
+    {
+        "input",
+        "exit",
+        "quit",
+        "breakpoint",
+        "open",
+        "help",
+        "print",
+        "license",
+        "copyright",
+        "credits",
+    }
+)
+
+
+def public_names() -> Iterator[tuple[str, object]]:
+    for module in MODULES:
+        for name, one in sorted(vars(module).items()):
+            if not name.startswith("_"):
+                yield f"{module.__name__}.{name}", one
+
+
+def proxy_of(one: object) -> object:
+    """Give a proxy, or ``None`` where Python makes none."""
+    try:
+        return weakref.proxy(one)
+    except TypeError:
+        return None
+
+
+def instance_of(name: str, one: object) -> object:
+    """Give what a call without arguments makes, or ``None``."""
+    if name.rpartition(".")[2] in NOT_CALLED or not callable(one):
+        return None
+    try:
+        return one()
+    except Exception:  # noqa: BLE001  # most need arguments
+        return None
+
+
+def gone_from(one: object, instance: object) -> object:
+    """Give a proxy for something of this kind that goes away, or ``None``."""
+    if isinstance(one, type):
+        try:
+            return weakref.proxy(type("Passing", (one,), {}))
+        except Exception:  # noqa: BLE001, S110  # it can't be built on
+            pass
+    return proxy_of(instance)
+
+
+def written_types() -> Iterator[tuple[str, object]]:
+    found: list[tuple[str, object]] = []
+    for name, one in public_names():
+        instance = instance_of(name, one)
+        found += [(name, one), (f"proxy {name}", proxy_of(one))]
+        found += [(f"instance {name}", instance)]
+        found += [(f"gone {name}", gone_from(one, instance_of(name, one)))]
+    del instance
+    gc.collect()
+    for name, one in found:
+        if one is not None or name.endswith(("builtins.None", "types.NoneType")):
+            yield name, one
+            yield f"tuple of {name}", types.GenericAlias(tuple, (one,))
+
+
+def value_type_for(written: object) -> type[object]:
+    """Give the class that the written type is most likely to be taken for."""
+    if type(written) is types.GenericAlias:
+        return tuple
+    return written if makes_unchangeable(written) else tuple
+
+
+def answer(entrance: Callable[[], object], refusal: type[Exception]) -> str:
+    try:
+        said = entrance()
+    except refusal:
+        return "refused"
+    except Exception as error:  # noqa: BLE001  # what must never come out
+        return type(error).__name__
+    return "refused" if said and type(said) is tuple else "accepted"
+
+
+def answers() -> list[tuple[str, str, str]]:
+    """Give each written type, entrance and answer."""
+    with warnings.catch_warnings():  # some names are to be removed from Python
+        warnings.simplefilter("ignore", DeprecationWarning)
+        return list(_answers())
+
+
+def _answers() -> Iterator[tuple[str, str, str]]:
+    for name, written in written_types():
+        kind = kind_of(written, value_type_for(written))
+        for entrance, (enter, _) in ENTRANCES.items():
+            call = functools.partial(enter, kind)
+            yield name, entrance, answer(call, DefinitionError)
+        said = answer(
+            functools.partial(problems, kind, good=(), wrong=()), DefinitionError
+        )
+        yield name, "problems", said
+        for entrance, value in (("Values.read", object()), ("Values.read null", None)):
+            values = Values((Value("x", value, True),))  # noqa: FBT003
+            read = functools.partial(values.read, "x", written)
+            yield name, entrance, answer(read, TypeError)
+
+
+def test_every_answer_is_accepted_or_the_refusal() -> None:
+    seen = answers()
+    assert len({name for name, _, _ in seen}) > 1000
+    others = [one for one in seen if one[2] not in ("accepted", "refused")]
+    assert others == []
+
+
+UNTOLD = "doesn't say what is inside: use read_by"
+
+
+@pytest.mark.parametrize(
+    ("kind", "said"),
+    [
+        (tuple[int, int], "x is not of type tuple"),
+        (typing.IO(), f"IO {UNTOLD}"),
+        (weakref.proxy(int), "x is not of type int"),
+        (weakref.proxy(type("Passing", (), {})), f"CallableProxyType {UNTOLD}"),
+    ],
+)
+def test_the_message_of_a_value_that_is_not_read_comes_out(
+    kind: type[object], said: str
+) -> None:
+    gc.collect()
+    with pytest.raises(TypeError) as refused:
+        Values((Value("x", 1, True),)).read("x", kind)  # noqa: FBT003
+    assert str(refused.value) == said

@@ -145,6 +145,15 @@ def _between(written: object, name: str) -> tuple[object, ...] | None:
     raise ReferenceError
 
 
+def named(kind: object) -> str:
+    """Name a type in a message: by its name, and without one by its class."""
+    try:
+        name = _part_of(kind, "__name__", None)
+    except ReferenceError:  # something gone has no name
+        name = None
+    return shown(kind if name is None else name)
+
+
 def before_brackets(written: object) -> object:
     """Give the class before the brackets, if there are any."""
     try:

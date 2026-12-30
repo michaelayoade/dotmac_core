@@ -6,7 +6,13 @@ from decimal import Decimal
 from typing import final, overload
 from uuid import UUID
 
-from dotmac_core.fields import Accepted, FieldType, KeepsIdentity, needs_brackets
+from dotmac_core.fields import (
+    Accepted,
+    FieldType,
+    KeepsIdentity,
+    named,
+    needs_brackets,
+)
 
 
 @final
@@ -72,12 +78,12 @@ class Values:
         promised nothing: ``read_by`` proves its type.
         """
         if needs_brackets(kind):
-            msg = f"{kind.__name__} doesn't say what is inside: use read_by"
+            msg = f"{named(kind)} doesn't say what is inside: use read_by"
             raise TypeError(msg)
         value = self.of(name)
         if value is None or type(value) is kind:
             return value
-        msg = f"{name} is not of type {kind.__name__}"
+        msg = f"{name} is not of type {named(kind)}"
         raise TypeError(msg)
 
     def read_by[T, F](self, name: str, kind: FieldType[T, F]) -> T | None:
