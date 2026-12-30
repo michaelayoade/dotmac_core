@@ -5,6 +5,8 @@ It grows one accepted unit at a time.
 
 [Kernel delivery plan](docs/kernel-plan/README.md) · [Work queue](docs/kernel-plan/WORK.md) · [First assignment](docs/kernel-plan/K05.1.md)
 
+[Independent domain libraries · agent guide](docs/domain-plan/README.md) · [First discovery assignment](docs/domain-plan/WORK.md#first-assignment)
+
 | Unit | What | State |
 |---|---|---|
 | K00 | Engineering enforcement | accepted locally; enforcement by GitHub waits for the repository there |
@@ -22,7 +24,7 @@ It grows one accepted unit at a time.
 | K04 | [Schema](docs/K04-schema.md) | accepted |
 | K05 | [Record](docs/K05-record.md) | accepted |
 | K05.1 | Field types from outside, by the same public contract | accepted: [K05.1a](docs/K05.1a-outside-field.md), [K05.1b](docs/K05.1b-types-with-brackets.md), [K05.1c](docs/K05.1c-allowed-kinds.md). The contracts of fields, schemas and records are [frozen](docs/kernel-plan/evidence/K05.1c.md#freeze) |
-| K06 | DocType, identity, description | [K06a](docs/K06a-doctype.md), [K06b](docs/K06b-snapshot.md) and [K06c](docs/K06c-description.md) accepted |
+| K06 | DocType, identity, description | [K06a](docs/K06a-doctype.md) opened again; [K06b](docs/K06b-snapshot.md) and [K06c](docs/K06c-description.md) accepted |
 | K11.0 | Access and tenants, the contract | [K11.0](docs/K11.0-access.md) accepted; not built yet |
 
     uv sync

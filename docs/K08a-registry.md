@@ -1,0 +1,114 @@
+# K08a Registry
+
+The DocTypes of one application, by owner, to be found by their key or by their class. It
+is a value that somebody makes and passes on: there is no global one, and nothing puts
+itself in it.
+
+    HERE = Registry((Owner("sample", (NODE, ITEM)), Owner("measure", (POINT,))))
+
+    HERE[Node].doctype          # DocType[Node], for both type checkers
+    HERE.find("sample.node")    # Accepted[AnyDocType] | Rejected[UnknownDocType]
+    HERE.doctypes               # all of them, in the order of their keys
+
+## Signatures
+
+`src/dotmac_core/registry.py`
+
+    class UnknownDocType:         # final, frozen, slots
+        key: str                  # "" if it wasn't text
+
+    class Owner:                  # final, frozen, slots
+        name: str                 # what stands before the point in its keys
+        doctypes: tuple[AnyDocType, ...] = ()
+
+    class Registry:               # final, frozen, slots
+        owners: tuple[Owner, ...]            # kept in the order of their names
+        doctypes: tuple[AnyDocType, ...]     # not given: derived
+        def __getitem__[R: Record](self, record: type[R]) -> Defined[R]: ...
+        def find(self, key: object) -> Accepted[AnyDocType] | Rejected[UnknownDocType]: ...
+
+| Rule | Otherwise `DefinitionError` |
+|---|---|
+| it is made of a tuple of owners, which may be empty | `owners: must be a tuple of owners` |
+| **an owner is there once** | `sample: must be an owner once` |
+| an owner has a name (K04) and a tuple of DocTypes | K04's message; `sample: must have a tuple of DocTypes` |
+| a DocType stands with the owner in its key | `measure: must not own sample.node` |
+| a key is there once, whatever its revision | `sample.node: must be there once` |
+| a class has one key | `Node: must have one key, not other.node and sample.node` |
+| `HERE[...]`: the class is there | `Node: must be in the registry` |
+
+- `HERE[Node]` is for code: asking for a class that isn't there is a mistake of the program.
+  `find` is for a key from outside, so an unknown one is an answer, never an exception.
+- The order in which owners and DocTypes are given changes nothing: not `doctypes`, nor
+  equality, nor which message comes first (the lowest name, then the lowest key).
+- An owner may have no DocTypes. Then it is known that it is there, which K08b needs.
+- There is no adding, removing or freezing. Another composition is another registry,
+  and two of them can hold the same DocType, or another one under the same key.
+- A DocType is compared as K06a says, by `is_same`. A class is looked for by identity.
+- Nothing is asked of a kind, and nothing is read. `repr` shows names and keys, no schema:
+  that would show the defaults.
+
+## For the type checkers
+
+Tried with both, strict, on K06b as built (`c295b2e`): owners with DocTypes of several
+records, also made inside the call, and the look-up through a `TypeGuard[DocType[R]]` on
+the class, without a cast or an `Any`.
+
+**The look-up is `HERE[Node].doctype`.** `HERE[Node]` gives a `Defined[Node]`, as `define`
+does, and the kind is read from it in a second step (D-041). Where the code around a call
+asks for `Record`, as `list[Record].extend` does, mypy read the class that stood between the
+brackets as `Record`, and a wrong record passed; behind `.doctype` that can't happen, and
+both checkers refuse `batch(HERE[Item].doctype, Node(...))` there too. Don't pass the
+`Defined` on: read `.doctype`. It stays between square brackets: with `HERE.of(Item)`
+Pyright took `save(HERE.of(Item), Node())` for a kind of `Item | Node`, as in D-021.
+`Ref(HERE[Item].doctype, id)` where a `Ref[Node]` belongs is refused by both too.
+**Limit,** close to the one of K06a: mypy accepts a wide type that the author writes at the
+look-up itself, `wide: Defined[Record] = HERE[Item]`; Pyright refuses. What is then done
+with `wide.doctype` is judged by the core when it runs.
+
+From a key to a `Ref`: `HERE[found.record].doctype` is a `DocType[Record]`, and says
+honestly that the record shows only when the program runs.
+
+## Depends on
+
+K06a (`DocType`, `AnyDocType`, `Defined`), `check_doctype` of K06b, `shown` of `fields.py`. Shares no
+file with K07a or K15a.
+
+## Outside
+
+- Whether links find their target (K08b). What else a module brings (K19a).
+- **Rights and tenants:** a registry says what there is, not who may use it. K13a asks it
+  whether a DocType exists; a refusal for lack of rights is made there.
+
+## Tests
+
+`tests/units/test_registry.py`, `tests/typing_registry.py`,
+`tests/refused/registry_wrong.py`
+
+| Must succeed | |
+|---|---|
+| G1 | by class and by key: the same DocType object |
+| G2 | every order of two owners and three DocTypes: equal registries, the same `doctypes` |
+| G3 | an empty one, and an owner without DocTypes; `find` answers there too |
+| G4 | a DocType with an extended schema is given with that schema |
+| G5 | two registries with another DocType under one key know nothing of each other |
+| G6 | equal when made of DocTypes made apart; not with a default `1.0` for `1.00` |
+| G7 | a kind that counts its calls: none by making, `HERE[...]` or `find` |
+| G8 | `assert_fixed` for all three; `repr` doesn't hold the default `"secret"` |
+
+| Must refuse | |
+|---|---|
+| R1 | one owner twice: with the same, with other and with no DocTypes |
+| R2 | one key twice: the same DocType, another class, another revision |
+| R3 | a DocType with another owner; one class under two keys; the same message in either order |
+| R4 | a list, a class, text and `None`, also inside a tuple; bare DocTypes instead of owners |
+| R5 | `HERE[...]`: a record that isn't there, one with the same name and fields, `Record`, `int`, `0` |
+| R6 | `find`: an unknown key, `""`, `None`, a number of 5000 digits, a list, a class of text of one's own, a reference to something gone: `UnknownDocType`, no exception |
+| R7 | an owner's name, a DocType and a class that can't be shown or are gone: `DefinitionError` |
+| R8 | adding, removing or replacing afterwards |
+| R9 | both type checkers: `HERE[int]`, `HERE[Node].doctype` as a `DocType[Item]`, `save(HERE[Item].doctype, Node())` and `load(HERE[Item].doctype, Ref(HERE[Node].doctype, id))` with all made in the call, `find(...)` used without asking, `Registry((NODE,))`, a change of `doctypes` |
+
+## Accepted when
+
+The row K08a of [the queue](kernel-plan/WORK.md) holds, the tests failed first, Gate B of
+[DELIVERY.md](kernel-plan/DELIVERY.md) passes, and an independent review agrees.
