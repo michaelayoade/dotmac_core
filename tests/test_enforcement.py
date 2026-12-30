@@ -87,6 +87,13 @@ def test_our_own_check_refuses_what_no_type_checker_sees() -> None:
     assert found == _expected("declarations")
 
 
+TWICE = """
+from dotmac_core.schema import Record
+from dotmac_core.declared import Declared, field
+class A(Record):
+    a: Declared[int] = field(1)
+    a: Declared[int]
+"""
 SOMEBODY_ELSES = """
 from dataclasses import field
 from dotmac_core.schema import Record
@@ -113,6 +120,7 @@ class A(Record): a: Declared[int] = field(1)
         ("from dotmac_core.declared import Declared\nDeclared[str](1, 2, 3)", "rename"),
         ("from dotmac_core.schema import Record\nclass A(Record): a = 1", "form"),
         ("from dotmac_core.schema import Record\nclass A(Record): a: int", "form"),
+        (TWICE, "form"),
         (
             SOMEBODY_ELSES,
             "form",
@@ -127,6 +135,7 @@ def test_no_way_around_a_direct_declaration(text: str, kind: str) -> None:
     "text",
     [
         "from dotmac_core.schema import Record, schema_of\nschema = schema_of(Record)",
+        "from dotmac_core.schema import Record\nsize = 1 if Record else 2",
         """
 from dotmac_core.declared import Declared, field
 from dotmac_core.schema import Record

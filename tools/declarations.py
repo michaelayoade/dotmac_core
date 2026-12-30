@@ -30,7 +30,9 @@ SAID: Final = {
 
 def _holds(node: ast.AST | None, names: set[str]) -> bool:
     """Say whether a value is one of the names, or a collection with one."""
-    if isinstance(node, (ast.Tuple, ast.List, ast.Set, ast.Dict, ast.IfExp)):
+    if isinstance(node, ast.IfExp):
+        return _holds(node.body, names) or _holds(node.orelse, names)
+    if isinstance(node, (ast.Tuple, ast.List, ast.Set, ast.Dict)):
         return any(_holds(part, names) for part in ast.iter_child_nodes(node))
     return _is_named(node, names)
 

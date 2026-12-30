@@ -47,6 +47,18 @@ def is_declared(value: object) -> TypeGuard[Declared[object]]:
     return type(value) is Declared
 
 
+def check_name(name: object) -> None:
+    """Refuse a name that can't be that of a field or a source."""
+    if (
+        type(name) is not str
+        or not name.isascii()
+        or not name.isidentifier()
+        or name.startswith("_")
+    ):
+        rule = "must be ASCII letters, digits and _, starting with a letter"
+        raise DefinitionError(str(name), rule)
+
+
 @final
 class Body(dict[str, object]):
     """What one run of a class statement fills. Its place is like no other."""
@@ -57,7 +69,9 @@ class Body(dict[str, object]):
 
     @override
     def __setitem__(self, name: str, value: object) -> None:
-        """Refuse a second declaration, which would hide the first."""
+        """Refuse a wrong name, and a second declaration that hides the first."""
+        if is_declared(value):
+            check_name(name)
         if name in self and (is_declared(value) or is_declared(self[name])):
             raise DefinitionError(name, "must be there once")
         super().__setitem__(name, value)

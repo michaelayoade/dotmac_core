@@ -4,6 +4,7 @@ from collections.abc import Callable
 from datetime import UTC, date, datetime
 from decimal import Decimal
 from enum import Enum
+from inspect import get_annotations
 from pathlib import Path
 from uuid import UUID
 
@@ -270,6 +271,11 @@ def pythons_own_name_without_type() -> None:
         name: Declared[str] = field(NAME)
 
 
+def declared_slots() -> None:
+    class Wrong(Record):
+        __slots__: Declared[str] = field(NAME)
+
+
 def pythons_own_name_with_a_type() -> None:
     class Wrong(Record):
         """Words."""
@@ -399,6 +405,7 @@ STANDS = "must stand directly on Record"
         (something_over_declared, f"name: {ONCE}"),
         (pythons_own_name, f"__doc__: {NAMED}"),
         (pythons_own_name_without_type, f"__doc__: {NAMED}"),
+        (declared_slots, f"__slots__: {NAMED}"),
         (pythons_own_name_with_a_type, f"__doc__: {DECLARED}"),
         (bare_type_as_text, f"name: {TEXT}"),
         (wrong_default, f"name: {DEFAULT}"),
@@ -453,12 +460,23 @@ def test_a_finished_definition_stays_as_it_is() -> None:
     with pytest.raises(AttributeError, match=said):
         del Example.name
     assert Example.name is before
-    assert set(Example.__annotations__) == {"size", "name", "note", "text", "both"}
-    with pytest.raises(TypeError):
-        Example.__annotations__["name"] = int
+    with pytest.raises(AttributeError, match=said):
+        Example.__dataclass_transform__ = None
 
 
-@pytest.mark.parametrize("name", ["__init__", "__schema__", "more"])
+def test_changing_the_written_types_afterwards_changes_nothing() -> None:
+    class Made(Record):
+        name: Declared[str] = field(NAME)
+
+    before = Schema("Made", (Member("name", NAME),))
+    get_annotations(Made)["name"] = int
+    assert schema_of(Made) == before
+    assert schema_of(Made).validate({"name": "a"}) == before.validate({"name": "a"})
+
+
+@pytest.mark.parametrize(
+    "name", ["__init__", "__schema__", "more", "__dataclass_transform__"]
+)
 def test_record_itself_stays_as_it_is(name: str) -> None:
     said = r"^a finished record stays as it is$"
     with pytest.raises(AttributeError, match=said):

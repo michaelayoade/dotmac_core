@@ -52,9 +52,14 @@ def test_something_that_is_no_field_is_refused(field: object) -> None:
     assert str(refused.value) == "field: must be a field"
 
 
-def test_null_is_allowed_once() -> None:
+class Under(Nullable):
+    """Python doesn't stop it; both type checkers do."""
+
+
+@pytest.mark.parametrize("around", [Nullable, Under])
+def test_null_is_allowed_once(around: type) -> None:
     with pytest.raises(DefinitionError) as refused:
-        Nullable(Nullable(NAME))
+        Nullable(around(NAME))
     assert str(refused.value) == "field: already accepts null"
 
 

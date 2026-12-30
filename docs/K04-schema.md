@@ -38,6 +38,9 @@ The error names the field, or the record if it is about the whole.
   `del Example.name` raise `AttributeError`. Every known kind is unchangeable
   too. Equal schemas are equal. The members stand in the order in which they were
   written.
+- What was written stays in `__annotations__`, where Python and its tools expect it.
+  It is a common dictionary. Nothing reads it any more after the class is made, so
+  changing it changes no schema.
 - `Record` itself has no schema, and stays as it is too.
 
 ## Values
@@ -225,9 +228,13 @@ Codex, 30 December 2026, on the factory form, all three roads: **change**. The
 roads answered alike in 8,192 combinations, and all of K01 as before in 406,186
 comparisons. Repaired: a declaration reused by running the same class statement
 again; a name declared twice, or one of Python's own; kinds, sources and names that
-only say they are equal; `Declared` as text without brackets; `__annotations__`
-that could be changed; a field called `field` that our own check refused.
+only say they are equal; `Declared` as text without brackets; a field called `field` that our own check refused.
 
-Declined: relative imports in our own check, because they reach this package only
-from inside it, where `tools/architecture.py` refuses every one of them. Left for
-K05.1: types with brackets, see "Known limits".
+A third look at the repairs led to: `__slots__` refused as a name like the others,
+and `Record` closed for good once Python has finished it. A protected
+`__annotations__` was taken back: `inspect.get_annotations` no longer worked.
+
+Declined: a name that is declared, and written again below without a value,
+is refused by our own check only; it changes nothing. Relative imports in our own
+check: they reach this package only from inside it, where `tools/architecture.py`
+refuses every one of them. Left for K05.1: types with brackets, see "Known limits".

@@ -18,7 +18,7 @@ from dotmac_core.choice_field import ChoiceField
 from dotmac_core.date_field import DateField
 from dotmac_core.datetime_field import DateTimeField
 from dotmac_core.decimal_field import DecimalField
-from dotmac_core.declared import Body, Declared, field, is_declared
+from dotmac_core.declared import Body, Declared, check_name, field, is_declared
 from dotmac_core.fields import (
     MISSING,
     Accepted,
@@ -76,17 +76,6 @@ def _is_known(kind: object) -> bool:
 
 def _is_exactly[T](value: object, kind: type[T]) -> TypeGuard[T]:
     return type(value) is kind
-
-
-def _check_name(name: object) -> None:
-    if (
-        type(name) is not str
-        or not name.isascii()
-        or not name.isidentifier()
-        or name.startswith("_")
-    ):
-        rule = "must be ASCII letters, digits and _, starting with a letter"
-        raise DefinitionError(str(name), rule)
 
 
 @final
@@ -150,9 +139,9 @@ class Member:
 
     def __post_init__(self) -> None:
         """Refuse a definition that makes no sense, also one made from data."""
-        _check_name(self.name)
+        check_name(self.name)
         if type(self.source) is not str or self.source != "":
-            _check_name(self.source)
+            check_name(self.source)
         if not _is_known(self.field):
             raise DefinitionError(self.name, "must be a field of a known kind")
         if self.default is not MISSING and isinstance(
@@ -219,7 +208,7 @@ class Schema:
 
     def extended(self, source: str, more: "Schema") -> "Schema":
         """Give a new schema with the fields of another source added."""
-        _check_name(source)
+        check_name(source)
         if self.part(source):
             raise DefinitionError(source, "is already a source")
         if any(member.source for member in more.members):
@@ -278,11 +267,7 @@ def _members(body: dict[str, object]) -> Iterator[Member]:
     written = types if _are_types(types) else _NONE_WRITTEN
     place = body.place if isinstance(body, Body) else object()
     used: list[object] = []
-    names = [
-        one
-        for one in body
-        if one not in _PYTHONS_OWN or one in written or is_declared(body[one])
-    ]
+    names = [one for one in body if one not in _PYTHONS_OWN or one in written]
     for name in names + [one for one in written if one not in body]:
         one = body.get(name)
         if not is_declared(one):
@@ -320,15 +305,11 @@ class _Definition(type):
             return
         if bases != (Record,):
             raise DefinitionError(name, "must stand directly on Record")
-        types = body.get("__annotations__")
-        if _are_types(types):
-            fixed: Mapping[str, object] = MappingProxyType({**types})
-            super().__setattr__("__annotations__", fixed)
         super().__setattr__("__schema__", Schema(name, tuple(_members(body))))
 
     @override
     def __setattr__(cls, name: str, value: object) -> None:
-        if name != _TOLD_TO_CHECKERS:
+        if hasattr(cls, _TOLD_TO_CHECKERS) or name != _TOLD_TO_CHECKERS:
             msg = "a finished record stays as it is"
             raise AttributeError(msg)
         super().__setattr__(name, value)
