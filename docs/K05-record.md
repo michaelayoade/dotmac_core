@@ -54,10 +54,9 @@ loses which class it holds, a record, a field, a member, a declaration, a kind a
   `Box[A]` and `A | None`, and can hand them out again for a class that is equal to
   `A` and has its hash.
 - `==` that Python makes, as that of a data class, follows Python.
-- A note beside a type (`Annotated`) that isn't looked into, such as a `range`, a named
-  tuple or an object of one's own, is compared by Python's `==`, class included. What it
-  holds inside isn't seen: name a type with such a note once. Looked into are data
-  classes, tuples, lists, sets and dictionaries.
+- A note beside a type (`Annotated`) that is itself a class, a type, or a tuple or list
+  of them, is compared as the type is; every other by Python's own `==`, and what it
+  holds inside isn't judged.
 - Written types that are nested some hundred deep may end in Python's `RecursionError`.
 - Copying single parts, such as a schema or a tuple of them, may change which object is
   which.

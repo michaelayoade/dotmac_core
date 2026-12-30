@@ -1,14 +1,14 @@
 """Two values are the same if class, value and form are."""
 
 from collections.abc import Callable
-from dataclasses import InitVar, dataclass, field
+from dataclasses import dataclass, field
 from datetime import UTC, datetime, time, timedelta, timezone
 from decimal import Decimal
 from enum import Enum, EnumType, IntEnum
 from fractions import Fraction
+from functools import cached_property
 from types import GenericAlias
-from typing import Annotated, Any, Literal, NamedTuple, Optional, Union, override
-from uuid import UUID
+from typing import Annotated, Any, Literal, Optional, Union, override
 
 import pytest
 
@@ -300,210 +300,6 @@ def test_parameters_as_a_list_are_not_parameters_as_a_tuple() -> None:
     assert not is_same_type(other, Callable[[int], str])
 
 
-@dataclass(frozen=True)
-class Tag:
-    """A note beside a type."""
-
-    part: object
-
-
-#: A note with a class somewhere inside it.
-NOTES: tuple[Callable[[Any], object], ...] = (
-    Tag,
-    lambda x: Tag(Box[x]),
-    lambda x: Tag(x | None),
-    lambda x: Tag((x,)),
-    lambda x: Tag([x]),
-    lambda x: Tag({x}),
-    lambda x: Tag(frozenset([x])),
-    lambda x: {"one": [Tag(x)]},
-    lambda x: (1, {"one": x}),
-)
-
-
-@pytest.mark.parametrize("note", NOTES)
-def test_a_class_in_a_note_beside_a_type_is_itself_only(
-    note: Callable[[Any], object],
-) -> None:
-    one, two = _twins(hashed=True)
-    assert is_same_type(Annotated[int, note(one)], Annotated[int, note(one)])
-    assert not is_same_type(Annotated[int, note(one)], Annotated[int, note(two)])
-
-
-@pytest.mark.parametrize(
-    ("one", "other"),
-    [
-        ([1], [1, 2]),
-        ({"one": 1}, {"other": 1}),
-        ({"one": 1}, {"one": 2}),
-        ({1}, {2}),
-        ({1: "a"}, {True: "a"}),
-    ],
-)
-def test_notes_that_hold_other_things_differ(one: object, other: object) -> None:
-    assert not is_same_type(Annotated[int, Tag(one)], Annotated[int, Tag(other)])
-
-
-def test_notes_with_the_names_in_another_order_are_the_same() -> None:
-    one = Annotated[int, Tag({"a": 1, "b": 2})]
-    assert is_same_type(one, Annotated[int, Tag({"b": 2, "a": 1})])
-
-
-def test_notes_that_hold_themselves_are_compared_to_an_end() -> None:
-    one: list[object] = []
-    one.append(one)
-    other: list[object] = []
-    other.append(other)
-    assert is_same_type(Annotated[int, Tag(one)], Annotated[int, Tag(other)])
-
-
-class Opaque:
-    """Calls every one of its class equal, is shown like it, and can change."""
-
-    def __init__(self) -> None:
-        self.held: list[object] = []
-
-    @override
-    def __eq__(self, other: object) -> bool:
-        return isinstance(other, Opaque)
-
-    @override
-    def __hash__(self) -> int:  # its own, or Python gives the alias it remembers
-        return id(self)
-
-    @override
-    def __repr__(self) -> str:
-        return "Opaque()"
-
-
-class Pair(NamedTuple):
-    one: int
-    two: int
-
-
-def forget() -> None:
-    """Write so many other brackets that Python forgets the earlier ones."""
-    for number in range(300):
-        Annotated[int, f"forgotten {number}"]
-
-
-#: Makes a note that nobody can look into, anew each time.
-CLOSED: tuple[Callable[[], object], ...] = (
-    lambda: range(3),
-    lambda: Fraction(1, 2),
-    lambda: Pair(1, 2),
-    Opaque,
-    lambda: UUID(int=1, is_safe=[]),
-)
-
-
-@pytest.mark.parametrize("make", CLOSED)
-def test_a_note_that_cannot_be_looked_into_is_compared_by_python(
-    make: Callable[[], object],
-) -> None:
-    for _ in range(2):  # and the answer doesn't hang on what Python remembers
-        assert is_same_type(Annotated[int, make()], Annotated[int, make()])
-        assert is_same_type(
-            Annotated[int, {"a": make()}], Annotated[int, {"a": make()}]
-        )
-        forget()
-
-
-@pytest.mark.parametrize(
-    ("one", "other"),
-    [
-        (range(3), range(4)),
-        (Fraction(1, 1), 1),
-        (Pair(1, 2), (1, 2)),
-        (object(), object()),
-    ],
-)
-def test_a_note_that_python_calls_another_one_differs(
-    one: object, other: object
-) -> None:
-    assert not is_same_type(Annotated[int, {"a": one}], Annotated[int, {"a": other}])
-
-
-@pytest.mark.parametrize(
-    ("one", "other"),
-    [
-        (str | None, Optional[str]),  # noqa: UP045 - the older spelling
-        (int | str, Union[str, int]),  # noqa: UP007 - the older spelling
-    ],
-)
-def test_a_union_in_a_note_may_be_written_either_way(
-    one: object, other: object
-) -> None:
-    assert is_same_type(Annotated[int, one], Annotated[int, other])
-    assert is_same_type(Annotated[int, {"a": one}], Annotated[int, {"a": other}])
-    assert is_same_type(Annotated[int, Tag(one)], Annotated[int, Tag(other)])
-
-
-@dataclass
-class Mark[T]:
-    """Says its class only by what Python leaves beside its fields."""
-
-
-@dataclass(eq=False)
-class Itself[T]:
-    """Is equal only to itself."""
-
-
-@dataclass(frozen=True)
-class Strict:  # noqa: PLW1641 - its hash is the generated one
-    """Calls nothing equal, whatever its fields say."""
-
-    part: int = 0
-
-    @override
-    def __eq__(self, other: object) -> bool:
-        return False
-
-
-@dataclass(frozen=True)
-class Keeping:
-    """Keeps something beside its fields."""
-
-    part: InitVar[object]
-
-    def __post_init__(self, part: object) -> None:
-        object.__setattr__(self, "kept", part)
-
-
-@dataclass(frozen=True)
-class Silent:
-    """Doesn't count its field."""
-
-    part: object = field(compare=False)
-
-
-@pytest.mark.parametrize("note", [Mark, Itself, Keeping, Silent])
-def test_all_that_a_data_class_note_carries_counts(
-    note: Callable[..., object],
-) -> None:
-    one, two = _twins(hashed=True)
-
-    def made(kind: type[Record]) -> object:
-        written: Any = note
-        return written[kind]() if note in (Mark, Itself) else written(kind)
-
-    assert not is_same_type(
-        Annotated[int, {"a": made(one)}], Annotated[int, {"a": made(two)}]
-    )
-
-
-@pytest.mark.parametrize("note", [Strict, Itself])
-def test_a_data_class_note_has_to_be_equal_by_its_own_word_too(
-    note: Callable[[], object],
-) -> None:
-    assert not is_same_type(Annotated[int, note()], Annotated[int, note()])
-
-
-@pytest.mark.parametrize("make", [Mark[int], lambda: Keeping(1), lambda: Silent(1)])
-def test_equal_data_class_notes_stay_the_same(make: Callable[[], object]) -> None:
-    assert is_same_type(Annotated[int, {"a": make()}], Annotated[int, {"a": make()}])
-
-
 def test_choices_of_twin_classes_differ_between_brackets() -> None:
     class Meta(EnumType):
         def __eq__(cls, other: object) -> bool:
@@ -522,22 +318,6 @@ def test_choices_of_twin_classes_differ_between_brackets() -> None:
     one, two = make(), make()
     assert is_same_type(Literal[one.ONE], Literal[one.ONE])
     assert not is_same_type(Literal[one.ONE], Literal[two.ONE])
-
-
-@pytest.mark.parametrize(
-    ("make", "again"),
-    [
-        (lambda: float("1.5"), lambda: float("1.5")),
-        (lambda: list[int], lambda: list[int]),
-        (lambda: int | str, lambda: str | int),
-    ],
-    ids=["a number", "a type with brackets", "a union"],
-)
-def test_equal_things_in_a_note_that_cannot_change_are_the_same(
-    make: Callable[[], object], again: Callable[[], object]
-) -> None:
-    # In a dictionary, or Python gives the alias it remembers.
-    assert is_same_type(Annotated[int, {"a": make()}], Annotated[int, {"a": again()}])
 
 
 def test_classes_that_say_what_stands_between_brackets_stay_two() -> None:
@@ -578,51 +358,67 @@ def test_a_subclass_of_int_is_compared_by_what_it_shows() -> None:
     assert not is_same(coded("a"), coded("b"))
 
 
-class OwnList(list[int]):
-    """A list that calls nothing equal."""
-
-    __hash__ = None
-
-    @override
-    def __eq__(self, other: object) -> bool:
-        return False
-
-    @override
-    def __ne__(self, other: object) -> bool:  # a list and its like have their own
-        return True
+# Notes beside a type: Python's own ``==`` decides.
 
 
-class OwnDict(dict[int, int]):
-    __hash__ = None
+class Shown:
+    """Is equal by its number, and shown by where it is."""
+
+    def __init__(self, number: int) -> None:
+        self.number = number
 
     @override
     def __eq__(self, other: object) -> bool:
-        return False
+        return isinstance(other, Shown) and other.number == self.number
 
     @override
-    def __ne__(self, other: object) -> bool:  # a list and its like have their own
-        return True
+    def __hash__(self) -> int:
+        return hash(self.number)
 
 
-class OwnSet(set[int]):
-    __hash__ = None
-
-    @override
-    def __eq__(self, other: object) -> bool:
-        return False
-
-    @override
-    def __ne__(self, other: object) -> bool:  # a list and its like have their own
-        return True
+class Itself:
+    """Is equal to itself only."""
 
 
-@pytest.mark.parametrize("kind", [OwnList, OwnDict, OwnSet])
-def test_a_container_of_ones_own_speaks_for_itself(
-    kind: Callable[[], object],
+@dataclass(frozen=True)
+class Counted:
+    """Keeps a result once it was asked for."""
+
+    part: int = 1
+
+    @cached_property
+    def double(self) -> int:
+        return 2 * self.part
+
+
+def used() -> Counted:
+    note = Counted()
+    assert note.double == 2
+    return note
+
+
+@pytest.mark.parametrize(
+    ("one", "other", "same"),
+    [
+        (lambda: Shown(1), lambda: Shown(1), True),
+        (lambda: Shown(1), lambda: Shown(2), False),
+        (used, Counted, True),
+        (Itself, Itself, False),
+        (lambda: Fraction(1, 2), lambda: Fraction(2, 4), True),
+        (lambda: Fraction(1, 2), lambda: Fraction(1, 3), False),
+        (lambda: range(0, 3, 2), lambda: range(0, 4, 2), True),
+        (lambda: range(3), lambda: range(4), False),
+        (lambda: [range(0, 3, 2)], lambda: [range(0, 4, 2)], True),
+        (lambda: [Itself()], lambda: [Itself()], False),
+        (lambda: str | None, lambda: Optional[str], True),  # noqa: UP045
+    ],
+)
+def test_notes_beside_a_type_are_compared_by_python(
+    one: Callable[[], object], other: Callable[[], object], *, same: bool
 ) -> None:
-    assert not is_same_type(Annotated[int, kind()], Annotated[int, kind()])
-
-
-def test_sets_with_another_order_inside_are_the_same() -> None:
-    one = Annotated[int, {"a": set(ONE_WAY)}]
-    assert is_same_type(one, Annotated[int, {"a": set(OTHER_WAY)}])
+    first, second = one(), other()
+    for _ in range(2):
+        assert is_same_type(Annotated[int, first], Annotated[int, second]) is same
+        assert is_same_type(Annotated[int, one()], Annotated[int, other()]) is same
+        for number in range(300):  # until Python has forgotten them
+            Annotated[int, f"forgotten {number}"]

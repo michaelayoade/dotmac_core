@@ -164,15 +164,10 @@ def _slots_of(value: object) -> dict[str, object]:
     return {name: _part_of(value, name, None) for name in slots}
 
 
-def all_on(value: object) -> dict[str, object]:
-    """Give everything that a value carries: in its slots and beside them."""
-    return _slots_of(value) | _names_in(value, "__dict__", {})
-
-
 def _carried_by(value: object, parts: tuple[str, ...]) -> tuple[object, ...] | None:
     """Give all that is on the value; ``None`` if a part is only on its class."""
     # A part that is only on the class can be changed there.
-    carried = all_on(value)
+    carried = _slots_of(value) | _names_in(value, "__dict__", {})
     return tuple(carried.values()) if carried.keys() >= {*parts} else None
 
 

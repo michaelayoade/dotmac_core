@@ -8,7 +8,6 @@ from types import UnionType
 from typing import Final, Literal, TypeGuard, Union
 
 from dotmac_core.fields import before_brackets, in_brackets, is_class
-from dotmac_core.unchangeable import all_on
 
 # The same function, with a result that has to be looked at before it is used.
 part_of: Final[Callable[[object, str], object]] = getattr
@@ -19,9 +18,7 @@ _attribute: Final[Callable[[object, str, object], object]] = getattr
 _UNION: Final[object] = Union
 _LITERAL: Final[object] = Literal
 #: All that a type with brackets says, such as ``Annotated`` or ``*tuple[int]``.
-_SAID: Final = ("__origin__", "__args__", "__unpacked__")
-
-type _Pairs = list[tuple[object, object]] | None
+_SAID: Final = ("__origin__", "__args__", "__metadata__", "__unpacked__")
 
 
 @dataclass
@@ -44,7 +41,7 @@ def is_set(value: object) -> TypeGuard[frozenset[object]]:
     return type(value) is frozenset
 
 
-def _pairs(one: object, other: object) -> _Pairs:
+def _pairs(one: object, other: object) -> list[tuple[object, object]] | None:
     """Give what has to be the same inside two values; ``None`` for simple ones."""
     if is_tuple(one) and is_tuple(other):
         return list(zip_longest(one, other, fillvalue=_NOTHING))
@@ -101,71 +98,11 @@ def is_same_type(one: object, other: object) -> bool:
     if (is_tuple(one) and is_tuple(other)) or (_is_list(one) and _is_list(other)):
         return len(one) == len(other) and all(map(is_same_type, one, other))
     if before_brackets(one) is None:
-        return is_same(one, other)
-    note, its = (_attribute(side, "__metadata__", None) for side in (one, other))
-    return _all_same(note, its, _pairs_in_a_note) and all(
+        return one == other
+    return all(
         is_same_type(_attribute(one, name, None), _attribute(other, name, None))
         for name in _SAID
     )
-
-
-def _is_dict(value: object) -> TypeGuard[dict[object, object]]:
-    return type(value) is dict
-
-
-def _is_changing_set(value: object) -> TypeGuard[set[object]]:
-    return type(value) is set
-
-
-def _agree(one: object, other: object) -> bool:
-    try:
-        return one == other
-    except RecursionError:  # it holds itself; what it carries decides
-        return True
-
-
-def _pairs_in_a_note(one: object, other: object) -> _Pairs:
-    """As ``_pairs``, and what only a note beside a type may hold.
-
-    A note that isn't looked into is compared by Python's own ``==``.
-    """
-    if is_union(one) or before_brackets(one) is not None:
-        return [(is_same_type(one, other), True)]
-    if is_data(one):  # its own word, and all it carries, not its fields only
-        return [(_agree(one, other), True), (all_on(one), all_on(other))]
-    if _is_list(one) and _is_list(other):
-        return list(zip_longest(one, other, fillvalue=_NOTHING))
-    if _is_dict(one) and _is_dict(other):  # the names first, in any order
-        held = [(value, other.get(name, _NOTHING)) for name, value in one.items()]
-        return [(frozenset(one), frozenset(other)), *held]
-    if _is_changing_set(one) and _is_changing_set(other):
-        return [(frozenset(one), frozenset(other))]
-    return _pairs(one, other)
-
-
-def _all_same(
-    one: object, other: object, pairs_in: Callable[[object, object], _Pairs]
-) -> bool:
-    waiting = [(one, other)]
-    # A list can hold itself. Kept with the values, so no number is used again.
-    seen: dict[tuple[int, int], tuple[object, object]] = {}
-    while waiting:
-        first, second = waiting.pop()
-        both = id(first), id(second)
-        # By identity as well: a number that is none isn't equal to itself.
-        if first is second or both in seen:
-            continue
-        seen[both] = first, second
-        # A class is itself only, whatever its metaclass calls equal. A union has
-        # two classes of Python; which one says nothing.
-        unions = is_union(first) and is_union(second)
-        if is_class(first) or (type(first) is not type(second) and not unions):
-            return False
-        pairs = pairs_in(first, second)
-        if pairs is None and _differ(first, second):
-            return False
-        waiting += pairs or ()
-    return True
 
 
 def is_same(one: object, other: object) -> bool:
@@ -174,4 +111,17 @@ def is_same(one: object, other: object) -> bool:
     ``True == 1`` and ``Decimal("1.0") == Decimal("1.00")``, but a field may well
     treat them otherwise.
     """
-    return _all_same(one, other, _pairs)
+    waiting = [(one, other)]
+    while waiting:
+        first, second = waiting.pop()
+        # By identity as well: a number that is none isn't equal to itself.
+        if first is second:
+            continue
+        # A class is itself only, whatever its metaclass calls equal.
+        if type(first) is not type(second) or is_class(first):
+            return False
+        pairs = _pairs(first, second)
+        if pairs is None and _differ(first, second):
+            return False
+        waiting += pairs or ()
+    return True

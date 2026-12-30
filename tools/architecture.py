@@ -232,7 +232,6 @@ UNITS: Final[dict[str, frozenset[str]]] = {
             "types",
             "typing",
             "dotmac_core.fields",
-            "dotmac_core.unchangeable",
         }
     ),
     "dotmac_core.record": frozenset(
