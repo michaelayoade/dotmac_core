@@ -12,6 +12,8 @@ reviewed against this page.
 
 - **The line:** a program that uses only public names, and doesn't lie about what it
   is, belongs to 1 to 3. Everything else is 4.
+- An object of the program that a value only points to, such as its own enumeration
+  class, stays the program's. What it says there may change; which one it is, not.
 - Python can't stop 4. A program that does it can also change this package.
 - A finding in 4 is no reason to refuse acceptance. Where protection against it
   comes for free, it may stay; code is never added for it.

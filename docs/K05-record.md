@@ -36,9 +36,10 @@ names and types are those of K04, by the same code, with the same faults.
 | of a module | `part_of(one, "hr", Grading).grade` | yes: the module gets its own record |
 | made from data | `values_of(one).read("custom.shade", str)` | what the reader says, checked when it runs |
 
-- A schema that isn't that of `Example`, extended, is refused with `DefinitionError`.
+- A schema that isn't that of `Example`, extended, by its name and its fields, is
+  refused with `DefinitionError`. In which order it was extended doesn't matter.
 - `part_of` refuses with `DefinitionError` when the record has no such source, or when
-  it was declared by something else than the class that is asked for.
+  its fields are declared otherwise in the class that is asked for.
 - `part_of` keeps what was given and what was filled in.
 
 ## Outside
@@ -54,3 +55,11 @@ each has its own unit. What is protected against whom: [TRUST.md](TRUST.md).
 4. the tests of K01 to K04 pass, but for the one that said "comes with K05";
 5. it loads alone; no `Any`, no suppression;
 6. an independent review within the trust boundary.
+
+## Review
+
+Codex, 30 December 2026, within the trust boundary: **change**. Repaired: a part could
+be taken as a class with other types; the schema of another record was accepted if
+the fields were the same; equality saw the order in which a schema was extended; and
+in K04, a wrong second base of Python gave a `TypeError`. Declined: `Value` and
+`Values` are imported from `dotmac_core.values` now, because nothing was released yet.

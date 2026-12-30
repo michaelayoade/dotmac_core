@@ -2,7 +2,7 @@
 
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field
-from datetime import date, datetime
+from datetime import date
 from decimal import Decimal
 from enum import Enum
 from typing import Final, TypeGuard, final, override
@@ -30,7 +30,6 @@ _FIXED: Final[tuple[type[object], ...]] = (
     bytes,
     Decimal,
     date,
-    datetime,
     UUID,
     object,
 )
@@ -53,9 +52,14 @@ def _is_group(value: object) -> TypeGuard[tuple[object, ...] | frozenset[object]
 
 def _is_fixed(value: object) -> bool:
     """Say whether a value, and everything inside it, never changes."""
-    if _is_group(value):
-        return all(map(_is_fixed, value))
-    return isinstance(value, Enum) or type(value) in _FIXED
+    waiting = [value]
+    while waiting:
+        one = waiting.pop()
+        if _is_group(one):
+            waiting += one
+        elif not isinstance(one, Enum) and type(one) not in _FIXED:
+            return False
+    return True
 
 
 def _holds_only_fixed(choice: object) -> bool:
@@ -81,7 +85,7 @@ class ChoiceField[E: Enum](FieldType[E, ChoiceFault]):
         """Refuse a definition that makes no sense."""
         genuine = isinstance(self.choices, _MAKER)
         kept = tuple(self.choices.__members__.values()) if genuine else ()
-        if not kept or any(isinstance(one, Missing) for one in kept):
+        if not kept or self.choices is Missing:
             raise DefinitionError(
                 setting="choices", rule="must be an enumeration with choices"
             )

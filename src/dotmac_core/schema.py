@@ -288,17 +288,18 @@ class _Definition(type):
         cls, name: str, bases: tuple[type, ...], body: dict[str, object]
     ) -> "_Definition":
         """Make a class whose records hold accepted values and nothing else."""
+        if bases == (Holder,):  # ``Record`` itself
+            return super().__new__(cls, name, bases, body)
+        if bases != (Record,):
+            raise DefinitionError(name, "must stand directly on Record")
         slotted: dict[str, object] = {**body, "__slots__": ()}
         return super().__new__(cls, name, bases, slotted)
 
     def __init__(
         cls, name: str, bases: tuple[type, ...], body: dict[str, object]
     ) -> None:
-        if bases == (Holder,):  # ``Record`` itself
-            return
-        if bases != (Record,):
-            raise DefinitionError(name, "must stand directly on Record")
-        super().__setattr__("__schema__", Schema(name, tuple(_members(body))))
+        if bases != (Holder,):
+            super().__setattr__("__schema__", Schema(name, tuple(_members(body))))
 
     @override
     def __setattr__(cls, name: str, value: object) -> None:
@@ -321,11 +322,16 @@ class _Definition(type):
 class Record(Holder, metaclass=_Definition):
     """What every record stands on. It holds accepted values, and never changes."""
 
+    __slots__ = ("__described__",)
+    __described__: Schema
+
     def __init__(self, /, **given: object) -> None:
         """Take the values, or refuse with everything that is wrong."""
-        answer = schema_of(type(self)).validate(given)
+        schema = schema_of(type(self))
+        answer = schema.validate(given)
         if isinstance(answer, Rejected):
             raise RecordError(type(self).__name__, answer.errors)
+        self.__described__ = schema
         self.__values__ = answer.value
 
     @override
@@ -334,23 +340,23 @@ class Record(Holder, metaclass=_Definition):
         return (
             isinstance(other, Record)
             and type(other) is type(self)
-            and _pairs(other) == _pairs(self)
+            and _by_name(other) == _by_name(self)
         )
 
     @override
     def __hash__(self) -> int:
         """Agree with ``__eq__``."""
-        return hash(_pairs(self))
+        return hash(frozenset(_by_name(self).items()))
 
     @override
     def __repr__(self) -> str:
         """Show the names only: values don't belong in a log."""
-        names = ", ".join(name for name, _ in _pairs(self))
+        names = ", ".join(_by_name(self))
         return f"{type(self).__name__}({names})"
 
 
-def _pairs(record: Holder) -> tuple[tuple[str, object], ...]:
-    return tuple((one.name, one.value) for one in record.__values__.items)
+def _by_name(record: Holder) -> dict[str, object]:
+    return {one.name: one.value for one in record.__values__.items}
 
 
 def schema_of(record: type[Record]) -> Schema:

@@ -8,8 +8,9 @@ from dotmac_core.schema import Record, Schema, SchemaFault, schema_of
 from dotmac_core.values import Values
 
 
-def _made[R: Record](record: type[R], values: Values) -> R:
+def _made[R: Record](record: type[R], schema: Schema, values: Values) -> R:
     one = object.__new__(record)
+    one.__described__ = schema
     one.__values__ = values
     return one
 
@@ -20,13 +21,13 @@ def record_from[R: Record](
     """Make a record from data, or say everything that is wrong."""
     own = schema_of(record)
     judge = own if schema is None else schema
-    if judge.part("") != own.members:
+    if (judge.name, judge.part("")) != (own.name, own.members):
         rule = f"must be the schema of {record.__name__}, extended"
         raise DefinitionError(judge.name, rule)
     answer = judge.validate(given)
     if isinstance(answer, Rejected):
         return answer
-    return Accepted(_made(record, answer.value))
+    return Accepted(_made(record, judge, answer.value))
 
 
 def values_of(record: Record) -> Values:
@@ -36,15 +37,13 @@ def values_of(record: Record) -> Values:
 
 def part_of[P: Record](record: Record, source: str, part: type[P]) -> P:
     """Give the fields of one source as the record that declared them."""
-    before = f"{source}."
-    held = Values(
-        tuple(
-            replace(one, name=one.name.removeprefix(before))
-            for one in record.__values__.items
-            if one.name.startswith(before)
-        )
-    )
-    given = {one.name: one.value for one in held.items if one.given}
-    if schema_of(part).validate(given) != Accepted(held):
+    own = schema_of(part)
+    if record.__described__.part(source) != own.members:
         raise DefinitionError(source, f"is not a part declared by {part.__name__}")
-    return _made(part, held)
+    before = f"{source}."
+    held = tuple(
+        replace(one, name=one.name.removeprefix(before))
+        for one in record.__values__.items
+        if one.name.startswith(before)
+    )
+    return _made(part, own, Values(held))

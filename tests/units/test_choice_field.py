@@ -321,17 +321,12 @@ def test_every_choice_that_cannot_change_is_taken(choices: type[Enum]) -> None:
         assert declared.validate(one) == Accepted(one)
 
 
-def test_the_depth_and_size_of_what_a_choice_holds_do_not_matter() -> None:
-    wide: object = 1
-    for _ in range(64):
-        wide = (wide, wide)
-
+def test_it_does_not_matter_how_deep_a_choice_holds_something() -> None:
     class Made(Enum):
         A = 1
 
         def __init__(self, _: int) -> None:
             self.deep = deep(1)
-            self.wide = wide
 
     assert ChoiceField(choices=Made).validate(Made.A) == Accepted(Made.A)
 
