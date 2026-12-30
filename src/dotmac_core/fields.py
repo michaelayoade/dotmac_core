@@ -129,6 +129,22 @@ _CLASS: Final[type[object]] = type
 _types: Final[Callable[[object, str, tuple[()]], tuple[object, ...]]] = getattr
 
 
+def _is_exact_tuple(said: object) -> TypeGuard[tuple[object, ...]]:
+    return type(said) is tuple
+
+
+def _between(written: object, name: str) -> tuple[object, ...] | None:
+    """Read what an object says it holds; ``None`` if it says nothing.
+
+    Only an exact tuple is between brackets. Anything else says no type, and is
+    raised as what is gone is.
+    """
+    said = _part_of(written, name, None)
+    if said is None or _is_exact_tuple(said):
+        return said
+    raise ReferenceError
+
+
 def before_brackets(written: object) -> object:
     """Give the class before the brackets, if there are any."""
     try:
@@ -140,8 +156,8 @@ def before_brackets(written: object) -> object:
 def in_brackets(written: object) -> tuple[object, ...]:
     """Give the types between the brackets."""
     try:
-        return _types(written, "__args__", ())
-    except ReferenceError:  # something gone says no type
+        return _between(written, "__args__") or ()
+    except ReferenceError:  # it says no type
         return ()
 
 
@@ -153,7 +169,7 @@ def _read_through(written: object) -> None:
         one = waiting.pop()
         if not is_class(one) and id(one) not in seen:
             seen.add(id(one))
-            waiting += _types(one, "__args__", ())
+            waiting += _between(one, "__args__") or ()
 
 
 def needs_brackets(kind: object) -> bool:
@@ -161,7 +177,7 @@ def needs_brackets(kind: object) -> bool:
     try:
         _read_through(kind)
         return _says_too_little(kind)
-    except ReferenceError:  # something gone says no type
+    except ReferenceError:  # it says no type
         return True
 
 
@@ -169,9 +185,9 @@ def _says_too_little(kind: object) -> bool:
     # ``typing.Tuple`` says ``tuple`` in another way, and nothing more.
     bare = kind if before_brackets(kind) is None else before_brackets(kind)
     # ``tuple[()]`` does say it: nothing is inside.
-    untold = bare is tuple and _part_of(kind, "__args__", None) is None
+    untold = bare is tuple and _between(kind, "__args__") is None
     empty = bare is frozenset and not in_brackets(kind)
-    return untold or empty or _types(kind, "__parameters__", ()) != ()
+    return untold or empty or bool(_between(kind, "__parameters__"))
 
 
 def is_class(value: object) -> TypeGuard[type[object]]:
@@ -192,7 +208,7 @@ def _is_said(written: object) -> TypeGuard[type[object]]:
     """Say whether something is said at all; whether it is right is judged later."""
     # A type variable, for one, says nothing yet.
     try:
-        with_brackets = _part_of(written, "__args__", None) is not None
+        with_brackets = _between(written, "__args__") is not None
     except ReferenceError:  # something is said, and it is judged later
         return True
     return written is not object and (is_class(written) or with_brackets)

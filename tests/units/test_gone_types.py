@@ -189,6 +189,11 @@ def test_an_inherited_written_type_that_goes_later_is_refused(shape: str) -> Non
     )
 
 
+def test_a_proxy_for_a_class_of_python_says_no_type() -> None:
+    kind = kind_of(weakref.proxy(GenericAlias), tuple)
+    assert refused(lambda: Member("x", kind)) == "x: must be written as its own type"
+
+
 def test_what_is_still_there_is_judged_as_before() -> None:
     for written, value_type in (
         (tuple[int, ...], tuple),
