@@ -24,8 +24,7 @@ _FIXED: Final[tuple[type[object], ...]] = (
     object,
 )
 #: The same, though a choice doesn't hold them.
-_FIXED_TOO: Final[tuple[type[object], ...]] = (complex, timedelta, timezone)
-_ZONES: Final[tuple[type[object], ...]] = (type(None), timezone)
+_FIXED_TOO: Final[tuple[type[object], ...]] = (complex, timedelta)
 
 # The same functions, with a result that has to be looked at before it is used.
 _held_by: Final[Callable[[object], Mapping[str, object]]] = vars
@@ -65,6 +64,15 @@ def _in_python(value: object) -> tuple[object, ...] | None:
         # Python takes anything for ``is_safe``, a list too.
         return value.int, value.is_safe
     return tuple(value) if _is_group(value) else None
+
+
+def _in_time(value: object) -> tuple[object, ...] | None:
+    """Give what a time or its zone holds; ``None`` for all others."""
+    if type(value) is timezone:
+        return value.utcoffset(None), value.tzname(None)
+    if type(value) is datetime or type(value) is time:
+        return (value.tzinfo,)
+    return None
 
 
 def _is_fixed(value: object) -> bool:
@@ -119,11 +127,10 @@ def _inside(value: object) -> tuple[object, ...] | None:
         return (_held_by(value).get("_value_"),)
     if _is_one_of(type(value), _FIXED_TOO) or is_class(value):
         return ()
-    if type(value) is datetime or type(value) is time:
-        return () if _is_one_of(type(value.tzinfo), _ZONES) else None
-    inside = _in_python(value)
-    if inside is not None:
-        return inside
+    for look in (_in_python, _in_time):
+        inside = look(value)
+        if inside is not None:
+            return inside
     names = _parts(type(value))
     if names is None or not all(_has_itself(value, one) for one in names):
         return None
@@ -147,5 +154,5 @@ def makes_unchangeable(kind: object) -> bool:
         return False
     if issubclass(kind, Enum):
         return all(map(cannot_change, kind.__members__.values()))
-    python = _FIXED + _FIXED_TOO + (datetime, time, UUID, tuple, frozenset)
+    python = _FIXED + _FIXED_TOO + (datetime, time, timezone, UUID, tuple, frozenset)
     return _is_one_of(kind, python) or _parts(kind) is not None

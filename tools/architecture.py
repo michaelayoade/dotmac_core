@@ -73,8 +73,10 @@ UNITS: Final[dict[str, frozenset[str]]] = {
     ),
     "dotmac_core.conformance": frozenset(
         {
+            "collections",
             "collections.abc",
             "dataclasses",
+            "functools",
             "typing",
             "dotmac_core.fields",
             "dotmac_core.schema",

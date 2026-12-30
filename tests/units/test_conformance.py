@@ -4,6 +4,7 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import date
 from typing import Unpack
+from uuid import UUID
 
 import pytest
 from outside import Point, PointField
@@ -20,6 +21,17 @@ from dotmac_core.fields import (
 )
 from dotmac_core.integer_field import IntegerField
 from dotmac_core.text_field import TextField
+from dotmac_core.uuid_field import UuidField
+
+
+def nest(depth: int) -> tuple[object, ...]:
+    value: tuple[object, ...] = ()
+    for _ in range(depth):
+        value = (value,)
+    return value
+
+
+DEEP = nest(1500)
 
 type Judge = Callable[[object], Accepted[object] | Rejected[object]]
 
@@ -102,8 +114,8 @@ def checked(value: object) -> Accepted[object] | Rejected[object]:
 @pytest.mark.parametrize(
     ("kind", "good", "wrong"),
     [
-        (TextField(max_length=3), ("a", "abc"), ("", "abcd", 5)),
         (IntegerField(minimum=1), (1, 5), (0, "1")),
+        (TextField(max_length=3), ("a", "abc"), ("", "abcd", 5)),
         (DateField(maximum=date(2026, 1, 1)), (date(2026, 1, 1),), (date.max,)),
         (PointField(), (Point(1, 2), Point(0, 9)), (Point(10, 1), (1, 2))),
         (Kind(tuple, judging(pair), PAIR), ((1, 2),), ((-1, 2),)),
@@ -366,6 +378,63 @@ def test_another_class_that_is_equal_is_a_change() -> None:
 
     said = problems(Kind(int, judging(truth)), good=(1,), wrong=("1",))
     assert said == ("good value 1: changed",)
+
+
+@dataclass(frozen=True)
+class Named:
+    """Looks at its part before anything else does."""
+
+    text: str
+    more: tuple[int, ...] = ()
+
+    def __post_init__(self) -> None:
+        object.__setattr__(self, "text", self.text.strip())
+        object.__setattr__(self, "more", tuple(self.more))
+
+
+def test_a_class_that_cannot_be_made_with_it_is_not_blamed() -> None:
+    def named(value: object) -> Accepted[object] | Rejected[object]:
+        fine = type(value) is Named and all(type(one) is int for one in value.more)
+        return Accepted(value) if fine else absence(value)
+
+    kind = Kind(Named, judging(named))
+    assert problems(kind, good=(Named("a", (1,)),), wrong=(1,)) == ()
+
+
+def test_a_part_that_is_copied_still_counts() -> None:
+    def careless(value: object) -> Accepted[object] | Rejected[object]:
+        return Accepted(value) if type(value) is Named else absence(value)
+
+    kind = Kind(Named, judging(careless))
+    assert problems(kind, good=(Named("a", (1,)),), wrong=(1,)) == (INSIDE,)
+
+
+def test_another_class_inside_is_a_change() -> None:
+    def truths_of(value: object) -> Accepted[object] | Rejected[object]:
+        if isinstance(several(value), Rejected):
+            return absence(value)
+        return Accepted(tuple(one == 1 for one in value))
+
+    kind = nested(tuple[int, ...], truths_of)
+    said = problems(kind, good=((1,),), wrong=(("1",),))
+    assert said == ("good value 1: changed",)
+
+
+def test_a_good_value_cannot_change() -> None:
+    good = (UUID(int=0, is_safe=[]),)
+    said = problems(UuidField(), good=good, wrong=("1",))
+    assert said == ("good value 1: can change",)
+
+
+def test_a_value_may_be_nested_deeply() -> None:
+    def deep_row(value: object) -> Accepted[object] | Rejected[object]:
+        while type(value) is tuple and len(value) == 1:
+            (value,) = value
+        fine = type(value) is tuple and not value
+        return Accepted(DEEP) if fine else absence(value)
+
+    kind = nested(tuple[object, ...], deep_row)
+    assert problems(kind, good=(DEEP,), wrong=((1,),)) == ()
 
 
 def test_a_value_unlike_itself_is_not_changed() -> None:

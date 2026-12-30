@@ -2,7 +2,7 @@
 
 from dataclasses import dataclass
 from dataclasses import field as setting
-from datetime import UTC, date, datetime, time, timedelta, tzinfo
+from datetime import UTC, date, datetime, time, timedelta, timezone, tzinfo
 from decimal import Decimal
 from enum import Enum
 from pathlib import Path
@@ -254,6 +254,16 @@ class Fixed(Enum):
     OTHER = State.OPEN
 
 
+class Hours(timedelta):
+    """A length of time that can hold more."""
+
+
+class Label(str):
+    """Text that can hold more."""
+
+    __slots__ = ("more",)
+
+
 class Shifting(tzinfo):
     """A time zone that can change."""
 
@@ -290,6 +300,11 @@ CHANGES = "must be a field that can't change"
         Holding((Payload.LOOSE,)),
         Holding(time(1, tzinfo=Shifting())),
         Holding(datetime(2026, 1, 1, tzinfo=Shifting())),
+        Holding(timezone(Hours(hours=1))),
+        Holding(timezone(timedelta(hours=1), Label("a"))),
+        Holding(time(1, tzinfo=timezone(Hours(hours=1)))),
+        Holding(datetime(2026, 1, 1, tzinfo=timezone(timedelta(0), Label("a")))),
+        Holding(UUID(int=1, is_safe=timezone(Hours(hours=1)))),
     ],
     ids=repr,
 )
@@ -310,6 +325,8 @@ def test_f04_a_kind_that_can_change_is_refused(kind: Base) -> None:
         time(1, tzinfo=UTC),
         timedelta(1),
         UTC,
+        timezone(timedelta(hours=1), "WAT"),
+        datetime(2026, 1, 1, tzinfo=timezone(timedelta(hours=1))),
         b"a",
         State.OPEN,
         State,

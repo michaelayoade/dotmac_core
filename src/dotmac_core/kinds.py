@@ -63,7 +63,7 @@ _PARTS: Final = 2
 
 
 def _check_code(code: object) -> None:
-    parts = code.split(".") if isinstance(code, str) else []
+    parts = code.split(".") if type(code) is str else []
     if not 1 <= len(parts) <= _PARTS:
         raise DefinitionError(str(code), "must be a name, or a source and a name")
     for part in parts:
