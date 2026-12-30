@@ -223,6 +223,20 @@ class Unset:
     held: int = setting(init=False, repr=False)
 
 
+@dataclass(frozen=True)
+class OnTheClass:
+    """Python leaves such a part on the class, where it can be changed."""
+
+    held: int = setting(init=False, default=1)
+
+
+@dataclass(frozen=True, slots=True)
+class InItself:
+    """With slots every value has its own."""
+
+    held: int = setting(init=False, default=1)
+
+
 class Payload(Enum):
     LOOSE = []  # noqa: RUF012
 
@@ -270,6 +284,7 @@ CHANGES = "must be a field that can't change"
         ListedKind(),
         Holding(Listed()),
         Holding(Unset()),
+        Holding(OnTheClass()),
         Holding(Payload.LOOSE),
         Holding(Outer.A),
         Holding((Payload.LOOSE,)),
@@ -306,6 +321,7 @@ def test_f04_a_kind_that_can_change_is_refused(kind: Base) -> None:
         (1, frozenset({"a", (2,)})),
         Point(1, 2),
         PointField(),
+        InItself(),
     ],
     ids=repr,
 )

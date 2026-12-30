@@ -127,15 +127,6 @@ def loose(value: object) -> Accepted[object] | Rejected[object]:
     return Accepted(value) if type(value) is tuple else absence(value)
 
 
-def numbers(value: object) -> Accepted[object] | Rejected[object]:
-    """Forgets that ``True`` is no number."""
-    if type(value) is not tuple or len(value) != 2:
-        return absence(value)
-    if not all(isinstance(one, int) for one in value):
-        return absence(value)
-    return Accepted(value) if value[0] >= 0 else Rejected(("negative",))
-
-
 INSIDE = "good value 1: accepted with something else inside"
 
 
@@ -151,7 +142,7 @@ INSIDE = "good value 1: accepted with something else inside"
         (rather(absence(MISSING), lambda v: v is None), ("null: IsNull",)),
         (
             rather(absence(None), lambda v: type(v) is object),
-            ("another type: WrongType",),
+            ("an object: WrongType",),
         ),
         (
             rather(Accepted((1, 1)), lambda v: v == (-1, 2)),
@@ -166,7 +157,6 @@ INSIDE = "good value 1: accepted with something else inside"
             ("wrong value 1: a fault that can change",),
         ),
         (loose, (INSIDE, "wrong value 1: accepted")),
-        (numbers, (INSIDE,)),
     ],
 )
 def test_a_broken_rule_is_named(judge: Judge, found: tuple[str, ...]) -> None:
@@ -187,10 +177,52 @@ def test_each_length_and_part_counts() -> None:
         assert problems(kind, good=((1, 2),), wrong=((-1, 2),)) == (INSIDE,)
 
 
-def test_the_first_part_counts_by_itself() -> None:
-    judge = rather(Accepted(None), lambda given: repr(given) == "(True, 2)")
-    kind = Kind(tuple, judging(judge), PAIR)
-    assert problems(kind, good=((1, 2),), wrong=((-1, 2),)) == (INSIDE,)
+def test_every_part_counts_by_itself() -> None:
+    def but(place: int) -> Judge:
+        def judge(value: object) -> Accepted[object] | Rejected[object]:
+            if type(value) is tuple and len(value) == 2:
+                rest = value[1 - place]
+                return pair((rest, rest)) if type(rest) is int else absence(value)
+            return pair(value)
+
+        return judge
+
+    for place in (0, 1):
+        kind = Kind(tuple, judging(but(place)), PAIR)
+        assert INSIDE in problems(kind, good=((1, 2),), wrong=((-1, -2),))
+
+
+def deep(value: object) -> Accepted[object] | Rejected[object]:
+    """Looks one level deep only."""
+    if type(value) is not tuple or [type(one) for one in value] != [tuple]:
+        return absence(value)
+    return Accepted(value) if value[0] else Rejected(("empty",))
+
+
+def test_what_is_deep_inside_counts() -> None:
+    kind = Kind(tuple, judging(deep), (tuple[int],))
+    assert problems(kind, good=(((1,),),), wrong=(((),),)) == (INSIDE,)
+    box = Kind(tuple, judging(deep), (tuple[Point],))
+    assert problems(box, good=(((Point(1, 2),),),), wrong=(((),),)) == (INSIDE,)
+
+
+def test_a_value_unlike_itself_is_not_changed() -> None:
+    def numbers(value: object) -> Accepted[object] | Rejected[object]:
+        return Accepted(value) if type(value) is float else absence(value)
+
+    kind = Kind(float, judging(numbers))
+    assert problems(kind, good=(float("nan"), 1.5), wrong=("1",)) == ()
+
+
+def test_the_classes_that_python_mixes_up_are_tried() -> None:
+    def careless(value: object) -> Accepted[object] | Rejected[object]:
+        return Accepted(value) if isinstance(value, float | int) else absence(value)
+
+    said = problems(Kind(float, judging(careless)), good=(1.5,), wrong=("1",))
+    assert said == (
+        "a bool: WrongType is expected",
+        "an int: WrongType is expected",
+    )
 
 
 def test_a_part_of_a_data_class_and_of_a_set_counts() -> None:

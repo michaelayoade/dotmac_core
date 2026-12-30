@@ -272,6 +272,70 @@ def test_a_kind_that_contradicts_itself_is_refused(kind: object) -> None:
     assert str(refused.value) == "a: must be written as its own type"
 
 
+@dataclass(frozen=True)
+class Either(FieldType[int | str, Absence]):
+    """Of two classes; a kind has one."""
+
+    of: type[object] = int
+
+    @property
+    def value_type(self) -> type[object]:
+        return self.of
+
+    def validate(self, value: object) -> Accepted[int | str] | Rejected[Absence]:
+        return absence(value)
+
+
+@dataclass(frozen=True)
+class OrNull(FieldType[str | None, Absence]):
+    """Takes null by itself."""
+
+    @property
+    def value_type(self) -> type[object]:
+        return str
+
+    def validate(self, value: object) -> Accepted[str | None] | Rejected[Absence]:
+        if value is None or type(value) is str:
+            return Accepted(value)
+        return absence(value)
+
+
+@dataclass(frozen=True)
+class Empty(FieldType[tuple[()], Absence]):
+    """Of one value only: the empty tuple."""
+
+    @property
+    def value_type(self) -> type[object]:
+        return tuple
+
+    def validate(self, value: object) -> Accepted[tuple[()]] | Rejected[Absence]:
+        return Accepted(()) if value == () else absence(value)
+
+
+def test_a_kind_has_one_class_of_values() -> None:
+    for kind in (Either(), Either(str), Either(bytes)):
+        with pytest.raises(DefinitionError) as refused:
+            Member("a", kind)
+        assert str(refused.value) == "a: must be written as its own type"
+
+
+def test_a_kind_may_take_null_by_itself() -> None:
+    class Noted(Record):
+        note: Declared[str | None] = field(OrNull())
+
+    assert Noted(note=None).note is None
+    assert Member("a", OrNull()).written_type is str
+
+
+def test_an_empty_tuple_has_brackets_too() -> None:
+    class Nothing(Record):
+        none: Declared[tuple[()]] = field(Empty())
+
+    assert Nothing(none=()).none == ()
+    said = getattr(typing, "Tuple")[()]  # noqa: B009
+    assert Member("a", written(tuple, said)).validate(()) == Accepted(())
+
+
 class Labelled[T]:
     """Something else with brackets, before the kind itself."""
 

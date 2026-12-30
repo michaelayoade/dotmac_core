@@ -38,6 +38,12 @@ from dotmac_core.text_field import TextField
 from dotmac_core.uuid_field import UuidField
 
 
+class Text(str):
+    """Text that may answer in its own way."""
+
+    __slots__ = ()
+
+
 class State(Enum):
     OPEN = "open"
 
@@ -117,8 +123,12 @@ def test_f10_data_chooses_a_kind_by_its_code(
         ("other", {}, (UnknownKind("other"),)),
         ("sample.state", {}, (UnknownKind("sample.state"),)),
         ("dotmac_core.text_field.TextField", {}, None),
-        (None, {}, None),
-        (["text"], {}, None),
+        (None, {}, "not text"),
+        (["text"], {}, "not text"),
+        (Text("text"), {}, "not text"),
+        ("text", None, (WrongSetting("settings", "must be names with values"),)),
+        ("boolean", None, (WrongSetting("settings", "must be names with values"),)),
+        ("map.home", [1], (WrongSetting("settings", "must be names with values"),)),
         ("text", {}, (Refused("max_length", (IsMissing(),)),)),
         (
             "text",
@@ -142,10 +152,18 @@ def test_f10_data_chooses_a_kind_by_its_code(
     ],
 )
 def test_f10_a_wrong_choice_gets_a_typed_answer(
-    code: object, settings: dict[str, object], errors: tuple[object, ...] | None
+    code: object, settings: dict[str, object], errors: tuple[object, ...] | str | None
 ) -> None:
     answer = Kinds((*BUILT_IN, HOME)).build(code, settings)
-    assert answer == Rejected(errors or (UnknownKind(code),))
+    unknown = UnknownKind("" if errors == "not text" else code)
+    found = errors if isinstance(errors, tuple) else (unknown,)
+    assert answer == Rejected(found)
+
+
+@pytest.mark.parametrize("null", ["false", 1, None])
+def test_f10_null_is_said_with_yes_or_no(null: object) -> None:
+    answer = Kinds(BUILT_IN).build("boolean", {}, null=null)
+    assert answer == Rejected((WrongSetting("null", "must be true or false"),))
 
 
 def test_a_limit_of_a_decimal_may_have_500_digits_on_either_side() -> None:
@@ -174,6 +192,13 @@ def test_f10_two_applications_know_nothing_of_each_other() -> None:
             pool.map(lambda one: one.build("map.point", {}), [first, second] * 50)
         )
     assert answers == [Accepted(PointField()), Accepted(PointField(highest=1))] * 50
+    with ThreadPoolExecutor() as pool:
+        both = [(first, "text"), (second, "text"), (first, "map.point")] * 50
+        said = {"text": {"max_length": 1}, "map.point": {}}
+        answers = list(pool.map(lambda one: one[0].build(one[1], said[one[1]]), both))
+    unknown = Rejected((UnknownKind("text"),))
+    text = Accepted(TextField(max_length=1))
+    assert answers == [unknown, text, Accepted(PointField())] * 50
     assert first.build("text", {"max_length": 1}) == Rejected((UnknownKind("text"),))
     assert first.codes == ("map.point",)
     assert second.codes == ("map.point", BUILT_IN[0].code)
@@ -250,6 +275,39 @@ def test_a_kind_that_breaks_the_rules_is_refused() -> None:
     wrong = KindWithSettings("map.point", PointSettings, lambda _: Point(1, 2))
     with pytest.raises(DefinitionError, match=r"^map.point: must be a field$"):
         wrong.build({}, null=False)
+
+
+class Loose(Record):
+    of: Declared[Point] = field(PointField())
+
+
+NULL = "null is chosen when the kind is used"
+
+
+def test_a_kind_does_not_take_null_by_itself() -> None:
+    inside = Nullable(IntegerField())
+    with pytest.raises(DefinitionError, match=f"^map.n: {NULL}$"):
+        ReadyKind("map.n", inside)
+    late = KindWithSettings("map.n", PointSettings, lambda _: inside)
+    with pytest.raises(DefinitionError, match=f"^map.n: {NULL}$"):
+        late.build({}, null=True)
+
+
+@pytest.mark.parametrize("record", [int, None, "PointSettings", PointField()], ids=repr)
+def test_settings_are_a_record(record: object) -> None:
+    with pytest.raises(DefinitionError, match=r"^map.point: must have a record of se"):
+        KindWithSettings("map.point", record, make_point)
+
+
+def test_settings_are_made_by_something_that_can_be_called() -> None:
+    with pytest.raises(DefinitionError, match=r"^map.point: must be made by a func"):
+        KindWithSettings("map.point", PointSettings, None)
+
+
+def test_data_can_only_say_plain_things() -> None:
+    with pytest.raises(DefinitionError) as refused:
+        KindWithSettings("map.point", Loose, make_point)
+    assert str(refused.value) == "of: a setting must be of one of our own kinds"
 
 
 def test_the_settings_of_a_kind_are_described() -> None:
