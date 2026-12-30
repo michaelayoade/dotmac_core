@@ -37,11 +37,11 @@ Do not weaken a check or self-accept. Stop at independent review.
 
 | Stage | What the agent runs | Exit decision |
 |---|---|---|
-| A · Development | Run the failing example first, then affected unit tests, both type checkers on changed contracts and the relevant architecture checks. Expand to affected consumers when shared code changes. | A deliberate red test is valid evidence. Coverage and fault detection may grow during iteration. Independent work can continue. |
+| A · Development | Run the failing example first, then affected unit tests, both type checkers on changed contracts, and the relevant architecture and declaration checks. Expand to affected consumers when shared code changes. | A deliberate red test is valid evidence. Coverage and fault detection may grow during iteration. Independent work can continue. |
 | B · Component acceptance | Run all applicable G1–G6 checks on the exact candidate, including the full package check, supported Python versions, negative fixtures, regression tests and independent review. | Require 100% statement and branch coverage, 100% of deliberate faults detected, all compulsory criteria met and zero unresolved blocking findings. Record evidence before accepting the row. |
 | C · Integrated qualification | At a package or subsystem handoff and at K19e, run the full integrated regression and fault suites plus the applicable composition, installation, isolation, recovery, concurrency and performance cases. | Verify the combined behaviour independently. A component result alone cannot qualify the assembled Kernel. |
 
-Keep architecture, business independence, strict typing, tenant and permission safeguards in force throughout. Never disable a check, lower a threshold, remove a negative example or suppress a failure to make a stage pass. A full qualification run is unnecessary after each edit. Reuse an identical qualifying run across stages when it covers the required cases and matches the revision, dependencies, environment and artifacts.
+Keep architecture, business independence, declared dependencies only, strict typing, tenant and permission safeguards in force throughout. Never disable a check, lower a threshold, remove a negative example or suppress a failure to make a stage pass. A full qualification run is unnecessary after each edit. Reuse an identical qualifying run across stages when it covers the required cases and matches the revision, dependencies, environment and artifacts.
 
 ## Classify findings before repair
 
@@ -56,9 +56,9 @@ First identify the affected requirement and the smallest example that demonstrat
 | P4 · Improvement | Optional simplification, optimisation or additional feature | Put it in the backlog for a separate scope decision. |
 | Outside scope | Unsupported use or deliberate interpreter tampering covered by trust category 4 | Cite the exclusion and close with a reason. Do not add defensive code solely for that case. |
 
-**Severity determines urgency. The agreed contract determines acceptance.** Even a small violation of a compulsory requirement or trust categories 1–3 blocks affected acceptance until repaired. Only an explicit owner-approved change can alter a compulsory requirement. Record that decision and update the specification, tests and affected evidence together. A workaround or a lower severity cannot waive it.
+**Severity determines urgency. The agreed contract determines acceptance.** Even a small violation of a compulsory requirement or trust categories 1–3 blocks affected acceptance until repaired. Only an explicit owner-approved change can alter a compulsory requirement; on 30 December 2026 the owner left such questions about the core to this plan and the independent reviewer together. Record that decision and update the specification, tests and affected evidence together. A workaround or a lower severity cannot waive it.
 
-Distinguish a product failure from a test, tool or environment failure. A collection error, unavailable server or timeout leaves the check unverified. Restore the check and rerun it. A type checker limitation needs a minimal reproduction and evidence from each checker. If both must refuse the example, one refusal plus a runtime check cannot satisfy that rule. A proposed enhancement without a violated requirement belongs in the backlog.
+Distinguish a product failure from a test, tool or environment failure. A collection error, unavailable server or timeout leaves the check unverified. Restore the check and rerun it. A type checker limitation needs a minimal reproduction and evidence from each checker. If both must refuse the example, one refusal plus a runtime check cannot satisfy that rule. A proposed enhancement without a violated requirement belongs in the backlog. Not every imaginable edge of Python is a requirement.
 
 ## Review rounds
 
@@ -66,50 +66,9 @@ Distinguish a product failure from a test, tool or environment failure. A collec
 2. **Repair review.** Verify the recorded failures and repairs, plus any behaviour affected by those changes. Reuse existing case IDs.
 3. **Acceptance review.** Resolve remaining material findings and record the decision against the exact candidate.
 
-After three rounds, escalate recurring failures for an architecture or specification decision before repeating the same review. For work already past round three, apply this at the next decision. The round count never grants acceptance. Report newly discovered material defects in any round. Keep unrelated ideas separate from the agreed scope.
+After three rounds, escalate recurring failures for an architecture or specification decision before repeating the same review. For work already past round three, apply this at the next decision. The round count never grants acceptance. Report newly discovered material defects in any round. Keep unrelated ideas separate from the agreed scope. The reviewer proposes the severity and names the requirement. The coordinator decides, asks the reviewer further when the cause or the repair is unclear, and records the reason.
 
 If a finding invalidates an accepted guarantee, the coordinator reopens the affected row, records the dependent evidence at risk and pauses only work relying on that guarantee. Restore acceptance after independent verification. Keep unrelated rows moving.
-
-## Three gates
-
-Decided by the owner, 30 December 2026.
-
-| Gate | When | What runs |
-|---|---|---|
-| A · Development | while a row is built | specification and failing tests first; focused tests, type checking, architecture and declarations. Not the whole suite after every edit |
-| B · Acceptance | one candidate of a row | the full `tools/check.py` on both Python versions: 100% of statements, branches and deliberate faults; the independent review; evidence at the exact revision; no open defect that breaks an agreed requirement |
-| C · Qualification | an integration milestone | everything again on the integrated candidate: compatibility between parts, installation, dependencies, performance and concurrency where they apply, and an independent review |
-
-Architecture, no business logic, no undeclared dependency and strict types hold at every
-moment. A test that fails on purpose is fine during development. Weakening a check never is.
-
-## Findings
-
-Every finding is classified **before** anyone repairs it, and entered in the
-[register](DEFECTS.md). How serious it is and whether it blocks are two questions.
-
-| Class | Meaning | Action |
-|---|---|---|
-| P0 | security, tenant leak, corruption, loss that can't be undone | stop the affected work |
-| P1 | broken public contract, wrong validation, architecture or composability broken | blocks acceptance and dependent work |
-| P2 | bounded, limited effect, a safe alternative exists | other work goes on; resolved before the affected acceptance |
-| P3 | message, convenience, small inefficiency | registered and scheduled |
-| P4 | simpler, faster, an extra | backlog |
-| Outside | tampering with the interpreter, or use that isn't supported | written down and closed |
-
-A small defect that breaks an explicit requirement is still repaired, or the owner
-changes the requirement. Every imaginable edge of Python is not a requirement.
-
-## Three review rounds
-
-1. Everything: correctness, architecture, security and contract.
-2. The repairs, and what they touch.
-3. What is still material, and the decision.
-
-A problem that keeps coming back goes to an architectural decision, not to a fourth
-round. A reviewer always reports a serious defect, but doesn't widen the agreed
-specification. The reviewer proposes the class and names the requirement; the
-coordinator decides, asks further when it is unclear, and gives the reason.
 
 ## What counts as acceptance
 
