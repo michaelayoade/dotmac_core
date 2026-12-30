@@ -14,7 +14,7 @@ It grows one accepted unit at a time.
 | K01.6 | [Datetime field](docs/K01.6-datetime-field.md) | accepted |
 | K01.7 | [UUID field](docs/K01.7-uuid-field.md) | accepted |
 | K01.8 | [Choice field](docs/K01.8-choice-field.md) | accepted |
-| K01.9 | [Optional values and defaults](docs/K01.9-optional-values.md) | accepted |
+| K01.9 | [Null](docs/K01.9-null.md) | remade with K04, in review |
 | K02 | Constraints | met by K01: required, length, range and precision are settings of the fields |
 | K03 | Validation | met by K01: every field answers `Accepted` or `Rejected` with typed faults |
 | K04 | [Schema](docs/K04-schema.md) | review asks for changes; not accepted |
@@ -35,5 +35,5 @@ are not looked for (review of K01.4 to K01.7, 30 December 2026).
 
 **A field is required, always.** The first eight units had a setting
 `required=True`. It was taken out on 30 December 2026, with Michael's yes: a
-switch inside a field can't be typed without a suppression, and beside
-`Optional(...)` it would contradict itself.
+switch inside a field can't be typed without a suppression. May be null
+(`Nullable`) and may be left out (`default=`) are said around it.

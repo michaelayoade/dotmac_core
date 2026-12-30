@@ -4,6 +4,8 @@ from datetime import UTC, date, datetime
 from decimal import Decimal
 
 import pytest
+from dotmac_core.declared import Declared, field
+from dotmac_core.nullable import Nullable
 from fixed import assert_fixed
 
 from dotmac_core.boolean_field import BooleanField
@@ -12,12 +14,12 @@ from dotmac_core.fields import (
     MISSING,
     Accepted,
     DefinitionError,
+    FieldType,
     IsMissing,
     IsNull,
     Rejected,
 )
 from dotmac_core.integer_field import IntegerField
-from dotmac_core.optional import Optional, WithDefault
 from dotmac_core.schema import (
     Member,
     Record,
@@ -28,30 +30,33 @@ from dotmac_core.schema import (
     Values,
     schema_of,
 )
-from dotmac_core.text_field import IsEmpty, TextFault, TextField
+from dotmac_core.text_field import IsEmpty, TextField
 
 
 class Example(Record):
-    name: TextField = TextField(max_length=9)
+    name: Declared[str] = field(TextField(max_length=9))
 
 
 class Grading(Record):
     """Declared by a module that knows nothing of ``Example``."""
 
-    grade: TextField = TextField(max_length=2)
-    name: Optional[str, TextFault] = Optional(TextField(max_length=9))
+    grade: Declared[str] = field(TextField(max_length=2))
+    name: Declared[str | None] = field(Nullable(TextField(max_length=9)), default=None)
 
 
 def from_data() -> Schema:
     """What will later come from stored definitions."""
-    stored = [("shade", "text", 5), ("size", "number", 0)]
+    stored = [("shade", "text", 5, None), ("size", "number", 0, 1)]
     kinds = {
-        "text": lambda limit: Optional(TextField(max_length=limit)),
-        "number": lambda limit: WithDefault(IntegerField(minimum=limit), default=1),
+        "text": lambda limit: Nullable(TextField(max_length=limit)),
+        "number": lambda limit: IntegerField(minimum=limit),
     }
     return Schema(
         "Colours",
-        tuple(Member(name, kinds[kind](limit)) for name, kind, limit in stored),
+        tuple(
+            Member(name, kinds[kind](limit), default=default)
+            for name, kind, limit, default in stored
+        ),
     )
 
 
@@ -123,6 +128,7 @@ def test_an_added_field_can_be_looked_into() -> None:
     assert size.value_type is int
     assert size.default == 1
     assert not size.takes_null
+    assert not size.required
     assert size.basic == IntegerField(minimum=0)
 
 
@@ -162,7 +168,7 @@ def test_a_wrong_name_from_data_is_refused(name: object) -> None:
 @pytest.mark.parametrize("source", BAD_NAMES[1:-2])
 def test_a_member_with_a_wrong_source_is_refused(source: str) -> None:
     with pytest.raises(DefinitionError) as refused:
-        Member("shade", TextField(max_length=1), source)
+        Member("shade", TextField(max_length=1), source=source)
     assert str(refused.value) == f"{source}: {NAMED}"
 
 
@@ -175,11 +181,43 @@ def test_a_source_is_used_once_and_has_no_sources_itself() -> None:
     assert str(refused.value) == "more: must not have sources itself"
 
 
-@pytest.mark.parametrize("field", [None, "text", TextField, IntegerField])
-def test_from_data_only_known_kinds_are_taken(field: object) -> None:
+class Changeable(FieldType[str, str]):
+    """An unknown kind whose rule can be changed afterwards."""
+
+    limit = 1
+
+    @property
+    def value_type(self) -> type[str]:
+        return str
+
+    def validate(self, value: object) -> Accepted[str] | Rejected[str]:
+        return Accepted("a") if value else Rejected(("no",))
+
+
+@pytest.mark.parametrize(
+    "kind",
+    [None, "text", TextField, Changeable(), Nullable(Changeable())],
+    ids=lambda one: type(one).__name__,
+)
+def test_from_data_only_known_kinds_are_taken(kind: object) -> None:
     with pytest.raises(DefinitionError) as refused:
-        Member("shade", field)
+        Member("shade", kind)
     assert str(refused.value) == "shade: must be a field of a known kind"
+
+
+@pytest.mark.parametrize("default", ["", "abc", 5, None, True])
+def test_a_default_from_data_is_judged_too(default: object) -> None:
+    with pytest.raises(DefinitionError) as refused:
+        Member("shade", TextField(max_length=2), default=default)
+    said = "shade: the default must be a value that the field accepts"
+    assert str(refused.value) == said
+
+
+@pytest.mark.parametrize("members", [None, [], [Member("a", BooleanField())], (1,)])
+def test_a_schema_from_data_holds_members_only(members: object) -> None:
+    with pytest.raises(DefinitionError) as refused:
+        Schema("Loose", members)
+    assert str(refused.value) == "Loose: must have a tuple of members"
 
 
 def test_a_schema_from_data_has_members_each_name_once() -> None:

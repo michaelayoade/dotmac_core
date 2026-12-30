@@ -44,6 +44,7 @@ ignore = ["COM812", "CPY001", "D203", "D213", "D418"]
 [tool.ruff.lint.per-file-ignores]
 "tests/**" = ["D", "DTZ001", "DTZ901", "S101", "PLR2004", "INP001"]
 "tests/typing_schema.py" = ["E501"]
+"tests/units/test_schema.py" = ["ANN", "F811", "F821", "PLC2401", "RUF012"]
 "tools/**" = ["S603", "T201", "INP001"]
 
 [tool.pytest.ini_options]

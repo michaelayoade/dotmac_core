@@ -6,6 +6,8 @@ from enum import Enum
 from typing import assert_never, assert_type
 from uuid import UUID
 
+from dotmac_core.nullable import Nullable
+
 from dotmac_core.boolean_field import BooleanFault, BooleanField
 from dotmac_core.choice_field import ChoiceFault, ChoiceField
 from dotmac_core.date_field import DateFault, DateField
@@ -31,7 +33,6 @@ from dotmac_core.integer_field import (
     IntegerFault,
     IntegerField,
 )
-from dotmac_core.optional import Optional, WithDefault
 from dotmac_core.text_field import (
     ForbiddenCharacter,
     IsEmpty,
@@ -62,12 +63,9 @@ assert_type(seen.validate(None), Accepted[datetime] | Rejected[DateTimeFault])
 key = UuidField()
 assert_type(key.validate(None), Accepted[UUID] | Rejected[UuidFault])
 
-nickname = Optional(TextField(max_length=9))
+nickname = Nullable(TextField(max_length=9))
+assert_type(nickname, Nullable[str, TextFault])
 assert_type(nickname.validate(None), Accepted[str | None] | Rejected[TextFault])
-switched = WithDefault(BooleanField(), default=True)
-assert_type(switched.validate(None), Accepted[bool] | Rejected[BooleanFault])
-both = WithDefault(Optional(IntegerField()), default=1)
-assert_type(both.validate(None), Accepted[int | None] | Rejected[IntegerFault])
 
 
 class State(Enum):

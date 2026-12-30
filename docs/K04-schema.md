@@ -5,12 +5,12 @@ judges a set of values by that description. Making a record and holding its
 values is K05.
 
     class Example(Record):
-        name: TextField = TextField(max_length=100)
-        note: Optional[str, TextFault] = Optional(TextField(max_length=100))
-        active: WithDefault[bool, BooleanFault] = WithDefault(BooleanField(), default=True)
+        name: Declared[str] = field(TextField(max_length=100))
+        note: Declared[str | None] = field(Nullable(TextField(max_length=100)))
+        active: Declared[bool] = field(BooleanField(), default=True)
 
     schema = schema_of(Example)
-    schema.validate({"name": "Ada"})    # Accepted[Values] | Rejected[SchemaFault]
+    schema.validate({"name": "Ada", "note": None})
 
 It knows no storage, page, right, or business.
 
@@ -19,24 +19,25 @@ It knows no storage, page, right, or business.
 | Rule | Refused with `DefinitionError` when the class is made |
 |---|---|
 | a record has at least one field | none |
-| every field has its type written beside it | `name = TextField(...)` |
-| every written type has a field | `name: str`, `name: str = "a"` |
-| the written type is that of the field | `name: IntegerField = TextField(...)` |
-| only fields, and a description of the class | methods, other values, slots |
-| a field is one of the known kinds: the eight of K01, `Optional`, `WithDefault` | anything else |
+| every field has its type written beside it, that of the field and nothing wider | `name = field(...)`, `Declared[int]` or `Declared[str | None]` for text |
+| only declared fields, and a description of the class | `name: str`, `name = TextField(...)`, methods, other values, slots |
+| **`field(...)` is called in the class itself, and used once** | a declaration prepared elsewhere, made by a helper, or used again |
+| a default is a value that the field accepts | any other |
+| a field is one of the known kinds, inside `Nullable` too | anything else |
 | a name is ASCII and doesn't start with an underscore | `_name`, `größe` |
 | a record is defined in one piece, directly on `Record` | on another record, or with a second base |
 
 The error names the field, or the record if it is about the whole.
 
-- **A finished definition stays as it is.** `Schema` and `Member` can't be
-  changed, and neither can the record class: `Example.name = ...` and
-  `del Example.name` raise `AttributeError`. Equal schemas are equal. The members
-  stand in the order in which they were written.
-- The written type is compared by kind when the program runs. What stands
-  between the brackets is for the type checkers.
+- **A prepared field may be reused, a declaration may not:** `field(NAME)` in ten
+  records is fine. A type checker only sees whether a value is needed when
+  `field(...)` stands there; so nothing else may stand there.
+- **A finished definition stays as it is.** `Schema`, `Member` and `Declared` can't
+  be changed, and neither can the record class: `Example.name = ...` and
+  `del Example.name` raise `AttributeError`. Every known kind is unchangeable
+  too. Equal schemas are equal. The members stand in the order in which they were
+  written.
 - `Record` itself has no schema.
-- One field may be used in several places: it remembers no name or record.
 
 ## Values
 
@@ -58,9 +59,11 @@ says whether it was `given`:
 | | left out | `None` said | a value said |
 |---|---|---|---|
 | a field | refused: `IsMissing` | refused: `IsNull` | the value, given |
-| `Optional` | `None`, **not given** | `None`, **given** | the value, given |
-| `WithDefault` | the default, **not given** | refused: `IsNull` | the value, given |
-| both | the default, **not given** | `None`, **given** | the value, given |
+| `Nullable` | refused: `IsMissing` | `None`, **given** | the value, given |
+| with a default | the default, **not given** | refused: `IsNull` | the value, given |
+| `Nullable` with a default | the default, **not given** | `None`, **given** | the value, given |
+
+"May be left out, and is then empty" is `Nullable` with `default=None`.
 
 A default that somebody says themselves is given. So a later change of a record
 can leave alone what nobody mentioned, and empty what somebody emptied.
@@ -76,7 +79,7 @@ can leave alone what nobody mentioned, and empty what somebody emptied.
 | `takes_null` | whether `None` is an answer |
 | `required` | whether leaving it out is refused |
 | `default` | the default, or `MISSING` if there is none |
-| `basic` | the field without `Optional` and `WithDefault`; its settings, such as `max_length`, are its constraints |
+| `basic` | the field without `Nullable`; its settings, such as `max_length`, are its constraints |
 
 ## Fields from elsewhere
 
@@ -84,7 +87,7 @@ A schema can be extended without touching its declaration. The result is a new
 schema; the first one, and its class, stay as they were.
 
     class Grading(Record):                       # declared by a module
-        grade: TextField = TextField(max_length=5)
+        grade: Declared[str] = field(TextField(max_length=5))
 
     colours = Schema("Colours", (Member("shade", TextField(max_length=9)),))  # from data
 
@@ -130,42 +133,46 @@ whom, so that nobody poses as a module, is settled by composition (K19).
 
 ## What both type checkers must agree on
 
-For each of the eight kinds of K01, plain, in `Optional`, in `WithDefault`, and
-in `WithDefault(Optional(...))`:
+For each of the eight kinds of K01, plain, `Nullable`, with a default, and both:
 
 | | |
 |---|---|
-| `Example.name` on the class | the field itself, with its own type |
+| `Example.name` on the class | `Declared[str]` |
 | `one.name` on a record | the type of the value: `str`, `str | None`, `bool`, ... |
 | `Example(name=...)` | takes exactly that type, by name only |
 | a field left out | refused, except with a default |
-| a wrong type, an unknown name | refused |
+| a wrong type, null where it isn't allowed, an unknown name | refused |
+| a default of a wrong type | refused |
 | `one.name = ...` | refused |
-| a written type that is not that of the field | refused |
+| a written type that is wider or other than that of the field | refused |
+| a field without `field(...)` | refused |
 
-An optional value must be said, `note=None`: only a default may be left out.
+The same holds for a kind that this package doesn't know, as long as it stands on
+`FieldType`. The type checkers need no list of kinds.
 
-## What a field gained for this
+## Not refused by a type checker
 
-Every field now says which type its value has, `value_type`, and what it is
-without the parts around it, `basic`. Its rules, answers and equality are those
-of K01. Read or set through an object, a
-field raises `AttributeError`, because no record holds values before K05; so does
-making a record, with `TypeError`. The type checkers already know how a record
-will be made: that proves the design, and is not K05.
+Python's types can't say these. They are refused when the class is made or the
+values are judged:
+
+- `True` for a whole number and a moment for a day: Python counts them as such;
+- unknown or missing names in `Example(**values)`;
+- a declaration prepared elsewhere. One case is seen by neither: an expression
+  around the call in the class itself, such as `field(a) if x else field(b)`.
+  Then only a missing value itself is refused, when the values are judged.
 
 ## Known limits
 
-- The type checkers must be given the list of known kinds. A kind that is not on
-  it is refused, not half understood. How an application adds one of its own is
-  open, and has to be settled before K06.
-- The written type of an optional value names its faults too:
-  `Optional[str, TextFault]`. Python 3.12 can't derive that.
-
-- A field named `date` hides the type `date` for the lines below it in the same
-  class. That is Python; choose another name, or import the type under one.
-- With `from __future__ import annotations` the written type is only text. It is
-  compared by name, so a kind imported under another name is refused.
+- **Which kinds are known is still a list in one place,** used by one check.
+  Everything else asks only for the contract `FieldType`. Opening the list,
+  with rules for whom, is K05.1.
+- Making a record raises `TypeError` before K05, and reading or setting a
+  declaration through an object raises `AttributeError`.
+- A field named `date` or `field` hides that name for the lines below it in the
+  same class. That is Python: choose another name.
+- With `from __future__ import annotations` the written type is only text. Then
+  only `Declared[...]` is checked when the program runs, and what stands between
+  the brackets is for the type checkers.
 - Python 3.12 and 3.13. Python 3.14 keeps written types differently.
 
 ## Accepted when
@@ -174,20 +181,14 @@ will be made: that proves the design, and is not K05.
    examples, each for its reason;
 2. every rule above has a test, and the tests failed before the code was there;
 3. every deliberate fault is noticed; every line and branch is tested;
-4. all tests of K01 pass unchanged;
+4. all tests of K01.1 to K01.8 pass unchanged;
 5. it loads alone; no `Any`, no suppression;
-6. an independent review: every finding repaired, or declined with a reason.
+6. an independent review of the three roads, native, contributed and made from
+   data: every finding repaired, or declined with a reason.
 
 ## Review
 
-Codex, 30 December 2026, on the version before "Fields from elsewhere":
-**change**. Open until the form of a declaration is decided:
-
-- a field prepared first and used later (`name: TextField = NAME`) counts as a
-  default for both type checkers, so a forgotten value isn't seen;
-- a written type may be wider than its field;
-- a changeable field of an unknown kind gets in through `Optional`.
-
-To be said more exactly: type checkers take `True` for a whole number and a
-moment for a day, and don't look into `Example(**values)`. Both are refused when
-the program runs.
+Codex, 30 December 2026, on the first version: **change**. Repaired in this one:
+a prepared field counted as a default for both type checkers; a written type could
+be wider than its field; a changeable field of an unknown kind got in through
+`Optional`; what type checkers can't see was not said.
