@@ -22,10 +22,12 @@ from weakref import proxy
 
 import pytest
 from fixed import assert_fixed
+from pickled import assert_not_pickled, assert_refused
 
 from dotmac_core import actor as actor_module
 from dotmac_core import context as context_module
 from dotmac_core._asking import asked
+from dotmac_core._unpicklable import unpicklable
 from dotmac_core.actor import (
     Actor,
     ActorKind,
@@ -251,9 +253,10 @@ def test_the_words_of_reach_and_of_the_reasons() -> None:
 
 
 @pytest.mark.parametrize("module", [actor_module, context_module])
-def test_the_helper_is_offered_by_neither_module(module: types.ModuleType) -> None:
+def test_the_helpers_are_offered_by_neither_module(module: types.ModuleType) -> None:
     assert vars(module)["_asked"] is asked
-    assert "asked" not in vars(module)
+    assert vars(module)["_unpicklable"] is unpicklable
+    assert not {"asked", "unpicklable"} & set(vars(module))
 
 
 @pytest.mark.parametrize("name", ["ada", "bot"])
@@ -382,11 +385,10 @@ def test_s8_the_clock_once_and_storage_each_time() -> None:
         lambda _: BOT,
         lambda _: person(),
         lambda _: Desk().actor(),
-        lambda desk: pickle.loads(pickle.dumps(desk.actor())),  # noqa: S301
         lambda _: proxy(Name()),
         lambda _: 10**5000,
     ],
-    ids=["none", "ID", "subject", "foreign", "pickled", "gone", "huge"],
+    ids=["none", "ID", "subject", "foreign", "gone", "huge"],
 )
 def test_r1_no_actor_of_this_gate(make: Callable[[Desk], object]) -> None:
     desk = Desk()
@@ -616,11 +618,8 @@ def test_r5_whose_context() -> None:
     assert other.made(theirs.value)
     assert not desk.gate.made(theirs.value)
     assert not other.made(context)
-    stored = pickle.loads(pickle.dumps(context))  # noqa: S301
-    assert not desk.gate.made(stored)
-    loaded, with_it = pickle.loads(pickle.dumps((desk.gate, context)))  # noqa: S301
-    assert loaded.made(with_it)
-    assert not desk.gate.made(with_it)
+    assert_refused("context", lambda: pickle.dumps(context))
+    assert_refused("gate", lambda: pickle.dumps((desk.gate, context)))
     for value in (context.actor, None, proxy(Name()), context.origin, 10**5000):
         assert desk.gate.made(value) is False
 
@@ -642,6 +641,16 @@ def test_r6_a_copy_is_itself() -> None:
     again = gate.own(theirs.actor, FLOW)
     assert isinstance(again, Accepted)
     assert not desk.gate.made(again.value)
+
+
+@pytest.mark.parametrize("word", ["context", "gate"])
+def test_r5_no_road_of_pickle(word: str, monkeypatch: pytest.MonkeyPatch) -> None:
+    desk, foreign = Desk(), Desk()
+    one: object = {"context": foreign.own(), "gate": foreign.gate}[word]
+    mark = desk.own().origin
+    assert_not_pickled(word, one, mark, monkeypatch)
+    assert not desk.gate.made(one)
+    assert not desk.gate.made(foreign.own())
 
 
 class Beside:

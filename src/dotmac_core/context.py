@@ -13,6 +13,7 @@ from typing import Final, Never, Self, TypeGuard, final, override
 from uuid import UUID
 
 from dotmac_core._asking import asked as _asked
+from dotmac_core._unpicklable import unpicklable as _unpicklable
 from dotmac_core.actor import (
     Actor,
     ActorKind,
@@ -166,6 +167,7 @@ class NotDelegated:
 
 
 @final
+@_unpicklable
 @dataclass(frozen=True, slots=True, eq=False)
 class Context:
     """Under whom something is done. Only a gate makes one."""
@@ -268,6 +270,7 @@ def _is_function(value: object) -> bool:
 
 
 @final
+@_unpicklable
 @dataclass(frozen=True, slots=True, eq=False)
 class Gate:
     """The way in to a context, for the actors of these entries."""

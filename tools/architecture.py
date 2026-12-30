@@ -26,6 +26,7 @@ UNITS: Final[dict[str, frozenset[str]]] = {
         {"dataclasses", "typing", "unicodedata", "dotmac_core.fields"}
     ),
     "dotmac_core._asking": frozenset({"collections.abc", "contextlib"}),
+    "dotmac_core._unpicklable": frozenset({"typing"}),
     "dotmac_core.context": frozenset(
         {
             "abc",
@@ -35,6 +36,7 @@ UNITS: Final[dict[str, frozenset[str]]] = {
             "typing",
             "uuid",
             "dotmac_core._asking",
+            "dotmac_core._unpicklable",
             "dotmac_core.actor",
             "dotmac_core.datetime_field",
             "dotmac_core.declared",
@@ -54,6 +56,7 @@ UNITS: Final[dict[str, frozenset[str]]] = {
             "typing",
             "uuid",
             "dotmac_core._asking",
+            "dotmac_core._unpicklable",
             "dotmac_core.choice_field",
             "dotmac_core.datetime_field",
             "dotmac_core.declared",

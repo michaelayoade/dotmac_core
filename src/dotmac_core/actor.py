@@ -10,6 +10,7 @@ from typing import Final, Never, Self, TypeGuard, final, override
 from uuid import UUID
 
 from dotmac_core._asking import asked as _asked
+from dotmac_core._unpicklable import unpicklable as _unpicklable
 from dotmac_core.choice_field import ChoiceField
 from dotmac_core.datetime_field import DateTimeField
 from dotmac_core.declared import Declared, field
@@ -166,6 +167,7 @@ class NotSignedIn:
 
 
 @final
+@_unpicklable
 @dataclass(frozen=True, slots=True)
 class Actor:
     """Who acts. Only an entry makes one."""
@@ -318,6 +320,7 @@ def _is_a_directory(value: object) -> bool:
 
 
 @final
+@_unpicklable
 @dataclass(frozen=True, slots=True, eq=False)
 class Entry[E]:
     """The way in for the evidence of one issuer."""

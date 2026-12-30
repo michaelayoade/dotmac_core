@@ -99,14 +99,20 @@ everywhere: a new thread on 3.12 and 3.13 starts without it.
   outer context and refuses every other, also a real one of the same gate (K16a).
 - Threads and tasks get it as an argument too, and need nothing else: no lock and no copy. Two
   running at once each have their own.
-- To another process a context doesn't go. Stored and loaded, it is nobody's: the gate there makes one.
+- To another process a context doesn't go: it can't be pickled, and the gate there makes one.
 
 **Who gets a context from outside asks `made`,** as with an actor: a module can make a gate of its own. It
 is true only for an object whose class is exactly `Context` with the mark of this very gate, compared by
 identity. `own`, `delegated` and `made` work only for an object whose class is exactly `Gate`. Classes
 built on either are refused when they are made, as far as Python asks them; the protection is the exact class.
 
+**Neither a context nor a gate is pickled** (D-060), as an actor and an entry: every protocol, and every
+state set on one, ends in `TypeError`, `context: must not be pickled` or `gate: must not be pickled`. With
+the public hooks of `pickle`, the mark in `origin` could be put on another object.
+
 **Limits.**
+- Code inside the process can find a live, genuine context in memory and use it. That is for the review of
+  installed modules ([K11.0](K11.0-access.md), section 1).
 - Code that holds two contexts can hand on the wrong one, until K16a.
 - A context says what held when it was made, not that it still does. `delegation.withdrawn` is always
   `False` in one: **never ask it there.** K16b asks storage again, by the IDs in `actor` and `delegation`.
@@ -162,7 +168,7 @@ K11a, and its helper for asking the host; `ID` of K06b; `check_key` of K06a; K01
 - Handing the context to nested operations, `uses`, the refusal record and the answer to the caller:
   K16a. That the giver authorised the work: K11.0, section 4. Asking again after the lock: K16b. Audit:
   K17a. Events: K18a. Which gate an application has: K19.
-- Names with underscores and crafted pickles (TRUST 4).
+- Names with underscores, and bytes of a pickle written by hand, which can run any code (TRUST 4).
 
 ## Tests
 
@@ -182,12 +188,12 @@ directory and delegations are made up, the clock is fixed.
 
 | Must refuse | |
 |---|---|
-| R1 | no actor, a bare ID, a `Subject`, an equal actor of a foreign entry, a pickled actor |
+| R1 | no actor, a bare ID, a `Subject`, an equal actor of a foreign entry |
 | R2 | every reason, exactly at each end too; a person with a delegation; a giver who is a service |
 | R2a | **answers that contradict themselves**, `UNKNOWN`: another delegation than asked for; one whose giver is its service, with a subject of that ID who is a person; the subject of the service, or a third one, as the giver's; every combination of these IDs |
 | R3 | the order: several things wrong give the first; `find` isn't asked before 2 |
 | R4 | **changed subject, wider right:** no part can be assigned; `replace` with another actor, delegation or `origin`; a wider `replace` of the delegation, with the same ID, changes neither the context nor the next one |
-| R5 | `made`: false for a context of another gate with the same parts, a pickled one (also with its gate), an actor, `None` |
+| R5 | `made`: false for a context of another gate with the same parts, an actor, `None`; context and gate take no road of `pickle` (as K11a R9e) |
 | R6 | `copy` and `deepcopy` of context and gate give the same object, also with a `memo` that names a trusted mark |
 | R7 | a class built on `Context` or `Gate`, also where one beside it keeps the refusal away: with the trusted mark it is not `made`, and its methods say `gate: must be a Gate` |
 | R8 | every row of "A wrong program" with its exact text; subclasses of `str`, `tuple`, `frozenset`, `UUID`, `Line`, `Delegation`, `Entry`; "all" as fields, `*` as action |
@@ -201,8 +207,10 @@ directory and delegations are made up, the clock is fixed.
   underscore from another module: `asked(ask: Callable[[], T], otherwise: Exception) -> T`, called as
   `asked(self._clock, EntryError("clock"))`. The underscore says that it is internal; no page offers it.
   `EntryError` stays in `actor.py`, and its `part` can also be "delegations". What an entry does stays: its
-  tests run unchanged.
-- Gates: two modules in `tools/architecture.py`, one file in `TYPED`. Nothing is weakened.
+  tests ran unchanged with that move.
+- D-060 changed expectations, ordered by the access review: a pickled actor, entry or context was "not
+  `made`"; now pickling it is refused. `_unpicklable.py` holds the refusal, once for the four.
+- Gates: three modules in `tools/architecture.py`, one file in `TYPED`. Nothing is weakened.
 
 ## Accepted when
 
