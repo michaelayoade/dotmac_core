@@ -18,7 +18,7 @@ It grows one accepted unit at a time.
 | K02 | Constraints | met by K01: required, length, range and precision are settings of the fields |
 | K03 | Validation | met by K01: every field answers `Accepted` or `Rejected` with typed faults |
 | K04 | [Schema](docs/K04-schema.md) | in review |
-| K05 | Records | not started |
+| K05 | [Record](docs/K05-record.md) | in review |
 | K05.1 | Field types from outside, by the same public contract | not started; before K06 |
 
     uv sync
@@ -30,6 +30,9 @@ implementation, strict types and checks, independent review, accepted.
 **Admission rule:** would this be needed if no business application had ever
 been built, and can it work without knowing the business? Twice yes, or it
 stays out.
+
+**What is protected against what:** [TRUST.md](docs/TRUST.md), binding for every unit
+and every review.
 
 **What a field trusts:** a genuine Python object of exactly the right type. Broken
 objects that both type checkers already refuse to make, such as `UUID(int=1.5)`,

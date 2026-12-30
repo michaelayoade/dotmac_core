@@ -1,4 +1,4 @@
-from dotmac_core.schema import Values
+from dotmac_core.values import Values
 
 
 def shade(values: Values) -> int | None:

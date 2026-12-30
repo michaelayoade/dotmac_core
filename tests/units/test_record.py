@@ -1,0 +1,268 @@
+"""Records: made of accepted values only, typed, and never changed."""
+
+from copy import copy, deepcopy
+from pickle import dumps, loads
+
+import pytest
+from dotmac_core.record import part_of, record_from, values_of
+from dotmac_core.values import Value, Values
+
+from dotmac_core.declared import Declared, field
+from dotmac_core.fields import (
+    MISSING,
+    Accepted,
+    DefinitionError,
+    IsMissing,
+    IsNull,
+    Rejected,
+    WrongType,
+)
+from dotmac_core.integer_field import IntegerField
+from dotmac_core.nullable import Nullable
+from dotmac_core.schema import (
+    Member,
+    Record,
+    RecordError,
+    Refused,
+    Schema,
+    UnknownField,
+    schema_of,
+)
+from dotmac_core.text_field import TextField, TooLong
+
+NAME = TextField(max_length=9)
+
+
+class Example(Record):
+    name: Declared[str] = field(NAME)
+    note: Declared[str | None] = field(Nullable(NAME))
+    size: Declared[int] = field(IntegerField(), default=1)
+    more: Declared[str | None] = field(Nullable(NAME), default=None)
+
+
+class Grading(Record):
+    """Declared by a module."""
+
+    grade: Declared[str] = field(TextField(max_length=2))
+    level: Declared[int] = field(IntegerField(), default=3)
+
+
+COLOURS = Schema("Colours", (Member("shade", Nullable(NAME), default=None),))
+FULL = schema_of(Example).extended("hr", schema_of(Grading)).extended("custom", COLOURS)
+
+
+def example() -> Example:
+    return Example(name="a", note=None)
+
+
+def test_a_record_gives_its_values() -> None:
+    one = Example(name="a", note="n", size=2, more="m")
+    assert (one.name, one.note, one.size, one.more) == ("a", "n", 2, "m")
+
+
+def test_missing_null_and_default_stay_apart() -> None:
+    assert values_of(example()) == Values(
+        (
+            Value("name", "a", given=True),
+            Value("note", None, given=True),
+            Value("size", 1, given=False),
+            Value("more", None, given=False),
+        )
+    )
+    said = values_of(Example(name="a", note=None, size=1, more=None))
+    assert [one.given for one in said.items] == [True] * 4
+    assert example().size == 1
+    assert example().more is None
+
+
+WRONG = [
+    ({}, (Refused("name", (IsMissing(),)), Refused("note", (IsMissing(),)))),
+    ({"name": MISSING, "note": None}, (Refused("name", (IsMissing(),)),)),
+    ({"name": None, "note": None}, (Refused("name", (IsNull(),)),)),
+    ({"name": 1, "note": None}, (Refused("name", (WrongType(),)),)),
+    ({"name": "a", "note": None, "size": None}, (Refused("size", (IsNull(),)),)),
+    ({"name": "a", "note": None, "size": True}, (Refused("size", (WrongType(),)),)),
+    (
+        {"name": "a" * 10, "note": None, "extra": 1},
+        (Refused("name", (TooLong(maximum=9, actual=10),)), UnknownField("extra")),
+    ),
+]
+
+
+@pytest.mark.parametrize(("given", "errors"), WRONG)
+def test_both_ways_refuse_the_same_with_everything_wrong(
+    given: dict[str, object], errors: tuple[object, ...]
+) -> None:
+    assert record_from(Example, given) == Rejected(errors)
+    assert schema_of(Example).validate(given) == Rejected(errors)
+    with pytest.raises(RecordError) as refused:
+        Example(**given)
+    assert refused.value.errors == errors
+
+
+def test_the_message_names_the_faults_but_no_value() -> None:
+    with pytest.raises(RecordError) as refused:
+        Example(name="secret text", extra="secret")
+    assert str(refused.value) == (
+        "Example: name TooLong, note IsMissing, extra UnknownField"
+    )
+
+
+def test_both_ways_make_the_same_record() -> None:
+    given = {"name": "a", "note": None}
+    answer = record_from(Example, given)
+    assert answer == Accepted(example())
+    assert type(answer.value) is Example
+    given["name"] = "b"
+    assert answer.value.name == "a"
+
+
+def test_a_field_may_be_called_self() -> None:
+    class Made(Record):
+        self: Declared[str] = field(NAME)
+        record: Declared[str] = field(NAME)
+
+    assert Made(self="a", record="b").self == "a"
+
+
+def test_records_are_equal_by_class_and_values() -> None:
+    class Other(Record):
+        name: Declared[str] = field(NAME)
+        note: Declared[str | None] = field(Nullable(NAME))
+        size: Declared[int] = field(IntegerField(), default=1)
+        more: Declared[str | None] = field(Nullable(NAME), default=None)
+
+    assert example() == Example(name="a", note=None, size=1)
+    assert hash(example()) == hash(Example(name="a", note=None, size=1))
+    assert example() != Example(name="b", note=None)
+    assert example() != Other(name="a", note=None)
+    assert example() != "a"
+    assert {example(): 1}[example()] == 1
+
+
+def test_a_record_does_not_show_its_values() -> None:
+    assert repr(example()) == "Example(name, note, size, more)"
+
+
+@pytest.mark.parametrize("name", ["name", "more", "extra"])
+def test_a_record_cannot_be_changed(name: str) -> None:
+    one = example()
+    with pytest.raises(AttributeError):
+        setattr(one, name, "b")
+    with pytest.raises(AttributeError):
+        delattr(one, name)
+    assert one == example()
+    assert not hasattr(one, "__dict__")
+
+
+def test_a_copy_is_an_equal_record() -> None:
+    for again in (copy, deepcopy, lambda one: loads(dumps(one))):  # noqa: S301
+        assert again(example()) == example()
+        assert values_of(again(example())) == values_of(example())
+
+
+def test_record_itself_cannot_be_made() -> None:
+    with pytest.raises(DefinitionError) as refused:
+        Record()
+    assert str(refused.value) == "Record: must have a field"
+
+
+def test_a_declaration_reads_only_its_own_kind_of_record() -> None:
+    class Other(Record):
+        name: Declared[int] = field(IntegerField())
+
+    with pytest.raises(AttributeError, match=r"^only a record holds values$"):
+        Example.name.__get__(Other(name=1), Other)
+
+
+def test_trying_to_reuse_a_declaration_leaves_it_as_it_was() -> None:
+    with pytest.raises(DefinitionError):
+
+        class Wrong(Record):
+            other: Declared[str] = Example.name
+
+    assert example().name == "a"
+
+
+# Fields from elsewhere.
+
+GIVEN = {"name": "a", "note": None, "hr.grade": "A1", "custom.shade": "red"}
+
+
+def full() -> Example:
+    answer = record_from(Example, GIVEN, FULL)
+    assert isinstance(answer, Accepted)
+    return answer.value
+
+
+def test_a_record_holds_the_fields_of_every_source() -> None:
+    one = full()
+    assert type(one) is Example
+    assert one.name == "a"
+    assert values_of(one).read("hr.grade", str) == "A1"
+    assert values_of(one).read("custom.shade", str) == "red"
+    assert repr(one) == (
+        "Example(name, note, size, more, hr.grade, hr.level, custom.shade)"
+    )
+    assert one != example()
+
+
+def test_a_module_gets_its_own_record() -> None:
+    grading = part_of(full(), "hr", Grading)
+    assert grading == Grading(grade="A1")
+    assert values_of(grading) == values_of(Grading(grade="A1"))
+
+
+def test_added_fields_are_judged_alike() -> None:
+    given = {"name": "a", "note": None, "custom.shade": 1, "custom.more": 1}
+    assert record_from(Example, given, FULL) == Rejected(
+        (
+            Refused("hr.grade", (IsMissing(),)),
+            Refused("custom.shade", (WrongType(),)),
+            UnknownField("custom.more"),
+        )
+    )
+    assert record_from(Example, GIVEN) == Rejected(
+        (UnknownField("hr.grade"), UnknownField("custom.shade"))
+    )
+
+
+def test_the_schema_of_something_else_is_refused() -> None:
+    for wrong in (schema_of(Grading), COLOURS.extended("hr", schema_of(Example))):
+        with pytest.raises(DefinitionError) as refused:
+            record_from(Example, GIVEN, wrong)
+        assert str(refused.value) == (
+            f"{wrong.name}: must be the schema of Example, extended"
+        )
+
+
+class SameNames(Record):
+    """The same names as ``Grading``, with another default."""
+
+    grade: Declared[str] = field(TextField(max_length=2))
+    level: Declared[int] = field(IntegerField(), default=4)
+
+
+class OtherTypes(Record):
+    grade: Declared[int] = field(IntegerField())
+    level: Declared[int] = field(IntegerField(), default=3)
+
+
+@pytest.mark.parametrize(
+    ("source", "part"),
+    [
+        ("other", Grading),
+        ("custom", Grading),
+        ("", Grading),
+        ("h", Grading),
+        ("hr", Example),
+        ("hr", SameNames),
+        ("hr", OtherTypes),
+    ],
+)
+def test_a_part_is_only_for_the_class_that_declared_it(
+    source: str, part: type[Record]
+) -> None:
+    with pytest.raises(DefinitionError) as refused:
+        part_of(full(), source, part)
+    assert str(refused.value) == f"{source}: is not a part declared by {part.__name__}"

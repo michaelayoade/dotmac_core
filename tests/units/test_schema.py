@@ -9,6 +9,7 @@ from pathlib import Path
 from uuid import UUID
 
 import pytest
+from dotmac_core.values import Value, Values
 from fixed import assert_fixed
 
 from dotmac_core.boolean_field import BooleanField
@@ -36,8 +37,6 @@ from dotmac_core.schema import (
     Refused,
     Schema,
     UnknownField,
-    Value,
-    Values,
     schema_of,
 )
 from dotmac_core.text_field import IsEmpty, TextField
@@ -634,13 +633,6 @@ def test_record_itself_has_no_schema() -> None:
     with pytest.raises(DefinitionError) as refused:
         schema_of(Record)
     assert str(refused.value) == "Record: must have a field"
-
-
-def test_no_record_is_made_yet() -> None:
-    with pytest.raises(TypeError, match=r"^making a record comes with K05$"):
-        Example(size=1, name="a", note=None)
-    with pytest.raises(TypeError, match=r"^making a record comes with K05$"):
-        Record()
 
 
 def test_a_declaration_gives_and_takes_no_value_through_an_object() -> None:

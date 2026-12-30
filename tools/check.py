@@ -11,7 +11,11 @@ from typing import Final
 ROOT: Final = Path(__file__).resolve().parent.parent
 PYTHON: Final = (sys.executable, "-m")
 ENFORCE: Final = (*PYTHON, "pytest", "-q", "tests/test_enforcement.py")
-TYPED: Final = ("tests/typing_accepted.py", "tests/typing_schema.py")
+TYPED: Final = (
+    "tests/typing_accepted.py",
+    "tests/typing_schema.py",
+    "tests/typing_record.py",
+)
 CHECKS: Final[dict[str, tuple[tuple[str, ...], ...]]] = {
     "format": ((*PYTHON, "ruff", "format", "--check", "."),),
     "lint": ((*PYTHON, "ruff", "check", "."),),
@@ -23,6 +27,7 @@ CHECKS: Final[dict[str, tuple[tuple[str, ...], ...]]] = {
             sys.executable,
             "tools/declarations.py",
             *TYPED,
+            "tests/units/test_record.py",
             "tests/units/test_schema_extension.py",
         ),
     ),

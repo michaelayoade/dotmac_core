@@ -4,6 +4,7 @@ from datetime import UTC, date, datetime
 from decimal import Decimal
 
 import pytest
+from dotmac_core.values import Value, Values
 from fixed import assert_fixed
 
 from dotmac_core.boolean_field import BooleanField
@@ -26,8 +27,6 @@ from dotmac_core.schema import (
     Refused,
     Schema,
     UnknownField,
-    Value,
-    Values,
     schema_of,
 )
 from dotmac_core.text_field import IsEmpty, TextField
