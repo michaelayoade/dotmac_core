@@ -61,14 +61,16 @@ findings are in the evidence of their rows. "Blocks" says whether it stops accep
 | D-054 | K06a `DocType` | P2 · specification, by D-041 | — | it promised `DefinitionError` for every call of the constructor; without an argument it is Python's `TypeError` | yes | Claude | `test_doctype.py` | in repair: the promise becomes what holds |
 | D-055 | K07a, K06a `is_same` | P2 · identity, as D-042 | K07a R4; TRUST 2 | two record classes whose metaclass calls them equal were taken for one | yes | Claude | `test_same.py` | in repair, with D-056 to D-058. Decided for the whole package after round three: classes are the same by identity, everywhere; what carries an identity gives itself for a copy. Refusing such classes when declared was tried and declined: it refuses good code and one case gets through |
 | D-056 | K07a `Link.written_type` | P2 · identity | K07a R4 | it wrote `Ref[...]` again, and Python's cache may give that of another class which calls itself equal | yes | Claude | `test_link.py` | in repair, with D-055 |
-| D-057 | K05.1b written types | P2 · identity | K05.1b F07 | what stands in `Annotated` is compared by its own equality, so a class inside it can be another | yes | Claude | `test_same.py` | in repair, with D-055 |
+| D-057 | K05.1b written types | P2 · identity | K05.1b F07 | what stands in `Annotated` is compared by its own equality, so a class inside it can be another | yes | Claude | `test_same.py` | **no promise broken:** no accepted paper says anything about notes, and no type checker reads them. The repair brought D-063 and two more, so it is taken out; a limit in K05 instead |
 | D-058 | K06a `DocType` | P2 · regression by the decision on D-048 | K06a: a kind takes its own records | without copy methods, an ordinary `deepcopy` of a kind with a setting equal only to itself refuses its own records | yes | Claude | `test_doctype.py` | in repair, with D-055 |
 | D-059 | `Accepted`, `Rejected` (K01) and `tools/check.py` | P2 · typing, and a gap in the check | Python 3.12 and 3.13 are supported | both type checkers were fixed to 3.12, so the runs on 3.13 never checked types for 3.13. There, Python gives a data class `__replace__`, and Pyright refuses a wider answer: 14 errors in `src`, and in good code of a user. Nothing goes wrong when it runs | yes | Claude | the check on each version | cause and repair tried; in repair |
 | D-060 | K11a `Actor`, `Entry`; K11b `Context`, `Gate` | P1 · access | K11a: forged evidence is refused; only the maker's objects are `made` | with the public hooks of `pickle`, code inside the application puts the trusted mark of one object on another. Found by the builder, judged by Fable | yes | Claude | `test_actor.py`, `test_context.py` | in repair: the four refuse to be pickled |
 | D-061 | K11b, its tests | P2 · test gap | K11b S2, R2 to R4, R8 | five wrong versions passed: equal IDs for different things, one line where two are needed, a loose comparison, an order not asked | yes | Claude | `test_context.py` | in repair |
 | D-062 | all rows, `tools/faults.py` | P2 · test gap, as D-061 | DELIVERY: every meaningful fault is noticed | the tool never made three kinds of fault that reviewers kept finding: the same object for an equal one, another attribute of the same type, a less strict class. With them, 42 of 165 outside K11 go unnoticed, such as the lowest for the highest value of a number field made from data. No wrong code was found | yes | Claude | the tool itself, and the tests of each part | the tool is extended; the 42 are closed before the next complete run |
-| D-063 | K05.1b, notes in `Annotated` | P2 · regression by D-057 | K05.1b; K05: which class it is | a note that is a data class was compared by its fields only, so its own equality, or a class kept beside the fields, no longer counted | yes | Claude | `test_same.py` | in repair |
+| D-063 | K05.1b, notes in `Annotated` | P2 · regression by D-057 | K05.1b; K05: which class it is | a note that is a data class was compared by its fields only, so its own equality, or a class kept beside the fields, no longer counted | yes | Claude | `test_same.py` | goes with the repair of D-057 |
 | D-064 | K11b `Gate` | P2 · identity, as D-055 | K11b: a `Delegations` | whether it is one was asked of ABC's memory, which takes a twin or a registered class for one | yes | Claude | `test_context.py` | in repair |
+| D-065 | K05.1b, message of a wrong declaration | P2 · validation | TRUST 2: `DefinitionError` | a written type that holds something Python can't show, such as a number of 5,000 digits, raised `ValueError` while the message was made | yes | Claude | `test_written_type.py` | in repair |
+| D-066 | K05.1c `Kinds` | P2 · validation | TRUST 2: `DefinitionError` | a reference to something gone raised `ReferenceError` | yes | Claude | `test_kinds.py` | in repair |
 
 ## Three measures
 
@@ -76,11 +78,11 @@ Counted by ID, so that anybody can count again. State: 30 December 2026.
 
 | Measure | Count | Which |
 |---|---|---|
-| **Escaped:** in an accepted part, found after its acceptance | 20 of 62 | D-001, D-002, D-003, D-010, D-020, D-021, D-022, D-023, D-024, D-026, D-027, D-030, D-032, D-034, D-035, D-041, D-057, D-059, D-060, D-062 |
-| **Caused by a repair** | 13 of 62 | D-004 (by D-003), D-011 (by D-002), D-013 (by D-005), D-015 (by D-001), D-016 (by D-010), D-032 (by D-021), D-033 (by D-030), D-051 and D-052 (by D-037), D-053 and D-054 (by D-041), D-058 (by the decision on D-048), D-063 (by D-057) |
+| **Escaped:** in an accepted part, found after its acceptance | 22 of 64 | D-001, D-002, D-003, D-010, D-020, D-021, D-022, D-023, D-024, D-026, D-027, D-030, D-032, D-034, D-035, D-041, D-057, D-059, D-060, D-062, D-065, D-066 |
+| **Caused by a repair** | 13 of 64 | D-004 (by D-003), D-011 (by D-002), D-013 (by D-005), D-015 (by D-001), D-016 (by D-010), D-032 (by D-021), D-033 (by D-030), D-051 and D-052 (by D-037), D-053 and D-054 (by D-041), D-058 (by the decision on D-048), D-063 (by D-057) |
 | **Accepted at the first review**, without a correction | 0 of the 8 rows accepted so far | — |
 
-- Of 62: all but D-017, which is no defect, and D-029, which waits for GitHub.
+- Of 64: all but D-017, which is no defect, and D-029, which waits for GitHub.
 - D-032 is in both. A fault that a repair brings into a row that was opened again, and that
   is found before the row is accepted again, hasn't escaped.
 - K01 to K05 were accepted before this register was kept, and aren't in the third measure.
