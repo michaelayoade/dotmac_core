@@ -38,7 +38,6 @@ UNITS: Final[dict[str, frozenset[str]]] = {
     ),
     "dotmac_core.unchangeable": frozenset(
         {
-            "abc",
             "collections.abc",
             "dataclasses",
             "datetime",

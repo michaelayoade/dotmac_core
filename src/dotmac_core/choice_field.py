@@ -1,9 +1,9 @@
 """One required choice from a fixed list."""
 
-from collections.abc import Callable, Mapping
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from enum import Enum
-from typing import Final, TypeGuard, final, override
+from typing import Final, final, override
 
 from dotmac_core.fields import (
     Absence,
@@ -14,46 +14,15 @@ from dotmac_core.fields import (
     Rejected,
     absence,
 )
-from dotmac_core.unchangeable import FIXED, is_group
+from dotmac_core.unchangeable import holds_only_fixed
 
 type ChoiceFault = Absence
 
-#: What a choice may hold. ``object()`` is only ever itself.
-_FIXED: Final[frozenset[type[object]]] = FIXED | {object}
-
-# The same functions, with a result that has to be looked at before it is used.
-_held_by: Final[Callable[[object], object]] = vars
+# The same function, with a result that has to be looked at before it is used.
 _type_of: Final[Callable[[object], type[object]]] = type
 
 #: What makes every enumeration class.
 _MAKER: Final = _type_of(Enum)
-
-
-def _are_names(held: object) -> TypeGuard[Mapping[str, object]]:
-    return type(held) is dict
-
-
-def _is_fixed(value: object) -> bool:
-    """Say whether a value, and everything inside it, never changes."""
-    waiting = [value]
-    while waiting:
-        one = waiting.pop()
-        if isinstance(one, Enum) or type(one) in _FIXED:
-            continue
-        if not is_group(one):
-            return False
-        waiting += one
-    return True
-
-
-def _holds_only_fixed(choice: object) -> bool:
-    """Look at the value of a choice, and at what ``__init__`` put on it."""
-    held = _held_by(choice)
-    return _are_names(held) and all(
-        _is_fixed(value)
-        for name, value in held.items()
-        if name == "_value_" or not name.startswith("_")
-    )
 
 
 @final
@@ -73,7 +42,7 @@ class ChoiceField[E: Enum](FieldType[E, ChoiceFault]):
             raise DefinitionError(
                 setting="choices", rule="must be an enumeration with choices"
             )
-        if not all(map(_holds_only_fixed, kept)):
+        if not all(map(holds_only_fixed, kept)):
             raise DefinitionError(
                 setting="choices", rule="must hold only what can't change"
             )

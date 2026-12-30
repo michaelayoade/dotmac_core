@@ -1,18 +1,29 @@
 """What can't change once it was made: the settings of a field, and values."""
 
-from abc import abstractmethod
 from collections.abc import Callable, Mapping
-from dataclasses import dataclass, fields
-from datetime import date, datetime, timezone
+from dataclasses import Field, dataclass, fields
+from datetime import date, datetime, time, timedelta, timezone
 from decimal import Decimal
 from enum import Enum
 from typing import Final, Protocol, TypeGuard, runtime_checkable
 from uuid import UUID
 
 #: Python's types whose values never change, and hold nothing else.
-FIXED: Final[frozenset[type[object]]] = frozenset(
-    {type(None), bool, int, float, str, bytes, Decimal, date, UUID}
+_FIXED: Final[tuple[type[object], ...]] = (
+    type(None),
+    bool,
+    int,
+    float,
+    str,
+    bytes,
+    Decimal,
+    date,
+    UUID,
+    object,
 )
+#: The same, though a choice doesn't hold them.
+_FIXED_TOO: Final[tuple[type[object], ...]] = (complex, timedelta, timezone)
+_ZONES: Final[tuple[type[object], ...]] = (type(None), timezone)
 
 # The same functions, with a result that has to be looked at before it is used.
 _held_by: Final[Callable[[object], Mapping[str, object]]] = vars
@@ -28,30 +39,44 @@ class _Rules(Protocol):
     eq: bool
 
 
-class _Part(Protocol):
-    @property
-    @abstractmethod
-    def name(self) -> str:
-        """The name of a part."""
-
-    @property
-    @abstractmethod
-    def compare(self) -> bool:
-        """Whether it counts when two are compared."""
-
-
 @dataclass
 class _Data:
     """Stands for any data class."""
 
 
-def is_group(value: object) -> TypeGuard[tuple[object, ...] | frozenset[object]]:
-    """Say whether it is one of Python's groups that never change."""
-    return type(value) in {tuple, frozenset}
+def _is_one_of(kind: type[object], kinds: tuple[type[object], ...]) -> bool:
+    # By identity: a class may compare itself in its own way, or have no hash.
+    return any(kind is one for one in kinds)
+
+
+def _is_group(value: object) -> TypeGuard[tuple[object, ...] | frozenset[object]]:
+    return _is_one_of(type(value), (tuple, frozenset))
 
 
 def _is_class(value: object) -> TypeGuard[type[object]]:
     return isinstance(value, _CLASS)
+
+
+def _is_fixed(value: object) -> bool:
+    """Judge what a choice holds; another choice in it is not looked into."""
+    waiting = [value]
+    while waiting:
+        one = waiting.pop()
+        if isinstance(one, Enum) or _is_one_of(type(one), _FIXED):
+            continue
+        if not _is_group(one):
+            return False
+        waiting += one
+    return True
+
+
+def holds_only_fixed(choice: Enum) -> bool:
+    """Look at the value of a choice, and at what ``__init__`` put on it."""
+    return all(
+        _is_fixed(value)
+        for name, value in _held_by(choice).items()
+        if name == "_value_" or not name.startswith("_")
+    )
 
 
 def _is_made_frozen(kind: type[object]) -> TypeGuard[type[_Data]]:
@@ -62,9 +87,10 @@ def _is_made_frozen(kind: type[object]) -> TypeGuard[type[_Data]]:
 
 def _parts(kind: type[object]) -> tuple[str, ...] | None:
     """Name the parts of a frozen data class; ``None`` if it is something else."""
-    if not _is_made_frozen(kind):
+    # On a list, for instance, it is made by the list, and can change as one.
+    if not _is_made_frozen(kind) or kind.__new__ is not object.__new__:
         return None
-    parts: tuple[_Part, ...] = fields(kind)
+    parts: tuple[Field[object], ...] = fields(kind)
     if all(part.compare or part.name.startswith("_") for part in parts):
         return tuple(part.name for part in parts)
     return None
@@ -72,14 +98,18 @@ def _parts(kind: type[object]) -> tuple[str, ...] | None:
 
 def _inside(value: object) -> tuple[object, ...] | None:
     """Give what a value holds; ``None`` if it can change itself."""
-    if isinstance(value, Enum) or _is_class(value) or type(value) in FIXED:
+    if isinstance(value, Enum):
+        return () if _is_fixed(_held_by(value).get("_value_")) else None
+    if _is_class(value) or _is_one_of(type(value), _FIXED + _FIXED_TOO):
         return ()
-    if type(value) is datetime:
-        return () if type(value.tzinfo) in {type(None), timezone} else None
-    if is_group(value):
+    if type(value) is datetime or type(value) is time:
+        return () if _is_one_of(type(value.tzinfo), _ZONES) else None
+    if _is_group(value):
         return tuple(value)
     names = _parts(type(value))
-    return None if names is None else tuple(_part_of(value, one) for one in names)
+    if names is None or not all(hasattr(value, one) for one in names):
+        return None
+    return tuple(_part_of(value, one) for one in names)
 
 
 def cannot_change(value: object) -> bool:
@@ -95,6 +125,9 @@ def cannot_change(value: object) -> bool:
 
 def makes_unchangeable(kind: object) -> bool:
     """Say whether something is a type whose values can't change themselves."""
-    return _is_class(kind) and (
-        kind in FIXED | {datetime} or issubclass(kind, Enum) or _parts(kind) is not None
-    )
+    if not _is_class(kind):
+        return False
+    if issubclass(kind, Enum):
+        return all(map(cannot_change, kind.__members__.values()))
+    python = _FIXED + _FIXED_TOO + (datetime, time)
+    return _is_one_of(kind, python) or _parts(kind) is not None

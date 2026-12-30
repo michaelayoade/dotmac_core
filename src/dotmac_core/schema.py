@@ -20,6 +20,7 @@ from dotmac_core.fields import (
     DefinitionError,
     Field,
     FieldType,
+    IsMissing,
     Missing,
     Rejected,
     WrongType,
@@ -111,8 +112,9 @@ class Member:
         if type(self.source) is not str or self.source != "":
             check_name(self.source)
         _check_kind(self.name, self.field)
-        if self.default is not MISSING and isinstance(
-            self.validate(self.default), Rejected
+        if self.default is not MISSING and (
+            isinstance(self.validate(self.default), Rejected)
+            or not self._may_hold(self.default)
         ):
             rule = "the default must be a value that the field accepts"
             raise DefinitionError(self.name, rule)
@@ -144,7 +146,10 @@ class Member:
 
     def validate(self, value: object) -> Accepted[object] | Rejected[object]:
         """Judge the value, or the default in the same way if it is missing."""
-        answer = self.field.validate(self.default if value is MISSING else value)
+        judged = self.default if value is MISSING else value
+        if judged is MISSING:  # no kind decides whether a value is needed
+            return Rejected((IsMissing(),))
+        answer = self.field.validate(judged)
         if isinstance(answer, Accepted) and not self._may_hold(answer.value):
             return Rejected((WrongType(),))
         return answer

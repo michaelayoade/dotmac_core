@@ -245,7 +245,7 @@ def deep_down() -> type[Enum]:
     return Wrong
 
 
-class Unhashable(type):
+class NoHash(type):  # noqa: PLW1641
     """Compares its classes, and so gives them no hash."""
 
     def __eq__(cls, other: object) -> bool:
@@ -254,7 +254,7 @@ class Unhashable(type):
 
 def no_hash() -> type[Enum]:
     """Its choice is of a class that no set can hold."""
-    return Enum("Wrong", {"A": Unhashable("Model", (), {})()})
+    return Enum("Wrong", {"A": NoHash("Model", (), {})()})
 
 
 def set_when_made() -> type[Enum]:

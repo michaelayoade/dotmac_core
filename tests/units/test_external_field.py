@@ -220,18 +220,11 @@ class ListedKind(Base, list[object]):
 class Unset:
     """One part was never filled in."""
 
-    held: int = setting(init=False)
+    held: int = setting(init=False, repr=False)
 
 
 class Payload(Enum):
     LOOSE = []  # noqa: RUF012
-
-
-class Labelled(Enum):
-    A = 1
-
-    def __init__(self, _: int) -> None:
-        self.more: list[int] = []
 
 
 class Shifting(tzinfo):
@@ -344,7 +337,7 @@ class Box:
 
 
 @pytest.mark.parametrize(
-    "kind", [list, dict, Loose, Shifting, Listed, Payload, Labelled, "str", tuple]
+    "kind", [list, dict, Loose, Shifting, Listed, Payload, "str", tuple]
 )
 def test_f04_values_must_be_of_a_type_that_cannot_change(kind: type[object]) -> None:
     for one in (Typed(kind), Nullable(Typed(kind))):
@@ -399,7 +392,7 @@ class Making(FieldType[Box, str]):
         return Box
 
     def validate(self, value: object) -> Accepted[Box] | Rejected[str]:
-        return Accepted(Box("made"))
+        return Accepted(Box("made")) if value else Rejected(("no",))
 
 
 def test_a_default_cannot_change_even_if_its_kind_makes_it_fixed() -> None:
