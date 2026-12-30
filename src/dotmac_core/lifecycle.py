@@ -3,7 +3,7 @@
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field
 from enum import Enum
-from typing import Final, TypeGuard, final, override
+from typing import Final, Self, TypeGuard, final, override
 
 from dotmac_core.choice_field import ChoiceField
 from dotmac_core.declared import Declared, check_name
@@ -77,6 +77,14 @@ class Move[B: Enum, A: Enum]:
     def __post_init__(self) -> None:
         """Refuse a definition that makes no sense; the states are judged later."""
         _check_move(self)
+
+    def __copy__(self) -> Self:
+        """Give itself: it never changes."""
+        return self
+
+    def __deepcopy__(self, memo: object, /) -> Self:
+        """Give itself, and take nothing from the memo, such as a list of needs."""
+        return self
 
     @override
     def __eq__(self, other: object) -> bool:
@@ -187,6 +195,14 @@ class Lifecycle[E: Enum]:
         object.__setattr__(self, "start", start)
         object.__setattr__(self, "moves", moves)
 
+    def __copy__(self) -> Self:
+        """Give itself: it never changes."""
+        return self
+
+    def __deepcopy__(self, memo: object, /) -> Self:
+        """Give itself, and take nothing from the memo, such as other moves."""
+        return self
+
     def after(
         self, code: object, now: object, met: frozenset[str] = frozenset()
     ) -> Accepted[E] | Rejected[MoveFault]:
@@ -249,6 +265,14 @@ class NoLifecycle:
     def __post_init__(self) -> None:
         """Refuse what is no kind of record."""
         check_doctype(self.doctype)
+
+    def __copy__(self) -> Self:
+        """Give itself: it never changes."""
+        return self
+
+    def __deepcopy__(self, memo: object, /) -> Self:
+        """Give itself, and take nothing from the memo, such as another DocType."""
+        return self
 
 
 type Life = Lifecycle[Enum] | NoLifecycle

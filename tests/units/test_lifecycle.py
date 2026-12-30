@@ -1,5 +1,7 @@
 """Which states a record may have, and which moves there are between them."""
 
+import io
+import pickle
 import weakref
 from collections.abc import Callable
 from copy import copy, deepcopy
@@ -708,18 +710,39 @@ def test_a_class_built_on_it_judges_no_move(
     assert said == "lifecycle: must be a Lifecycle"
 
 
+def through_a_pickle(move: object, part: object, value: object) -> Move[State, State]:
+    """Read a move back with one part swapped: pickle asks no constructor."""
+
+    class Out(pickle.Pickler):
+        @override
+        def persistent_id(self, obj: object) -> str | None:
+            return "swapped" if obj is part else None
+
+    class In(pickle.Unpickler):
+        @override
+        def persistent_load(self, pid: object) -> object:
+            return value
+
+    written = io.BytesIO()
+    Out(written).dump(move)
+    written.seek(0)
+    return In(written).load()
+
+
 @pytest.mark.parametrize(
     ("part", "value", "said"),
     [
-        ("needs", ["has_items"], "ready: must have a tuple of needs"),
+        ("needs", ["has_items"], "begin: must have a tuple of needs"),
         ("needs", ("a b",), f"a b: {NAME}"),
         ("needs", ("has_items", "has_items"), "has_items: must be there once"),
         ("code", "a b", f"a b: {NAME}"),
     ],
 )
 def test_each_move_is_judged_again(part: str, value: object, said: str) -> None:
-    before = READY.needs if part == "needs" else READY.code
-    swapped = deepcopy(READY, {id(before): value})
+    # A code of its own: "ready" is also the value of a state.
+    move = Move("begin", State.NEW, State.READY, needs=("has_items",))
+    before = move.needs if part == "needs" else move.code
+    swapped = through_a_pickle(move, before, value)
     assert getattr(swapped, part) is value
     assert refused(lambda: of(swapped)) == said
 
@@ -777,3 +800,37 @@ def life_of(kind: DocType[Vague], moves: tuple[Move[Shy, Shy], ...]) -> Lifecycl
 def test_what_is_no_member_is_shown_by_its_class() -> None:
     both = Bits.ONE | Bits.TWO
     assert repr(Move("go", Bits.ONE, both)) == "Move(go: ONE -> Bits, needs ())"
+
+
+@pytest.mark.parametrize("made", [LIFE, READY, NoLifecycle(TAG)])
+def test_what_never_changes_is_its_own_copy(made: object) -> None:
+    assert copy(made) is made
+    assert deepcopy(made) is made
+    assert deepcopy([made])[0] is made
+
+
+@pytest.mark.parametrize("part", [READY.needs, READY.code, LIFE.moves, NODE, "state"])
+def test_a_copy_takes_nothing_from_the_memo(part: object) -> None:
+    needs = ["has_items"]
+    for made in (LIFE, READY, [LIFE], (READY,)):
+        deepcopy(made, {id(part): needs})
+    life = deepcopy(LIFE, {id(part): needs})
+    move = deepcopy(READY, {id(part): needs})
+    assert life is LIFE
+    assert move is READY
+    lives = (life, deepcopy([LIFE], {id(part): needs})[0], of(move, CORRECT))
+    for one in lives:
+        before = one.after("ready", State.NEW)
+        needs.clear()
+        assert one.after("ready", State.NEW) == before
+        assert before == Rejected((Blocked(("has_items",)),))
+        needs.append("has_items")
+    assert move.needs == ("has_items",)
+
+
+def test_a_move_in_a_list_is_its_own_copy_too() -> None:
+    needs: list[str] = ["has_items"]
+    move = deepcopy([READY], {id(READY.needs): needs})[0]
+    needs.clear()
+    assert move is READY
+    assert move.needs == ("has_items",)
