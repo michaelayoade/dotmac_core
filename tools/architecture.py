@@ -165,6 +165,7 @@ UNITS: Final[dict[str, frozenset[str]]] = {
     ),
     "dotmac_core.link": frozenset(
         {
+            "dotmac_core.unchangeable",
             "abc",
             "collections.abc",
             "dataclasses",
@@ -201,7 +202,16 @@ UNITS: Final[dict[str, frozenset[str]]] = {
         }
     ),
     "dotmac_core.same": frozenset(
-        {"collections.abc", "dataclasses", "decimal", "itertools", "types", "typing"}
+        {
+            "collections.abc",
+            "dataclasses",
+            "decimal",
+            "itertools",
+            "types",
+            "typing",
+            "dotmac_core.fields",
+            "dotmac_core.unchangeable",
+        }
     ),
     "dotmac_core.record": frozenset(
         {

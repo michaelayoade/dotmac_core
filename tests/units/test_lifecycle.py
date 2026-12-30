@@ -805,3 +805,20 @@ def life_of(kind: DocType[Vague], moves: tuple[Move[Shy, Shy], ...]) -> Lifecycl
 def test_what_is_no_member_is_shown_by_its_class() -> None:
     both = Bits.ONE | Bits.TWO
     assert repr(Move("go", Bits.ONE, both)) == "Move(go: ONE -> Bits, needs ())"
+
+
+@pytest.mark.parametrize("duplicate", [copy, deepcopy])
+def test_a_copy_of_a_declaration_is_still_that_of_its_record(
+    duplicate: Callable[[object], object],
+) -> None:
+    class Stage(Enum):
+        NEW = "new"
+        DONE = "done"
+
+    class Row(Record):
+        stage: Declared[Stage] = field(ChoiceField(choices=Stage), default=Stage.NEW)
+
+    doc = define("sample.row", 1, Row).doctype
+    moves = (Move("go", Stage.NEW, Stage.DONE),)
+    life = Lifecycle(doc, duplicate(Row.stage), start=Stage.NEW, moves=moves)
+    assert life.state == "stage"

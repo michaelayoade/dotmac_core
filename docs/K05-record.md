@@ -43,6 +43,23 @@ names and types are those of K04, by the same code, with the same faults.
   its fields are declared otherwise in the class that is asked for.
 - `part_of` keeps what was given and what was filled in.
 
+## Which class it is
+
+**A class is the same class only if it is that very object.** A metaclass may call two
+classes equal; declarations, schemas, kinds and links don't follow it. So that nothing
+loses which class it holds, a record, a field, a member and a declaration are their own
+copy, by `copy` and `deepcopy`. The limits, for every unit:
+
+- Python may already have lost which class it was before we get it: it remembers
+  `Box[A]` and `A | None`, and can hand them out again for a class that is equal to
+  `A` and has its hash.
+- `==` that Python makes, as that of a data class, follows Python.
+- A note beside a type (`Annotated`) that could change, such as a function or an object
+  of one's own, is the same note only if it is the same object.
+- Copying single parts, such as a schema or a tuple of them, may change which object is
+  which.
+- Python may refuse a copy before it asks us, as of an object whose class has no hash.
+
 ## Outside
 
 Changing a record into a new one, links between records, keeping them, and rights:

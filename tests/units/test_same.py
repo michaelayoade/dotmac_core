@@ -4,8 +4,9 @@ from collections.abc import Callable
 from dataclasses import dataclass, field
 from datetime import UTC, datetime, time, timedelta, timezone
 from decimal import Decimal
-from enum import Enum, EnumType
-from typing import Annotated, Any, Literal, Optional, Union
+from enum import Enum, EnumType, IntEnum
+from types import GenericAlias
+from typing import Annotated, Any, Literal, Optional, Union, override
 
 import pytest
 
@@ -288,3 +289,115 @@ def test_only_none_is_none_in_a_written_type() -> None:
             return Rejected((type(value).__name__,))
 
     assert Kind().written_type.__args__[0] is Claims
+
+
+def test_parameters_as_a_list_are_not_parameters_as_a_tuple() -> None:
+    # Python makes the second one, and calls them unequal too.
+    other = GenericAlias(Callable, (int, str))
+    assert not is_same_type(Callable[[int], str], other)
+    assert not is_same_type(other, Callable[[int], str])
+
+
+@dataclass(frozen=True)
+class Tag:
+    """A note beside a type."""
+
+    part: object
+
+
+#: A note with a class somewhere inside it.
+NOTES: tuple[Callable[[Any], object], ...] = (
+    Tag,
+    lambda x: Tag(Box[x]),
+    lambda x: Tag(x | None),
+    lambda x: Tag((x,)),
+    lambda x: Tag([x]),
+    lambda x: Tag({x}),
+    lambda x: Tag(frozenset([x])),
+    lambda x: {"one": [Tag(x)]},
+    lambda x: (1, {"one": x}),
+)
+
+
+@pytest.mark.parametrize("note", NOTES)
+def test_a_class_in_a_note_beside_a_type_is_itself_only(
+    note: Callable[[Any], object],
+) -> None:
+    one, two = _twins(hashed=True)
+    assert is_same_type(Annotated[int, note(one)], Annotated[int, note(one)])
+    assert not is_same_type(Annotated[int, note(one)], Annotated[int, note(two)])
+
+
+@pytest.mark.parametrize(
+    ("one", "other"),
+    [
+        ([1], [1, 2]),
+        ({"one": 1}, {"other": 1}),
+        ({"one": 1}, {"one": 2}),
+        ({1}, {2}),
+        ({1: "a"}, {True: "a"}),
+    ],
+)
+def test_notes_that_hold_other_things_differ(one: object, other: object) -> None:
+    assert not is_same_type(Annotated[int, Tag(one)], Annotated[int, Tag(other)])
+
+
+def test_notes_with_the_names_in_another_order_are_the_same() -> None:
+    one = Annotated[int, Tag({"a": 1, "b": 2})]
+    assert is_same_type(one, Annotated[int, Tag({"b": 2, "a": 1})])
+
+
+def test_notes_that_hold_themselves_are_compared_to_an_end() -> None:
+    one: list[object] = []
+    one.append(one)
+    other: list[object] = []
+    other.append(other)
+    assert is_same_type(Annotated[int, Tag(one)], Annotated[int, Tag(other)])
+
+
+class Opaque:
+    """Calls every other one equal, and is shown like it."""
+
+    def __init__(self) -> None:
+        self.held: list[object] = []
+
+    @override
+    def __eq__(self, other: object) -> bool:
+        return isinstance(other, Opaque)
+
+    @override
+    def __hash__(self) -> int:  # its own, or Python gives the alias it remembers
+        return id(self)
+
+    @override
+    def __repr__(self) -> str:
+        return "Opaque()"
+
+
+def test_a_note_that_can_change_is_the_same_only_as_itself() -> None:
+    note = Opaque()
+    assert is_same_type(Annotated[int, note], Annotated[int, note])
+    assert not is_same_type(Annotated[int, note], Annotated[int, Opaque()])
+    assert not is_same_type(Annotated[int, Tag(note)], Annotated[int, Tag(Opaque())])
+    # Only a note is judged so: two values are compared as before.
+    assert is_same(note, Opaque())
+
+
+def test_choices_of_twin_classes_differ_between_brackets() -> None:
+    class Meta(EnumType):
+        def __eq__(cls, other: object) -> bool:
+            return isinstance(other, Meta)
+
+        @override
+        def __hash__(cls) -> int:
+            return id(cls)
+
+    def make() -> type[IntEnum]:
+        class Number(IntEnum, metaclass=Meta):
+            ONE = 1
+
+        return Number
+
+    one, two = make(), make()
+    assert is_same_type(Literal[one.ONE], Literal[one.ONE])
+    assert not is_same_type(Literal[one.ONE], Literal[two.ONE])

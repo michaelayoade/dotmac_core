@@ -68,6 +68,8 @@ with the row that can carry it out.
 | the declaration says the same `Ref[...]`, with `| None` for `Nullable` | K04's `must have its type written as ...` |
 | `link_of` and `may_be_null` take a `Member` | `member: must be a Member` |
 
+`written_type` is the very `Ref[...]` that was given: it is kept, not built again.
+
 | Value | Answer |
 |---|---|
 | a reference to the target | accepted, unchanged |

@@ -6,7 +6,7 @@ from decimal import Decimal
 from typing import final, overload
 from uuid import UUID
 
-from dotmac_core.fields import Accepted, FieldType, needs_brackets
+from dotmac_core.fields import Accepted, FieldType, KeepsIdentity, needs_brackets
 
 
 @final
@@ -92,7 +92,7 @@ class Values:
         raise TypeError(msg)
 
 
-class Holder:
+class Holder(KeepsIdentity):
     """What holds accepted values. Every record is one."""
 
     __slots__ = ("__values__",)

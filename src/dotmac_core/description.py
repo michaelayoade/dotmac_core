@@ -4,7 +4,7 @@ from dataclasses import Field, dataclass, fields
 from typing import TypeGuard, final, override
 
 from dotmac_core.doctype import AnyDocType, check_doctype
-from dotmac_core.fields import DefinitionError, shown
+from dotmac_core.fields import DefinitionError, KeepsIdentity, shown
 from dotmac_core.same import Data, is_data, is_same, part_of
 from dotmac_core.schema import Member
 from dotmac_core.snapshot import BESIDE
@@ -13,7 +13,7 @@ from dotmac_core.unchangeable import cannot_change
 
 @final
 @dataclass(frozen=True, slots=True)
-class Constraint:
+class Constraint(KeepsIdentity):
     """One setting of a field: its name and its value."""
 
     name: str

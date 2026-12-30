@@ -173,7 +173,21 @@ class Field[T, F](Protocol):
         """Say whether the value may be used, and if not, why."""
 
 
-class FieldType[T, F](ABC):
+class KeepsIdentity:
+    """What never changes is its own copy: a part keeps which classes it holds."""
+
+    __slots__ = ()
+
+    def __copy__(self) -> Self:
+        """Give itself."""
+        return self
+
+    def __deepcopy__(self, memo: object, /) -> Self:
+        """Give itself."""
+        return self
+
+
+class FieldType[T, F](KeepsIdentity, ABC):
     """What every kind of field stands on, from here or from elsewhere.
 
     ``accepts`` takes a ``T`` and ``validate`` gives one. So the type checkers
@@ -218,8 +232,17 @@ class FieldType[T, F](ABC):
 _KIND: Final[type[object]] = FieldType
 
 
+def derives(kind: type[object], base: type[object]) -> bool:
+    """Say whether a class really stands on another.
+
+    ``issubclass`` remembers, for an abstract class, an answer about every class that
+    calls itself the same as one it was asked about.
+    """
+    return any(one is base for one in kind.__mro__)
+
+
 def _is_kind(kind: object) -> bool:
-    return is_class(kind) and issubclass(kind, _KIND)
+    return is_class(kind) and derives(kind, _KIND)
 
 
 def absence(value: object) -> Rejected[Absence]:

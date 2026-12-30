@@ -144,7 +144,7 @@ this into `Unavailable` for the caller is for the dispatcher (K16a).
 
 | Rule | Otherwise `DefinitionError` |
 |---|---|
-| an entry gets a `Verifier`, a `Directory` and a clock | `verifier: must be a Verifier`, `directory: must be a Directory`, `clock: must be a function` |
+| an entry gets a `Verifier`, a `Directory` (classes that really stand on them, not only registered ones) and a clock | `verifier: must be a Verifier`, `directory: must be a Directory`, `clock: must be a function` |
 | the issuer is one line of text; it is read once, when the entry is made | `verifier.issuer: must be one line of at most 512 characters` |
 | what the clock gives is accepted by `DateTimeField()` | `clock: must give a datetime in UTC` |
 | `verify` answers `Rejected`, or `Accepted` with a `Verified` | `verifier: must answer with a Verified` |

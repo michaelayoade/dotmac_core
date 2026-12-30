@@ -1,15 +1,16 @@
 """Kinds whose values have a type with brackets."""
 
 import typing
+from collections.abc import Callable
 from copy import copy, deepcopy
 from dataclasses import dataclass
 from functools import cache
 from types import NoneType
-from typing import Annotated
+from typing import Annotated, Any, override
 
 import pytest
 
-from dotmac_core.declared import Declared, field
+from dotmac_core.declared import Declaration, Declared, field
 from dotmac_core.fields import (
     MISSING,
     Absence,
@@ -503,3 +504,68 @@ def test_f08_a_module_gets_its_pair_typed() -> None:
     answer = record_from(sample(), {"size": (1, 2), "hr.size": (5, 6)}, full)
     assert isinstance(answer, Accepted)
     assert part_of(answer.value, "hr", Extra).size == (5, 6)
+
+
+def _unlike_twins() -> tuple[type[object], type[object]]:
+    """Give two classes that claim to be one another, and are shown alike."""
+
+    class Meta(type):
+        def __eq__(cls, other: object) -> bool:
+            return isinstance(other, Meta)
+
+        @override
+        def __hash__(cls) -> int:
+            return id(cls)
+
+    def make() -> type[object]:
+        class Target(metaclass=Meta):
+            pass
+
+        return Target
+
+    return make(), make()
+
+
+@dataclass(frozen=True)
+class Note:
+    part: object
+
+
+@pytest.mark.parametrize(
+    "note",
+    [Note, lambda x: Note((x,)), lambda x: Note(tuple[x])],
+    ids=["itself", "in a tuple", "between brackets"],
+)
+def test_a_note_about_another_class_is_another_type(
+    note: Callable[[type[object]], object],
+) -> None:
+    one, two = _unlike_twins()
+    kind = written(tuple, tuple[Annotated[int, note(one)]])
+    said = tuple[Annotated[int, note(two)]]
+
+    with pytest.raises(DefinitionError):
+
+        class Wrong(Record):
+            x: Declared[said] = field(kind)
+
+
+@pytest.mark.parametrize(
+    "said",
+    [Declared[tuple[int, int] | int], Declared[tuple[int, int], None]],
+    ids=["with another type", "twice"],
+)
+def test_null_is_said_as_nothing_but_none(said: object) -> None:
+    body = {"__annotations__": {"size": said}}
+
+    with pytest.raises(DefinitionError) as refused:
+        type(Record)("Wrong", (Record,), _declared(body, Nullable(PairField())))
+    assert "must have its type written as" in refused.value.rule
+
+
+def _declared(said: dict[str, object], kind: FieldType[Any, Any]) -> dict[str, object]:
+    """Give the body that a class statement would have filled."""
+    body = type(Record).__prepare__("Wrong", (Record,))
+    for name, one in said.items():
+        body[name] = one
+    body["size"] = Declaration(kind, MISSING, body.place)
+    return body

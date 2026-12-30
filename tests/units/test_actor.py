@@ -1102,3 +1102,30 @@ def test_what_is_not_an_ordinary_failure_goes_on() -> None:
 
     with pytest.raises(KeyboardInterrupt):
         entry(clock=stop).actor(badge())
+
+
+def test_what_only_claims_to_be_a_verifier_or_a_directory_is_refused() -> None:
+    class Plain:
+        issuer = ISSUER
+
+    class Meta(type(Verifier)):
+        def __eq__(cls, other: object) -> bool:
+            return cls is other or other is Plain
+
+        @override
+        def __hash__(cls) -> int:
+            return hash(Plain)
+
+    class OfVerifier(Verifier[bytes], metaclass=Meta):
+        pass
+
+    class OfDirectory(Directory, metaclass=Meta):
+        pass
+
+    # Python now remembers the answer about them for ``Plain`` too.
+    assert issubclass(OfVerifier, Verifier)
+    assert issubclass(OfDirectory, Directory)
+    with pytest.raises(DefinitionError):
+        Entry(Plain(), Records(), Clock())
+    with pytest.raises(DefinitionError):
+        Entry(BadgeVerifier(), Plain(), Clock())

@@ -2,7 +2,7 @@
 
 from abc import abstractmethod
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from enum import Enum
 from keyword import iskeyword
 from typing import Final, Protocol, TypeGuard, final, override
@@ -22,6 +22,7 @@ from dotmac_core.fields import (
 from dotmac_core.nullable import Nullable
 from dotmac_core.schema import Member, Record
 from dotmac_core.snapshot import Ref
+from dotmac_core.unchangeable import Spelling
 
 # The same functions, with a result that has to be looked at before it is used.
 _type_of: Final[Callable[[object], type[object]]] = type
@@ -112,6 +113,7 @@ class Link[R: Record](FieldType[Ref[R], LinkFault]):
     target: str
     to: type[object] | str
     on_delete: OnDelete
+    _written: Spelling = field(init=False, repr=False, compare=False)
 
     def __init__(
         self,
@@ -127,6 +129,9 @@ class Link[R: Record](FieldType[Ref[R], LinkFault]):
             raise DefinitionError(target, "must be written as Ref[...]")
         if type(on_delete) is not OnDelete:
             raise DefinitionError(target, "must have a supported rule for deleting")
+        spelling = object.__new__(Spelling)
+        object.__setattr__(spelling, "alias", written)
+        object.__setattr__(self, "_written", spelling)
         object.__setattr__(self, "target", target)
         object.__setattr__(self, "to", to)
         object.__setattr__(self, "on_delete", on_delete)
@@ -141,7 +146,7 @@ class Link[R: Record](FieldType[Ref[R], LinkFault]):
     @override
     def written_type(self) -> type[object]:
         """``Ref[...]`` as it was written."""
-        return _written_as(self.to)
+        return self._written.alias
 
     @override
     def validate(self, value: object) -> Accepted[Ref[R]] | Rejected[LinkFault]:

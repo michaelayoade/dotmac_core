@@ -19,15 +19,17 @@ from dotmac_core.fields import (
     Field,
     FieldType,
     IsMissing,
+    KeepsIdentity,
     Missing,
     Rejected,
     WrongType,
     before_brackets,
+    derives,
     in_brackets,
     needs_brackets,
     shown,
 )
-from dotmac_core.same import is_same, is_same_type
+from dotmac_core.same import is_same, is_same_type, is_union
 from dotmac_core.unchangeable import cannot_change, makes_unchangeable
 from dotmac_core.values import Holder, Value, Values
 
@@ -50,7 +52,7 @@ _PYTHONS_OWN: Final = frozenset(
 
 
 def _is_field(kind: object) -> TypeGuard[Field[object, object]]:
-    return isinstance(kind, FieldType)
+    return derives(type(kind), FieldType)
 
 
 def check_kind(name: str, kind: object) -> None:
@@ -105,7 +107,7 @@ class RecordError(ValueError):
 
 @final
 @dataclass(frozen=True, slots=True)
-class Member:
+class Member(KeepsIdentity):
     """A field under its name, its default, and the source that added it."""
 
     name: str
@@ -250,8 +252,16 @@ def _is_written_as(written: object, member: Member) -> bool:
         return before.rpartition(".")[2] == "Declared" and after.endswith("]")
     if before_brackets(written) is not Declared:
         return False
-    said = member.written_type | None if member.takes_null else member.written_type
-    return is_same_type(in_brackets(written), (said,))
+    parts = in_brackets(written)
+    if len(parts) != 1:
+        return False
+    (said,) = parts
+    if member.takes_null:  # read, not built: Python may give another union it knows
+        rest = [one for one in in_brackets(said) if one is not type(None)]
+        if not is_union(said) or len(rest) != 1:
+            return False
+        (said,) = rest
+    return is_same_type(said, member.written_type)
 
 
 def _name(written: type[object]) -> str:
@@ -302,9 +312,10 @@ class _Definition(type):
         cls, name: str, bases: tuple[type, ...], body: dict[str, object]
     ) -> "_Definition":
         """Make a class whose records hold accepted values and nothing else."""
-        if bases == (Holder,):  # ``Record`` itself
+        # By identity, as everywhere: a class may call itself equal to ``Record``.
+        if len(bases) == 1 and bases[0] is Holder:  # ``Record`` itself
             return super().__new__(cls, name, bases, body)
-        if bases != (Record,):
+        if len(bases) != 1 or bases[0] is not Record:
             raise DefinitionError(name, "must stand directly on Record")
         slotted: dict[str, object] = {**body, "__slots__": ()}
         return super().__new__(cls, name, bases, slotted)
@@ -312,7 +323,7 @@ class _Definition(type):
     def __init__(
         cls, name: str, bases: tuple[type, ...], body: dict[str, object]
     ) -> None:
-        if bases != (Holder,):
+        if bases[0] is not Holder:
             super().__setattr__("__schema__", Schema(name, tuple(_members(body))))
 
     @override

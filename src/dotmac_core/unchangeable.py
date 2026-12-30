@@ -7,7 +7,7 @@ from decimal import Decimal
 from enum import Enum
 from functools import cached_property
 from types import MemberDescriptorType
-from typing import Final, Protocol, TypeGuard, runtime_checkable
+from typing import Final, Protocol, TypeGuard, final, runtime_checkable
 from uuid import UUID
 
 from dotmac_core.fields import is_class
@@ -35,6 +35,23 @@ _part_of: Final[Callable[[object, str, object], object]] = getattr
 _names_in: Final[Callable[[object, str, dict[str, object]], dict[str, object]]] = (
     getattr
 )
+
+
+@final
+@dataclass(frozen=True, slots=True)
+class Spelling:
+    """``Ref[...]`` as it was written to a link, after the link has judged it.
+
+    It is kept, not built again: Python may give the alias of another class that it
+    remembers. Nothing is looked into here, so only ``Link`` makes one.
+    """
+
+    alias: type[object]
+
+    def __init__(self) -> None:
+        """Refuse: what is in it is not judged here."""
+        msg = "only Link makes a spelling"
+        raise TypeError(msg)
 
 
 @runtime_checkable
@@ -159,6 +176,8 @@ def _inside(value: object) -> tuple[object, ...] | None:
     if _is_choice(value):
         # What the program puts on a choice afterwards is its own.
         return (_held_by(value).get("_value_"),)
+    if type(value) is Spelling:
+        return ()
     if _is_one_of(type(value), _FIXED_TOO) or is_class(value):
         return ()
     for look in (_in_python, _in_time):

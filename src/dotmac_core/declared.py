@@ -10,6 +10,7 @@ from dotmac_core.fields import (
     DefinitionError,
     Field,
     FieldType,
+    KeepsIdentity,
     Missing,
     shown,
 )
@@ -18,7 +19,7 @@ from dotmac_core.values import Holder
 
 @final
 @dataclass(frozen=True, slots=True)
-class Declaration[Given, Taken]:
+class Declaration[Given, Taken](KeepsIdentity):
     """A field of a record, and what holds when its value is left out.
 
     It tells the type checkers which type the value has in a record: the type that

@@ -1,14 +1,18 @@
 """Records: made of accepted values only, typed, and never changed."""
 
+from collections.abc import Callable
 from copy import copy, deepcopy
 from dataclasses import dataclass
-from enum import StrEnum
+from decimal import Decimal
+from enum import Enum, StrEnum
 from pickle import dumps, loads
+from uuid import UUID
 
 import pytest
 
 from dotmac_core.boolean_field import BooleanField
 from dotmac_core.declared import Declared, field
+from dotmac_core.doctype import define
 from dotmac_core.fields import (
     MISSING,
     Absence,
@@ -33,6 +37,7 @@ from dotmac_core.schema import (
     UnknownField,
     schema_of,
 )
+from dotmac_core.snapshot import Ref
 from dotmac_core.text_field import TextField, TooLong
 from dotmac_core.values import Value, Values
 
@@ -350,3 +355,63 @@ def test_what_python_takes_for_equal_is_not_the_same_schema() -> None:
         with pytest.raises(DefinitionError):
             part_of(answer.value, "of", wrong)
         assert part_of(answer.value, "of", right).only is value
+
+
+class Colour(Enum):
+    """Its values are markers: each is itself only."""
+
+    RED = object()
+
+
+@dataclass(frozen=True)
+class Note:
+    part: object
+
+
+@pytest.mark.parametrize(
+    "setting",
+    [
+        object(),
+        Colour.RED,
+        frozenset({Note(float("nan"))}),
+        frozenset({Note(Decimal("NaN"))}),
+        UUID(int=1, is_safe="safe"),
+    ],
+    ids=["marker", "choice", "no number", "no decimal", "odd UUID"],
+)
+def test_a_copy_still_belongs_to_its_kind(setting: object) -> None:
+    @dataclass(frozen=True)
+    class Marked(FieldType[str, Absence]):
+        setting: object
+
+        @property
+        def value_type(self) -> type[str]:
+            return str
+
+        def validate(self, value: object) -> Accepted[str] | Rejected[Absence]:
+            return Accepted(value) if type(value) is str else absence(value)
+
+    class Row(Record):
+        x: Declared[str] = field(Marked(setting))
+
+    doc = define("sample.row", 1, Row).doctype
+    row = Row(x="a")
+    for duplicate in (copy, deepcopy):
+        assert duplicate(row) is row
+        assert doc.checked(duplicate(row)) is row
+        assert duplicate(doc).checked(row) is row
+    assert define("sample.row", 1, Row, schema=deepcopy(schema_of(Row))).doctype == doc
+    shot = Ref(doc, UUID(int=2)).at(doc, 1, row)
+    assert deepcopy(shot).next(row).version == 2
+
+
+@pytest.mark.parametrize("duplicate", [copy, deepcopy])
+def test_the_parts_of_a_schema_are_their_own_copies(
+    duplicate: Callable[[object], object],
+) -> None:
+    class Row(Record):
+        x: Declared[str] = field(TextField(max_length=9))
+
+    (member,) = schema_of(Row).members
+    for part in (member, member.field, Row.x):
+        assert duplicate(part) is part

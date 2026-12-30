@@ -13,7 +13,7 @@ from uuid import UUID
 from dotmac_core.choice_field import ChoiceField
 from dotmac_core.datetime_field import DateTimeField
 from dotmac_core.declared import Declared, field
-from dotmac_core.fields import Accepted, DefinitionError, Rejected
+from dotmac_core.fields import Accepted, DefinitionError, Rejected, derives
 from dotmac_core.same import is_tuple
 from dotmac_core.schema import Record, SchemaFault
 from dotmac_core.snapshot import ID
@@ -317,11 +317,11 @@ def _is_function(value: object) -> bool:
 
 def _is_a_verifier(value: object) -> bool:
     # By its class: a reference to something that is gone can't be asked.
-    return issubclass(type(value), Verifier)
+    return derives(type(value), Verifier)
 
 
 def _is_a_directory(value: object) -> bool:
-    return issubclass(type(value), Directory)
+    return derives(type(value), Directory)
 
 
 @final
