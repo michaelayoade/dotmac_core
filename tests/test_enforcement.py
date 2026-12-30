@@ -80,11 +80,16 @@ def test_pyright_refuses_exactly_these() -> None:
 
 
 def test_our_own_check_refuses_what_no_type_checker_sees() -> None:
-    path = ROOT / "tests" / "refused" / "declared_indirectly.py"
+    expected = _expected("declarations")
+    names = {name for name, _, _ in expected}
+    assert names == {"declared_indirectly.py", "external_used_wrongly.py"}
     found = {
-        (path.name, *one) for one in declarations.refusals(path.read_text("utf-8"))
+        (path.name, *one)
+        for path in REFUSED
+        if path.name in names
+        for one in declarations.refusals(path.read_text("utf-8"))
     }
-    assert found == _expected("declarations")
+    assert found == expected
 
 
 TWICE = """

@@ -13,39 +13,19 @@ from typing import (
     runtime_checkable,
 )
 
-from dotmac_core.boolean_field import BooleanField
-from dotmac_core.choice_field import ChoiceField
-from dotmac_core.date_field import DateField
-from dotmac_core.datetime_field import DateTimeField
-from dotmac_core.decimal_field import DecimalField
 from dotmac_core.declared import Body, Declared, check_name, field, is_declared
 from dotmac_core.fields import (
     MISSING,
     Accepted,
     DefinitionError,
     Field,
+    FieldType,
     Missing,
     Rejected,
+    WrongType,
 )
-from dotmac_core.integer_field import IntegerField
-from dotmac_core.nullable import Nullable
-from dotmac_core.text_field import TextField
-from dotmac_core.uuid_field import UuidField
+from dotmac_core.unchangeable import cannot_change, makes_unchangeable
 from dotmac_core.values import Holder, Value, Values
-
-#: The kinds that may stand in a schema: none of them can be changed. Only
-#: ``_is_known`` reads this list; K05.1 opens it for kinds from elsewhere.
-KNOWN_KINDS: Final[tuple[type[object], ...]] = (
-    TextField,
-    IntegerField,
-    DecimalField,
-    BooleanField,
-    DateField,
-    DateTimeField,
-    UuidField,
-    ChoiceField,
-    Nullable,
-)
 
 _NONE_WRITTEN: Final[Mapping[str, object]] = MappingProxyType({})
 
@@ -65,14 +45,18 @@ _PYTHONS_OWN: Final = frozenset(
 )
 
 
-def _is_nullable(kind: object) -> TypeGuard[Nullable[object, object]]:
-    return type(kind) is Nullable
+def _is_field(kind: object) -> TypeGuard[Field[object, object]]:
+    return isinstance(kind, FieldType)
 
 
-def _is_known(kind: object) -> bool:
-    if _is_nullable(kind):
-        return _is_known(kind.field)
-    return any(type(kind) is known for known in KNOWN_KINDS)
+def _check_kind(name: str, kind: object) -> None:
+    """Refuse what is no field, or could change afterwards; for every kind alike."""
+    if not _is_field(kind):
+        raise DefinitionError(name, "must be a field")
+    if not cannot_change(kind):
+        raise DefinitionError(name, "must be a field that can't change")
+    if not makes_unchangeable(kind.value_type):
+        raise DefinitionError(name, "must have values that can't change")
 
 
 @final
@@ -126,10 +110,9 @@ class Member:
         check_name(self.name)
         if type(self.source) is not str or self.source != "":
             check_name(self.source)
-        if not _is_known(self.field):
-            raise DefinitionError(self.name, "must be a field of a known kind")
+        _check_kind(self.name, self.field)
         if self.default is not MISSING and isinstance(
-            self.field.validate(self.default), Rejected
+            self.validate(self.default), Rejected
         ):
             rule = "the default must be a value that the field accepts"
             raise DefinitionError(self.name, rule)
@@ -161,7 +144,16 @@ class Member:
 
     def validate(self, value: object) -> Accepted[object] | Rejected[object]:
         """Judge the value, or the default in the same way if it is missing."""
-        return self.field.validate(self.default if value is MISSING else value)
+        answer = self.field.validate(self.default if value is MISSING else value)
+        if isinstance(answer, Accepted) and not self._may_hold(answer.value):
+            return Rejected((WrongType(),))
+        return answer
+
+    def _may_hold(self, value: object) -> bool:
+        # A mistake in a kind must not put a wrong value in a record.
+        return value is None or (
+            type(value) is self.value_type and cannot_change(value)
+        )
 
 
 @final

@@ -30,12 +30,22 @@ UNITS: Final[dict[str, frozenset[str]]] = {
         {
             "collections.abc",
             "dataclasses",
+            "enum",
+            "typing",
+            "dotmac_core.fields",
+            "dotmac_core.unchangeable",
+        }
+    ),
+    "dotmac_core.unchangeable": frozenset(
+        {
+            "abc",
+            "collections.abc",
+            "dataclasses",
             "datetime",
             "decimal",
             "enum",
             "typing",
             "uuid",
-            "dotmac_core.fields",
         }
     ),
     "dotmac_core.date_field": frozenset(
@@ -72,17 +82,9 @@ UNITS: Final[dict[str, frozenset[str]]] = {
             "dataclasses",
             "types",
             "typing",
-            "dotmac_core.boolean_field",
-            "dotmac_core.choice_field",
-            "dotmac_core.date_field",
-            "dotmac_core.datetime_field",
-            "dotmac_core.decimal_field",
             "dotmac_core.declared",
             "dotmac_core.fields",
-            "dotmac_core.integer_field",
-            "dotmac_core.nullable",
-            "dotmac_core.text_field",
-            "dotmac_core.uuid_field",
+            "dotmac_core.unchangeable",
             "dotmac_core.values",
         }
     ),

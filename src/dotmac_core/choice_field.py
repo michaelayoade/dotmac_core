@@ -2,11 +2,8 @@
 
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field
-from datetime import date
-from decimal import Decimal
 from enum import Enum
 from typing import Final, TypeGuard, final, override
-from uuid import UUID
 
 from dotmac_core.fields import (
     Absence,
@@ -17,22 +14,12 @@ from dotmac_core.fields import (
     Rejected,
     absence,
 )
+from dotmac_core.unchangeable import FIXED, is_group
 
 type ChoiceFault = Absence
 
-#: Python's types whose values never change, and hold nothing else.
-_FIXED: Final[tuple[type[object], ...]] = (
-    type(None),
-    bool,
-    int,
-    float,
-    str,
-    bytes,
-    Decimal,
-    date,
-    UUID,
-    object,
-)
+#: What a choice may hold. ``object()`` is only ever itself.
+_FIXED: Final[frozenset[type[object]]] = FIXED | {object}
 
 # The same functions, with a result that has to be looked at before it is used.
 _held_by: Final[Callable[[object], object]] = vars
@@ -46,10 +33,6 @@ def _are_names(held: object) -> TypeGuard[Mapping[str, object]]:
     return type(held) is dict
 
 
-def _is_group(value: object) -> TypeGuard[tuple[object, ...] | frozenset[object]]:
-    return type(value) in (tuple, frozenset)
-
-
 def _is_fixed(value: object) -> bool:
     """Say whether a value, and everything inside it, never changes."""
     waiting = [value]
@@ -57,7 +40,7 @@ def _is_fixed(value: object) -> bool:
         one = waiting.pop()
         if isinstance(one, Enum) or type(one) in _FIXED:
             continue
-        if not _is_group(one):
+        if not is_group(one):
             return False
         waiting += one
     return True

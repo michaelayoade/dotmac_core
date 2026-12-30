@@ -64,7 +64,7 @@ def test_f01_a_record_holds_a_value_of_an_outside_kind() -> None:
     [
         ({"origin": Point(10, 3)}, (OutOfRange("x"),)),
         ({"origin": Point(-1, 10)}, (OutOfRange("x"), OutOfRange("y"))),
-        ({"origin": Point(True, 3)}, (WrongType(),)),
+        ({"origin": Point(True, 3)}, (WrongType(),)),  # noqa: FBT003
         ({"origin": (2, 3)}, (WrongType(),)),
         ({"origin": None}, (IsNull(),)),
         ({}, (IsMissing(),)),

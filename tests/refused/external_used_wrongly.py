@@ -35,11 +35,11 @@ class Sample(Record):
 
 
 class Wrong(Record):
-    other: Declared[int] = field(PointField())  # expect-mypy: assignment expect-pyright: reportAssignmentType
-    wider: Declared[Point | None] = field(PointField())  # expect-mypy: assignment expect-pyright: reportAssignmentType
-    narrow: Declared[Point] = field(Nullable(PointField()))  # expect-mypy: assignment expect-pyright: reportAssignmentType
-    default: Declared[Point] = field(PointField(), default=1)  # expect-mypy: assignment expect-pyright: reportAssignmentType
-    null: Declared[Point] = field(PointField(), default=None)  # expect-mypy: assignment expect-pyright: reportAssignmentType
+    other: Declared[int] = field(PointField())  # expect-mypy: arg-type expect-pyright: reportAssignmentType
+    wider: Declared[Point | None] = field(PointField())  # expect-mypy: arg-type expect-pyright: reportAssignmentType
+    narrow: Declared[Point] = field(Nullable(PointField()))  # expect-mypy: arg-type expect-pyright: reportAssignmentType
+    default: Declared[Point] = field(PointField(), default=1)  # expect-mypy: arg-type expect-pyright: reportArgumentType
+    null: Declared[Point] = field(PointField(), default=None)  # expect-mypy: arg-type expect-pyright: reportArgumentType
 
 
 Sample()  # expect-mypy: call-arg expect-pyright: reportCallIssue

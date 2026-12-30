@@ -24,7 +24,7 @@ It knows no storage, page, right, or business.
 | **`field(...)` is called in the class itself, and used once** | a declaration prepared elsewhere, made by a helper, or used again |
 | a name is declared once, and isn't one of Python's own | `name` twice, `__doc__` |
 | a default is a value that the field accepts | any other |
-| a field is one of the known kinds, inside `Nullable` too | anything else |
+| a field, inside `Nullable` too, [can't change](K05.1a-outside-field.md) | anything else |
 | a name is ASCII and doesn't start with an underscore | `_name`, `größe` |
 | a record is defined in one piece, directly on `Record` | on another record, or with a second base |
 
@@ -37,7 +37,7 @@ has a metaclass of its own, such as `ABC`.
   `field(...)` stands there; so nothing else may stand there.
 - **A finished definition stays as it is.** `Schema`, `Member` and `Declared` can't
   be changed, and neither can the record class: `Example.name = ...` and
-  `del Example.name` raise `AttributeError`. Every known kind is unchangeable
+  `del Example.name` raise `AttributeError`. Every kind of field is unchangeable
   too. Equal schemas are equal. The members stand in the order in which they were
   written.
 - What was written stays in `__annotations__`, where Python and its tools expect it.
@@ -119,7 +119,7 @@ customer is; it only knows a source.
 | a source and a name are ASCII letters, digits and `_`, not starting with a digit or `_` | anything else, a point too |
 | what is added has no sources of its own | an extended schema |
 | a schema has at least one member, each name once | none, a name twice |
-| a member is a field of a known kind | anything else |
+| a member is a field that can't change | anything else |
 
 - Because the source is in the name, a field that the record or another module
   gets later never meets one that was added.
@@ -194,9 +194,8 @@ nothing about it, and this check refuses exactly the marked lines.
 
 ## Known limits
 
-- **Which kinds are known is still a list in one place,** used by one check.
-  Everything else asks only for the contract `FieldType`. Opening the list,
-  with rules for whom, is K05.1.
+- **Which kinds an application allows** is not asked yet: every kind that obeys
+  [the rules](K05.1a-outside-field.md) is taken. Choosing them is K05.1c.
 - **A kind whose type has brackets,** such as `tuple[int, int]`, needs a written
   type apart from the type of its values. No kind of K01 does. That belongs to
   the contract that K05.1 has to settle; it is one more property of `FieldType`.
