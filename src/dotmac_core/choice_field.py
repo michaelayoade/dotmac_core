@@ -4,7 +4,7 @@ from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass, field
 from datetime import date
 from decimal import Decimal
-from enum import Enum
+from enum import Enum, Flag
 from functools import partial
 from types import GetSetDescriptorType, MappingProxyType, MemberDescriptorType
 from typing import Final, NamedTuple, Self, TypeGuard, final, override
@@ -67,7 +67,9 @@ def _is_set(value: object) -> TypeGuard[frozenset[object]]:
 
 def _is_opposite(held: Mapping[str, object], kind: type[object]) -> bool:
     """Say whether a flag has a flag or a number as its opposite, or none yet."""
-    return _is_one_of(type(held.get("_inverted_")), (type(None), int, kind))
+    return not issubclass(kind, Flag) or _is_one_of(
+        type(held.get("_inverted_")), (type(None), int, kind)
+    )
 
 
 def _hides_something(kind: type[object]) -> bool:
@@ -105,7 +107,9 @@ class _Content(NamedTuple):
             raise _can_change()
         # Python itself fills this one, whenever it wants: it is no content.
         content = tuple(
-            (name, held[name]) for name in sorted(held) if name != "_inverted_"
+            (name, held[name])
+            for name in sorted(held)
+            if name != "_inverted_" or not issubclass(kind, Flag)
         )
         if not _is_opposite(held, kind):
             raise _can_change()
@@ -120,10 +124,10 @@ class _Content(NamedTuple):
             if name != "__objclass__" or value is not back
         ]
 
-    def marks(self) -> list[tuple[str, int]]:
+    def marks(self) -> list[str | int]:
         """Say which objects these are."""
-        itself = (type(self.choice).__name__, id(self.choice))
-        return [itself, *((name, id(one)) for name, one in self.held)]
+        named = [mark for name, one in self.held for mark in (name, id(one))]
+        return [id(self.choice), *named]
 
     def is_unchanged(self) -> bool:
         """Say whether the choice still holds the very same things."""
@@ -180,7 +184,7 @@ class ChoiceField[E: Enum](FieldType[E, ChoiceFault]):
     #: The choices at the moment of declaration: an enumeration can be changed.
     _kept: tuple[_Kept[E], ...] = field(init=False, repr=False, compare=False)
     #: Which objects these are: a choice can't be asked whether it is equal.
-    _marks: tuple[tuple[str, int], ...] = field(init=False, repr=False)
+    _marks: tuple[str | int, ...] = field(init=False, repr=False)
 
     def __post_init__(self) -> None:
         """Refuse a definition that makes no sense."""
@@ -194,7 +198,7 @@ class ChoiceField[E: Enum](FieldType[E, ChoiceFault]):
                 setting="choices", rule="must be an enumeration with choices"
             )
         kept = tuple(_Kept(one, _contents(one)) for one in members)
-        marks: tuple[tuple[str, int], ...] = tuple(
+        marks: tuple[str | int, ...] = tuple(
             mark for one in kept for content in one.contents for mark in content.marks()
         )
         object.__setattr__(self, "_kept", kept)

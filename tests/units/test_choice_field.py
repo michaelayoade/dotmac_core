@@ -261,6 +261,13 @@ def test_calculating_with_flags_changes_no_choice(
             assert declared == before
 
 
+def test_another_name_for_the_class_changes_nothing() -> None:
+    door = open_or_shut()
+    declared = ChoiceField(choices=door)
+    door.__name__ = "Gate"
+    assert ChoiceField(choices=door) == declared
+
+
 class Unhashable(Enum):
     A = 1
     B = 2
@@ -416,6 +423,24 @@ def identifier() -> type[Enum]:
     return Enum("Wrong", {"A": UUID(int=1)})
 
 
+def flag_with_a_list_as_its_opposite() -> type[Enum]:
+    made = Flag("Wrong", {"A": 1})
+    made["A"]._inverted_ = []
+    return made
+
+
+def of_an_opposite_that_is_no_flag() -> type[Enum]:
+    class Side(Enum):
+        LEFT = []  # noqa: RUF012
+        RIGHT = 1
+
+        def __init__(self, value: object) -> None:
+            if value == 1:
+                self._inverted_ = type(self).LEFT
+
+    return Enum("Wrong", {"A": Side.RIGHT})
+
+
 def set_later() -> type[Enum]:
     class Wrong(Enum):
         A = 1
@@ -558,6 +583,8 @@ def is_a_tuple_with_a_list() -> type[Enum]:
         deep_inside,
         data,
         set_later,
+        flag_with_a_list_as_its_opposite,
+        of_an_opposite_that_is_no_flag,
         identifier,
         of_a_changeable_choice,
         is_a_list,
@@ -601,6 +628,15 @@ class Described(Enum):
         return self.label.title()
 
 
+class Side(Enum):
+    """No flag: this name means nothing special here."""
+
+    LEFT = 1
+
+    def __init__(self, _: int) -> None:
+        self._inverted_ = "right"
+
+
 FIXED = Enum(
     "FIXED",
     {
@@ -611,6 +647,7 @@ FIXED = Enum(
         "RATE": Decimal("0.075"),
         "DAY": date(2026, 1, 1),
         "BARE": object(),
+        "PLAIN": Side.LEFT,
         "OTHER": State.OPEN,
         "MORE": (1, "x", (None, frozenset({2, State.SHUT}))),
     },
