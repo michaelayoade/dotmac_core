@@ -968,6 +968,19 @@ def test_equal_only_to_itself() -> None:
     assert len({gate, desk.gate}) == 2
 
 
+class Unhashable(Store):
+    @override
+    def __eq__(self, other: object) -> bool:
+        return self is other
+
+    __hash__ = None
+
+
+def test_a_gate_is_itself_whatever_its_parts() -> None:
+    gate = Desk(Unhashable()).gate
+    assert hash(gate) == hash(gate)
+
+
 def failing(secret: str) -> Callable[..., object]:
     def fail(*_: object) -> object:
         raise ValueError(secret)
