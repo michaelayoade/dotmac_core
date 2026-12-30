@@ -4,6 +4,7 @@ from dataclasses import dataclass
 from datetime import date
 from decimal import Decimal
 from enum import Enum, EnumType, Flag, IntEnum, StrEnum
+from typing import Self
 from uuid import UUID
 
 import pytest
@@ -244,9 +245,9 @@ def of_a_changeable_choice() -> type[Enum]:
 
 def is_a_list() -> type[Enum]:
     class Wrong(list, Enum):
-        A = 1
+        A = "a"
 
-        def __new__(cls, value: int) -> "Wrong":
+        def __new__(cls, value: str) -> Self:
             made = list.__new__(cls)
             made._value_ = value
             return made
@@ -256,9 +257,9 @@ def is_a_list() -> type[Enum]:
 
 def is_a_queue() -> type[Enum]:
     class Wrong(deque, Enum):
-        A = 1
+        A = "a"
 
-        def __new__(cls, value: int) -> "Wrong":
+        def __new__(cls, value: str) -> Self:
             made = deque.__new__(cls)
             made._value_ = value
             return made
