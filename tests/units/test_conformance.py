@@ -333,6 +333,58 @@ def test_a_tail_of_any_length_is_not_blamed() -> None:
         assert problems(kind, good=((1, "a"), (1,)), wrong=(("a",),)) == ()
 
 
+def rows_of(value: object) -> bool:
+    return type(value) is tuple and all(
+        isinstance(several(one), Accepted) for one in value
+    )
+
+
+@dataclass(frozen=True)
+class Rows:
+    rows: tuple[tuple[int, ...]] | None
+    more: tuple[int, int] | tuple[int, int, int] | None = None
+    sets: frozenset[tuple[int, int]] | None = None
+
+
+def test_a_part_that_may_be_null_is_judged_by_its_type() -> None:
+    def honest(value: object) -> Accepted[object] | Rejected[object]:
+        if type(value) is not Rows:
+            return absence(value)
+        one = value.rows is None or (rows_of(value.rows) and len(value.rows) == 1)
+        two = value.more is None or (
+            isinstance(several(value.more), Accepted) and len(value.more) in {2, 3}
+        )
+        three = value.sets is None or (
+            type(value.sets) is frozenset
+            and rows_of(tuple(value.sets))
+            and all(len(one) == 2 for one in value.sets)
+        )
+        return Accepted(value) if one and two and three else absence(value)
+
+    def careless(value: object) -> Accepted[object] | Rejected[object]:
+        fine = type(value) is Rows and value.more is value.sets is None
+        fine = fine and (value.rows is None or rows_of(value.rows))
+        return Accepted(value) if fine else absence(value)
+
+    good = (Rows(((1, 2),)), Rows(None, (1, 2), frozenset({(1, 2)})))
+    wrong = (Rows(()),)
+    assert problems(Kind(Rows, judging(honest)), good=good, wrong=wrong) == ()
+    said = problems(Kind(Rows, judging(careless)), good=good[:1], wrong=(1,))
+    assert said == (INSIDE,)
+
+
+def test_a_fixed_part_that_is_unpacked_has_its_length() -> None:
+    fixed = tuple[int, *tuple[int, *tuple[int]]]
+    good = ((1, 2, 3),)
+    assert problems(nested(fixed, several), good=good, wrong=((),)) == (INSIDE,)
+
+    def three(value: object) -> Accepted[object] | Rejected[object]:
+        fine = isinstance(several(value), Accepted) and len(value) == 3
+        return Accepted(value) if fine else absence(value)
+
+    assert problems(nested(fixed, three), good=good, wrong=((),)) == ()
+
+
 def test_an_empty_set_shows_it_too() -> None:
     def any_set(value: object) -> Accepted[object] | Rejected[object]:
         return Accepted(value) if type(value) is frozenset else absence(value)

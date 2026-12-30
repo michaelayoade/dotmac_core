@@ -2,7 +2,6 @@
 
 from collections.abc import Callable, Iterator
 from dataclasses import Field, dataclass, fields, is_dataclass, replace
-from itertools import zip_longest
 from typing import Final, TypeGuard, Unpack
 
 from dotmac_core.fields import (
@@ -65,20 +64,40 @@ def _in_data(value: _Data) -> Iterator[object]:
             yield from _with(value, one.name, other)
 
 
-def _is_open(one: object) -> bool:
-    """Say whether it stands for any number of types: ``...`` or ``*tuple[...]``."""
-    unpacked = _part_of(one, "__unpacked__", None) or before_brackets(one) is Unpack
-    return one is ... or bool(unpacked)
+def _only(written: object, kind: type[object]) -> object:
+    """Give ``tuple[int]`` for ``tuple[int] | None``; ``None`` if it isn't clear."""
+    if before_brackets(written) is kind:
+        return written
+    found = [one for one in in_brackets(written) if before_brackets(one) is kind]
+    return found.pop() if len(found) == 1 else None
+
+
+def _types(written: object) -> tuple[object, ...]:
+    """Give the types in a tuple; ``...`` is one if there may be more of them."""
+    types: list[object] = []
+    for one in in_brackets(written):
+        if before_brackets(one) is Unpack:
+            (inner,) = in_brackets(one)
+        elif _part_of(one, "__unpacked__", None):
+            inner = one
+        else:
+            types.append(one)
+            continue
+        types += _types(inner)
+    return tuple(types)
 
 
 def _in_tuple(value: tuple[object, ...], written: object) -> Iterator[object]:
-    said = in_brackets(written)
-    any_length = any(map(_is_open, said))
-    types = said[:1] * len(value) if ... in said else said[: len(value)]
-    for place, (part, one) in enumerate(zip_longest(value, types)):
+    said = _only(written, tuple)
+    types = _types(said)
+    any_length = said is None or ... in types
+    if types[1:] == (...,):
+        types = types[:1] * len(value)
+    for place, part in enumerate(value):
+        one = types[place] if place < len(types) else None
         for other in _instead(part, one):
             yield (*value[:place], other, *value[place + 1 :])
-    if before_brackets(written) is tuple and not any_length:
+    if not any_length:
         yield (*value, *(value[-1:] or (object(),)))
         if value:
             yield value[:-1]
@@ -87,8 +106,8 @@ def _in_tuple(value: tuple[object, ...], written: object) -> Iterator[object]:
 def _in_set(value: frozenset[object], written: object) -> Iterator[object]:
     yield value | {object()}
     for part in value:
-        for one in in_brackets(written) or (None,):
-            for other in _instead(part, one):
+        for one in in_brackets(_only(written, frozenset)):
+            for other in _broken(part, one):
                 yield (value - {part}) | {other}
 
 
