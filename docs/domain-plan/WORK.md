@@ -4,11 +4,10 @@ The coordinator owns the queue, shared files and acceptance decisions. One row c
 
 ## First assignment
 
-**CAL-01.D · standards first.** A nominated day that a month doesn't have. Two people work apart.
+**CAL-01.D · standards only.** A nominated day that a month doesn't have.
 
-1. The researcher finds what governs the question: law, standards and practice, with version, clause and what was really read. Terms, invariants, permitted policies, the smallest operations, and examples worked out by hand. Return `docs/discovery/CAL-01.md`. No in-house source is read.
-2. The historian records what earlier applications really do, their difficult cases, and what a change would touch. Return `docs/history/CAL-01.md`, without a rule or a recommendation. The [month-boundary example](CAL-01.md) is the starting point.
-3. The independent reviewer judges the first paper by the sources alone. Disagreements go to the reviewer with reasons on both sides, and the outcome is recorded. Stop. No edits to Starter, ERP, Sub or Kernel source.
+1. The researcher finds what governs the question: law, standards and practice, with version, clause and what was really read. Terms, invariants, permitted policies, the smallest operations, and examples worked out by hand. Return `docs/discovery/CAL-01.md` in `dotmac_domain`. No in-house source is read.
+2. An independent reviewer judges the paper by the sources alone. Disagreements go to the reviewer with the reasons on both sides, and the outcome is recorded. Stop. No edits to Starter, ERP, Sub or Kernel source.
 
 ## Pilot queue
 
@@ -19,13 +18,12 @@ The coordinator owns the queue, shared files and acceptance decisions. One row c
 | CAL-01.T | CAL-01.S approved, delivery workspace assigned | Fresh behavioural and typing cases, independently derived expectations, and proof that a plausible wrong answer fails. | Waiting |
 | CAL-01.I | CAL-01.T verified | Minimal implementation and strict checks for the exact contract. Review the diff and all exposed behaviours. | Waiting |
 | CAL-01.Q | CAL-01.I reviewed | Full [qualification](ACCEPTANCE.md), installed consumer proof, closed defects and independent sign-off. | Waiting |
-| CAL-01.C | CAL-01.Q | Compare with earlier applications: each difference is intended, an earlier fault, or a need that was missed. A missed need reopens S. | Waiting |
 
 For later decisions copy the phases with a stable ID. A discovery can finish with unresolved questions. Those questions block only the specifications that depend on them. A decision that belongs elsewhere ends with a reviewed disposition and destination. Do not create empty build rows. Mark the pilot qualified only after Q. No row starts automatically.
 
 ## Further questions worth investigating
 
-These are candidate investigations, without an assigned order or authority to build. Start with the question and the [sources that govern it](README.md#sources-to-investigate). The places named below are for the historian. Starter source references use the package name followed by the filename within its Python source directory. Pin revisions in the brief.
+These are candidate investigations, without an assigned order or authority to build. Start with the question and the [sources that govern it](README.md#sources-to-investigate). The questions and sources decide; the in-house places named below are no evidence for a rule. Starter source references use the package name followed by the filename within its Python source directory. Pin revisions in the brief.
 
 | Candidate | Question and pressure test | Starting evidence |
 |---|---|---|

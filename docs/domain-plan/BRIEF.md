@@ -20,19 +20,8 @@ Before any history. One row per source, in the [order of authority](README.md#wh
 - Decisions outside every source. They need an explicit policy and an owner.
 - What happens when a source changes: which policy version keeps earlier results explainable.
 
-## 2b. Evidence and history
-
-A separate paper by a separate person, opened at the comparison.
-
-Search scoped Knowledge and retrieve relevant canonical decisions. Trace representative calls from the original request through validation, calculation, persistence, corrections and failure paths where relevant. Read specifications, ADRs, review outcomes, commit history, tests and implementations across the affected products. Include a conflicting or superseded source where one exists.
-
-| Source ID | Repository + revision + path/symbol or record + version/date | Scope and effective period | What it establishes | What it leaves open |
-|---|---|---|---|---|
-| E1 | … | … | … | … |
-
-Classify each claim as **authorised**, **observed**, **inferred**, **proposed** or **unresolved**. Name the authority and reason for an authorised claim. If the reason was lost, say so. Separate an inference about intent from an observed outcome. A copied test and the original test share one origin. A passing example, a newer commit or majority behaviour cannot settle a disputed policy.
-
-For an externally governed rule, verify the applicable primary authority, edition, jurisdiction and effective period. Flag any unresolved applicability for a qualified decision. Record missing access or a failed lookup. Never invent a historical rationale or include private customer data.
+- Classify each claim as **required**, **permitted**, **practice**, **inferred** or **unresolved**. An inference is ours, and says so. Record a source that couldn't be read. A legal reading is for a qualified person.
+- No in-house code, test or earlier decision is evidence for a rule.
 
 ## 3. Challenge and disposition
 

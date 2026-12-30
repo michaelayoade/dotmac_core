@@ -14,14 +14,13 @@ Standards drive the design. Code volume, similarity to history and number of pac
 |---|---|---|
 | Coordinator | [Queue and dispatch](WORK.md) | One eligible assignment with scope, owner, sources and reviewer |
 | Researcher | [Decision brief](BRIEF.md) | Governing sources with version and clause, permitted choices, open questions and independent examples |
-| Historian, separate from the researcher | [Worked example](CAL-01.md) | What earlier applications do, their difficult cases, and what a change would touch |
 | Designer | [Decision brief](BRIEF.md) | A challenged decision table and the smallest coherent typed contract |
 | Builder and test author | [Acceptance](ACCEPTANCE.md) | New tests, failing evidence, implementation and independent consumer |
 | Reviewer | [Acceptance](ACCEPTANCE.md) and the approved brief | A fresh counterexample, findings and a verdict on the exact revision |
 
 ## Where a rule comes from
 
-Standards first, specification next, our own history last (the owner, 30 December 2026).
+Standards first, then the specification (the owner, 30 December 2026).
 
 | Priority | Source |
 |---|---|
@@ -29,7 +28,6 @@ Standards first, specification next, our own history last (the owner, 30 Decembe
 | 2 | Applicable authoritative domain standards |
 | 3 | Explicit contractual and business policies |
 | 4 | Established industry practice |
-| 5 | Earlier Dotmac decisions and implementations |
 
 A lower source never overrides a binding higher one. Where a higher source permits alternatives, the choice is an explicit, named policy. A library offers the permitted policies, and the caller chooses.
 
@@ -38,9 +36,8 @@ A lower source never overrides a binding higher one. Where a higher source permi
 3. Define atomic components, then their typed contracts.
 4. Write conformance tests from the clauses and from examples worked out by hand.
 5. Implement and qualify.
-6. Only then compare with earlier applications.
 
-Earlier work serves three purposes: needs that standards leave unsaid, difficult cases met in practice, and what a new behaviour means for what exists. Nothing has to be extracted from it. Its paper is written apart, and the researcher, designer and test author don't read it before step 6. A need or case taken from it earlier is passed on as a plain question or input, never with the old answer.
+**Earlier Dotmac decisions and implementations have no authority here** (the owner, the same evening: "discard previous decisions and use standards only"). They are no source of a rule, a default or an expected answer, and no difference from them needs a justification. That holds for the libraries. What a running application does stays as it is until its own change is approved, and what a change would touch there belongs to that assignment.
 
 ### Sources to investigate
 
@@ -79,9 +76,9 @@ Follow a real request backwards. Which facts did the caller supply? Which choice
 
 A module may depend on both the Kernel and a library. Neither foundation imports the other. A specialised policy can use a general library through its public contract. The general operation must work when that policy is absent. Keep product-only conventions in the product. Test this boundary by changing one policy or caller while leaving the general rule untouched.
 
-### Existing ownership decisions
+### Ownership of facts
 
-Check the confirmed global Knowledge records `dotmac-build-once-reusable-belongs-in-kernel`, `dotmac-source-monoliths-decompose-into-modules` and `dotmac-platform-kernel-product-assemblies`. One real consumer is sufficient for a coherent capability. A synthetic second caller tests portability. It does not create a second owner.
+These decide who owns code and facts, and never what a domain rule says. Check the confirmed global Knowledge records `dotmac-build-once-reusable-belongs-in-kernel`, `dotmac-source-monoliths-decompose-into-modules` and `dotmac-platform-kernel-product-assemblies`. One real consumer is sufficient for a coherent capability. A synthetic second caller tests portability. It does not create a second owner.
 
 Record the authoritative module and writer for each business fact separately from the library that computes an answer. Extracting arithmetic never transfers that authority. A change to a live writer needs its own parity, adoption, cutover and retirement evidence. None is authorised here.
 
@@ -95,4 +92,4 @@ Record the authoritative module and writer for each business fact separately fro
 
 ## How to start
 
-Use [WORK.md](WORK.md) to assign one phase. Copy [BRIEF.md](BRIEF.md) into the assigned documentation location and keep the same rule IDs through review and tests. [CAL-01.md](CAL-01.md) records what earlier implementations do with one question. It is history, the lowest source, and stays closed to the researcher until the comparison. No domain decision or release is approved by this plan.
+Use [WORK.md](WORK.md) to assign one phase. Copy [BRIEF.md](BRIEF.md) into the assigned documentation location and keep the same rule IDs through review and tests. [CAL-01.md](CAL-01.md) is an earlier worked example from history. It is kept for the record and isn't used. No domain decision or release is approved by this plan.
