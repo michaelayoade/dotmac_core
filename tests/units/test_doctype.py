@@ -1,6 +1,6 @@
 """A kind of record under a name that stays."""
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from enum import StrEnum
 from typing import ClassVar, override
 from weakref import proxy
@@ -9,7 +9,7 @@ import pytest
 from fixed import assert_fixed
 
 from dotmac_core.declared import Declared, field
-from dotmac_core.doctype import DocType, check_doctype, check_key
+from dotmac_core.doctype import AnyDocType, DocType, check_doctype, check_key
 from dotmac_core.fields import (
     Absence,
     Accepted,
@@ -256,3 +256,32 @@ def test_what_only_stands_for_a_text_is_named_by_its_class() -> None:
         DocType(proxy(Key.NODE), 1, Node)
     said = f"{type(proxy(Key.NODE)).__name__}: must be an owner and a name"
     assert str(refused.value) == said
+
+
+def test_it_shows_no_default() -> None:
+    class Hidden(Record):
+        name: Declared[str] = field(TextField(max_length=20), default="hidden words")
+
+    shown = repr(DocType("sample.node", 7, Hidden))
+    assert "hidden words" not in shown
+    assert shown == "DocType(sample.node, revision 7)"
+
+
+def test_a_revision_that_can_not_be_shown_is_named_by_its_class() -> None:
+    assert repr(DocType("sample.node", 7, Node)) == "DocType(sample.node, revision 7)"
+    huge = DocType("sample.node", 10**5000, Node)
+    assert repr(huge) == "DocType(sample.node, revision int)"
+
+
+def test_the_part_to_read_is_no_kind_by_itself() -> None:
+    assert isinstance(DocType("sample.node", 1, Node), AnyDocType)
+    with pytest.raises(TypeError):
+        AnyDocType("sample.node", 1, Node, OWN)
+
+
+def test_nothing_of_it_can_be_replaced() -> None:
+    """Pyright doesn't look at what ``replace`` is given."""
+    node = DocType("sample.node", 1, Node)
+    for changes in ({}, {"revision": 2}, {"record": Other, "schema": schema_of(Other)}):
+        with pytest.raises((TypeError, ValueError)):
+            replace(node, **changes)

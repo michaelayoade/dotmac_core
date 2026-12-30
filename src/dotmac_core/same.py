@@ -2,6 +2,7 @@
 
 from collections.abc import Callable
 from dataclasses import Field, dataclass, fields, is_dataclass
+from decimal import Decimal
 from itertools import zip_longest
 from typing import Final, TypeGuard
 
@@ -48,6 +49,8 @@ def _pairs(one: object, other: object) -> list[tuple[object, object]] | None:
 
 
 def _differ(one: object, other: object) -> bool:
+    if type(one) is Decimal:  # it shows all it says, and some can't be compared
+        return repr(one) != repr(other)
     # A whole number has one form only, and a very long one can't be shown.
     return one != other or (type(one) is not int and repr(one) != repr(other))
 

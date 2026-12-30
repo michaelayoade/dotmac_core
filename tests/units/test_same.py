@@ -68,3 +68,11 @@ def test_what_is_made_again_is_the_same(one: object, other: object) -> None:
 def test_the_order_in_a_set_is_no_difference() -> None:
     assert repr(ONE_WAY) != repr(OTHER_WAY)
     assert ONE_WAY == OTHER_WAY
+
+
+@pytest.mark.parametrize("text", ["sNaN", "NaN", "-0", "1.50"])
+def test_a_decimal_is_the_same_by_what_it_shows(text: str) -> None:
+    """``sNaN`` can't be compared by Python at all."""
+    assert is_same(Decimal(text), Decimal(text))
+    assert not is_same(Decimal(text), Decimal(1))
+    assert not is_same(Decimal(1), Decimal(text))
