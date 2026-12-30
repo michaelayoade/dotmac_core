@@ -178,6 +178,16 @@ UNITS: Final[dict[str, frozenset[str]]] = {
             "dotmac_core.snapshot",
         }
     ),
+    "dotmac_core.registry": frozenset(
+        {
+            "dataclasses",
+            "typing",
+            "dotmac_core.declared",
+            "dotmac_core.doctype",
+            "dotmac_core.fields",
+            "dotmac_core.schema",
+        }
+    ),
     "dotmac_core.same": frozenset(
         {"collections.abc", "dataclasses", "decimal", "itertools", "typing"}
     ),
