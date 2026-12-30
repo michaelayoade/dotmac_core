@@ -27,6 +27,12 @@ With fields from elsewhere, the assembly gives the extended schema:
   the same as `record_from` takes them: same class, equal, and shown alike.
 - Making one reads nothing, asks no kind anything and registers nothing: two applications can each have their
   own. Finding one by its key comes with K08a.
+- `NODE.checked(record)` gives the record back if it is one of this kind, by class and
+  schema; otherwise `must have a record of this DocType`.
+- **It is exact about its record**, for both type checkers: a `DocType[Tag]` is no
+  `DocType[Record]`. So `save(TAG, Node(...))` is refused in every function that takes a
+  kind and a record. What holds kinds of different records, such as a registry, takes
+  `AnyDocType`: key, revision, record and schema, to read only.
 - The key and the revision are the program's own. They are never made from the name of
   a class or a module.
 

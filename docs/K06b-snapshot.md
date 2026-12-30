@@ -69,12 +69,11 @@ refuses a record that declares a field `tenant` or `version` itself (K06a).
 `expect` takes and gives a `DocType[R]`. That keeps `R` exact, as `accepts` does for a
 field: without it `load(TAG, one)` would pass for `load[R](DocType[R], Ref[R])`. A
 snapshot is made by a method of the `Ref`, for the same reason: there the kind is known
-already. A function that is given all of them at once is widened: Pyright took
-`Snapshot(TAG, Ref(TAG, id), 1, Node(...))` for a `Snapshot[Tag | Node]`.
+already. `Ref[Record]` is no way round it, since a `DocType[Tag]` is no `DocType[Record]`.
 
 ## Depends on
 
-K06a, K05, K01.7, K01.2, and `is_same` of `same.py`. `DocType[Node]` must stay usable as `DocType[Record]`.
+K06a, K05, K01.7, K01.2, and `is_same` of `same.py`. A `DocType` is exact about its record.
 
 ## Outside
 

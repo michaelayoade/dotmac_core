@@ -47,21 +47,13 @@ class Ref[R: Record]:
         self.expect(doctype)
         if isinstance(_VERSION.validate(version), Rejected):
             raise DefinitionError(doctype.key, "must have a version from 1")
-        if not _is_of(record, doctype):
-            raise DefinitionError(doctype.key, "must have a record of this DocType")
         kind: type[Snapshot[R]] = Snapshot
         made = object.__new__(kind)
         object.__setattr__(made, "doctype", doctype)
         object.__setattr__(made, "ref", self)
         object.__setattr__(made, "version", version)
-        object.__setattr__(made, "record", record)
+        object.__setattr__(made, "record", doctype.checked(record))
         return made
-
-
-def _is_of(record: object, doctype: DocType[Record]) -> bool:
-    return type(record) is doctype.record and is_same(
-        record.__described__, doctype.schema
-    )
 
 
 @final

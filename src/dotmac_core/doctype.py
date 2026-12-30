@@ -1,7 +1,8 @@
 """Which kind of thing a record is, under a name that stays."""
 
+from abc import abstractmethod
 from dataclasses import dataclass
-from typing import Final, TypeGuard, final, override
+from typing import Final, Protocol, TypeGuard, final, override
 
 from dotmac_core.declared import check_name
 from dotmac_core.fields import DefinitionError, is_class, shown
@@ -32,6 +33,30 @@ def _has_fields(record: object) -> bool:
 
 def _is_schema_of(schema: object, own: Schema) -> bool:
     return type(schema) is Schema and extends(schema, own)
+
+
+class AnyDocType(Protocol):
+    """What may be read of a DocType without knowing its record."""
+
+    @property
+    @abstractmethod
+    def key(self) -> str:
+        """Its owner and its own name."""
+
+    @property
+    @abstractmethod
+    def revision(self) -> int:
+        """Which version of the fields."""
+
+    @property
+    @abstractmethod
+    def record(self) -> type[Record]:
+        """The class of its records."""
+
+    @property
+    @abstractmethod
+    def schema(self) -> Schema:
+        """The fields."""
 
 
 @final
@@ -72,6 +97,18 @@ class DocType[R: Record]:
         object.__setattr__(self, "record", record)
         object.__setattr__(self, "schema", given)
 
+    def checked(self, record: R) -> R:
+        """Give the record back if it is one of this kind.
+
+        It takes and gives ``R``, so a kind of one record is never taken for a kind of
+        another, or of any. What holds different kinds takes ``AnyDocType``.
+        """
+        if type(record) is not self.record or not is_same(
+            record.__described__, self.schema
+        ):
+            raise DefinitionError(self.key, "must have a record of this DocType")
+        return record
+
     @override
     def __eq__(self, other: object) -> bool:
         """Compare all it says, and a schema as ``record_from`` does."""
@@ -88,7 +125,7 @@ class DocType[R: Record]:
         return hash((self.key, self.revision, self.record))
 
 
-def _is_doctype(value: object) -> TypeGuard[DocType[Record]]:
+def _is_doctype(value: object) -> TypeGuard[AnyDocType]:
     return type(value) is DocType
 
 

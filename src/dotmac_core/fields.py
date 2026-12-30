@@ -84,11 +84,18 @@ class DefinitionError(ValueError):
 
 
 def shown(name: object) -> str:
-    """Give a wrong name as text, or say what it is if Python can't show it."""
+    """Give a wrong name as text if it is simple, and otherwise by its class.
+
+    Any other object may fail when it is asked for its text.
+    """
     try:
-        return str(name)
-    except (ValueError, ReferenceError):
+        if isinstance(name, str):
+            return str.__str__(name)
+        if name is None or type(name) is int:
+            return str(name)
+    except (ReferenceError, ValueError):  # something gone; a number too long
         return type(name).__name__
+    return type(name).__name__
 
 
 # The same function, with a result that has to be looked at before it is used.

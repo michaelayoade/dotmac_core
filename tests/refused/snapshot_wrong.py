@@ -19,6 +19,10 @@ def load[R: Record](doctype: DocType[R], ref: Ref[R]) -> DocType[R]:
     return ref.expect(doctype)
 
 
+def save[R: Record](doctype: DocType[R], record: R) -> R:
+    return doctype.checked(record)
+
+
 NODE = DocType("sample.node", 1, Node)
 TAG = DocType("sample.tag", 1, Tag)
 one = Ref(NODE, UUID(int=7))
@@ -33,3 +37,7 @@ Snapshot(TAG, one, 1, Node(name="a"))  # expect-mypy: call-arg expect-pyright: r
 one.at(NODE, 1, Node(name="a")).next(Tag(name="a"))  # expect-mypy: arg-type expect-pyright: reportArgumentType
 Ref(NODE, "x")  # expect-mypy: arg-type expect-pyright: reportArgumentType
 one.at(NODE, 1, Node(name="a")).version = 2  # expect-mypy: misc expect-pyright: reportAttributeAccessIssue
+any_ref: Ref[Record] = Ref(TAG, UUID(int=7))  # expect-mypy: arg-type expect-pyright: reportAssignmentType
+any_kind: DocType[Record] = TAG  # expect-mypy: assignment expect-pyright: reportAssignmentType
+save(TAG, Node(name="a"))  # expect-mypy: misc expect-pyright: reportArgumentType
+Ref[Tag](NODE, UUID(int=7))  # expect-mypy: arg-type expect-pyright: reportArgumentType

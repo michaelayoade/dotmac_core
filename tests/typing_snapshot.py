@@ -4,7 +4,7 @@ from typing import assert_type
 from uuid import UUID
 
 from dotmac_core.declared import Declared, field
-from dotmac_core.doctype import DocType
+from dotmac_core.doctype import AnyDocType, DocType
 from dotmac_core.schema import Record
 from dotmac_core.snapshot import Ref, Snapshot
 from dotmac_core.text_field import TextField
@@ -21,7 +21,7 @@ def load[R: Record](doctype: DocType[R], ref: Ref[R]) -> DocType[R]:
     return ref.expect(doctype)
 
 
-def keys(doctypes: tuple[DocType[Record], ...]) -> list[str]:
+def keys(doctypes: tuple[AnyDocType, ...]) -> list[str]:
     """Stand for what takes kinds of any record."""
     return [one.key for one in doctypes]
 
@@ -42,3 +42,4 @@ assert_type(first.version, int)
 assert_type(first.record.name, str)
 assert_type(first.next(Node(name="b")), Snapshot[Node])
 keys((NODE,))
+assert_type(NODE.checked(Node(name="a")), Node)

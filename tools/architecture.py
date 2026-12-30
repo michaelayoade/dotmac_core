@@ -108,6 +108,7 @@ UNITS: Final[dict[str, frozenset[str]]] = {
     ),
     "dotmac_core.doctype": frozenset(
         {
+            "abc",
             "dataclasses",
             "typing",
             "dotmac_core.declared",

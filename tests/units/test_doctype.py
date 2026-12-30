@@ -215,3 +215,30 @@ def test_what_the_application_says_is_no_field(record: object, name: str) -> Non
 def test_a_source_may_have_a_field_with_such_a_name() -> None:
     schema = OWN.extended("hr", schema_of(Versioned))
     assert DocType("sample.node", 1, Node, schema=schema).schema is schema
+
+
+def test_it_gives_a_record_of_its_own_back() -> None:
+    node = Node(name="a")
+    assert DocType("sample.node", 1, Node).checked(node) is node
+
+
+@pytest.mark.parametrize("record", [Other(name="a"), {"name": "a"}, None], ids=repr)
+def test_another_record_is_refused(record: object) -> None:
+    with pytest.raises(DefinitionError) as refused:
+        DocType("sample.node", 1, Node).checked(record)
+    said = "sample.node: must have a record of this DocType"
+    assert str(refused.value) == said
+
+
+class Silent:
+    """Can't be shown, as a UUID that Python made of ``1.5``."""
+
+    @override
+    def __str__(self) -> str:
+        raise TypeError
+
+
+def test_what_is_no_text_is_named_by_its_class() -> None:
+    with pytest.raises(DefinitionError) as refused:
+        DocType(Silent(), 1, Node)
+    assert str(refused.value) == "Silent: must be an owner and a name"
