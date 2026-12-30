@@ -49,6 +49,7 @@ A `Member` (K04) is the description of a field already. Nothing of it is copied:
 | Rule | Otherwise `DefinitionError` |
 |---|---|
 | it is made of a `DocType` | `doctype: must be a DocType` |
+| the value of a `Constraint` can't change, as `cannot_change` says | `max_length: must have a value that can't change` |
 
 An extension only adds: the first lines of `Description(full).fields` are exactly those
 of `Description(NODE).fields`. A changed field needs a changed record, and K06a refuses
@@ -61,7 +62,7 @@ Tried with both, strict: the signatures, and settings read through `getattr` wit
 
 ## Depends on
 
-K06b (`BESIDE`, `check_doctype`), K06a, K04.
+K06b (`BESIDE`, `check_doctype`), K06a, K05.1a (`cannot_change`), K04.
 
 ## Outside
 
@@ -83,11 +84,12 @@ K06b (`BESIDE`, `check_doctype`), K06a, K04.
 | D5 | `beside` is `id`, `version`; both required, not null, and the same objects as in `BESIDE` |
 | D6 | a record with a field `id`: once in `fields`, once in `beside` |
 | D7 | what the description says is what happens: for each line, leaving it out and null get the answer it foretells |
-| D8 | `Description(full).fields` starts with the lines of `NODE`; those of `NODE` stay as they were |
+| D8 | `Description(full).fields` starts with the lines of `NODE`, by `is_same`; those of `NODE` stay as they were |
 
 | Must refuse | |
 |---|---|
 | R1 | a record class, a schema, text and `None` instead of a DocType |
+| R1a | `Constraint("limit", [])`, and a tuple with a list inside |
 | R2 | a change of a description, a constraint or a member: `assert_fixed` |
 | R3 | a schema with another type or length for an own field: K06a's message |
 | R4 | both type checkers: `Description(Node)`, a second argument, setting `fields`, a constraint's value used as a number |

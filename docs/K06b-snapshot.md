@@ -14,7 +14,8 @@ A record holds values. Which record it is, and how often it was changed, stands
 
 `src/dotmac_core/snapshot.py`
 
-    BESIDE: Final[Schema]        # "Snapshot": id (UuidField), version (IntegerField(minimum=1))
+    ID: Final[Member]            # "id", a UuidField
+    BESIDE: Final[Schema]        # "Snapshot": ID, and "version", an IntegerField(minimum=1)
 
     class Ref[R: Record]:        # final, frozen, slots
         target: str              # the key of the DocType
@@ -35,10 +36,10 @@ which is there without its underscore, and `check_doctype(doctype: object) -> No
 | Rule | Otherwise `DefinitionError` |
 |---|---|
 | the first is a `DocType` | `doctype: must be a DocType` |
-| the ID is one that `BESIDE` accepts | `sample.node: must have a UUID as its ID` |
+| `ID.validate` accepts the ID | `sample.node: must have a UUID as its ID` |
 | `expect`, and a snapshot: the reference is of this DocType | `sample.tag: must be a reference to sample.node` |
-| the version is one that `BESIDE` accepts, after `next` too | `sample.node: must have a version from 1` |
-| the record is of the class of the DocType, made with its schema | `sample.node: must have a record of this DocType` |
+| the version is one that its member of `BESIDE` accepts, after `next` too | `sample.node: must have a version from 1` |
+| the record is of the class of the DocType, and `is_same` finds its schema that of the DocType | `sample.node: must have a record of this DocType` |
 
 - Nothing changes afterwards: `next` gives a new snapshot, and the first one stays.
 - Equal by all they say. Two records with equal values and another ID are two records.
@@ -50,10 +51,14 @@ which is there without its underscore, and `check_doctype(doctype: object) -> No
 
 ## From outside
 
-An ID in data is judged by `UuidField`, with a typed answer; only then is a `Ref` made.
-Nobody can say an ID or a version through a record: `record_from(Node, {"name": "a",
-"version": 2})` gives `UnknownField("version")`. If a record declares a field `version`
-itself, that is a value of its own, and never the version of the snapshot.
+An ID in data is judged by `ID.validate(given)`, with a typed answer; only then is a `Ref`
+made. Not by `UuidField` alone: that takes a UUID with a list as `is_safe`, and the
+member doesn't. So an accepted ID never makes `Ref` raise.
+
+**What stands beside a record can't come from data.** No road leads from the values of a
+record to a `Ref` or a `version`: `record_from(Node, {"name": "a", "version": 2})` gives
+`UnknownField("version")`. A field `version` that a record declares itself is the
+program's own, and has nothing to do with the version of the snapshot.
 
 ## For the type checkers
 
@@ -65,7 +70,7 @@ Tried with both, strict, on the draft of K06a: every wrong example below is refu
 
 ## Depends on
 
-K06a, K05, K01.7, K01.2. `DocType[Node]` must stay usable as `DocType[Record]`.
+K06a, K05, K01.7, K01.2, and `is_same` of `same.py`. `DocType[Node]` must stay usable as `DocType[Record]`.
 
 ## Outside
 
@@ -91,9 +96,10 @@ K06a, K05, K01.7, K01.2. `DocType[Node]` must stay usable as `DocType[Record]`.
 |---|---|
 | R1 | ID: text, a number, `None`, a UUID with a list as `is_safe` |
 | R2 | version: 0, -1, `True`, `1.0`, `"1"`, `None`; `next` at the highest number |
-| R3 | record: of another class, a dictionary, made without the extension, made with another one |
+| R3 | record: of another class, a dictionary, made without the extension, made with another one, or with one that is only equal: a default `Decimal("1.0")` for `Decimal("1.00")` |
 | R4 | `Ref("sample.node", id)` and a snapshot with a reference to another DocType |
-| R5 | `id`, `version` and `tenant` in outside data: `UnknownField` |
+| R5 | `id`, `version` and `tenant` in data for a record that declares no such field: `UnknownField`. For one that does (S7) the value is the record's, and the snapshot's version stays 1 |
+| R5a | an ID in data that is text, `None`, or a UUID with a list as `is_safe`: `Rejected` by `ID`, no exception |
 | R6 | both type checkers: `load(TAG, one)`, `Ref[Record]` or `Ref[Tag]` for a `Ref[Node]`, a snapshot of `TAG` with a `Node`, `next(Tag(...))`, `Ref(NODE, "x")`, an assignment to `version` |
 
 ## Accepted when
