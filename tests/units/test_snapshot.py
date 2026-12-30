@@ -12,7 +12,9 @@ from fixed import assert_fixed
 
 from dotmac_core.decimal_field import DecimalField
 from dotmac_core.declared import Declared, field
-from dotmac_core.doctype import DocType
+from dotmac_core.doctype import (
+    define,
+)
 from dotmac_core.fields import (
     Absence,
     Accepted,
@@ -67,8 +69,8 @@ class Counting(Record):
     count: Declared[int] = field(Counted(), default=1)
 
 
-NODE = DocType("sample.node", 1, Node)
-TAG = DocType("sample.tag", 1, Tag)
+NODE = define("sample.node", 1, Node).doctype
+TAG = define("sample.tag", 1, Tag).doctype
 SEVEN = UUID(int=7)
 ONE = Ref(NODE, SEVEN)
 
@@ -105,7 +107,7 @@ class Price(Record):
     amount: Declared[Decimal] = field(DecimalField(max_digits=5, decimal_places=2))
 
 
-PRICE = DocType("sample.price", 1, Price)
+PRICE = define("sample.price", 1, Price).doctype
 #: A number that Python refuses to show.
 HUGE = 10**5000
 
@@ -126,7 +128,7 @@ def test_what_is_only_equal_is_not_the_same_snapshot() -> None:
 
 def test_whether_a_value_was_given_does_not_count() -> None:
     schema = amount("1.00")
-    full = DocType("sample.node", 1, Node, schema=schema)
+    full = define("sample.node", 1, Node, schema=schema).doctype
     records = []
     for given in ({}, {"hr.amount": Decimal("1.00")}):
         answer = record_from(Node, {"name": "a", **given}, schema)
@@ -140,7 +142,7 @@ def test_whether_a_value_was_given_does_not_count() -> None:
 def test_making_them_asks_no_kind_of_the_record_anything() -> None:
     schema = schema_of(Counting)
     record = Counting()
-    doctype = DocType("sample.count", 1, Counting, schema=schema)
+    doctype = define("sample.count", 1, Counting, schema=schema).doctype
     Counted.asked.clear()
     Ref(doctype, SEVEN).at(doctype, 1, record).next(record)
     assert Counted.asked == []
@@ -186,7 +188,7 @@ def test_it_is_equal_by_all_it_says() -> None:
     assert hash(first) == hash(same)
     assert first != ONE.at(NODE, 2, Node(name="a"))
     assert first != ONE.at(NODE, 1, Node(name="b"))
-    later = DocType("sample.node", 2, Node)
+    later = define("sample.node", 2, Node).doctype
     assert first != ONE.at(later, 1, Node(name="a"))
 
 
@@ -205,14 +207,14 @@ def test_the_same_id_under_two_doctypes_is_two_references() -> None:
 
 
 def test_a_later_revision_takes_the_same_reference() -> None:
-    later = DocType("sample.node", 2, Node)
+    later = define("sample.node", 2, Node).doctype
     assert ONE.expect(later) is later
     assert Ref(later, SEVEN) == ONE
 
 
 def test_it_may_have_a_record_with_fields_from_elsewhere() -> None:
     schema = amount("1.00")
-    full = DocType("sample.node", 1, Node, schema=schema)
+    full = define("sample.node", 1, Node, schema=schema).doctype
     answer = record_from(Node, {"name": "a"}, schema)
     assert isinstance(answer, Accepted)
     assert Ref(full, SEVEN).at(full, 1, answer.value).record is answer.value
@@ -300,7 +302,7 @@ def test_what_is_no_record_of_it_is_refused(record: object) -> None:
 def test_a_record_of_another_schema_is_refused(
     made_with: Schema, given: dict[str, str]
 ) -> None:
-    full = DocType("sample.node", 1, Node, schema=amount("1.00"))
+    full = define("sample.node", 1, Node, schema=amount("1.00")).doctype
     answer = record_from(Node, {"name": "a", **given}, made_with)
     assert isinstance(answer, Accepted)
     with pytest.raises(DefinitionError) as refused:
@@ -338,7 +340,7 @@ def test_a_reference_to_something_gone_is_refused() -> None:
         Ref(NODE, UUID(int=1)).at(NODE, 1, gone)
     assert str(refused.value) == "sample.node: must have a record of this DocType"
     with pytest.raises(DefinitionError, match="must be an owner and a name"):
-        DocType(gone, 1, Node)
+        define(gone, 1, Node)
 
 
 class Preset(Record):
@@ -346,7 +348,7 @@ class Preset(Record):
 
 
 def test_it_shows_no_default_either() -> None:
-    kind = DocType("sample.preset", 1, Preset)
+    kind = define("sample.preset", 1, Preset).doctype
     one = Ref(kind, UUID(int=1)).at(kind, 1, Preset())
     assert "hidden words" not in repr(one)
     assert "sample.preset" in repr(one)
