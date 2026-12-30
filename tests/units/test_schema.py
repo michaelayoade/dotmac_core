@@ -276,6 +276,12 @@ def declared_slots() -> None:
         __slots__: Declared[str] = field(NAME)
 
 
+def pythons_own_name_by_a_detour() -> None:
+    class Wrong(Record):
+        name: Declared[str] = field(NAME)
+        locals().update(__doc__=field(NAME))
+
+
 def pythons_own_name_with_a_type() -> None:
     class Wrong(Record):
         """Words."""
@@ -406,6 +412,7 @@ STANDS = "must stand directly on Record"
         (pythons_own_name, f"__doc__: {NAMED}"),
         (pythons_own_name_without_type, f"__doc__: {NAMED}"),
         (declared_slots, f"__slots__: {NAMED}"),
+        (pythons_own_name_by_a_detour, f"__doc__: {NAMED}"),
         (pythons_own_name_with_a_type, f"__doc__: {DECLARED}"),
         (bare_type_as_text, f"name: {TEXT}"),
         (wrong_default, f"name: {DEFAULT}"),
