@@ -26,6 +26,7 @@ from dotmac_core.fields import (
     in_brackets,
     needs_brackets,
 )
+from dotmac_core.same import is_same
 from dotmac_core.unchangeable import cannot_change, makes_unchangeable
 from dotmac_core.values import Holder, Value, Values
 
@@ -233,7 +234,7 @@ class Schema:
 
 def extends(schema: Schema, own: Schema) -> bool:
     """Say whether a schema is that of a record, or that one extended."""
-    return (schema.name, schema.part("")) == (own.name, own.members)
+    return schema.name == own.name and is_same(schema.part(""), own.members)
 
 
 def _are_types(written: object) -> TypeGuard[Mapping[str, object]]:

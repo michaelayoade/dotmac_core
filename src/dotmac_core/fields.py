@@ -111,7 +111,7 @@ def needs_brackets(kind: object) -> bool:
 
 def is_class(value: object) -> TypeGuard[type[object]]:
     """Say whether it is a class."""
-    return isinstance(value, _CLASS)
+    return issubclass(type(value), _CLASS)
 
 
 def _without_null(written: object) -> object:
