@@ -66,6 +66,8 @@ makes an `Actor`. Contract: [K11.0](K11.0-access.md), cases C01 to C04 and C07.
         valid_until: datetime
         origin: object           # which entry made it; says nothing else, isn't compared or shown
         def __init__(self, seal: Never, /) -> None: ...
+        def __copy__(self) -> Self: ...                        # itself
+        def __deepcopy__(self, memo: object, /) -> Self: ...   # itself
 
     class EntryError(Exception): # final: a part that the host gave has not answered
         part: str                # "clock", "verifier" or "directory"
@@ -112,15 +114,19 @@ A module can make an entry of its own, with a verifier that says yes to all. Its
 and may even be equal. So each entry puts its own mark on what it makes, and `made` compares that mark by
 identity, not by issuer or value. **An application takes only actors for which one of its own entries, those
 the host gave at assembly, says `made`.** K11b asks it when a context is made, and K19 says which entries
-those are. An entry of another assembly with the same issuer has another mark. A deep or pickled copy
-loses the mark, so a stored actor is nobody's.
+those are. An entry of another assembly with the same issuer has another mark.
+
+An actor never changes, so a copy of it, deep or not, is the actor itself: no new object, and nothing
+is taken from the `memo`. Otherwise a `memo` could give a foreign actor the mark of a trusted one. An
+actor that was pickled and read again has lost the mark, so a stored one is nobody's.
 
 ## If a part of the host fails
 
 If the clock, the verifier or the directory raises an `Exception`, there is no actor, and `actor` raises
-`EntryError`, for example `verifier: gave no answer`. Its text and its traceback show neither the evidence nor
-the first message; that one stays in `__context__`, for the private log of the host. Turning this into
-`Unavailable` for the caller is for the dispatcher (K16a).
+`EntryError` **`from None`**, for example `verifier: gave no answer`. So an ordinary `logger.exception` shows
+nothing of what the host raised, which could hold evidence. Python still keeps that one in `__context__`:
+**it is never logged as it is, not in a private log either.** Turning this into `Unavailable` for the caller
+is for the dispatcher (K16a).
 
 ## A wrong program
 
@@ -172,7 +178,8 @@ K04 and K05 for `Verified`, K01.1, K01.6, K01.8, and `ID` of K06b. Standard libr
   directory is made up by the test.
 - Asking again after a lock (K16b); the refusal record, and the answer to the caller, `Unavailable`
   included (K16a).
-- Names with underscores of Python, such as `__setstate__` (TRUST 4).
+- Names with underscores of Python, such as `__setstate__`, and a pickle that somebody made or changed on
+  purpose: reading one can run any code (TRUST 4).
 
 ## Tests
 
@@ -206,8 +213,9 @@ synthetic: badges with a seal over all they say, for people and for programs. Th
 | R8 | every row of "A wrong program", with its exact text |
 | R9 | an actor from its class, with and without values, by `replace`; on 3.13 `copy.replace` too |
 | R9a | `made`: false for an equal actor of another entry with the same issuer and directory, of an entry with a verifier that says yes to all, for a pickled one, for `None` and for a `Subject` |
+| R9b | `copy` and `deepcopy` give the same object, also inside a list. A foreign actor copied with a `memo` that names the trusted `origin` for its own: `made` is still false. `replace` with the trusted `origin` makes none |
 | R10 | the evidence and its ID are in no `repr` of actor, entry, `Verified` or refusal, and in none of our messages |
-| R11 | clock, verifier and directory each raise with the evidence in the message: `EntryError` names the part, and neither its text nor the traceback shows the message |
+| R11 | clock, verifier and directory each raise with the evidence in the message: `EntryError` names the part, and neither its text, nor the text of the full traceback, nor what `logger.exception` writes holds the evidence or the first exception |
 | R12 | both type checkers: other evidence, with the entry made before or in the same line, and through `enter`; `Entry[object]`, `Entry[Badge | str]` and `Verifier[object]` for a badge; `Entry[str](BadgeVerifier(), ...)`; a time given to `actor`; no clock, a moment or a function that gives text as the clock; `.value` before asking which answer it is; an ID or a `Subject` for an `Actor`; `Actor()`, `Actor("x")` and `Actor(subject_id=...)`; an assignment to `kind`; `kind="user"` for a `Subject` |
 
 ## Test impact
