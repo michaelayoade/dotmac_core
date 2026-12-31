@@ -22,6 +22,7 @@ import builtins
 import copy
 import importlib
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -42,7 +43,12 @@ CLEAN: Final = {
     "PYTHONDONTWRITEBYTECODE": "1",
 }
 NOTICED: Final = "noticed"
-PYTEST: Final = (sys.executable, "-m", "pytest", "-qx", "-p", "no:cacheprovider")
+PYTEST: Final = (sys.executable, "-m", "pytest", "-p", "no:cacheprovider")
+#: First the quick run, which ends at the first failure. If that was a file that
+#: didn't load, all that do load are run too; each with the seconds it may take.
+RUNS: Final = ((("-qx",), 30), (("-q", "--continue-on-collection-errors"), 120))
+#: The line that pytest writes for a test that failed, and for nothing else.
+FAILED: Final = re.compile(rb"^FAILED ", re.MULTILINE)
 OTHER: Final[dict[type[ast.cmpop], type[ast.cmpop]]] = {
     ast.Lt: ast.LtE,
     ast.LtE: ast.Lt,
@@ -253,18 +259,23 @@ def outcome(path: Path, faulty: str) -> str:
         copied = Path(made) / "src"
         shutil.copytree(SOURCE, copied, ignore=shutil.ignore_patterns("__pycache__"))
         (copied / path.relative_to(SOURCE)).write_text(faulty, encoding="utf-8")
-        try:
-            done = subprocess.run(
-                (*PYTEST, "-o", f"pythonpath={copied}", "tests/units"),
-                cwd=ROOT,
-                env=CLEAN,
-                capture_output=True,
-                timeout=30,
-                check=False,
-            )
-        except subprocess.TimeoutExpired:
-            return "ran too long"
-        return {0: "not noticed", 1: NOTICED}.get(done.returncode, "did not load")
+        for options, seconds in RUNS:
+            try:
+                done = subprocess.run(
+                    (*PYTEST, *options, "-o", f"pythonpath={copied}", "tests/units"),
+                    cwd=ROOT,
+                    env=CLEAN,
+                    capture_output=True,
+                    timeout=seconds,
+                    check=False,
+                )
+            except subprocess.TimeoutExpired:
+                return "ran too long"
+            if not done.returncode:
+                return "not noticed"
+            if FAILED.search(done.stdout):
+                return NOTICED
+        return "did not load"
 
 
 def main() -> int:
