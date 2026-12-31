@@ -184,6 +184,8 @@ The review of `f099817` rejected it for the second of those two, with `test_rule
 
 The reviews of the other worlds the same day (18 of 92 in K05.1b, K05.1c and K06a; 12 of 72 in K12a; 10 of 55 in K08b, no fault in the program) give four questions for whoever draws a world: what does this module remember; what do two objects or two calls share; what does it hand to a constructor; and who are the two different people, modules or absent owners here? Each planted fault stands in the evidence by place and change, so that a reader can repeat it.
 
+*When a world is enough* (third round, after 13 of 98 new faults had passed the repaired worlds of K06b, K07a, K08a and K15a, in ever smaller details). A reviewer plants what a careful builder could write by mistake or a real use could meet. A fault that treats one named value of the test in a special way, or changes the text of the program so that only a comparison is fooled, is no such mistake and doesn't block; it is named. A world is accepted when the findings before are closed and at least fifteen new likely mistakes for the row, planted by somebody else inside the world, are all noticed.
+
 The fault tool, its controls and the examples in the papers stay as they are. Declined: more hand-made cases for each review, since that has no end; random worlds, since a failure must come back the same; and leaving combinations to the reader, since K12a guards who may act in which tenant. Applies to K07b and K12a now, to K08b before its acceptance, and to a row accepted earlier where a fault of this kind is shown to pass. Reconsider if a fault inside a world escapes, or if the worlds make the run miss its 20 minutes.
 
 ## Recording a material choice
