@@ -54,3 +54,18 @@ The cause and the measure are with two independent reviewers. No further sealed 
 **Nothing is taken out any more.** The coordinator had asked for near variants to be left out of a sample. One of three left out of K08a's passes, so that
 K08a missed 7 of 25. The four left out for K06b and K15a were planted afterwards on the version measured then: all noticed. With them K06b missed 3 of 25 and
 K15a 2 of 25, both below the limit. All earlier hand-made faults of K11a (38), K11b (38) and K06a (18) were replayed on their repaired tests: all noticed.
+
+## All hand-made faults again, on the repaired tests
+
+Planted by the runner of the samples, not by the builders; nothing left out; the same on 3.12 and 3.13 unless said.
+
+| Row | Faults | Noticed by an assertion | Not |
+|---|---|---|---|
+| K06a (`84036f9`) | 18 | 18 | |
+| K06b (`86e8c15`, the last three on `542e99a`) | 103 | 102 | 1: which of two refusals comes first; the paper says that this isn't promised |
+| K07a (`542e99a`) | 68 | 68 | |
+| K08a (`542e99a`) | 153 | 153 on 3.12 | 1 on 3.13: with it the module can't be loaded at all, so there is no program to test |
+| K11a, K11b (`a7bceb9`) | 38 each | 38 each | |
+| K15a (`86e8c15`) | 99 | 97 | 2: judged by somebody else and the coordinator; what differs is the identity of a tuple, and a class after its module was loaded again; no paper promises either |
+
+One old fault of K08a no longer fits the source; a near one was planted in its place. These are known faults. They say nothing on what a new sample finds.
