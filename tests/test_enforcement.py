@@ -483,6 +483,11 @@ def test_limit():
 """
 
 
+#: A report of one test that failed an assertion, and a baseline where it passed.
+FAILED = {"phase": "call", "test": "t", "kind": "assertion", "said": "", "at": "a:1"}
+PROVED = faults.Baseline("", frozenset(), frozenset({"t"}))
+
+
 def _made_up(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, suite: tuple[str, ...]
 ) -> Path:
@@ -499,7 +504,9 @@ def _made_up(
 
 
 def _tried(path: Path, fault: str) -> faults.Seen:
-    return faults.outcome(path, fault, faults.baseline())
+    base = faults.baseline()
+    assert base.why == ""
+    return faults.outcome(path, fault, base)
 
 
 def _said(seen: object) -> object:
@@ -520,7 +527,6 @@ def _said(seen: object) -> object:
         ((RAISES,), WRONG, "raised"),
         ((SETUP,), WRONG, "broke around a test"),
         ((TEARDOWN,), WRONG, "broke around a test"),
-        ((), WRONG, "no tests"),
         ((STOPPED,), WRONG, "cut short"),
         ((GONE,), WRONG, "no report"),
         ((FAILS,), PROGRAM_ASSERTS, "raised"),
@@ -528,7 +534,7 @@ def _said(seen: object) -> object:
         ((SKIPS,), WRONG, "unverified"),
         ((MARKED,), WRONG, "unverified"),
         # Expected to fail with and without the fault: known, and no credit.
-        ((MARKED_FAILS,), WRONG, "not noticed"),
+        ((MARKED_FAILS, PASSES), WRONG, "not noticed"),
         ((SKIPPED_WHOLE,), WRONG, "unverified"),
         ((XFAILS, FAILS), WRONG, "noticed"),
         ((VANISHES,), WRONG, "no tests"),
@@ -548,7 +554,6 @@ def _said(seen: object) -> object:
         "an exception and no assertion",
         "setup fails",
         "teardown fails",
-        "nothing is collected",
         "interrupted",
         "no report",
         "the program raises an assertion error",
@@ -573,6 +578,13 @@ def test_only_a_failed_assertion_of_a_test_counts(
 ) -> None:
     path = _made_up(tmp_path, monkeypatch, suite)
     assert _said(_tried(path, fault)) == expected
+
+
+def test_nothing_collected_is_no_evidence(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    path = _made_up(tmp_path, monkeypatch, ())
+    assert faults.outcome(path, WRONG, faults.Baseline("")).outcome == "no tests"
 
 
 def test_what_is_noticed_names_its_test_and_assertion(
@@ -683,16 +695,99 @@ def test_only_a_whole_run_and_an_assertion_of_the_tests_count(
 def test_an_assertion_counts_only_in_a_whole_run(
     ended: int, returned: int, collected: int, expected: str
 ) -> None:
-    failed = {
-        "phase": "call",
-        "test": "t",
-        "kind": "assertion",
-        "said": "",
-        "at": "a:1",
-    }
-    end = {"phase": "end", "ended": ended, "collected": collected}
-    base = faults.Baseline("", frozenset(), frozenset({"t"}))
-    assert faults.judged([failed, end], returned, base).outcome == expected
+    end = {"phase": "end", "ended": ended, "collected": collected, "stopped": False}
+    ran = [{"phase": "started", "test": "t"}, FAILED, {"phase": "done", "test": "t"}]
+    assert faults.judged([*ran, end], returned, PROVED).outcome == expected
+
+
+@pytest.mark.parametrize(
+    ("unfinished", "collected", "stopped", "expected"),
+    [
+        (False, 2, False, "cut short"),
+        (False, 2, True, "noticed"),
+        (True, 2, True, "cut short"),
+        (True, 1, False, "cut short"),
+    ],
+    ids=[
+        "a test never ran",
+        "pytest stopped at the first failure",
+        "stopped, but a test never ended",
+        "a test never ended",
+    ],
+)
+def test_a_run_is_whole_only_if_every_test_ended(
+    *, unfinished: bool, collected: int, stopped: bool, expected: str
+) -> None:
+    ran = [{"phase": "started", "test": "t"}, FAILED]
+    if not unfinished:
+        ran.append({"phase": "done", "test": "t"})
+    end = {"phase": "end", "ended": 1, "collected": collected, "stopped": stopped}
+    assert faults.judged([*ran, end], 1, PROVED).outcome == expected
+
+
+#: ``pytest.exit`` in a teardown: in the run without a fault, or only with it.
+EXITS = """
+import pytest
+
+@pytest.fixture({scope})
+def stop():
+    yield
+    import thing
+
+    if {when}:
+        pytest.exit("enough", returncode={code})
+
+def test_one(stop):
+    import thing
+
+    assert thing.limit() in {asked}
+
+def test_two():
+    pass
+"""
+SCOPES = ["", 'scope="session"']
+
+
+@pytest.mark.parametrize("scope", SCOPES, ids=["own", "session"])
+@pytest.mark.parametrize("code", [0, 1])
+def test_an_exit_in_a_teardown_is_no_baseline(
+    code: int,
+    scope: str,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    suite = EXITS.format(scope=scope, when="True", code=code, asked="(1,)")
+    _made_up(tmp_path, monkeypatch, (suite,))
+    assert faults.main() == 1
+    assert capsys.readouterr().out.startswith("no passing baseline: ")
+
+
+@pytest.mark.parametrize("scope", SCOPES, ids=["own", "session"])
+# The exit code, and the answers that the first test takes: with the fault it
+# fails on the first, and passes on the second.
+@pytest.mark.parametrize(
+    "case",
+    [(0, "(1,)"), (1, "(1,)"), (0, "(1, 2)"), (1, "(1, 2)")],
+    ids=["0-failed", "1-failed", "0-passed", "1-passed"],
+)
+@pytest.mark.parametrize("options", [("-qx",), ("-q",)], ids=["-x", "all"])
+def test_an_exit_in_a_teardown_earns_nothing(
+    options: tuple[str, ...],
+    case: tuple[int, str],
+    scope: str,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    code, asked = case
+    when = "thing.limit() != 1"
+    suite = EXITS.format(scope=scope, when=when, code=code, asked=asked)
+    path = _made_up(tmp_path, monkeypatch, (suite,))
+    base = faults.baseline()
+    assert base.why == ""
+    monkeypatch.setattr(faults, "RUNS", ((options, 30),))
+    seen = faults.outcome(path, WRONG, base)
+    assert seen.outcome in ("cut short", "no report")
 
 
 def test_an_assertion_without_text_names_its_place(
@@ -828,6 +923,30 @@ def through(word, make):
             "def test():\n    for make in (lambda: f(g()),):\n"
             "        with pytest.raises(E):\n            make()\n"
         ),
+        # Handed by name, or reached where nothing follows it.
+        CATCHING_HELPER + "caught(call=lambda: f(g()))\n",
+        "TABLE = build(lambda: f(g()))\n",
+        (
+            "@pytest.mark.parametrize('make', [lambda: f(g())])\n"
+            "def test(make):\n    make()\n"
+        ),
+        "def make():\n    a = g()\n    return f(a)\nTABLE = {'a': make}\n",
+        (
+            "def make():\n    a = g()\n    return f(a)\n"
+            "with pytest.raises(E):\n    make()\n"
+        ),
+        (
+            "class A:\n    def make(self):\n        a = g()\n        f(a)\n"
+            "with pytest.raises(E):\n    a.make()\n"
+        ),
+        "class A:\n    def __init__(self):\n        a = g()\n        f(a)\nx = [A]\n",
+        "class A:\n    def __exit__(self, *_):\n        return True\n",
+        "catch = pytest.raises\n",
+        "def test():\n    try:\n        f(g())\n    finally:\n        return\n",
+        # In a class body under a guard only ``field`` is called.
+        "with pytest.raises(E):\n    class A(B):\n        x: int = field(g())\n",
+        "with pytest.raises(E):\n    class A(B):\n        x: int = helper()\n",
+        "with pytest.raises(E):\n    class A(B):\n        x: g(int) = field(e)\n",
     ],
 )
 def test_more_than_the_one_call_is_refused(text: str) -> None:
@@ -847,11 +966,8 @@ def test_more_than_the_one_call_is_refused(text: str) -> None:
         CATCHING_HELPER + "caught(lambda: f(a))\n",
         CATCHING_HELPER + "caught(pickle.dumps)\n",
         "def test():\n    value = g()\n    with pytest.raises(E):\n        f(value)\n",
-        # A table that no guard runs may make what it likes.
-        (
-            "@pytest.mark.parametrize('make', [lambda: f(g())])\n"
-            "def test(make):\n    make()\n"
-        ),
+        # A function that the tests only call may make what it likes.
+        "def make():\n    a = g()\n    return f(a)\ndef test():\n    make()\n",
     ],
 )
 def test_one_ready_call_is_accepted(text: str) -> None:
