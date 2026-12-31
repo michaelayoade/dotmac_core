@@ -440,6 +440,22 @@ def test_what_a_program_puts_in_the_place_of_the_name_is_judged(
     assert claim is False
 
 
+def test_the_value_is_judged_whatever_a_class_calls_it() -> None:
+    class Keeps:
+        @cached_property
+        def _value_(self) -> int:
+            return 0
+
+    class Marked(Keeps, Enum):
+        ONE = 1
+
+        def __init__(self, _: int) -> None:
+            self._value_ = [1]
+
+    claim = gives(holds_only_fixed, Marked.ONE)
+    assert claim is False
+
+
 def test_classes_that_only_have_the_name() -> None:
     wrong = []
     for value in (
