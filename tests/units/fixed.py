@@ -14,9 +14,10 @@ def tried[**P, T](
 
     The call is given with its arguments ready, so that a failure in making them
     is an exception of the test and no answer of the call. What is handed over is
-    judged first, outside the ``try``: see ``ready.py``.
+    judged first, outside the ``try``, with what its step names in the tests: see
+    ``ready.py``. Not judged: calls that the program's code makes back into them.
     """
-    judge(call)
+    judge(call, args, dict(kwargs))
     try:
         return call(*args, **kwargs)
     except Exception as raised:  # noqa: BLE001

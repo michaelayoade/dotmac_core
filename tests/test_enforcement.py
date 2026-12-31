@@ -986,7 +986,7 @@ def _by_a_gone_name() -> int:
     return _gone()
 
 
-del _gone  # so the name is nowhere when the test runs
+globals().pop("_gone")  # so the name is nowhere when the test runs
 
 
 def _closed_over(helper: Callable[[], int]) -> Callable[[], int]:
@@ -1019,7 +1019,7 @@ _ONE = _Held(_one_step)
         (_by_a_gone_name, ()),
         (lambda make: make(*()), (_two_steps,)),
         (lambda _value: _leads_on(*()), (1,)),
-        (lambda make: _closed_over(make), ()),
+        (lambda make, _value: make(*()), ()),
     ],
     ids=[
         "by a global",
