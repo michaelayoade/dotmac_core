@@ -14,15 +14,18 @@ from dotmac_core.schema import Member, Record, Schema
 from dotmac_core.uuid_field import UuidField
 
 
+class _Reader(Protocol):
+    def __call__(self, holder: object, name: str, /) -> object:
+        """Give what is held under a name."""
+
+
 class _Call(Protocol):
     def __call__(self, *given: object) -> object:
         """Answer what was given."""
 
 
-class _Reader(Protocol):
-    """``getattr``, for what is held under a name and can be called."""
-
-    def __call__(self, holder: object, name: str, /) -> _Call: ...
+def _is_call(value: object) -> TypeGuard[_Call]:
+    return callable(value)
 
 
 # ``getattr`` with a result that has no ``Any`` in it.
@@ -31,7 +34,8 @@ _held: Final[_Reader] = getattr
 
 def _called(holder: object, name: str, *given: object) -> object:
     """Call what is held: the class of ``list[int]``, and ``ForwardRef``."""
-    return _held(holder, name)(*given)
+    (call,) = filter(_is_call, (_held(holder, name),))  # both can be called
+    return call(*given)
 
 
 def _forward(name: str) -> object:
