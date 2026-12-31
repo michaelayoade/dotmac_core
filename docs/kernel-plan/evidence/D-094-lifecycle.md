@@ -124,3 +124,9 @@ result. The tests named are those that failed by an assertion. All 29 were notic
 | `lifecycle.py:204` | the code of a move in `after` | a code that begins like the one asked; a code that the one asked begins with | `test_the_world_of_lifecycles` |
 | `lifecycle.py:212` | a need among the names said to be met | a need met by a name that begins like it; a need met by a name it begins with | `test_the_world_of_lifecycles` |
 | `lifecycle.py:223` | the state name of two lifecycles | lifecycles equal by the beginning of the state's name | `test_the_world_of_lifecycles` |
+
+## Closing check
+
+Replayed after its cases were added, on both versions, each noticed by an assertion:
+needs and codes without regard to case; needs up to the underscore; needs compared as
+sets.

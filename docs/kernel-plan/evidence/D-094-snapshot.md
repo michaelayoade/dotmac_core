@@ -101,4 +101,11 @@ result. The tests named are those that failed by an assertion. All 16 were notic
 |---|---|---|---|
 | `snapshot.py:47` | the key of the reference in `expect` | expect takes a key that begins like its own; expect takes a key that its own begins with | `test_the_world_of_snapshots` |
 | `snapshot.py:90` | references of two snapshots (the target of a `Ref`) | references equal by the beginning of the key | `test_the_world_of_snapshots` |
-| `snapshot.py:92` | the values of two records | values equal by the beginning of a text | `test_the_world_of_snapshots`, `test_what_is_only_equal_is_not_the_same_snapshot` |
+| `snapshot.py:92` | the values of two records | values equal by the beginning of a text | `test_the_world_of_snapshots` |
+
+## Closing check
+
+Replayed after its cases were added, on both versions, each noticed by an assertion:
+schemas kept by identity before they are checked; a target, and a kept `Ref[...]`, without
+regard to case; versions modulo 2**32; only one step below `str` refused; an empty or a
+dotted subclass text let through.

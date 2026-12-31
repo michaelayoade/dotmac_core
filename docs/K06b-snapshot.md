@@ -134,6 +134,8 @@ K06a, K05, K01.7, K01.2, and `is_same` of `same.py`. A `DocType` is exact about 
 - **Since the third review:** every refusal twice running and again after a good call;
   keys that begin alike (`crm.point`, `crm.points`, `crmplus.point`, `sample.seek`,
   `sample.seeker`); equality, hash and a set with exactly one part different.
+- **In case and at the end:** keys, names and needs that differ only in case, or end alike,
+  stand beside the others (DEC-024).
 - **Outside:** the values of fields other than decimals and text; `repr` of a default.
 
 ## Test impact

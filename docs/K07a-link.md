@@ -161,6 +161,8 @@ A link never leaves its tenant: K12b and K07c see to that, the link says nothing
   48 links; every refusal twice running and again after a good call, every answer of
   `validate` twice running; values that can't be hashed; names beside Python's words;
   equality, hash and a set with exactly one part different.
+- **In case and at the end:** keys, names and needs that differ only in case, or end alike,
+  stand beside the others (DEC-024).
 - **Outside:** declarations on a class (K05.1a, K05.1b), values through a record, kinds
   from outside, and `Ref[...]` with something that can't be shown.
 

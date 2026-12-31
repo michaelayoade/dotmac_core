@@ -128,6 +128,8 @@ file with K07a or K15a.
 - **Since the third review:** every refusal twice running and again after a good call;
   every set of five keys that begin alike, asked for those that are there and near
   ones; equality, hash and a set with exactly one part different.
+- **In case and at the end:** keys, names and needs that differ only in case, or end alike,
+  stand beside the others (DEC-024).
 - **Cut:** faults of at most two owners, and two faults of one. Two faults that need the
   same place aren't built.
 

@@ -110,3 +110,9 @@ result. The tests named are those that failed by an assertion. All 22 were notic
 | `registry.py:73` | a key is there once | a key is there once by its beginning; a key is there once by one it begins with | `test_the_world_of_registries` |
 | `registry.py:102` | the order of the owners, by name | the owners in order by the first letters | `test_the_world_of_registries` |
 | `registry.py:120` | a key in `find`; also owners and unknown keys compared | find takes a key that begins like the one asked; find takes a key that the one asked begins with; owners equal by the beginning of the name; unknown keys equal by the beginning | `test_the_world_of_registries` |
+
+## Closing check
+
+Replayed after its cases were added, on both versions, each noticed by an assertion:
+ownership, doubled keys, doubled owners and both orders without regard to case; owner
+names compared by identity.

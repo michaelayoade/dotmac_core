@@ -102,4 +102,11 @@ result. The tests named are those that failed by an assertion. All 15 were notic
 | Line | What is compared | Loosened by | Test that fails |
 |---|---|---|---|
 | `link.py:100` | a name among the words of Python | a name is refused that begins like a keyword; a name is refused that is the beginning of a keyword | `test_the_world_of_links` |
+| `link.py:113-117` | the quoted name of two links compared | quoted names by the beginning (closing check) | `test_the_world_of_links` |
 | `link.py:156` | the target of a reference in `validate`; also the targets of links and refusals | validate takes a target that begins like its own; validate takes a target that its own begins with; links equal by the beginning of the target; refusals equal by the beginning of the target | `test_the_world_of_links` |
+
+## Closing check
+
+Replayed after its cases were added, on both versions, each noticed by an assertion:
+a target without regard to case; quoted names by the beginning; an equal target put into
+the reference handed in.

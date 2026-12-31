@@ -144,6 +144,8 @@ K06c, K06b (`check_doctype`), K06a (`AnyDocType`), K01.8, `shown` of `fields.py`
   every answer of `after` twice running; codes, needs and names of state fields that
   begin alike; states that can't be hashed; equality, hash and a set with exactly one
   part different.
+- **In case and at the end:** keys, names and needs that differ only in case, or end alike,
+  stand beside the others (DEC-024).
 - **Outside:** a class built on `Lifecycle`.
 
 ## Accepted when
