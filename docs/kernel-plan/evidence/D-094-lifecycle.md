@@ -170,5 +170,5 @@ of `Move` and `Lifecycle` is held by `parts`, `comparing`, `odd_states` and
 | `lifecycle.py:211` the state a move leaves | `equal_members` |
 | `lifecycle.py:212` a need that is said | a need made anew (`only_equal`), needs alike (`alike`) |
 
-Not held: whether a lifecycle with the same moves in another order is equal. The
-paper doesn't say it; today it isn't.
+K15a now says that the order of the moves counts (`move_order`): the moves taken
+as a set or a frozen set in equality or hash is noticed for `==` and in a set.

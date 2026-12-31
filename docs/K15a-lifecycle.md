@@ -71,6 +71,8 @@ may follow; it changes nothing itself.
   A name in `met` that no move knows does nothing.
 - Nothing is asked of a kind, and nothing is read. The state is known by
   `type(member.field) is ChoiceField`, its start by `member.default is start`.
+- Two lifecycles are equal when DocType, field and moves are, the moves in the order in
+  which they're declared: the order is something the author says.
 - `repr` shows key, state and moves, no schema: that would show the defaults.
 - One code may start from several states, and a move may end where it began.
 - The state is an ordinary field with a type. The default makes every new record begin

@@ -873,6 +873,19 @@ def claiming() -> None:
         assert gives(repr, move) == f"Move(go: B -> {text}, needs ())", text
 
 
+def move_order() -> None:
+    """The order in which the author declares the moves is part of a lifecycle."""
+    first = gives(Move, "go", State.A, State.B)
+    middle = gives(Move, "on", State.B, State.C)
+    last = gives(Move, "back", State.C, State.A)
+
+    def life(*moves: Move) -> Lifecycle:
+        return gives(Lifecycle, MULTI, Multi.first, start=State.A, moves=moves)
+
+    orders = tuple(permutations((first, middle, last)))
+    told_apart(*((life(*order), life(*order)) for order in orders))
+
+
 def parts() -> None:
     """Exactly one part different, for every part of each class, made apart."""
     later = gives(define, "sample.multi", 2, Multi).doctype
@@ -981,4 +994,5 @@ def test_the_world_of_lifecycles() -> None:
     made_apart()
     claiming()
     needs_apart()
+    move_order()
     parts()

@@ -137,5 +137,9 @@ below was changed by hand, on both versions, and noticed by an assertion.
 | `link.py:156` the target of a reference | `validating`: equal texts apart, keys alike |
 
 Observation: a link to a record class without a hash has no hash (`TypeError`),
-though the class may stand in a registry. The paper doesn't say; only equality
-is asked of such links.
+though the class may stand in a registry. K07a and K05 now say it as a known limit.
+`never_hashed` takes such a link and such a record through `define`, `Registry`,
+`Snapshot` and `Lifecycle`; no call hashes either. `src/` hashes parts only of sets
+that were already made of them. `Graph` (K08b, on its own branch, read only) was
+probed by hand with such a link: its `links`, `pointing_to`, `inactive` and `==`
+don't hash it.

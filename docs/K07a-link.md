@@ -92,6 +92,8 @@ with the row that can carry it out.
   to another key is refused (`WrongTarget`).
 - `link_of` and `may_be_null` look at the class of the field, `type(member.field)`, and ask
   no kind anything: not `validate`, and not `basic` of a kind from outside.
+- **Known limit:** a link to a record class without a hash has no hash itself, as everywhere
+  in Python. No call of the program hashes a link by itself.
 - That the target exists, and has this class, is K08b. That the record exists is K07c.
 
 ## For the type checkers

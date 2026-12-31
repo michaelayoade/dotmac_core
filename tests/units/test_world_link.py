@@ -10,6 +10,7 @@ from uuid import UUID
 
 from fixed import again, anew, gives, said, told_apart
 
+from dotmac_core.choice_field import ChoiceField
 from dotmac_core.declared import Declared, field
 from dotmac_core.doctype import Defined, define
 from dotmac_core.fields import (
@@ -20,8 +21,11 @@ from dotmac_core.fields import (
     Rejected,
     WrongType,
 )
+from dotmac_core.lifecycle import Lifecycle, Move
 from dotmac_core.link import Link, OnDelete, WrongTarget, link_of, may_be_null
 from dotmac_core.nullable import Nullable
+from dotmac_core.record import record_from
+from dotmac_core.registry import Owner, Registry
 from dotmac_core.schema import Member, Record
 from dotmac_core.snapshot import Ref
 from dotmac_core.text_field import TextField
@@ -231,6 +235,59 @@ def without_hash() -> None:
     told_apart(*((link(one), link(one)) for one in cases), hashed=False)
 
 
+class Odd(Enum):
+    """Choices without a hash."""
+
+    A = "a"
+    B = "b"
+
+    def __eq__(self, other: object) -> bool:
+        return self is other
+
+    __hash__ = None
+
+
+class Held(Record, metaclass=Unhashable):
+    state: Declared[Odd] = field(ChoiceField(choices=Odd), default=Odd.A)
+
+
+def never_hashed() -> None:
+    """No call of the program hashes a link or a record by itself."""
+
+    class Holder(Record):
+        one: Declared[Ref[Held]] = field(Link("sample.held", Ref[Held]))
+        maybe: Declared[Ref[Held] | None] = field(
+            Nullable(Link("sample.held", Ref[Held])), default=None
+        )
+
+    held = gives(define, "sample.held", 1, Held).doctype
+    holder = gives(define, "sample.holder", 1, Holder).doctype
+    registry = gives(Registry, (gives(Owner, "sample", (held, holder)),))
+    assert gives(registry.find, "sample.holder").value is holder
+    assert gives(getitem, registry, Held).doctype is held
+    assert gives(operator.eq, registry, registry) is True
+    assert type(gives(hash, registry)) is int
+    record = gives(record_from, Held, {}).value
+    ref = gives(Ref, held, UUID(int=1))
+    link_holder = gives(record_from, Holder, {"one": ref, "maybe": ref}).value
+    for doctype, value in ((held, record), (holder, link_holder)):
+        own = gives(Ref, doctype, UUID(int=2))
+        one, two = (gives(own.at, doctype, 1, value) for _ in range(2))
+        assert gives(operator.eq, gives(one.next, value), two) is False
+        assert gives(operator.eq, one, two) is True
+        assert gives(hash, one) == gives(hash, two)
+        assert gives(repr, one)
+    moves = (gives(Move, "go", Odd.A, Odd.B),)
+    life = gives(Lifecycle, held, Held.state, start=Odd.A, moves=moves)
+    assert gives(life.after, "go", Odd.A).value is Odd.B
+    assert gives(operator.eq, life, life) is True
+    assert type(gives(hash, life)) is int
+    assert gives(repr, life)
+    # The limit itself: what holds such a part has no hash, as anywhere in Python.
+    for value in (record, gives(Link, "sample.held", Ref[Held])):
+        assert said(hash, value).startswith("TypeError: unhashable type")
+
+
 def keywords() -> None:
     """A name is looked up among Python's words: whole, not by its beginning."""
     words = refusal("sample.node", "must be written as Ref[...]")
@@ -413,6 +470,7 @@ def test_the_world_of_links() -> None:
     namesakes()
     namesake_members()
     without_hash()
+    never_hashed()
     two_wrong()
     validating(made)
     reading(made)
