@@ -13,6 +13,7 @@ from typing import ClassVar, override
 from weakref import proxy
 
 import pytest
+from apart import authored
 from fixed import anew, assert_fixed, gives, read, said
 
 from dotmac_core.declared import Declared, field
@@ -501,3 +502,107 @@ def test_each_name_of_a_signature_is_the_papers() -> None:
     node = gives(one.Node, name="a")
     got = gives(made.doctype.checked, record=node)
     assert got is node
+
+
+# Each promise beside what looks like it: a text and its trimmed or folded form, a
+# record class and something like one, identity and equality, a name and the class.
+
+
+@pytest.mark.parametrize(
+    "key",
+    [
+        " sample.node",
+        "sample.node ",
+        "\tsample.node",
+        "sample.node\n",
+        "sample .node",
+        "sample. node",
+        " sample.node ",
+    ],
+)
+def test_no_space_is_taken_off_a_key(key: str) -> None:
+    words = f"DefinitionError: {key}: must be an owner and a name"
+    alone = said(check_key, key)
+    assert alone == words
+    made = said(define, key, 1, own().Node)
+    assert made == words
+
+
+def test_no_case_of_a_key_is_folded() -> None:
+    kinds = [
+        gives(define, key, 1, own().Node).doctype
+        for key in ("sample.node", "Sample.node", "sample.Node")
+    ]
+    keys = [read(kind, "key") for kind in kinds]
+    assert keys == ["sample.node", "Sample.node", "sample.Node"]
+    distinct = gives(set, kinds)
+    assert len(distinct) == 3
+
+
+@pytest.mark.parametrize("name", ["Posing", "Record"])
+def test_a_class_that_only_has_a_schema_is_no_record(name: str) -> None:
+    base = authored("Record")
+    posing = authored(name, base, __schema__=own().plain)
+    got = said(define, "sample.node", 1, posing)
+    assert got == "DefinitionError: sample.node: must have a record with fields"
+
+
+class Claiming(type(Record)):
+    """Calls its classes equal to every one, as an author's metaclass may."""
+
+    @override
+    def __eq__(cls, other: object) -> bool:
+        return True
+
+    @override
+    def __ne__(cls, other: object) -> bool:
+        return False
+
+    __hash__ = type.__hash__
+
+
+class Unhashed(type(Record)):
+    """Makes classes that can be no key of a dictionary."""
+
+    __hash__ = None
+
+
+def of_an_author(meta: type) -> type[Record]:
+    """Declare a record of the same name and fields each time it is asked."""
+
+    class Twin(Record, metaclass=meta):
+        name: Declared[str] = field(TextField(max_length=20))
+
+    return Twin
+
+
+def test_a_class_equal_to_record_is_still_a_record_of_its_own() -> None:
+    odd = gives(of_an_author, Claiming)
+    kind = gives(define, "sample.node", 1, odd).doctype
+    assert kind.record is odd
+
+
+@pytest.mark.parametrize("meta", [type(Record), Claiming], ids=["plain", "claiming"])
+def test_two_classes_of_one_name_are_two_records(meta: type) -> None:
+    one = gives(of_an_author, meta)
+    two = gives(of_an_author, meta)
+    assert one.__qualname__ == two.__qualname__
+    first = gives(define, "sample.node", 1, one).doctype
+    second = gives(define, "sample.node", 1, two).doctype
+    unequal = gives(ne, first, second)
+    assert unequal is True
+    equal = gives(eq, first, second)
+    assert equal is False
+    again_made = gives(define, "sample.node", 1, one).doctype
+    same = gives(eq, first, again_made)
+    assert same is True
+
+
+def test_a_kind_of_an_unhashable_class_has_a_hash() -> None:
+    record = gives(of_an_author, Unhashed)
+    first = gives(define, "sample.node", 1, record).doctype
+    second = gives(define, "sample.node", 1, record).doctype
+    hashed = gives(hash, first), gives(hash, second)
+    assert hashed[0] == hashed[1]
+    held = gives(set, (first, second))
+    assert len(held) == 1
