@@ -1,5 +1,6 @@
 """Negative controls for the queue and evidence checks."""
 
+from dataclasses import replace
 from pathlib import Path
 
 import pytest
@@ -33,6 +34,8 @@ def make_workspace(tmp_path: Path) -> Path:
     )
     (tmp_path / "ROADMAP.md").write_text(LINK)
     (tmp_path / "README.md").write_text(LINK)
+    (tmp_path / "src/dotmac_core").mkdir(parents=True)
+    (tmp_path / "src/dotmac_core/__init__.py").write_text("")
     return tmp_path
 
 
@@ -180,3 +183,86 @@ def test_acknowledge_a_valid_defect_hold(tmp_path: Path) -> None:
     with (plan / "DEFECTS.md").open("a") as target:
         target.write("\nHold D-001: K06a\n")
     assert "Reopened 1" in assurance.report(workspace)
+
+
+# Impact of the import check: every report now reads src/dotmac_core, so the small
+# workspace gets an empty package. No earlier expectation changes. CI and
+# tools/check.py run the same command. A new module now also needs an owner.
+
+
+def make_modules(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, code: str, *, owner: str
+) -> Path:
+    """Give K06a the module ``low`` and ``owner`` the module ``high``."""
+    workspace = make_workspace(tmp_path)
+    (workspace / "src/dotmac_core/low.py").write_text("")
+    (workspace / "src/dotmac_core/high.py").write_text(code)
+    owners = {"dotmac_core": "K05", "low": owner, "high": "K06a"}
+    monkeypatch.setattr(assurance, "OWNERS", owners)
+    return workspace
+
+
+@pytest.mark.parametrize(
+    "code",
+    [
+        "import dotmac_core.low",
+        "from dotmac_core.low import thing",
+        "from dotmac_core import low",
+        "from .low import thing",
+        "from . import low",
+        "def late():\n    from dotmac_core import low",
+        "if TYPE_CHECKING:\n    from .low import thing",
+    ],
+)
+def test_an_import_without_its_edge(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, code: str
+) -> None:
+    workspace = make_modules(tmp_path, monkeypatch, code, owner="K06b")
+    expected = "high imports low: K06a does not come after K06b"
+    with pytest.raises(ValueError, match=expected):
+        assurance.report(workspace)
+
+
+@pytest.mark.parametrize("owner", ["K05", "K06a"])
+def test_an_import_of_the_foundation_or_the_own_row(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, owner: str
+) -> None:
+    workspace = make_modules(tmp_path, monkeypatch, "from . import low", owner=owner)
+    assert "Accepted 1" in assurance.report(workspace)
+
+
+def test_an_import_over_a_transitive_edge(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    workspace = make_modules(tmp_path, monkeypatch, "", owner="K06a")
+    (workspace / "src/dotmac_core/end.py").write_text("from . import high")
+    monkeypatch.setitem(assurance.OWNERS, "end", "K19e")
+    assert "Accepted 1" in assurance.report(workspace)
+
+
+@pytest.mark.parametrize(("owner", "fault"), [(None, "no owner"), ("K99", "K99")])
+def test_a_module_needs_a_known_owner(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, owner: str | None, fault: str
+) -> None:
+    workspace = make_modules(tmp_path, monkeypatch, "", owner="K06a")
+    if owner is None:
+        monkeypatch.delitem(assurance.OWNERS, "low")
+    else:
+        monkeypatch.setitem(assurance.OWNERS, "low", owner)
+    with pytest.raises(ValueError, match=fault):
+        assurance.report(workspace)
+
+
+def test_no_package_is_not_a_pass(tmp_path: Path) -> None:
+    workspace = make_workspace(tmp_path)
+    (workspace / "src/dotmac_core/__init__.py").unlink()
+    with pytest.raises(ValueError, match="no modules"):
+        assurance.report(workspace)
+
+
+def test_live_queue_without_k06b_before_k11a() -> None:
+    rows = assurance.check_sources(assurance.ROOT)
+    after = tuple(one for one in rows["K11a"].after if one != "K06b")
+    rows["K11a"] = replace(rows["K11a"], after=after)
+    with pytest.raises(ValueError, match="K11a does not come after K06b"):
+        assurance.check_imports(assurance.ROOT, rows, assurance.ancestors(rows))

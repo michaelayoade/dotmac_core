@@ -1,5 +1,6 @@
 """Check Kernel delivery records without granting or changing acceptance."""
 
+import ast
 import re
 import sys
 from collections import Counter
@@ -16,6 +17,40 @@ SEPARATOR = "|---|---|---|---|---|---|"
 DEFECT_COLUMNS = 9
 BASE = "K05"
 END = "K19e"
+# The row that owns each module of src/dotmac_core: the row that introduced it
+# (git history, evidence). A helper that a later row moved out of older rows' code
+# belongs to the oldest of them. A function added later to a module isn't seen.
+OWNERS = {
+    "dotmac_core": BASE,
+    "boolean_field": BASE,
+    "choice_field": BASE,
+    "date_field": BASE,
+    "datetime_field": BASE,
+    "decimal_field": BASE,
+    "declared": BASE,
+    "fields": BASE,
+    "integer_field": BASE,
+    "nullable": BASE,
+    "record": BASE,
+    "same": BASE,  # added by the commit "K05: ...", used by record and schema
+    "schema": BASE,
+    "text_field": BASE,
+    "unchangeable": BASE,  # K05.1a moved it out of choice_field and schema
+    "uuid_field": BASE,
+    "values": BASE,
+    "conformance": "K05.1c",
+    "kinds": "K05.1c",
+    "doctype": "K06a",
+    "snapshot": "K06b",
+    "description": "K06c",
+    "link": "K07a",
+    "registry": "K08a",
+    "_asking": "K11a",  # K11b moved it out of actor
+    "_unpicklable": "K11a",  # written for K11a and K11b
+    "actor": "K11a",
+    "context": "K11b",
+    "lifecycle": "K15a",
+}
 
 
 @dataclass(frozen=True)
@@ -187,10 +222,60 @@ def check_indexes(root: Path, rows: dict[str, Entry]) -> None:
             )
 
 
+def imported(path: Path, package: list[str], known: set[str]) -> Iterator[str]:
+    """Name the project modules that a file imports, wherever it does so."""
+    for node in ast.walk(ast.parse(path.read_text(encoding="utf-8"))):
+        if isinstance(node, ast.Import):
+            names = [alias.name for alias in node.names]
+        elif isinstance(node, ast.ImportFrom):
+            base = package[: len(package) - node.level + 1] if node.level else []
+            stem = ".".join(base + ([node.module] if node.module else []))
+            names = [f"{stem}.{alias.name}" for alias in node.names]
+            names = [name if name in known else stem for name in names]
+        else:
+            continue
+        yield from (one for one in names if one.partition(".")[0] == "dotmac_core")
+
+
+def check_imports(
+    root: Path, rows: dict[str, Entry], before: dict[str, set[str]]
+) -> None:
+    """Refuse an import whose owning row the importer's row doesn't come after."""
+    source = root / "src"
+    modules: dict[str, Path] = {}
+    for path in sorted((source / "dotmac_core").rglob("*.py")):
+        parts = path.relative_to(source).with_suffix("").parts
+        name = ".".join(parts).removesuffix(".__init__")
+        modules[name] = path
+    require(condition=bool(modules), message="no modules in src/dotmac_core")
+    owners: dict[str, str] = {}
+    for name in modules:
+        owner = OWNERS.get(name.removeprefix("dotmac_core."))
+        require(condition=owner is not None, message=f"{name}: no owner in OWNERS")
+        require(
+            condition=owner == BASE or owner in rows,
+            message=f"{name}: unknown owner {owner}",
+        )
+        owners[name] = str(owner)
+    for name, path in modules.items():
+        package = list(path.parent.relative_to(source).parts)
+        row = owners[name]
+        for target in imported(path, package, set(modules)):
+            require(condition=target in owners, message=f"{name}: no module {target}")
+            needed = owners[target]
+            short = [one.removeprefix("dotmac_core.") for one in (name, target)]
+            require(
+                condition=needed == row or needed in before[row],
+                message=f"{short[0]} imports {short[1]}: {row} does not come after "
+                f"{needed} in WORK.md (After)",
+            )
+
+
 def report(root: Path) -> str:
     """Summarise recorded state and dependency impact without inferring approval."""
     rows = check_sources(root)
     before = ancestors(rows)
+    check_imports(root, rows, before)
     counts = Counter(one.state for one in rows.values())
     summary = [", ".join(f"{state} {counts[state]}" for state in STATES)]
     ready: list[str] = []
