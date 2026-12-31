@@ -778,7 +778,7 @@ def test_the_gate_refuses_an_incomplete_list(
     assert gate.list_problems(folder, 2)
 
 
-JOBS = {"checks": {"result": "success"}, "faults": {"result": "success"}}
+JOBS = {"static": {"result": "success"}, "faults": {"result": "success"}}
 
 
 def test_the_gate_passes_only_when_every_job_passed() -> None:
@@ -804,9 +804,41 @@ def test_the_workflow_runs_the_shards_that_the_gate_expects() -> None:
     shards = [int(one) for one in listed.split(",")]
     assert shards == list(range(1, len(shards) + 1))
     assert f"--shard ${{{{ matrix.shard }}}}/{len(shards)}\n" in WORKFLOW
-    gates = re.findall(r"tools/gate\.py (\d+) ", WORKFLOW)
-    assert gates == [str(len(shards))] * 2
-    assert "needs: [checks, faults]\n    if: always()\n" in WORKFLOW
+    assert re.findall(r"tools/gate\.py (\d+) ", WORKFLOW) == [str(len(shards))]
+
+
+def _job(name: str) -> str:
+    """Give the text of one job of the workflow."""
+    jobs = dict(re.findall(r"^  (\w+):\n((?:    .*\n|\n)+)", WORKFLOW, re.MULTILINE))
+    return jobs[name]
+
+
+def test_the_required_names_mean_the_whole_gate_of_their_version() -> None:
+    # The ruleset of main asks for ``check (3.12)`` and ``check (3.13)``.
+    check_job = _job("check")
+    assert "name: check (${{ matrix.python }})\n" in check_job
+    assert "needs: [static, faults]\n    if: always()\n" in check_job
+    assert "pattern: tried-${{ matrix.python }}-*\n" in check_job
+    assert "tools/gate.py " in check_job
+    for name in ("static", "faults", "check"):
+        assert 'python: ["3.12", "3.13"]\n' in _job(name)
+    assert WORKFLOW.count("name: check (") == 1
+
+
+def test_the_last_job_passes_only_after_both_versions() -> None:
+    last = _job("gate")
+    assert "needs: [check]\n    if: always()\n" in last
+    assert 'test "$RESULT" = success\n' in last
+    assert "RESULT: ${{ needs.check.result }}\n" in last
+
+
+def test_a_list_of_another_version_is_refused(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    folder = _made_up_shards(tmp_path, monkeypatch)
+    other = gate.name(1).replace(gate.VERSION, "3.99")
+    (folder / gate.name(1)).rename(folder / other)
+    assert gate.list_problems(folder, 2)
 
 
 def test_every_action_is_pinned_by_commit() -> None:

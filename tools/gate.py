@@ -1,4 +1,4 @@
-"""The last job of CI: every job passed, and the shards tried the full list.
+"""The check of one Python: every job passed, and the shards tried the full list.
 
 ``gate.py <shards> <folder>`` reads what the shards say they tried and compares it
 with the list made here again, for the Python that runs. ``NEEDS`` holds the
@@ -16,7 +16,7 @@ from typing import Final
 import faults
 
 #: The jobs that have to have passed.
-JOBS: Final = ("checks", "faults")
+JOBS: Final = ("static", "faults")
 VERSION: Final = f"{sys.version_info[0]}.{sys.version_info[1]}"
 
 

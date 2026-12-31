@@ -394,9 +394,6 @@ def main(record: str = "", part: int = 1, parts: int = 1) -> int:
     full = every()
     places = range(part - 1, len(full), parts)
     tried = [full[at] for at in places]
-    if not tried:
-        print("faults: nothing to try")
-        return 1
     known = frozenset(baseline.unverified)
     with ThreadPoolExecutor(max_workers=workers(parts)) as pool:
         seen = list(pool.map(lambda one: outcome(one[0], one[2], known), tried))
@@ -431,7 +428,11 @@ def run(argv: list[str]) -> int:
         case [record, "--shard", shard] if not record.startswith("-"):
             found = re.fullmatch(r"([0-9]+)/([0-9]+)", shard)
             if found and 1 <= int(found[1]) <= int(found[2]):
-                return main(record, int(found[1]), int(found[2]))
+                part, parts = int(found[1]), int(found[2])
+                if part > len(every()):
+                    print("faults: nothing to try")
+                    return 1
+                return main(record, part, parts)
     print("usage: faults.py [record] | faults.py record --shard k/n, 1 <= k <= n")
     return 2
 
