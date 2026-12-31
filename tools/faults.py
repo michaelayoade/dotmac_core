@@ -59,6 +59,8 @@ RUNS: Final = ((("-qx",), 30), (("-q", "--continue-on-collection-errors"), 120))
 NOTICED: Final = "noticed"
 #: A test raised something else while it ran, and no assertion failed.
 RAISED: Final = "raised"
+#: A skip or an expected failure that the tests don't have without a fault.
+UNVERIFIED: Final = "unverified"
 UNNOTICED: Final = "not noticed"
 OTHER: Final[dict[type[ast.cmpop], type[ast.cmpop]]] = {
     ast.Lt: ast.LtE,
@@ -269,15 +271,19 @@ class Seen:
     test: str = ""
     phase: str = ""
     said: str = ""
+    #: The tests that were skipped or expected to fail.
+    unverified: tuple[str, ...] = ()
 
 
 #: What a run can show, the strongest first: the phase, the kind and its name.
 SHOWN: Final = (
     ("call", "assertion", NOTICED),
     ("call", "exception", RAISED),
+    ("call", "xpass", UNVERIFIED),
     ("setup", "", "broke around a test"),
     ("teardown", "", "broke around a test"),
     ("collect", "", "did not load"),
+    ("", "unverified", UNVERIFIED),
 )
 
 
@@ -285,33 +291,41 @@ def _unfinished(end: dict[str, object] | None) -> str:
     """Say why a run is no evidence at all, or nothing if it went through."""
     if end is None:
         return "no report"
-    if end["ended"] == pytest.ExitCode.NO_TESTS_COLLECTED:
-        return "no tests"
     # Interrupted, or a fault of pytest itself: what came before isn't evidence.
-    if end["ended"] not in (pytest.ExitCode.OK, pytest.ExitCode.TESTS_FAILED):
+    went_through = (
+        pytest.ExitCode.OK,
+        pytest.ExitCode.TESTS_FAILED,
+        pytest.ExitCode.NO_TESTS_COLLECTED,
+    )
+    if end["ended"] not in went_through:
         return "cut short"
     return ""
 
 
-def judged(report: list[dict[str, object]]) -> Seen:
-    """Read a run from its report alone."""
+def judged(report: list[dict[str, object]], known: frozenset[str]) -> Seen:
+    """Read a run from its report alone; ``known`` are the baseline's skips."""
     end = next((one for one in report if one["phase"] == "end"), None)
     why = _unfinished(end)
     if why or end is None:
         return Seen(why)
+    skips = tuple(str(one["test"]) for one in report if one.get("kind") == "unverified")
+    new = [one for one in report if str(one.get("test")) not in known]
     for phase, kind, name in SHOWN:
-        for one in report:
-            if one["phase"] == phase and kind in ("", one["kind"]):
+        for one in new if kind == "unverified" else report:
+            # A skip is only what its own row says.
+            fits = kind == one.get("kind") if kind else one.get("kind") != "unverified"
+            if phase in ("", one["phase"]) and fits:
                 test = str(one["test"])
-                return Seen(name, test, phase, str(one["said"]))
+                return Seen(name, test, str(one["phase"]), str(one["said"]), skips)
     return Seen(UNNOTICED if end["collected"] else "no tests")
 
 
-def outcome(path: Path, faulty: str) -> Seen:
+def outcome(path: Path, faulty: str, known: frozenset[str] = frozenset()) -> Seen:
     """Run the unit tests against a copy that holds one fault.
 
     Only a failed assertion of a test counts as noticed: not a stop while loading,
-    in setup or teardown, another exception, a timeout or a run without a report.
+    in setup or teardown, another exception or one from the program itself, a skip
+    or an expected failure, a timeout or a run without a report.
     """
     with tempfile.TemporaryDirectory() as made:
         copied = Path(made) / "src"
@@ -325,7 +339,11 @@ def outcome(path: Path, faulty: str) -> Seen:
                 subprocess.run(
                     (*PYTEST, *options, "-o", f"pythonpath={copied}", "tests/units"),
                     cwd=ROOT,
-                    env={**CLEAN, "FAULT_REPORT": str(report)},
+                    env={
+                        **CLEAN,
+                        "FAULT_REPORT": str(report),
+                        "FAULT_TESTS": str(ROOT / "tests"),
+                    },
                     capture_output=True,
                     timeout=seconds,
                     check=False,
@@ -333,7 +351,7 @@ def outcome(path: Path, faulty: str) -> Seen:
             except subprocess.TimeoutExpired:
                 return Seen("ran too long")
             said = report.read_text("utf-8") if report.exists() else ""
-            seen = judged([json.loads(line) for line in said.splitlines()])
+            seen = judged([json.loads(line) for line in said.splitlines()], known)
             if seen.outcome in (NOTICED, UNNOTICED):
                 break
         return seen
@@ -343,7 +361,8 @@ def main(record: str = "") -> int:
     """Try every fault in every module; write each result to ``record``, if given."""
     clean = SOURCE / "dotmac_core" / "__init__.py"
     baseline = outcome(clean, clean.read_text(encoding="utf-8"))
-    if baseline.outcome != UNNOTICED:
+    # Skips that are there without a fault are known; a forbidden pass isn't.
+    if baseline.outcome not in (UNNOTICED, UNVERIFIED) or baseline.said:
         print(f"no passing baseline: {baseline.outcome} {baseline.test}")
         return 1
     tried = [
@@ -351,8 +370,9 @@ def main(record: str = "") -> int:
         for path in sorted(SOURCE.rglob("*.py"))
         for said, faulty in faults(path.read_text(encoding="utf-8"))
     ]
+    known = frozenset(baseline.unverified)
     with ThreadPoolExecutor(max_workers=max(2, (os.cpu_count() or 4) // 2)) as pool:
-        seen = list(pool.map(lambda one: outcome(one[0], one[2]), tried))
+        seen = list(pool.map(lambda one: outcome(one[0], one[2], known), tried))
     rows = list(zip(tried, seen, strict=True))
     for (path, said, _), what in rows:
         if what.outcome != NOTICED:
