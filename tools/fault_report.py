@@ -31,8 +31,6 @@ def _write(**said: object) -> None:
         report.write(json.dumps(said) + "\n")
 
 
-# The signature of the hook marker brings in an implicit Any; none is written here.
-@pytest.hookimpl(trylast=True)  # type: ignore[misc]
 def pytest_collection_modifyitems(items: list[pytest.Item]) -> None:
     """Put the tests of the named files first, in that order; drop and add none.
 

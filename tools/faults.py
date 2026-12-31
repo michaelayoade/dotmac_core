@@ -434,7 +434,9 @@ def _imported(test: Path) -> frozenset[str]:
 def own_tests(path: Path) -> list[str]:
     """Name the test files that import the module at ``path``, its name first.
 
-    For the order of the quick run only: if wrong, it costs time, never a result.
+    For the order of the quick run only: a wrong one costs time, but where a run
+    hangs or is killed it can decide between "noticed" and "ran too long" or
+    "no report".
     """
     module = ".".join(path.relative_to(SOURCE).with_suffix("").parts)
     name = f"_{path.stem.lstrip('_')}_"
