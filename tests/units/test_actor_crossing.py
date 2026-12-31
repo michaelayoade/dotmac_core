@@ -16,7 +16,16 @@ from uuid import UUID
 
 from fixed import anew, gives, namesake, read, said, told_apart
 from lets_in import HOW_MANY, IDS, VALUES
-from lets_in_access import MOMENTS, NOW, PEOPLE, TEXTS, entry, signed_in
+from lets_in_access import (
+    MOMENTS,
+    NOW,
+    PEOPLE,
+    TEXTS,
+    entry,
+    signed_in,
+    whole_claims,
+    whole_identity,
+)
 
 from dotmac_core.actor import (
     Actor,
@@ -55,6 +64,7 @@ def other(one: UUID) -> UUID:
 def verified(**other: object) -> Verified:
     """What a verifier finds: Ada's badge, with what the test changes."""
     parts: dict[str, object] = {
+        **whole_claims(),
         "issuer": "badges",
         "outside_id": "ada",
         "kind": USER,
@@ -81,11 +91,13 @@ def identity(
 ) -> Identity:
     return gives(
         Identity,
-        id=id_,
-        issuer=issuer,
-        outside_id=outside_id,
-        subject_id=subject_id,
-        withdrawn=withdrawn,
+        **whole_identity(
+            id=id_,
+            issuer=issuer,
+            outside_id=outside_id,
+            subject_id=subject_id,
+            withdrawn=withdrawn,
+        ),
     )
 
 
@@ -455,11 +467,13 @@ def test_a_namesake_is_not_taken_for_the_class() -> None:
             "identity.withdrawn",
             partial(
                 Identity,
-                id=TWO,
-                issuer="badges",
-                outside_id="ada",
-                subject_id=ONE,
-                withdrawn=namesake(bool),
+                **whole_identity(
+                    id=TWO,
+                    issuer="badges",
+                    outside_id="ada",
+                    subject_id=ONE,
+                    withdrawn=namesake(bool),
+                ),
             ),
             "must be a bool",
         ),

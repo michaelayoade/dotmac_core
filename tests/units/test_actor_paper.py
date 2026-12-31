@@ -15,6 +15,7 @@ from typing import Any, NamedTuple, override
 from uuid import UUID
 
 from fixed import assert_fixed, gives, read, refuses, said
+from lets_in_access import whole_claims, whole_identity
 
 from dotmac_core.actor import (
     Actor,
@@ -50,6 +51,7 @@ class Claimed(Accepted[object]):
 
 def claims(**other: object) -> dict[str, object]:
     good: dict[str, object] = {
+        **whole_claims(),
         "issuer": ISSUER,
         "outside_id": "ada",
         "kind": ActorKind.USER,
@@ -77,6 +79,7 @@ def person(**other: object) -> Subject:
 
 def identity_parts(**other: object) -> dict[str, Any]:
     parts: dict[str, object] = {
+        **whole_identity(),
         "id": UUID(int=11),
         "issuer": ISSUER,
         "outside_id": "ada",

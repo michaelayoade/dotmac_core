@@ -4,7 +4,12 @@ from typing import Any, override
 from uuid import UUID
 
 from fixed import gives, read, said
-from lets_in_access import NOW, clock
+from lets_in_access import (
+    NOW,
+    clock,
+    whole_claims,
+    whole_identity,
+)
 from near_texts import (
     OTHER_IDS,
     TAKEN_BY_A_LINE,
@@ -97,6 +102,7 @@ class Host(Verifier[str], Directory):
         return record_from(
             Verified,
             {
+                **whole_claims(),
                 "issuer": self.said["issuer"],
                 "outside_id": self.said["outside_id"],
                 "kind": ActorKind.USER,
@@ -109,11 +115,13 @@ class Host(Verifier[str], Directory):
     @override
     def find(self, issuer: str, outside_id: str) -> Any:
         identity = Identity(
-            id=self.said["identity_id"],  # type: ignore[arg-type]
-            issuer=self.said["stored_issuer"],  # type: ignore[arg-type]
-            outside_id=self.said["stored_outside_id"],  # type: ignore[arg-type]
-            subject_id=self.said["subject_id"],  # type: ignore[arg-type]
-            withdrawn=False,
+            **whole_identity(
+                id=self.said["identity_id"],  # type: ignore[arg-type]
+                issuer=self.said["stored_issuer"],  # type: ignore[arg-type]
+                outside_id=self.said["stored_outside_id"],  # type: ignore[arg-type]
+                subject_id=self.said["subject_id"],  # type: ignore[arg-type]
+                withdrawn=False,
+            )
         )
         subject = Subject(
             id=self.said["subject"],  # type: ignore[arg-type]
@@ -199,6 +207,7 @@ def test_the_texts_of_a_stored_identity() -> None:
     for part, base in (("issuer", ISSUER), ("outside_id", OUTSIDE)):
         for form, value in like_text(base).items():
             parts: dict[str, object] = {
+                **whole_identity(),
                 "id": TWO,
                 "issuer": ISSUER,
                 "outside_id": OUTSIDE,
@@ -238,6 +247,7 @@ def test_every_id_that_is_stored() -> None:
             else:
                 part = place.rpartition(".")[2]
                 parts: dict[str, object] = {
+                    **whole_identity(),
                     "id": TWO,
                     "issuer": ISSUER,
                     "outside_id": OUTSIDE,
@@ -280,11 +290,13 @@ def test_one_bad_identity_among_good_ones_refuses_the_whole_answer() -> None:
             return tuple(
                 (
                     Identity(
-                        id=UUID(int=number),
-                        issuer=row,
-                        outside_id=OUTSIDE,
-                        subject_id=ONE,
-                        withdrawn=number != 1,
+                        **whole_identity(
+                            id=UUID(int=number),
+                            issuer=row,
+                            outside_id=OUTSIDE,
+                            subject_id=ONE,
+                            withdrawn=number != 1,
+                        )
                     ),
                     Subject(id=ONE, kind=ActorKind.USER, active=True),
                 )

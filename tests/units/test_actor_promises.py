@@ -6,7 +6,11 @@ from typing import Any, Final, override
 from uuid import UUID
 
 from fixed import gives, read, said
-from lets_in_access import NOW
+from lets_in_access import (
+    NOW,
+    whole_claims,
+    whole_identity,
+)
 from promise_parts import END, EPOCH, FIRST, LAST, START, TICK, not_utc
 
 from dotmac_core.actor import (
@@ -32,6 +36,7 @@ class World(Verifier[str], Directory):
     def __init__(self) -> None:
         self.now: object = NOW
         self.claims: dict[str, object] = {
+            **whole_claims(),
             "issuer": "badges",
             "outside_id": "ada",
             "kind": ActorKind.USER,
@@ -68,6 +73,7 @@ def pair(
     **other: object,
 ) -> tuple[Identity, Subject]:
     parts: dict[str, object] = {
+        **whole_identity(),
         "id": UUID(int=number),
         "issuer": "badges",
         "outside_id": "ada",
@@ -216,6 +222,7 @@ def test_a_moment_that_is_not_a_datetime_in_utc_signs_nobody_in() -> None:
 def test_no_part_of_what_is_stored_or_verified_may_be_left_out() -> None:
     subject: dict[str, object] = {"id": ADA, "kind": ActorKind.USER, "active": True}
     identity: dict[str, object] = {
+        **whole_identity(),
         "id": ADA,
         "issuer": "badges",
         "outside_id": "ada",
@@ -239,7 +246,7 @@ def test_no_part_of_what_is_stored_or_verified_may_be_left_out() -> None:
         kind = gives(type, answer)
         assert kind is Rejected, left_out
         count += 1
-    assert count == 3 + 5 + 6
+    assert count == len(subject) + len(identity) + len(claims)
 
 
 def test_entries_that_share_their_parts_take_only_their_own_actors() -> None:

@@ -9,7 +9,7 @@ from uuid import UUID
 
 from fixed import gives, read, said
 from interleaved import LIMIT, between, every
-from lets_in_access import LATER, NOW, claims, identity_parts
+from lets_in_access import LATER, NOW, whole_claims, whole_identity
 
 from dotmac_core.actor import (
     ActorKind,
@@ -52,7 +52,7 @@ class World(Verifier[str], Directory):
         _, kind, minutes = WHO[evidence]
         return record_from(
             Verified,
-            claims(
+            whole_claims(
                 issuer="elsewhere" if evidence == "other" else "badges",
                 outside_id=evidence,
                 kind=kind,
@@ -71,7 +71,7 @@ class World(Verifier[str], Directory):
         if outside_id == "changed":
             kind = ActorKind.SERVICE
         identity = Identity(
-            **identity_parts(
+            **whole_identity(
                 id=UUID(int=200 + subject.int),
                 issuer=issuer,
                 outside_id=outside_id,

@@ -14,6 +14,7 @@ from typing import Any, NamedTuple, override
 from uuid import UUID
 
 from fixed import gives, read, said, told_apart
+from lets_in_access import whole_claims, whole_identity
 
 from dotmac_core.actor import (
     Actor,
@@ -103,6 +104,7 @@ class Names(Verifier[str], Directory):
         return record_from(
             Verified,
             {
+                **whole_claims(),
                 "issuer": self.name,
                 "outside_id": evidence.partition("#")[0],
                 "kind": PEOPLE[evidence][1],
@@ -117,11 +119,13 @@ class Names(Verifier[str], Directory):
         # A second session is of the same identity.
         one, kind = PEOPLE[outside_id]
         identity = Identity(
-            id=UUID(int=100 + one.int),
-            issuer=issuer,
-            outside_id=outside_id,
-            subject_id=one,
-            withdrawn=False,
+            **whole_identity(
+                id=UUID(int=100 + one.int),
+                issuer=issuer,
+                outside_id=outside_id,
+                subject_id=one,
+                withdrawn=False,
+            )
         )
         return ((identity, Subject(id=one, kind=kind, active=True)),)
 

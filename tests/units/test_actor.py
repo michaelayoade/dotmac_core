@@ -24,6 +24,7 @@ from zoneinfo import ZoneInfo
 
 import pytest
 from fixed import assert_fixed, gives, read, refuses, said
+from lets_in_access import ADDED_CLAIMS, whole_claims, whole_identity
 from pickled import assert_not_pickled, assert_refused
 
 from dotmac_core.actor import (
@@ -178,7 +179,8 @@ class BadgeVerifier(Verifier[bytes]):
             said, issued = self._read(given)
         except (ValueError, RecursionError, OverflowError):
             return gives(Rejected, (gives(Forged),))
-        answer = gives(record_from, Verified, said)
+        # What the badge doesn't carry yet is handed on as every test gives it.
+        answer = gives(record_from, Verified, {**ADDED_CLAIMS, **said})
         if isinstance(answer, Rejected):
             return answer
         if issued > now:
@@ -236,11 +238,13 @@ def identity(
 ) -> Identity:
     return gives(
         Identity,
-        id=UUID(int=number),
-        issuer=issuer,
-        outside_id=name,
-        subject_id=UUID(int=of.int),
-        withdrawn=withdrawn,
+        **whole_identity(
+            id=UUID(int=number),
+            issuer=issuer,
+            outside_id=name,
+            subject_id=UUID(int=of.int),
+            withdrawn=withdrawn,
+        ),
     )
 
 
@@ -871,11 +875,13 @@ class MoreSubject(Subject):
 def more_identity() -> MoreIdentity:
     return gives(
         MoreIdentity,
-        id=UUID(int=11),
-        issuer=ISSUER,
-        outside_id="ada",
-        subject_id=ADA,
-        withdrawn=False,
+        **whole_identity(
+            id=UUID(int=11),
+            issuer=ISSUER,
+            outside_id="ada",
+            subject_id=ADA,
+            withdrawn=False,
+        ),
     )
 
 
@@ -1016,6 +1022,7 @@ class Yes(Verifier[bytes]):
             record_from,
             Verified,
             {
+                **whole_claims(),
                 "issuer": ISSUER,
                 "outside_id": "ada",
                 "kind": ActorKind.USER,

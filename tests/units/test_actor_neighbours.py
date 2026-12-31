@@ -5,7 +5,10 @@ from uuid import UUID
 
 from fixed import gives, read, said
 from foreign_signs import READ_AS, alike, foreign_pairs
-from lets_in_access import clock
+from lets_in_access import (
+    clock,
+    whole_identity,
+)
 from near_texts import neighbours
 from test_actor_texts import Host, signed_in
 
@@ -134,11 +137,13 @@ def test_a_line_is_kept_whole_however_long_and_whatever_it_holds() -> None:
         text = odd * 512
         stored = gives(
             Identity,
-            id=UUID(int=1),
-            issuer=text,
-            outside_id=text,
-            subject_id=UUID(int=2),
-            withdrawn=False,
+            **whole_identity(
+                id=UUID(int=1),
+                issuer=text,
+                outside_id=text,
+                subject_id=UUID(int=2),
+                withdrawn=False,
+            ),
         )
         held = (read(stored, "issuer"), read(stored, "outside_id"))
         assert held[0] is text

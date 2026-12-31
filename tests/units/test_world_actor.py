@@ -15,6 +15,7 @@ from unicodedata import normalize
 from uuid import UUID
 
 from fixed import anew, gives, said, told_apart
+from lets_in_access import whole_claims, whole_identity
 
 from dotmac_core.actor import (
     Actor,
@@ -146,11 +147,13 @@ def stored_pair(
     return (
         gives(
             Identity,
-            id=id_,
-            issuer=anew(issuer),
-            outside_id=anew(outside),
-            subject_id=anew_id(named),
-            withdrawn=withdrawn,
+            **whole_identity(
+                id=id_,
+                issuer=anew(issuer),
+                outside_id=anew(outside),
+                subject_id=anew_id(named),
+                withdrawn=withdrawn,
+            ),
         ),
         gives(Subject, id=anew_id(one), kind=kind, active=active),
     )
@@ -340,6 +343,7 @@ def verified(
         record_from,
         Verified,
         {
+            **whole_claims(),
             "issuer": issuer,
             "outside_id": outside,
             "kind": kind,
@@ -713,6 +717,7 @@ class Tiny(Verifier[str], Directory):
         return record_from(
             Verified,
             {
+                **whole_claims(),
                 "issuer": ISSUER,
                 "outside_id": evidence,
                 "kind": self.parts["kind"],
@@ -728,11 +733,13 @@ class Tiny(Verifier[str], Directory):
         kind: Any = self.parts["kind"]
         number: Any = self.parts["identity"]
         identity = Identity(
-            id=number,
-            issuer=issuer,
-            outside_id=outside_id,
-            subject_id=subject,
-            withdrawn=False,
+            **whole_identity(
+                id=number,
+                issuer=issuer,
+                outside_id=outside_id,
+                subject_id=subject,
+                withdrawn=False,
+            )
         )
         return ((identity, Subject(id=subject, kind=kind, active=True)),)
 
@@ -768,6 +775,7 @@ def equality() -> None:
         {"active": False},
     )
     identity: dict[str, object] = {
+        **whole_identity(),
         "id": UUID(int=11),
         "issuer": ISSUER,
         "outside_id": ADA_NAME,
@@ -784,6 +792,7 @@ def equality() -> None:
         {"withdrawn": True},
     )
     claims: dict[str, object] = {
+        **whole_claims(),
         "issuer": ISSUER,
         "outside_id": ADA_NAME,
         "kind": USER,
@@ -863,6 +872,7 @@ def refusals() -> list[object]:
     clock = partial(datetime.replace, NOW)
     subject: dict[str, object] = {"id": UUID(int=1), "kind": USER, "active": True}
     identity: dict[str, object] = {
+        **whole_identity(),
         "id": UUID(int=11),
         "issuer": ISSUER,
         "outside_id": ADA_NAME,

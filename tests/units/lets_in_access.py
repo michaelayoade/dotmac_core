@@ -85,11 +85,14 @@ MOMENTS: Final[Mapping[str, datetime]] = MappingProxyType(
 )
 
 
-def claims(**other: object) -> dict[str, object]:
-    """Give what a verifier found, whole; a test says which part is another.
+#: The parts that ``Verified`` and ``Identity`` need beyond those of K11a's first
+#: paper. A part that is newly needed is given here, once, for every test.
+ADDED_CLAIMS: Final[Mapping[str, object]] = MappingProxyType({})
+ADDED_IDENTITY: Final[Mapping[str, object]] = MappingProxyType({})
 
-    A part that ``Verified`` newly needs is given here.
-    """
+
+def whole_claims(**other: object) -> dict[str, object]:
+    """Give what a verifier found, whole; a test says which part is another."""
     parts: dict[str, object] = {
         "issuer": "badges",
         "outside_id": "ada",
@@ -98,11 +101,11 @@ def claims(**other: object) -> dict[str, object]:
         "valid_from": NOW,
         "valid_until": LATER,
     }
-    return {**parts, **other}
+    return {**parts, **ADDED_CLAIMS, **other}
 
 
-def identity_parts(**other: object) -> dict[str, Any]:
-    """Give the parts of a stored identity, whole, as ``claims`` does for evidence."""
+def whole_identity(**other: object) -> dict[str, Any]:
+    """Give the parts of a stored identity, whole, as ``whole_claims`` does."""
     parts: dict[str, object] = {
         "id": UUID(int=200),
         "issuer": "badges",
@@ -110,7 +113,7 @@ def identity_parts(**other: object) -> dict[str, Any]:
         "subject_id": ADA,
         "withdrawn": False,
     }
-    return {**parts, **other}
+    return {**parts, **ADDED_IDENTITY, **other}
 
 
 def clock() -> datetime:
@@ -131,12 +134,14 @@ class Says(Verifier[str]):
     ) -> Accepted[Verified] | Rejected[EvidenceFault]:
         verified = gives(
             Verified,
-            issuer="badges",
-            outside_id=evidence,
-            kind=PEOPLE[evidence][1],
-            evidence_id="session",
-            valid_from=NOW,
-            valid_until=LATER,
+            **whole_claims(
+                issuer="badges",
+                outside_id=evidence,
+                kind=PEOPLE[evidence][1],
+                evidence_id="session",
+                valid_from=NOW,
+                valid_until=LATER,
+            ),
         )
         return gives(Accepted, verified)
 
@@ -155,11 +160,13 @@ class Stored(Directory):
         subject = gives(Subject, id=subject_id, kind=kind, active=True)
         current = gives(
             Identity,
-            id=UUID(int=200),
-            issuer=issuer,
-            outside_id=outside_id,
-            subject_id=subject_id,
-            withdrawn=False,
+            **whole_identity(
+                id=UUID(int=200),
+                issuer=issuer,
+                outside_id=outside_id,
+                subject_id=subject_id,
+                withdrawn=False,
+            ),
         )
         earlier = [
             gives(replace, current, id=UUID(int=201 + number), withdrawn=True)

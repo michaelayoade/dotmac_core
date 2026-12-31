@@ -13,7 +13,15 @@ from typing import Any, override
 import pytest
 from fixed import gives, read, refuses, said
 from hostile import HELD, OF_PYTHON, RAISED, Hostile, kept_nothing, shown
-from lets_in_access import ADA, NOW, Says, Stored, clock
+from lets_in_access import (
+    ADA,
+    NOW,
+    Says,
+    Stored,
+    clock,
+    whole_claims,
+    whole_identity,
+)
 
 from dotmac_core.actor import (
     ActorKind,
@@ -134,6 +142,7 @@ class Finds(Directory):
 
 def good_identity(**other: object) -> Identity:
     parts: dict[str, Any] = {
+        **whole_identity(),
         "id": ADA,
         "issuer": "badges",
         "outside_id": "ada",
@@ -200,6 +209,7 @@ def test_evidence_is_handed_on_and_never_looked_into() -> None:
         record_from,
         Verified,
         {
+            **whole_claims(),
             "issuer": "badges",
             "outside_id": "ada",
             "kind": ActorKind.USER,
@@ -251,6 +261,7 @@ def test_no_text_may_be_empty_whatever_state_holds_it() -> None:
             got = said(
                 Identity,
                 **{
+                    **whole_identity(),
                     "id": ADA,
                     "issuer": "badges",
                     "outside_id": "ada",
@@ -263,6 +274,7 @@ def test_no_text_may_be_empty_whatever_state_holds_it() -> None:
             count += 1
         for name in ("issuer", "outside_id", "evidence_id"):
             claims = {
+                **whole_claims(),
                 "issuer": "badges",
                 "outside_id": "ada",
                 "kind": ActorKind.USER,
@@ -298,6 +310,7 @@ def test_what_is_stored_is_judged_the_same_in_every_state() -> None:
     count = 0
     for withdrawn, (name, (value, rule)) in product((False, True), wrong.items()):
         parts: dict[str, object] = {
+            **whole_identity(),
             "id": ADA,
             "issuer": "badges",
             "outside_id": "ada",

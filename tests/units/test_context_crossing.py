@@ -23,7 +23,16 @@ from lets_in import (
     LIKE_NAMES,
     VALUES,
 )
-from lets_in_access import MOMENTS, NOW, PEOPLE, contexts, entry, signed_in
+from lets_in_access import (
+    MOMENTS,
+    NOW,
+    PEOPLE,
+    contexts,
+    entry,
+    signed_in,
+    whole_claims,
+    whole_identity,
+)
 
 from dotmac_core.actor import (
     Actor,
@@ -95,6 +104,7 @@ class Signer(Verifier[str], Directory):
         return record_from(
             Verified,
             {
+                **whole_claims(),
                 "issuer": "badges",
                 "outside_id": evidence,
                 "kind": self.kind,
@@ -107,11 +117,13 @@ class Signer(Verifier[str], Directory):
     @override
     def find(self, issuer: str, outside_id: str) -> tuple[Known, ...]:
         identity = Identity(
-            id=UUID(int=7),
-            issuer=issuer,
-            outside_id=outside_id,
-            subject_id=self.id,
-            withdrawn=False,
+            **whole_identity(
+                id=UUID(int=7),
+                issuer=issuer,
+                outside_id=outside_id,
+                subject_id=self.id,
+                withdrawn=False,
+            )
         )
         return ((identity, Subject(id=self.id, kind=self.kind, active=True)),)
 
