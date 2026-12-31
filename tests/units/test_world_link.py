@@ -309,9 +309,13 @@ def never_hashed() -> None:
     assert answer is True
     answer = gives(hash, registry)
     assert type(answer) is int
-    record = gives(record_from, gives(records).Held, {}).value
+    made = gives(record_from, gives(records).Held, {})
+    assert type(made) is Accepted
+    record = made.value
     ref = gives(Ref, held, UUID(int=1))
-    link_holder = gives(record_from, Holder, {"one": ref, "maybe": ref}).value
+    held_links = gives(record_from, Holder, {"one": ref, "maybe": ref})
+    assert type(held_links) is Accepted
+    link_holder = held_links.value
     for doctype, value in ((held, record), (holder, link_holder)):
         own = gives(Ref, doctype, UUID(int=2))
         one, two = (gives(own.at, doctype, 1, value) for _ in range(2))

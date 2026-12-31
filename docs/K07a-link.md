@@ -175,7 +175,7 @@ A link never leaves its tenant: K12b and K07c see to that, the link says nothing
 - New: `tests/units/test_link.py`, `tests/typing_link.py`, `tests/refused/link_wrong.py`.
 - One expectation of an existing test changes with D-095: `Ref` itself now refuses the
   subclass of `str` that `test_a_name_between_quotes_is_exactly_a_text` wrote.
-- D-095 changes `snapshot.py` (K06b) and `fields.py` (K05).
+- D-095 changes `snapshot.py` (K06b).
 - Gates: one module in `tools/architecture.py`, one file in `TYPED`. Nothing is weakened.
 
 ## Accepted when

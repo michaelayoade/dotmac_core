@@ -178,15 +178,18 @@ def test_a_link_to_itself_may_be_left_empty() -> None:
     w = gives(declared)
     assert w.Node().parent is None
     assert w.Node(parent=None).parent is None
-    assert w.Node(parent=w.ONE).parent is w.ONE
+    answer = gives(w.Node, parent=w.ONE)
+    assert answer.parent is w.ONE
 
 
 def test_two_classes_may_point_to_each_other() -> None:
     w = gives(declared)
     husband = gives(Ref, w.HUSBAND, w.SEVEN)
     wife = gives(Ref, w.WIFE, w.SEVEN)
-    assert w.Wife(husband=husband).husband is husband
-    assert w.Husband(wife=wife).wife is wife
+    married = gives(w.Wife, husband=husband)
+    assert married.husband is husband
+    wed = gives(w.Husband, wife=wife)
+    assert wed.wife is wife
 
 
 def test_it_takes_data_and_fields_from_elsewhere() -> None:
@@ -430,6 +433,7 @@ ODD: dict[str, Callable[[], object]] = {
             gives(declared).ONE.at, gives(declared).NODE, 1, gives(gives(declared).Node)
         ),
         lambda: StandIn(gives(declared).ONE),
+        lambda: Ref,
         lambda: "",
         lambda: 0,
         lambda: False,
@@ -443,6 +447,7 @@ ODD: dict[str, Callable[[], object]] = {
         "schema",
         "snapshot",
         "stand-in",
+        "the class Ref itself",
         "empty text",
         "nought",
         "false",
@@ -647,7 +652,7 @@ def test_what_python_makes_into_the_plain_ref_is_taken(
 def test_a_link_to_any_class_still_asks_the_key(which: str) -> None:
     w = gives(declared)
     value = w.OTHER if which == "other" else gives(Ref, w.WIFE, w.SEVEN)
-    answer = read(w.Open(to=w.ONE), "to")
+    answer = read(gives(w.Open, to=w.ONE), "to")
     assert answer is w.ONE
     fault = gives(Refused, "to", (gives(WrongTarget, "sample.node"),))
     built = refuses(RecordError, w.Open, to=value)
@@ -891,7 +896,20 @@ def test_a_key_made_at_runtime_is_the_same_target() -> None:
     assert answer
 
 
-@pytest.mark.parametrize("name", ["Étage", "名", "match", "type", "case", "_", "N1"])
+@pytest.mark.parametrize(
+    "name",
+    [
+        "Étage",
+        "名",
+        "match",
+        "type",
+        "case",
+        "_",
+        "N1",
+        "\uff49\uff46",
+        "if\u00e9",
+    ],
+)
 def test_every_name_a_class_may_have_is_taken(name: str) -> None:
     """Between quotes stands a class name of Python, not one of K04."""
     written = gives(getitem, Ref, name)

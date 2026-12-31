@@ -9,7 +9,7 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from decimal import Decimal
 from functools import cache, partial
-from operator import eq, getitem, ne
+from operator import eq, getitem, ne, or_
 from types import SimpleNamespace
 from typing import (
     Annotated,
@@ -896,3 +896,28 @@ def test_what_typing_keeps_still_reads_for_the_next(form: str, first: str) -> No
     )
     wanted = ["made", "True"] if first == "stranger" else ["True", "made"]
     assert (done.returncode, done.stdout.splitlines()) == (0, wanted), done.stderr
+
+
+def test_what_only_has_a_key_is_no_doctype() -> None:
+    like = SimpleNamespace(key="sample.node")
+    node = gives(the().Node, name="a")
+    words = "DefinitionError: doctype: must be a DocType"
+    answer = said(the().ONE.expect, like)
+    assert answer == words
+    answer = said(the().ONE.at, like, 1, node)
+    assert answer == words
+
+
+def test_a_snapshot_is_not_its_reference() -> None:
+    node = gives(the().Node, name="a")
+    snapshot = gives(the().ONE.at, the().NODE, 1, node)
+    ref = read(snapshot, "ref")
+    for one, two in ((snapshot, ref), (ref, snapshot)):
+        same = gives(eq, one, two)
+        assert same is False
+
+
+def test_a_ref_beside_a_name_is_refused_when_it_runs() -> None:
+    written = gives(getitem, Ref, the().Node)
+    answer = said(or_, written, "Later")
+    assert answer.startswith("TypeError: ")
