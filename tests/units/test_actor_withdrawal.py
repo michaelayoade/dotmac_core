@@ -9,11 +9,12 @@ from datetime import UTC, date, datetime, timedelta, timezone
 from itertools import product
 from typing import Any, Final, override
 from uuid import UUID
+from zoneinfo import ZoneInfo
 
 from fixed import gives, read, refuses, said
-from hostile import HELD, RAISED, kept_nothing, shown
+from hostile import HELD, RAISED, Hostile, kept_nothing, shown
 from lets_in_access import LATER, NOW, whole_claims, whole_identity
-from promise_parts import FIRST, LAST, TICK
+from promise_parts import EPOCH, FIRST, LAST, TICK
 
 from dotmac_core.actor import (
     ActorKind,
@@ -463,3 +464,211 @@ def test_the_moment_is_asked_of_each_call_and_the_ending_each_time() -> None:
     third = gives(desk.actor, "badge")
     got_3 = gives(type, third)
     assert got_3 is Rejected
+
+
+#: A moment with something in every unit, so that no coarser one can stand for it.
+MOMENT: Final = NOW - 3 * HOUR + timedelta(minutes=17, seconds=41, microseconds=500_003)
+DAY: Final = timedelta(days=1)
+
+
+def test_every_limit_holds_to_the_microsecond() -> None:
+    """Moment against proof, proof and start against now, and the end.
+
+    The moments are the reviewer's, those where a unit of time turns, and the
+    ones that a program could take for "no moment": the first there is, the year
+    1970 and its epoch, the last one.
+    """
+    moments = (
+        FIRST,
+        FIRST + TICK,
+        EPOCH - TICK,
+        EPOCH,
+        EPOCH + 200 * DAY,
+        MOMENT,
+        MOMENT.replace(microsecond=0),
+        MOMENT.replace(second=0, microsecond=0),
+        MOMENT.replace(minute=0, second=0, microsecond=0),
+        NOW - DAY,
+        NOW - TICK,
+        NOW,
+    )
+    steps = (
+        TICK,
+        timedelta(milliseconds=400),
+        timedelta(seconds=1),
+        timedelta(seconds=20),
+        timedelta(seconds=41),
+        timedelta(minutes=4),
+        HOUR,
+        DAY,
+    )
+    world = World()
+    world.claims.update(valid_from=FIRST, valid_until=LATER)
+    for moment, step in product(moments, (timedelta(0), *steps)):
+        world.pairs = (gone(1), pair(2, moment))
+        near = [by for by in (-step, step) if FIRST - moment <= by <= LAST - moment]
+        for since in (moment + by for by in near):
+            world.claims["proved_since"] = since
+            right = "NOT_YET_VALID" if since > NOW else "actor"
+            if right == "actor" and since <= moment:
+                right = "TOO_OLD"
+            got = answered(world)
+            assert got == right, (moment, since)
+    world.pairs = (pair(2),)
+    for claim, at, right in (
+        ("proved_since", NOW + TICK, "NOT_YET_VALID"),
+        ("proved_since", NOW, "actor"),
+        ("valid_from", NOW + TICK, "NOT_YET_VALID"),
+        ("valid_from", NOW, "actor"),
+        ("valid_until", NOW, "EXPIRED"),
+        ("valid_until", NOW + TICK, "actor"),
+    ):
+        world.claims.update(proved_since=FIRST, valid_from=FIRST, valid_until=LATER)
+        world.claims[claim] = at
+        got = answered(world)
+        assert got == right, (claim, at)
+    for moment in (LAST - TICK, LAST):
+        world.claims.update(proved_since=NOW, valid_from=FIRST, valid_until=LATER)
+        world.pairs = (pair(2, moment),)
+        got = answered(world)
+        assert got == "TOO_OLD", moment
+
+
+def test_only_the_identity_in_use_is_judged_however_long_the_history() -> None:
+    """Every number of withdrawn ones, the live one in every place among them.
+
+    A withdrawn one states nothing, a moment long before the live one's or long
+    after it: none of the three may change an answer.
+    """
+    world = World()
+    states = (None, FIRST, MOMENT - 9 * DAY, MOMENT + 9 * DAY, LAST)
+    cases = (
+        (MOMENT, MOMENT - DAY, "TOO_OLD"),
+        (MOMENT, MOMENT - TICK, "TOO_OLD"),
+        (MOMENT, MOMENT, "TOO_OLD"),
+        (MOMENT, MOMENT + TICK, "actor"),
+        (None, MOMENT, "UNKNOWN"),
+    )
+    for size, old in product((*range(10), 16, 33), states):
+        history = [gone(10 + number, old) for number in range(size)]
+        for place, (after, since, right) in product(range(size + 1), cases):
+            world.pairs = (*history[:place], pair(2, after), *history[place:])
+            world.claims["proved_since"] = since
+            expected = "actor" if right == "UNKNOWN" and not size else right
+            got = answered(world)
+            assert got == expected, (size, old, place, after, since)
+    # Moments that differ from one withdrawn identity to the next.
+    mixed = tuple(
+        gone(10 + at, one) for at, one in enumerate((None, *states[1:], MOMENT))
+    )
+    for since, right in ((MOMENT - 9 * DAY, "TOO_OLD"), (MOMENT + TICK, "actor")):
+        world.claims["proved_since"] = since
+        for pairs in (
+            (pair(2, MOMENT), *mixed),
+            (*mixed, pair(2, MOMENT)),
+            (*mixed[::2], pair(2, MOMENT), *mixed[1::2]),
+        ):
+            world.pairs = pairs
+            got = answered(world)
+            assert got == right, since
+
+
+def test_the_evidence_id_is_asked_about_exactly_as_it_was_found() -> None:
+    """Every length up to the longest, and every sort of last character.
+
+    What is asked is what the verifier found, not a part or another form of it;
+    an ID that differs only in the last character is another ID.
+    """
+    world = World()
+    ends = ("a", "b", "/", ".", "=", "-", "0", " x", "\u00e9", "e\u0301", "A", ":")
+    for size in range(1, 513):
+        for end in ends if size in (32, 64, 65, 255, 256, 511, 512) else ("a", "/"):
+            mine = ("s" * size + end)[-size:]
+            world.claims["evidence_id"] = mine
+            world.over = {("badges", mine): True}
+            world.asked.clear()
+            got = answered(world)
+            assert got == "ENDED", (size, end)
+            assert world.asked == [("find",), ("ended", "badges", mine)], (size, end)
+    for mine in ("s" * 512, "session/", "Session ", " session", "e\u0301", "a&b"):
+        world.claims["evidence_id"] = mine
+        neighbours = {
+            mine[:-1],
+            f"{mine}a",
+            f"{mine[:-1]}b",
+            mine[1:],
+            mine[:64],
+            mine[:255],
+            mine.strip(),
+            mine.lower(),
+            mine.rstrip("/"),
+        } - {mine}
+        world.over = {("badges", other): True for other in neighbours}
+        got = answered(world)
+        assert got == "actor", mine
+
+
+def test_evidence_that_is_ended_is_out_whatever_its_id_and_however_long_it_runs() -> (
+    None
+):
+    world = World()
+    # IDs that are also other things of the sign-in.
+    for mine in ("session", "ada", "badges", "user", str(ADA), str(UUID(int=2))):
+        world.claims["evidence_id"] = mine
+        world.over = {("badges", mine): True}
+        got = answered(world)
+        assert got == "ENDED", mine
+    world.claims["evidence_id"] = "session"
+    world.over = {("badges", "session"): True}
+    begun = (FIRST, NOW - 4000 * DAY, NOW - 30 * DAY, NOW - DAY, NOW - TICK, NOW)
+    ends = (
+        NOW + TICK,
+        NOW + HOUR,
+        NOW + DAY,
+        NOW + 30 * DAY,
+        NOW + 4000 * DAY,
+        LAST,
+    )
+    for start, end, moment, kind in product(
+        begun, ends, (None, MOMENT), tuple(ActorKind)
+    ):
+        world.claims.update(
+            kind=kind, proved_since=NOW, valid_from=start, valid_until=end
+        )
+        world.pairs = (pair(1, moment),)
+        got = answered(world)
+        assert got == "ENDED", (start, end, moment, kind)
+
+
+def test_a_moment_of_another_zone_is_refused_live_or_withdrawn() -> None:
+    """Also a zone that is at UTC all the year and isn't UTC."""
+    world = World()
+    zones = (
+        None,
+        timezone(timedelta(0), "Z"),
+        ZoneInfo("UTC"),
+        ZoneInfo("Africa/Abidjan"),
+        timezone(HOUR),
+    )
+    for zone, withdrawn in product(zones, (True, False)):
+        moment = MOMENT.replace(tzinfo=zone)
+        got = said(
+            Identity,
+            **whole_identity(needs_proof_after=moment, withdrawn=withdrawn),
+        )
+        assert got == NOT_A_MOMENT, (zone, withdrawn)
+        claims = {**whole_claims(), "proved_since": moment}
+        world.claims = claims
+        got = answered(world)
+        assert got == "REFUSED", zone
+    for wrong in not_moments():
+        got = said(Identity, **whole_identity(needs_proof_after=wrong, withdrawn=True))
+        assert got == NOT_A_MOMENT, wrong
+
+
+def test_an_answer_about_ending_that_is_no_bool_is_not_looked_into() -> None:
+    world = World()
+    world.over[("badges", "session")] = Hostile()
+    desk = gives(Entry, world, world, lambda: NOW)
+    got = said(desk.actor, "badge")
+    assert got == NOT_A_BOOL
