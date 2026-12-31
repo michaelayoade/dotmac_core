@@ -2,10 +2,11 @@
 
 import operator
 from decimal import Decimal
+from functools import partial
 from itertools import permutations, product
 from uuid import UUID
 
-from fixed import gives, said
+from fixed import again, gives, said, told_apart
 
 from dotmac_core.decimal_field import DecimalField
 from dotmac_core.declared import Declared, field
@@ -38,7 +39,18 @@ class Triple(Record):
 #: Two owners, each with a ``node``; names that begin alike.
 KINDS = {
     key: define(key, 1, Node).doctype
-    for key in ("sample.node", "sample.tag", "other.node", "sample.node2")
+    for key in (
+        "sample.node",
+        "sample.tag",
+        "other.node",
+        # Owners and names that begin alike, longer and shorter.
+        "sample.node2",
+        "crm.point",
+        "crm.points",
+        "crmplus.point",
+        "sample.seek",
+        "sample.seeker",
+    )
 }
 IDS = (UUID(int=0), UUID(int=1), UUID(int=2**128 - 1))
 VERSIONS = (1, 2, HIGHEST)
@@ -116,23 +128,37 @@ def equal_but_apart() -> None:
 
 def refusals() -> None:
     """What may not be an ID, a version or a record, for every DocType."""
+    record = gives(Node, name="a")
     for key, doctype in KINDS.items():
-        for bad in ("x", 7, None, object()):
-            words = refusal(key, "must have a UUID as its ID")
-            assert said(Ref, doctype, bad) == words, (key, bad)
         ref = gives(Ref, doctype, IDS[1])
-        # Equal to the ID just accepted, and no ID all the same.
+        # Equal to a good ID, and no ID all the same.
         unsafe = UUID(int=IDS[1].int, is_safe=[])
         words = refusal(key, "must have a UUID as its ID")
-        assert said(Ref, doctype, unsafe) == words, key
-        record = gives(Node, name="a")
-        for bad in NO_VERSION:
-            words = refusal(key, "must have a version from 1")
-            assert said(ref.at, doctype, bad, record) == words, (key, bad)
-        for bad in (gives(Twin, name="a"), {"name": "a"}, None):
-            words = refusal(key, "must have a record of this DocType")
-            assert said(ref.at, doctype, 1, bad) == words, (key, bad)
-    assert said(Snapshot) == refusal("snapshot", "must be made by Ref.at")
+        for bad in ("x", 7, None, object(), [], {}, unsafe):
+            again(words, partial(Ref, doctype, bad), partial(Ref, doctype, IDS[1]))
+        good = partial(ref.at, doctype, 1, record)
+        words = refusal(key, "must have a version from 1")
+        for bad in (*NO_VERSION, [], {}):
+            again(words, partial(ref.at, doctype, bad, record), good)
+        words = refusal(key, "must have a record of this DocType")
+        for bad in (gives(Twin, name="a"), {"name": "a"}, None, []):
+            again(words, partial(ref.at, doctype, 1, bad), good)
+        for asked, other in KINDS.items():
+            if asked != key:
+                words = refusal(key, f"must be a reference to {asked}")
+                again(words, partial(ref.expect, other), partial(ref.expect, doctype))
+                again(words, partial(ref.at, other, 1, record), good)
+        words = refusal("doctype", "must be a DocType")
+        for bad in (None, "sample.node", [], Node):
+            again(words, partial(Ref, bad, IDS[1]), partial(Ref, doctype, IDS[1]))
+            again(words, partial(ref.expect, bad), partial(ref.expect, doctype))
+            again(words, partial(ref.at, bad, 1, record), good)
+        one = gives(ref.at, doctype, 1, record)
+        words = refusal(key, "must have a record of this DocType")
+        for bad in (gives(Twin, name="a"), None, []):
+            again(words, partial(one.next, bad), partial(one.next, record))
+        words = refusal("snapshot", "must be made by Ref.at")
+        again(words, partial(Snapshot), good)
 
 
 def advancing() -> None:
@@ -176,7 +202,9 @@ def advancing() -> None:
         gives(Node, name="a"),
     )
     words = refusal("sample.node", "must have a version from 1")
-    assert said(last.next, gives(Node, name="b")) == words
+    record = gives(Node, name="b")
+    first = gives(last.ref.at, last.doctype, 1, record)
+    again(words, partial(last.next, record), partial(first.next, record))
 
 
 def comparing() -> None:
@@ -220,6 +248,33 @@ def comparing() -> None:
         assert gives(operator.eq, ref, other_ref) is same, (key, identity)
 
 
+def parts() -> None:
+    """Exactly one part different, for every part of a reference and a snapshot."""
+
+    def refer(key: str, identity: int) -> Ref:
+        return gives(Ref, KINDS[key], UUID(int=identity))
+
+    cases = [(key, 1) for key in KINDS] + [("sample.node", 2)]
+    told_apart(*((refer(*case), refer(*case)) for case in cases))
+    node = KINDS["sample.node"]
+    later = gives(define, "sample.node", 2, Node).doctype
+    record = gives(Node, name="a")
+    other = gives(Node, name="b")
+
+    def snapshot(doctype: object, identity: int, version: int, value: object) -> object:
+        ref = gives(Ref, doctype, UUID(int=identity))
+        return gives(ref.at, doctype, version, value)
+
+    changed = (
+        (node, 1, 1, record),
+        (later, 1, 1, record),
+        (node, 2, 1, record),
+        (node, 1, 2, record),
+        (node, 1, 1, other),
+    )
+    told_apart(*((snapshot(*case), snapshot(*case)) for case in changed))
+
+
 def extended() -> None:
     """A record of the same class, with and without the extension."""
     part = Member(
@@ -257,4 +312,5 @@ def test_the_world_of_snapshots() -> None:
     refusals()
     advancing()
     comparing()
+    parts()
     extended()

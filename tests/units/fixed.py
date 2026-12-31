@@ -2,6 +2,8 @@
 
 from collections.abc import Callable
 from dataclasses import FrozenInstanceError, fields
+from itertools import product
+from operator import eq, ne
 
 
 def gives[**P, T](call: Callable[P, T], /, *args: P.args, **kwargs: P.kwargs) -> T:
@@ -54,3 +56,23 @@ def anew(text: str) -> str:
     assert again == text
     assert again is not text
     return again
+
+
+def again(words: str, bad: Callable[[], object], good: Callable[[], object]) -> None:
+    """Refuse the very same call twice running, and again after a good one."""
+    __tracebackhide__ = True
+    first, second = said(bad), said(bad)
+    assert (first, second) == (words, words)
+    gives(good)
+    assert said(bad) == words
+
+
+def told_apart(*pairs: tuple[object, object]) -> None:
+    """Each pair is equal, made apart; no pair equals another, also in a set."""
+    __tracebackhide__ = True
+    for (i, (one, _)), (j, (_, two)) in product(enumerate(pairs), repeat=2):
+        assert gives(eq, one, two) is (i == j), (i, j)
+        assert gives(ne, one, two) is (i != j), (i, j)
+        assert len(gives(set, (one, two))) == (1 if i == j else 2), (i, j)
+        if i == j:
+            assert gives(hash, one) == gives(hash, two), i

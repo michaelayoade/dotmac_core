@@ -641,6 +641,24 @@ def innocent(name: str) -> None:
     assert gives(Schema, "Innocent", (one, two)).members == (one, two)
 
 
+def test_the_forms_that_python_keeps_apart_refuse_only_the_later_writer() -> None:
+    """A known limit of D-095: nothing wrong is accepted."""
+    comma = gives(getitem, Ref, (Word("CommaName"),))
+    generic = gives(getitem, Ref, TypeVar("T"))
+    applied = gives(getitem, generic, Word("GenericName"))
+    later = (
+        (comma, gives(getitem, Ref, ("CommaName",))),
+        (applied, gives(getitem, generic, "GenericName")),
+    )
+    for first, second in later:
+        assert second is first
+        words = "DefinitionError: sample.node: must be written as Ref[...]"
+        assert said(Link, "sample.node", second) == words
+    for name in ("CommaName", "GenericName"):
+        link = gives(Link, "sample.node", gives(getitem, Ref, name))
+        assert (type(link.to), link.to) == (str, name)
+
+
 def test_another_way_of_writing_a_name_disturbs_no_innocent_one() -> None:
     words = "DefinitionError: Ref: must be written with a record class or its name"
     assert said(getitem, Ref, Word("SubclassFirst")) == words

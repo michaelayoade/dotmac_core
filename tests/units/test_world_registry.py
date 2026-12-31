@@ -1,9 +1,10 @@
 """The small world of K08a: owners of authors who don't know each other (DEC-023)."""
 
 import operator
+from functools import partial
 from itertools import combinations, product
 
-from fixed import gives, said
+from fixed import again, gives, told_apart
 
 from dotmac_core.declared import Declared, field
 from dotmac_core.doctype import Defined, define
@@ -242,15 +243,16 @@ def judging() -> None:
     specs = [layout(), [], [(name, ()) for name in EMPTY]]
     specs += faults() + two_faults() + within_one_owner()
     kinds = doctypes(specs)
-    for number, spec in enumerate(specs):
+    good = built(layout(), kinds)
+    for spec in specs:
         expected = words(spec)
         for turned in orders(spec):
             owners = built(turned, kinds)
             if expected is None:
                 made_as_said(turned, owners, kinds)
             else:
-                answer = f"DefinitionError: {expected}"
-                assert said(Registry, owners) == answer, (number, answer)
+                words_of = f"DefinitionError: {expected}"
+                again(words_of, partial(Registry, owners), partial(Registry, good))
 
 
 def asked(registry: Registry, held: dict, keys: dict, others: tuple) -> None:
@@ -262,11 +264,14 @@ def asked(registry: Registry, held: dict, keys: dict, others: tuple) -> None:
             assert found.doctype is held[number], number
         else:
             words_of = f"DefinitionError: C{number}: must be in the registry"
-            assert said(registry.__getitem__, record) == words_of, number
+            good = partial(registry.__getitem__, CLASSES[min(held)])
+            again(words_of, partial(registry.__getitem__, record), good)
     unknown = ("aa.d", "a.a", "AA.a", "Aa.A", " aa.a ", "aa", "", None, 5)
-    for key in (*keys, *others, *unknown, *others, *keys):
+    asked_for = (*keys, *others, *unknown, [], {}, *others, *keys)
+    # Each twice running.
+    for key in (one for one in asked_for for _ in range(2)):
         answer = gives(registry.find, key)
-        if key in keys:
+        if type(key) is str and key in keys:
             assert type(answer) is Accepted, key
             assert answer.value is keys[key], key
         else:
@@ -316,27 +321,114 @@ def owners_and_registries() -> None:
     """What may not be an owner, or a tuple of owners, in every position."""
     kinds = doctypes([layout()])
     good = tuple(kinds.values())[:2]
+    fine = partial(Owner, "aa", good)
     rule = "must be ASCII letters, digits and _, starting with a letter"
-    for name in ("", "a b", "_a", None, 3, "a.b"):
-        assert said(Owner, name, good) == f"DefinitionError: {name}: {rule}", name
+    for name, shown in (
+        ("", ""),
+        ("a b", "a b"),
+        ("_a", "_a"),
+        (None, "None"),
+        (3, "3"),
+        ("a.b", "a.b"),
+        ([], "list"),
+        ({}, "dict"),
+    ):
+        again(f"DefinitionError: {shown}: {rule}", partial(Owner, name, good), fine)
     wrong = "DefinitionError: aa: must have a tuple of DocTypes"
-    for bad in (None, C0, "x", good[0].key):
+    for bad in (None, C0, "x", good[0].key, [], {}):
         for at in range(3):
             mixed = (*good[:at], bad, *good[at:])
-            assert said(Owner, "aa", mixed) == wrong, (bad, at)
+            again(wrong, partial(Owner, "aa", mixed), fine)
     for bad in (list(good), None, good[0]):
-        assert said(Owner, "aa", bad) == wrong, bad
+        again(wrong, partial(Owner, "aa", bad), fine)
     owners = built(layout()[:2], kinds)
+    fine = partial(Registry, owners)
     wrong = "DefinitionError: owners: must be a tuple of owners"
-    for bad in (None, good[0], "x", C0):
+    for bad in (None, good[0], "x", C0, [], {}):
         for at in range(3):
             mixed = (*owners[:at], bad, *owners[at:])
-            assert said(Registry, mixed) == wrong, (bad, at)
+            again(wrong, partial(Registry, mixed), fine)
     for bad in (list(owners), None, owners[0]):
-        assert said(Registry, bad) == wrong, bad
+        again(wrong, partial(Registry, bad), fine)
+
+
+#: Keys whose owners or names begin alike, and those that nobody has.
+ALIKE = ("crm.point", "crm.points", "crmplus.point", "sample.seek", "sample.seeker")
+NEAR = ("crm.poin", "crm.pointss", "crmplu.point", "cr.point", "crm.point ", "crm")
+NEAR += ("sample.see", "sample.seekers", "sampl.seek")
+
+
+def alike() -> None:
+    """Keys and owners that begin alike, each way: there, or not there."""
+    kinds = {
+        key: gives(define, key, 1, CLASSES[at]).doctype for at, key in enumerate(ALIKE)
+    }
+    names = ("crm", "crmplus", "sample")
+    for size in range(1, len(ALIKE) + 1):
+        for there in combinations(ALIKE, size):
+            owners = tuple(
+                gives(
+                    Owner,
+                    name,
+                    tuple(kinds[key] for key in there if key.split(".")[0] == name),
+                )
+                for name in names
+            )
+            registry = gives(Registry, owners)
+            held = {ALIKE.index(key): kinds[key] for key in there}
+            found = {key: kinds[key] for key in there}
+            asked(registry, held, found, (*ALIKE, *NEAR))
+    for name, key in (("crm", "crmplus.point"), ("crmplus", "crm.point")):
+        words_of = f"DefinitionError: {name}: must not own {key}"
+        owner = gives(Owner, name, (kinds[key],))
+        good = gives(Owner, key.split(".")[0], (kinds[key],))
+        again(words_of, partial(Registry, (owner,)), partial(Registry, (good,)))
+
+
+def parts() -> None:
+    """Exactly one part different, for every part of each class, made apart."""
+    keys = (*ALIKE, *NEAR, "")
+    told_apart(*((gives(UnknownDocType, k), gives(UnknownDocType, k)) for k in keys))
+
+    def owner(name: str, own: tuple[tuple[str, int], ...]) -> Owner:
+        made = tuple(
+            gives(define, key, revision, C0 if key.endswith(".seek") else C1).doctype
+            for key, revision in own
+        )
+        return gives(Owner, name, made)
+
+    both = (("crm.seek", 1), ("crm.seeker", 1))
+    owners = [
+        ("crm", ()),
+        ("crm2", ()),
+        ("crmplus", ()),
+        ("crm", both[:1]),
+        ("crm", both[1:]),
+        ("crm", both),
+        ("crm", (("crm.seek", 2),)),
+        ("sample", both[:1]),
+    ]
+    told_apart(*((owner(*case), owner(*case)) for case in owners))
+    compositions = [
+        (),
+        (("crm", ()),),
+        (("crm2", ()),),
+        (("crmplus", ()),),
+        (("crm", both[:1]),),
+        (("crm", both[:1]), ("crm2", ())),
+        (("crm", both[:1]), ("crmplus", ())),
+        (("crm", both),),
+    ]
+
+    def registry(composition: tuple) -> Registry:
+        return gives(Registry, tuple(owner(*case) for case in composition))
+
+    told_apart(*((registry(case), registry(case)) for case in compositions))
 
 
 def test_the_world_of_registries() -> None:
     judging()
     looking_up()
     owners_and_registries()
+    alike()
+    parts()

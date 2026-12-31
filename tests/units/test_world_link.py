@@ -2,10 +2,11 @@
 
 import operator
 from enum import Enum
+from functools import partial
 from itertools import product
 from uuid import UUID
 
-from fixed import gives, said
+from fixed import again, gives, told_apart
 
 from dotmac_core.declared import Declared, field
 from dotmac_core.doctype import Defined, define
@@ -33,7 +34,17 @@ class Other(Enum):
 
 
 #: Two owners with a ``node`` each, and a second kind of the first.
-KEYS = ("sample.node", "legacy.node", "sample.tag")
+KEYS = (
+    "sample.node",
+    "legacy.node",
+    "sample.tag",
+    # Owners and names that begin alike, longer and shorter.
+    "crm.point",
+    "crm.points",
+    "crmplus.point",
+    "sample.seek",
+    "sample.seeker",
+)
 FORMS = (Ref[Node], Ref["Node"], Ref[Record])
 TO = (Node, "Node", Record)
 
@@ -56,16 +67,21 @@ def accepted(answer: object, value: object) -> None:
     assert answer.value is value
 
 
-def held(value: object) -> object:
-    """The parts of what is handed in, as plain things."""
+def held(value: object) -> tuple[object, ...]:
+    """The very objects that what is handed in holds."""
     if type(value) is Ref:
-        number = value.id.int if type(value.id) is UUID else value.id
-        return (type(value.target), value.target, type(value.id), type(number), number)
+        number = value.id.int if type(value.id) is UUID else None
+        return (value.target, value.id, number)
     if type(value) is UUID:
-        return (type(value.int), value.int)
+        return (value.int,)
     if type(value) is Node:
-        return (type(value.name), value.name)
-    return None
+        return (value.name,)
+    return ()
+
+
+def same_parts(value: object, before: tuple[object, ...]) -> bool:
+    after = held(value)
+    return len(after) == len(before) and all(map(operator.is_, after, before))
 
 
 def links() -> list[tuple[str, int, object]]:
@@ -89,22 +105,44 @@ def links() -> list[tuple[str, int, object]]:
 
 
 def refusals() -> None:
+    good = partial(Link, "sample.node", Ref[Node])
     for key, written in product(KEYS, FORMS):
-        for rule in ("restrict", "cascade", None, Other.RESTRICT, OnDelete):
-            words = refusal(key, "must have a supported rule for deleting")
-            answer = said(Link, key, written, on_delete=rule)
-            assert answer == words, (key, written, rule)
+        fine = partial(Link, key, written)
+        words = refusal(key, "must have a supported rule for deleting")
+        for rule in ("restrict", "cascade", None, Other.RESTRICT, OnDelete, [], {}):
+            again(words, partial(Link, key, written, on_delete=rule), fine)
     bad_forms = (Ref, Node, Ref[int], Ref[Ref[Node]], Ref["a.b"])
     # Another generic class of the core, between whose brackets all is right.
-    bad_forms += (Defined[Node], Defined["Node"])
-    for key, bad in product(KEYS, (*bad_forms, None, "Ref[Node]")):
+    bad_forms += (Defined[Node], Defined["Node"], None, "Ref[Node]", [Node], {})
+    for key, bad in product(KEYS, bad_forms):
         words = refusal(key, "must be written as Ref[...]")
-        assert said(Link, key, bad) == words, (key, bad)
-    for target, written in product(
-        ("node", "a.b.c", "", None, "sample._bad", "_sample.node"), FORMS
-    ):
+        again(words, partial(Link, key, bad), partial(Link, key, Ref[Node]))
+    targets = ("node", "a.b.c", "", None, "sample._bad", "_sample.node")
+    for target, written in product(targets, FORMS):
         words = refusal(str(target), "must be an owner and a name")
-        assert said(Link, target, written) == words, (target, written)
+        again(words, partial(Link, target, written), good)
+    for target, shown in (([], "list"), ({}, "dict")):
+        words = refusal(shown, "must be an owner and a name")
+        again(words, partial(Link, target, Ref[Node]), good)
+
+
+def twice(kind: object, value: object) -> tuple[object, object]:
+    """The same question twice running: nothing is kept from it, nothing changed."""
+    before = held(value)
+    answers = gives(kind.validate, value), gives(kind.validate, value)
+    assert same_parts(value, before), before
+    return answers
+
+
+def absent(kinds: list, others: tuple, *, optional: bool) -> None:
+    """What is no reference, for every link."""
+    for value, fault in others:
+        for _target, kind in kinds:
+            for answer in twice(kind, value):
+                if optional and value is None:
+                    accepted(answer, None)
+                else:
+                    rejected(answer, fault)
 
 
 def validating(made: list[tuple[str, int, object]]) -> None:
@@ -122,6 +160,8 @@ def validating(made: list[tuple[str, int, object]]) -> None:
         ("sample.node", WrongType),
         (gives(Node, name="a"), WrongType),
         (0, WrongType),
+        ([], WrongType),
+        ({}, WrongType),
     )
     nullable = [(key, gives(Nullable, link)) for key, _form, link in made]
     plain = [(key, link) for key, _form, link in made]
@@ -132,24 +172,14 @@ def validating(made: list[tuple[str, int, object]]) -> None:
         (nullable[::-1], True),
     ):
         for key, ref in (*refs, *refs[::-1]):
-            before = held(ref)
             for target, kind in kinds:
-                answer = gives(kind.validate, ref)
-                assert held(ref) == before, (key, target)
-                if key == target:
-                    accepted(answer, ref)
-                else:
-                    error = rejected(answer, WrongTarget)
-                    assert (type(error.target), error.target) == (str, target), key
-        for value, fault in others:
-            before = held(value)
-            for _target, kind in kinds:
-                answer = gives(kind.validate, value)
-                assert held(value) == before, fault
-                if optional and value is None:
-                    accepted(answer, None)
-                else:
-                    rejected(answer, fault)
+                for answer in twice(kind, ref):
+                    if key == target:
+                        accepted(answer, ref)
+                    else:
+                        error = rejected(answer, WrongTarget)
+                        assert (type(error.target), error.target) == (str, target)
+        absent(kinds, others, optional=optional)
 
 
 def reading(made: list[tuple[str, int, object]]) -> None:
@@ -168,10 +198,11 @@ def reading(made: list[tuple[str, int, object]]) -> None:
         assert found is link, (member.name, empty)
         assert gives(may_be_null, member) is empty, (member.name, link)
     one = made[0][2]
-    for bad in (one, gives(Nullable, one), None, "name", Member):
-        words = refusal("member", "must be a Member")
-        assert said(link_of, bad) == words, bad
-        assert said(may_be_null, bad) == words, bad
+    good = members[2][0]
+    words = refusal("member", "must be a Member")
+    for bad in (one, gives(Nullable, one), None, "name", Member, [], {}):
+        again(words, partial(link_of, bad), partial(link_of, good))
+        again(words, partial(may_be_null, bad), partial(may_be_null, good))
 
 
 def comparing(made: list[tuple[str, int, object]]) -> None:
@@ -182,9 +213,17 @@ def comparing(made: list[tuple[str, int, object]]) -> None:
             assert gives(hash, one) == gives(hash, other), (key, form)
 
 
+def parts() -> None:
+    """Exactly one part different, for a refusal and for a link."""
+    told_apart(*((gives(WrongTarget, key), gives(WrongTarget, key)) for key in KEYS))
+    cases = list(product(KEYS, FORMS))
+    told_apart(*((gives(Link, *case), gives(Link, *case)) for case in cases))
+
+
 def test_the_world_of_links() -> None:
     made = links()
     refusals()
     validating(made)
     reading(made)
     comparing(made)
+    parts()
