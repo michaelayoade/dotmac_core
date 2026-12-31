@@ -104,7 +104,8 @@ def _copied(given: object) -> dict[str, object] | None:
     """
     if not _is_mapping(given):
         return None
-    copy = dict(given)
+    # Asked entry by entry: a dictionary of the host may answer in its own way.
+    copy = {name: given[name] for name in given}
     said = {name: one for name, one in copy.items() if is_text(name)}
     return said if len(said) == len(copy) else None
 

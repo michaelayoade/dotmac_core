@@ -12,7 +12,7 @@ from functools import cache
 from operator import eq, ne
 from pickle import dumps, loads
 from types import MappingProxyType
-from typing import override
+from typing import cast, override
 from uuid import UUID
 from weakref import WeakKeyDictionary
 
@@ -807,3 +807,28 @@ def test_the_message_names_a_wrong_type_of_what_was_given() -> None:
     refused = refuses(RecordError, raised)
     claim = gives(str, refused)
     assert claim == "Example: WrongType"
+
+
+class LastOfEach(dict[object, object]):
+    """Keeps a list under each name and answers with its last one, as a web form."""
+
+    @override
+    def __getitem__(self, name: object) -> object:
+        return cast("list[object]", super().__getitem__(name))[-1]
+
+
+def test_a_dictionary_of_the_host_answers_for_its_own_entries() -> None:
+    held = {"name": "a", "note": None, "size": 1, "more": None}
+    claim = gives(eq, both(LastOfEach(name=["b", "a"], note=[None])), held)
+    assert claim
+
+
+class Refusing(Entries):
+    @override
+    def __getitem__(self, name: object) -> object:
+        raise RuntimeError(name)
+
+
+def test_what_a_mapping_raises_for_an_entry_stays_the_hosts() -> None:
+    Example = gives(example_class)  # noqa: N806
+    refuses(RuntimeError, record_from, Example, Refusing(GOOD_GIVEN))
