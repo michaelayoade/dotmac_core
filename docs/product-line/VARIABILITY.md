@@ -1,0 +1,55 @@
+# PL2 · Variability and configuration validation
+
+[Catalogue](FEATURES.md) · [Production plan](PRODUCTION.md) · [Family tests](TESTS.md)
+
+This is a contract for a future host tool. The examples are synthetic selections, never executable commands or deployment authorisations.
+
+## What is bound when?
+
+| Time | Decision | Boundary |
+|---|---|---|
+| Family design | Stable features, allowed combinations, owners and supported contract ranges | The family owner versions the catalogue. No product-specific branches in shared code. |
+| Build | Requested features, inventory revision and exact compatible artifacts | The resolver produces a reviewable immutable plan. No network lookup of a moving latest version. |
+| Assembly | Approved policy version and effective period, trusted providers and host grants | Bind per assembly. Reconcile the selection with actual installed declarations through K19a/b. |
+| Runtime | Requested operation, authenticated actor, tenant or installation scope and current authority | Recheck live permissions on the authorised path. Only K19c may perform a supported activation change. |
+
+**Three distinct states.** A package may be absent, installed but disabled, or enabled. A feature requests a target configuration. The actual graph and access checks determine availability. A fresh minimal build excludes unselected optional assets. A disable operation may retain installed code, data and pending work. It must not be simulated by deleting a configuration key.
+
+## Proposed typed selection
+
+Closed record, revision 1. Require all five keys exactly once. `family` is the literal `calendar.v1`. `member` is a non-empty, stable identifier unique within this build. `decision` and `tag` are exact booleans. `missingDay` is a closed enum. This selection expresses intent. An independent, approved inventory must bind each policy choice to one eligible version and effective period for the supplied evaluation date.
+
+A · minimal assembly
+
+```json
+{"family":"calendar.v1","member":"A","decision":true,"missingDay":"BACKWARD","tag":false}
+```
+
+B · extended assembly
+
+```json
+{"family":"calendar.v1","member":"B","decision":true,"missingDay":"OMIT","tag":true}
+```
+
+Resolve by declared choices. Changing the member ID alone cannot alter the selected behaviour. Never supply arbitrary imports, policy code, credentials, permission grants, user identity or tenant identity in a selection.
+
+## Validation order and diagnostics
+
+Stop at the first failing stage. Within a stage, report independent failures in stable rule-ID and field-path order. A refusal identifies a rule, path and safe cause. Produce no installable plan or partial activation on failure.
+
+| Rule | Check | Example refusal |
+|---|---|---|
+| V1 · Structure | Reject duplicate keys before parsing into a map, missing or unknown keys, malformed values, wrong primitive types and duplicate member IDs. Require text for the family, member and policy fields. | `tag: 1`, a supplied `admin` key or absent `missingDay` |
+| V2 · Alternatives | Match the exact family revision and permitted enum. The three choices exclude each other. Never coerce, merge or default them. | Unknown family or `missingDay: "AUTO"`. An array of alternatives already fails V1. |
+| V3 · Constraints | F1 must be true. F3 requires F1. Report a missing mandatory feature and a violated dependency separately where both occur. | `decision: false` with `tag: true` violates both rules. |
+| V4 · Binding | Resolve F1, F2 and selected F3 to approved artifacts and policy records in the pinned inventory. Validate contract ranges, exact hashes, effective periods and single ownership. | Missing dependency, ambiguous active policy, incompatible version or mismatched artifact |
+| V5 · Assembly | Delegate declaration and extension validation to K19a/b. Require positive evidence for each binding. An unknown state cannot establish absence. Check that the actual graph corresponds exactly to the selected capabilities and approved technical dependencies. | Duplicate owner, cycle, namespace conflict, incompatible contribution or missing binding |
+| V6 · Transition | Compare the target with the installed baseline. Require an authorised transition, valid dependency order and a safe data plan before applying any change. | Disabling F1 while F3 is active, silently dropping retained data or a stale baseline |
+
+V1–V3 are selection checks. V4–V5 require actual candidate artifacts. V6 applies to changes of an existing installation. A structurally valid selection may still be unavailable, unqualified or refused at runtime.
+
+## Change rules
+
+- A new catalogue revision includes an impact report. Check satisfiability, unreachable choices and unintended changes to old valid and invalid selections. Never infer a new feature from an old omission.
+- Treat a different meaning or newly required field as a compatibility decision. A policy revision applies prospectively under explicit authority. Preserve saved outcomes and their original policy identity on replay.
+- Keep the family selection distinct from the package lock, trusted host configuration and live state. Reject drift before activation. Report any newly required grant for explicit approval. Never widen an existing grant automatically.

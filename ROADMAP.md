@@ -25,6 +25,20 @@ P1 governs each decision and verification step
 
 P2 and P3 have no import or delivery dependency on each other. P4 consumes their public interfaces. P5 calls P4. A domain rule never moves into the Kernel just because several products need it. PostgreSQL, SQLAlchemy and Alembic belong in the adapter. Keep web frameworks out of installation, migrations, operation, upgrades and recovery.
 
+## Product line engineering across P1–P5
+
+Use the [product line reference architecture](docs/product-line/README.md) to turn qualified assets into repeatable assemblies. First describe the common outcome and the supported differences. Two applications can share a platform without belonging to one product family. This design runs alongside the existing queues. Kernel work never depends on a proposed product.
+
+| When | Decision | Evidence |
+|---|---|---|
+| P1 and P3 | [Catalogue capabilities and features](docs/product-line/FEATURES.md). Give each business fact one owner and trace choices to approved contracts. | A shared outcome, a material variation, its scope and a counterexample. No old product supplies a business rule. |
+| K19 design | [Model variability](docs/product-line/VARIABILITY.md). Decide what is mandatory, optional, alternative, required or excluded. | Explicit valid selections and rejection cases. Host tooling translates intent. K19 remains the authority for generic assembly. |
+| P4 | [Plan production](docs/product-line/PRODUCTION.md) from versioned inputs. | An independent builder can resolve the same artifacts and reproduce the plan. Exercise each step only when its P4 prerequisites hold. |
+| Before P5 | [Verify the family](docs/product-line/TESTS.md). Separate common evidence from configuration, interaction and journey tests. | Six proposed CAL-01 fixture configurations, deliberate refusals and isolation checks. Passing a fixture cannot qualify a product. |
+| P5 | Confirm the real product family, users, journeys, choices and constraints. | Each supported release profile has its own receipt and integrated results. Changes trace to affected members and tests. |
+
+The design uses public SPLE guidance. No ISO conformity claim, compiler implementation, application assignment or deployment follows from it.
+
 ## Where to start
 
 This checkpoint records the planning baseline. Consult the live queues and exact acceptance reports before assigning work. Row counts describe signed decisions, not time remaining.
@@ -71,16 +85,16 @@ Run discovery → specification → tests → implementation → qualification i
 
 ## P4 · Bring the foundations together
 
-Use the [proposed capability proof](docs/capability-plan/README.md). Design can proceed now. If implementation is later assigned, an in-memory experiment can follow K19b and qualification of the particular library used. Do not wait for unrelated domains. A persistent capability needs the relevant operations and final verification against the qualified Kernel. Keep K19's synthetic proof independent of business libraries.
+Use the [proposed capability proof](docs/capability-plan/README.md). Design can proceed now. If implementation is later assigned, an in-memory experiment can follow K19b and qualification of the particular library used. Do not wait for unrelated domains. Use the [production plan](docs/product-line/PRODUCTION.md) to pin assets and derive the required tests. A persistent capability needs the relevant operations and final verification against the qualified Kernel. Keep K19's synthetic proof independent of business libraries.
 
 ## P5 · Deferred application and interface plan
 
 | Step | Begins when | Exit evidence |
 |---|---|---|
-| P5.1 · Select one journey | Owner chooses a product, intended users and a bounded outcome | Map every step, fact, denial and correction to a qualified capability or a named gap. Set measurable performance and recovery targets before implementation. |
-| P5.2 · Assemble headlessly | Required P4 contracts and policies are qualified and the journey is assigned | Install, configure, migrate, grant minimum access, execute the complete journey, verify effects, upgrade, restore and repeat. Demonstrate that an unused module can be absent. |
+| P5.1 · Select one journey | Owner chooses a product, intended users and a bounded outcome | Review the family boundary and approved member selections. Map every step, fact, denial and correction to a qualified capability or a named gap. Set measurable performance and recovery targets before implementation. |
+| P5.2 · Assemble headlessly | Required P4 contracts and policies are qualified and the journey is assigned | Validate the member selection, pin the plan, install, configure, migrate, grant minimum access, execute the complete journey, verify effects, upgrade, restore and repeat. Demonstrate that an unused module can be absent. |
 | P5.3 · Add callers individually | The headless journey passes and a caller has a concrete need | Web, API, import/export, worker, CLI and AI each reuse the same authorised operations where applicable. Compare values, refusals, visible fields, state, audit and events. Test retries and delivery failures. Grant no extra authority to automation. |
-| P5.4 · Release decision | A specific release is requested | Verify protected hosted checks, artifact provenance, operational monitoring, measured targets, rollback and independent approval. Any migration needs its own reconciliation, preview, guarded switch and recovery plan. |
+| P5.4 · Release decision | A specific release is requested | Verify the member receipt and family test results, protected hosted checks, artifact provenance, operational monitoring, measured targets, rollback and independent approval. Any migration needs its own reconciliation, preview, guarded switch and recovery plan. |
 
 No product order is implied. Existing deployments and data stay untouched. A deferred caller has no acceptance claim.
 

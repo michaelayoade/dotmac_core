@@ -20,6 +20,10 @@ Use the qualified CAL-01 package to isolate the integration risk. The synthetic 
 
 **Proposed result.** Preserve the request facts, policy identifier and version, library version and tagged outcome. An exact or moved answer carries a date. An omitted answer carries no date and is a successful decision in this fixture. A domain fault refuses the operation. Never silently convert an invalid input to an omission. The Kernel owns protected metadata. A direct update cannot rewrite the outcome. Specify any correction path separately.
 
+## Product line handoff
+
+Use [the fixture catalogue](../product-line/FEATURES.md) to vary the policy and optional extension independently. Review [selection and rejection rules](../product-line/VARIABILITY.md) at P4.1. At each assigned implementation step use the [production plan](../product-line/PRODUCTION.md) and [family tests](../product-line/TESTS.md) for that step. Keep the original A–H checks below. The additional combinations distinguish a policy defect from extension interference. The fixture creates no new K prerequisite.
+
 ## Atomic handoffs
 
 The following labels are local to this proposal. They do not add prerequisites to the Kernel queue. Respect the exact accepted API and the existing access contract when a row is assigned.
