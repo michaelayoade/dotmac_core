@@ -171,4 +171,4 @@ of `Move` and `Lifecycle` is held by `parts`, `comparing`, `odd_states` and
 | `lifecycle.py:212` a need that is said | a need made anew (`only_equal`), needs alike (`alike`) |
 
 K15a now says that the order of the moves counts (`move_order`): the moves taken
-as a set or a frozen set in equality or hash is noticed for `==` and in a set.
+as a set or a frozen set in the equality is noticed by an assertion.
