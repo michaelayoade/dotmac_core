@@ -23,7 +23,8 @@ itself in it.
 
     class Registry:               # final, frozen, slots
         owners: tuple[Owner, ...]            # kept in the order of their names
-        doctypes: tuple[AnyDocType, ...]     # not given: derived
+        @property
+        def doctypes(self) -> tuple[AnyDocType, ...]: ...   # read from the owners, not stored
         def __getitem__[R: Record](self, record: type[R]) -> Defined[R]: ...
         def find(self, key: object) -> Accepted[AnyDocType] | Rejected[UnknownDocType]: ...
 
@@ -31,22 +32,59 @@ itself in it.
 |---|---|
 | it is made of a tuple of owners, which may be empty | `owners: must be a tuple of owners` |
 | **an owner is there once** | `sample: must be an owner once` |
-| an owner has a name (K04) and a tuple of DocTypes | K04's message; `sample: must have a tuple of DocTypes` |
+| an owner has a name (any that K04 allows, a Python keyword too) and a tuple of DocTypes | K04's message; `sample: must have a tuple of DocTypes` |
 | a DocType stands with the owner in its key | `measure: must not own sample.node` |
 | a key is there once, whatever its revision | `sample.node: must be there once` |
-| a class has one key | `Node: must have one key, not other.node and sample.node` |
+| a class has one key, whatever its revision or extension | `Node: must have one key, not other.node and sample.node` |
 | `HERE[...]`: the class is there | `Node: must be in the registry` |
 
+- What stands in `HERE[...]` and is no class is named as every refused value is: a text as
+  itself, `None` or a whole number as written, anything else by its class. `HERE[1.5]`
+  gives `float: must be in the registry`.
 - `HERE[Node]` is for code: asking for a class that isn't there is a mistake of the program.
   `find` is for a key from outside, so an unknown one is an answer, never an exception.
 - The order in which owners and DocTypes are given changes nothing: not `doctypes`, nor
   equality, nor which message comes first (the lowest name, then the lowest key).
+- A fact that follows from others isn't stored a second time: `owners` is the only part of
+  a registry, so only it is compared and hashed.
 - An owner may have no DocTypes. Then it is known that it is there, which K08b needs.
 - There is no adding, removing or freezing. Another composition is another registry,
   and two of them can hold the same DocType, or another one under the same key.
 - A DocType is compared as K06a says, by `is_same`. A class is looked for by identity.
 - Nothing is asked of a kind, and nothing is read. `repr` shows names and keys, no schema:
   that would show the defaults.
+
+## What it must never do
+
+Each line is an effect, held by a test of the row ([which](kernel-plan/evidence/D-094-registry.md));
+`!!` is the message of the `DefinitionError`. Text or a tuple of a class of one's own doesn't
+count as one: `find` answers with `""`, `Owner` and `Registry` refuse it. An `Owner` refuses only
+its name and what is no tuple of DocTypes; the rest is judged by the `Registry`. The order is
+Python's own for text, by code points: `B` before `a`, `a10` before `a2`, no language, no numbers.
+
+| | Never | Example |
+|---|---|---|
+| 1 | `find` trims, changes case, completes or judges a text; the answer keeps it as asked | `" sample.node"`, `"Sample.node"`, `"node"`, `"sample"` are unknown |
+| 2 | `find` asks what isn't text for its text, hash or equality, or raises | `find([])` gives `UnknownDocType("")` |
+| 3 | an `Owner` keeps or counts the order given | `(NODE, ITEM)` equals `(ITEM, NODE)` |
+| 4 | a kind is called, or a default judged again, after `define` (K06a) | a `validate` that counts stays at 0 |
+| 5 | a registry knows what it wasn't given (CP06) | a new `Registry(())` doesn't find `sample.node` |
+| 6 | `owners` or `doctypes` leave anything out, or an empty one is refused | `Registry(()).doctypes` is `()` |
+| 7 | `HERE[...]` asks a class for more than which it is (K05) | a class alike in name and fields !! `Node: must be in the registry` |
+| 8 | equality or hash leave out a part of an owner, or follow from the order or what was asked; a registry is without a hash | without an empty owner, with revision 7, or with `1.0` for `1.00`: unequal |
+| 9 | `repr` shows a schema or a default | `"secret"` is not in it |
+| 10 | an owner's name of K04 is reserved | `Owner("class")`, `Owner("version")`, key `class.tenant` |
+| 11 | two classes are one because they look alike | both under their own keys are accepted |
+| 12 | one class has two keys, whatever revision or extension | !! `Node: must have one key, not other.node and sample.node` |
+| 13 | what is twice there is merged, or one revision chosen | `(NODE, NODE)` !! `sample.node: must be there once`; revision 7 alone is made |
+| 14 | another container or part is converted | a `Defined` !! `sample: must have a tuple of DocTypes` |
+| 15 | an owner owns what only begins with its name, or differs in case | !! `sample: must not own Sample.node` |
+| 16 | a key, a class and a position stand for each other | `find(Node)` is unknown; `HERE[0]` !! `0: must be in the registry` |
+| 17 | a wrong owner counts as a doubled DocType, or the first given is told | !! `zz: must not own sample.node`; with `aa` twice, `aa` first |
+| 18 | a copy stands behind `HERE[...]` or `find` | `HERE[Node].doctype is NODE` |
+| 19 | a link's target is asked for (K08b) | a link to `other.gone` is accepted |
+| 20 | the source of an added field is asked for (K19b) | a source `hr` without an owner `hr` is accepted |
+| 21 | modules (K19a) or rights (K13a) are asked, or "not allowed" answered (CP06) | `find` needs no actor, tenant or module |
 
 ## For the type checkers
 
@@ -107,6 +145,31 @@ file with K07a or K15a.
 | R7 | an owner's name, a DocType and a class that can't be shown or are gone: `DefinitionError` |
 | R8 | adding, removing or replacing afterwards |
 | R9 | both type checkers: `HERE[int]`, `HERE[Node].doctype` as a `DocType[Item]`, `save(HERE[Item].doctype, Node())` and `load(HERE[Item].doctype, Ref(HERE[Node].doctype, id))` with all made in the call, `find(...)` used without asking, `Registry((NODE,))`, a change of `doctypes` |
+
+## Small world
+
+`tests/units/test_world_registry.py` (DEC-023, D-094). No expected answer is made with a class or function of the program.
+
+- **Items:** three owners `aa`, `mm` and `zz` with the DocTypes `.a`, `.b` and `.c`,
+  each of a class of its own, and empty owners first, between and last.
+- **Faults:** at each of the nine places a key of another owner, the same key again with
+  the same DocType, another revision or another class; the class of each place at each
+  other place; every owner twice; one fault in each of two owners; in one owner every
+  pair of these faults that touches other places, and a key doubled both as it is and in
+  another revision.
+- **Expected:** all faults of a composition are listed with their owner and key, and the
+  lowest is taken; at one place the order of the table above. A class with two keys
+  stands at the higher of them.
+- **Cases:** 464 compositions, each in three orders: 1,392. Registries that differ, and
+  two that are equal but made apart, are asked in turn for every class and key, also a
+  key that only another has. Wrong owners and wrong items first, in the middle and last.
+- **Since the third review:** every refusal twice running and again after a good call;
+  every set of five keys that begin alike, asked for those that are there and near
+  ones; equality, hash and a set with exactly one part different.
+- **In case and at the end:** keys, names and needs that differ only in case, or end alike,
+  stand beside the others (DEC-024).
+- **Cut:** faults of at most two owners, and two faults of one. Two faults that need the
+  same place aren't built.
 
 ## Accepted when
 

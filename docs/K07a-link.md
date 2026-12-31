@@ -60,6 +60,10 @@ It is said once: a required target that may be null, `Declared[Ref[Node]]` aroun
 its text. What an owner does with its rows is a structure (K07b); a further rule comes
 with the row that can carry it out.
 
+A target's owner and name may be any that K04 allows, a Python keyword too; a name between
+quotes is a class name, so never a keyword. Where several rules are broken at once, which
+is told first isn't promised.
+
 | Rule | Otherwise `DefinitionError` |
 |---|---|
 | the target is a key as in K06a | `node: must be an owner and a name` |
@@ -76,6 +80,12 @@ with the row that can carry it out.
 | a reference to another DocType | `WrongTarget("sample.node")`: it holds nothing of the value |
 | left out, null, a bare UUID, a snapshot | `IsMissing`, `IsNull`, `WrongType` |
 
+- **A name is a plain `str`.** `Ref[...]` itself refuses a subclass (D-095, K06b): Python
+  keeps one `Ref["Node"]` for the whole program, by equality, and would hand one
+  module's way of writing to every other. Three forms aren't judged there, `Ref["Node",]`
+  with a comma, `Ref[T]["Node"]` and a `Ref[ForwardRef("Node")]` made by hand: written
+  first with a subclass, the later writer of the same form is refused by `Link`, and
+  nothing wrong is accepted (K06b).
 - **Between quotes** is for a class that comes later in the same file, or the class itself.
   Nothing is looked up here; K08b holds the class to it. Write both places alike:
   `Ref[Node]` isn't `Ref["Node"]`.
@@ -87,6 +97,8 @@ with the row that can carry it out.
   to another key is refused (`WrongTarget`).
 - `link_of` and `may_be_null` look at the class of the field, `type(member.field)`, and ask
   no kind anything: not `validate`, and not `basic` of a kind from outside.
+- **Known limit:** a link to a record class without a hash has no hash itself, as everywhere
+  in Python. No call of the program hashes a link by itself.
 - That the target exists, and has this class, is K08b. That the record exists is K07c.
 
 ## For the type checkers
@@ -140,10 +152,33 @@ A link never leaves its tenant: K12b and K07c see to that, the link says nothing
 | R4b | target, `Ref[...]`, rule and value that can't be shown, such as a number of 5000 digits, or that are a reference to something gone: `DefinitionError`, and `WrongType` for a value |
 | R5 | both type checkers: a reference to another record class in the constructor and as a default, also with the `Ref` and its DocType made in the same line; a `Ref` of a named class for `Ref[Record]`; R4 but for the quotes; `Link("sample.node", Node)`; `on_delete="cascade"` |
 
+## Small world
+
+`tests/units/test_world_link.py` (DEC-023, D-094). No expected answer is made with a class or function of the program.
+
+- **Items:** eight targets, `sample.node`, `legacy.node` and `sample.tag` among them,
+  each as `Ref[Node]`, `Ref["Node"]` and `Ref[Record]`, the rule left out and said: 48
+  links, plain and in `Nullable`; two IDs under each key, each as two equal references.
+- **Cases:** 168 wrong rules, 88 wrong second arguments and 20 wrong targets; every
+  reference and every other value for every link, one link after another, there and
+  back, and after each what was handed in holds the very same parts; `link_of` and
+  `may_be_null` for members named `parent`, `node`, `name` and `maybe`; every link
+  compared with every link.
+- **Since the third review:** eight targets, with owners and names that begin alike;
+  48 links; every refusal twice running and again after a good call, every answer of
+  `validate` twice running; values that can't be hashed; names beside Python's words;
+  equality, hash and a set with exactly one part different.
+- **In case and at the end:** keys, names and needs that differ only in case, or end alike,
+  stand beside the others (DEC-024).
+- **Outside:** declarations on a class (K05.1a, K05.1b), values through a record, kinds
+  from outside, and `Ref[...]` with something that can't be shown.
+
 ## Test impact
 
 - New: `tests/units/test_link.py`, `tests/typing_link.py`, `tests/refused/link_wrong.py`.
-- Existing tests keep their expectations. No accepted module changes.
+- One expectation of an existing test changes with D-095: `Ref` itself now refuses the
+  subclass of `str` that `test_a_name_between_quotes_is_exactly_a_text` wrote.
+- D-095 changes `snapshot.py` (K06b) and `fields.py` (K05).
 - Gates: one module in `tools/architecture.py`, one file in `TYPED`. Nothing is weakened.
 
 ## Accepted when

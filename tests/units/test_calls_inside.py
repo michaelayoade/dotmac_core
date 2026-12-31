@@ -1,0 +1,123 @@
+"""A right use of the program is a claim of the test: no other road ends a run."""
+
+from pathlib import Path
+
+import pytest
+from calls_inside import calls_outside
+from fixed import gives, read, refuses, said
+
+HERE = Path(__file__).parent
+#: The test files of each row; a row adds its own line.
+ROWS = {
+    "shared": ("rows.py", "test_rows.py"),
+    "K06b": ("test_snapshot.py", "test_world_snapshot.py", "row_k06b.py"),
+    "K07a": ("test_link.py", "test_world_link.py", "row_k07a.py"),
+    "K08a": ("test_registry.py", "test_world_registry.py", "row_k08a.py"),
+    "K15a": ("test_lifecycle.py", "test_world_lifecycle.py", "row_k15a.py"),
+}
+
+
+@pytest.mark.parametrize("name", [name for files in ROWS.values() for name in files])
+def test_every_call_of_the_program_is_a_claim(name: str) -> None:
+    found = calls_outside(HERE / name)
+    assert found == []
+
+
+SAMPLE = """\
+import pytest
+from dotmac_core.registry import Registry
+
+MADE = Registry(())
+LATE = gives(Registry, ())
+
+
+@pytest.mark.parametrize("one", [Registry(())])
+def test_one(one, two=Registry(())):
+    Registry(())
+    gives(Registry, (Registry(()),))
+    said(lambda: Registry(()))
+    gives(Registry, ()).find("a.b")
+    with pytest.raises(ValueError):
+        Registry(())
+    kept = lambda: Registry(())
+
+
+@pytest.fixture
+def held():
+    return gives(Registry, ())
+
+
+def made():
+    return Registry(())
+
+
+def test_two():
+    gives(made)
+
+
+def test_properties(w):
+    w.registry.doctypes
+    read(w.registry, "doctypes")
+    gives(lambda: w.registry.doctypes)
+
+
+def test_operators(w):
+    one = gives(Registry, ())
+    one == w
+    one[w]
+    hash(w)
+    repr(w)
+    f"{one}"
+    one is w
+    gives(eq, one, w)
+
+
+def of(two: Registry) -> bool:
+    return two != 1
+
+
+def test_asserts(w):
+    assert said(w, 1) == "made"
+    answer = said(w, 1)
+    assert answer == "made"
+"""
+
+
+def test_what_the_check_refuses(tmp_path: Path) -> None:
+    path = tmp_path / "test_sample.py"
+    path.write_text(SAMPLE, encoding="utf-8")
+    lines = {int(one.split(":")[1]) for one in gives(calls_outside, path)}
+    wrong = {4, 5, 8, 9, 10, 11, 13, 14, 15, 16, 21}
+    wrong |= {33, 40, 41, 42, 43, 44, 50, 54}
+    assert lines == wrong
+
+
+class OtherError(Exception):
+    """Not the kind that is waited for."""
+
+
+def _raise(kind: type[Exception]) -> None:
+    raise kind
+
+
+@pytest.mark.parametrize(
+    ("call", "words"),
+    [
+        (lambda: _raise(OtherError), "AssertionError: OtherError, not the refusal"),
+        (lambda: None, "AssertionError: made, not refused"),
+    ],
+    ids=["another", "none"],
+)
+def test_what_refuses_takes(call: object, words: str) -> None:
+    answer = said(refuses, ValueError, call)
+    assert answer == words
+
+
+def test_the_refusal_that_is_waited_for_is_given() -> None:
+    answer = refuses(ValueError, _raise, ValueError)
+    assert type(answer) is ValueError
+
+
+def test_what_read_gives() -> None:
+    answer = read(1 + 2j, "real")
+    assert answer == 1.0

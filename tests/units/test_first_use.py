@@ -582,7 +582,8 @@ def test_a_registry_of_two_owners() -> None:
     found = gives(registry.find, "sample.note")
     assert gives(eq, found, gives(Accepted, note)) is True
     assert gives(hash, sample) == hash(("sample", (note, page)))
-    assert gives(hash, registry) == hash(((other, sample), (card, note, page)))
+    again = gives(Registry, (other, sample))
+    assert gives(hash, registry) == gives(hash, again)
     assert_fixed(sample)
     assert_fixed(registry)
     missing = "DefinitionError: 7: must be in the registry"

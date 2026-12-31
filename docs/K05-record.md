@@ -42,6 +42,9 @@ names and types are those of K04, by the same code, with the same faults.
 - `part_of` refuses with `DefinitionError` when the record has no such source, or when
   its fields are declared otherwise in the class that is asked for.
 - `part_of` keeps what was given and what was filled in.
+- Known limit: a record that holds what Python can't hash, such as a choice without a hash,
+  has no hash itself, as everywhere in Python. No call of the program hashes a record by
+  itself.
 
 ## Which class it is
 

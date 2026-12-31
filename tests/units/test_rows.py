@@ -1,0 +1,68 @@
+"""The questions that are asked of every row's table of public calls."""
+
+from importlib import import_module
+from types import ModuleType
+
+import pytest
+import row_k06b
+import row_k07a
+import row_k08a
+import row_k15a
+from fixed import gives
+from rows import heard, how, public
+
+#: A row adds its table here.
+ROWS = (row_k06b, row_k07a, row_k08a, row_k15a)
+#: Near misses and silence are asked for these.
+NEAR = (row_k08a,)
+
+
+@pytest.mark.parametrize("row", ROWS)
+def test_the_public_names(row: ModuleType) -> None:
+    assert public(import_module(row.MODULE)) == row.MEMBERS
+
+
+@pytest.mark.parametrize("row", ROWS)
+def test_how_each_is_called(row: ModuleType) -> None:
+    calls = row.right(row.world())
+    assert {name: how(call) for name, (call, _) in calls.items()} == row.HOW
+
+
+@pytest.mark.parametrize("row", ROWS)
+def test_by_name_by_place_and_with_the_least(row: ModuleType) -> None:
+    for name, (call, right) in row.right(row.world()).items():
+        written = row.HOW[name].split()
+        assert len(written) == len(right), name
+        by_place = [one for one in right if f"*{one}" not in row.HOW[name]]
+        by_name = {key: one for key, one in right.items() if key not in by_place}
+        least = {
+            key: one
+            for key, one in right.items()
+            if not any(part.strip("*/") == f"{key}=" for part in written)
+        }
+        whole = gives(call, **right)
+        answer = gives(call, *(right[key] for key in by_place), **by_name)
+        assert answer == whole, name
+        gives(call, **least)
+
+
+@pytest.mark.parametrize("row", NEAR)
+def test_what_looks_like_it(row: ModuleType) -> None:
+    w = row.world()
+    calls = row.right(w)
+    passed = []
+    for (name, part), (read, near, expected) in row.near(w).items():
+        call, right = calls[name]
+        assert set(near) == set(expected), (name, part)
+        gives(call, **right)
+        for label, bad in near.items():
+            answer = read(call, **{**right, part: bad})
+            if answer != expected[label]:
+                passed.append((name, part, label, answer))
+    assert not passed, passed
+
+
+@pytest.mark.parametrize("row", NEAR)
+def test_whom_each_operation_asks(row: ModuleType) -> None:
+    calls, expected = row.silent()
+    assert heard(calls) == expected
