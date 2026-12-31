@@ -117,11 +117,12 @@ file with K07a or K15a.
 - **Faults:** at each of the nine places a key of another owner, the same key again with
   the same DocType, another revision or another class; the class of each place at each
   other place; every owner twice; one fault in each of two owners; in one owner every
-  pair of these faults that touches other places.
+  pair of these faults that touches other places, and a key doubled both as it is and in
+  another revision.
 - **Expected:** all faults of a composition are listed with their owner and key, and the
   lowest is taken; at one place the order of the table above. A class with two keys
   stands at the higher of them.
-- **Cases:** 365 compositions, each in three orders: 1,095. Registries that differ, and
+- **Cases:** 464 compositions, each in three orders: 1,392. Registries that differ, and
   two that are equal but made apart, are asked in turn for every class and key, also a
   key that only another has. Wrong owners and wrong items first, in the middle and last.
 - **Cut:** faults of at most two owners, and two faults of one. Two faults that need the

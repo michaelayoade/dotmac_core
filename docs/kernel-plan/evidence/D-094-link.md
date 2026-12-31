@@ -10,6 +10,7 @@ taken apart into its class, each value with its type, and objects by `is`.
 
 | Kind | Planted | Noticed |
 |---|---:|---:|
+| Named in the review of `193c1cf` | 2 | 2 |
 | Named in the first review | 4 | 4 |
 | Named in the review of `0c62230` | 1 | 1 |
 | Kept from a call before | 6 | 6 |
@@ -23,10 +24,14 @@ taken apart into its class, each value with its type, and objects by `is`.
 To repeat one: in `src/dotmac_core/link.py` as it stands, replace the first text by the
 second at the line given (further changes of the same fault follow after `;`, and
 "appended" goes to the end of the file). Line breaks are written as spaces; keep the
-indentation of the file. All 35 were noticed.
+indentation of the file. All 37 were noticed. Those of the review of
+`193c1cf` were planted on the world as it is now; the others before the assertions that
+review asked for were added, none of which takes one away.
 
 | At | Fault | Change |
 |---|---|---|
+| `link.py:158` | the reference loses its ID before it is accepted | before `return Accepted(value)`: `object.__setattr__(value, "id", None)` |
+| `link.py:157` | the reference loses its ID before it is refused | the same before `return Rejected((WrongTarget(self.target),))` |
 | `link.py:130` | another rule for legacy.node | `if type(on_delete) is not OnDelete:` -> `if type(on_delete) is not OnDelete and target != 'legacy.node':` |
 | `link.py:188` | hides an optional parent | `return inside if _is_link(inside) else None` -> `hidden = member.name == 'parent' and _is_nullable(kind) return inside if _is_link(inside) and not hidden else None` |
 | `link.py:193` | marks an optional parent required | `return _is_nullable(_kind_of(member))` -> `return _is_nullable(_kind_of(member)) and member.name != 'parent'` |
@@ -43,7 +48,7 @@ indentation of the file. All 35 were noticed.
 | `link.py:113` | equal whatever the target | `target: str` -> `target: str = field(compare=False)` |
 | `link.py:130` | a rule of another enumeration for Record | `if type(on_delete) is not OnDelete:` -> `if type(on_delete) is not OnDelete and to is not Record:` |
 | `link.py:130` | a rule as text for a named class | `if type(on_delete) is not OnDelete:` -> `if type(on_delete) is not OnDelete and type(to) is not str:` |
-| `link.py:85` | Ref of two parts passes | `if not alias or before_brackets(written) is not Ref:` -> `if not alias:` |
+| `link.py:85` | what is written so with another generic class passes | `if not alias or before_brackets(written) is not Ref:` -> `if not alias:` |
 | `link.py:100` | a dotted name is a class name | `plain and type(name) is str and name.isidentifier()` -> `plain and type(name) is str` |
 | `link.py:155` | a UUID is missing | `return absence(value)` -> `return absence(None if type(value).__name__ == 'UUID' else value)` |
 | `link.py:174` | link_of takes a field | `if not _is_member(member):` -> `if not _is_member(member) and not hasattr(member, 'field'):` |

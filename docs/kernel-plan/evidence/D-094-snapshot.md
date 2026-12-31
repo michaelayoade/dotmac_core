@@ -10,6 +10,7 @@ taken apart into its class, each value with its type, and objects by `is`.
 
 | Kind | Planted | Noticed |
 |---|---:|---:|
+| Named in the review of `193c1cf` | 2 | 2 |
 | Named in the first review | 4 | 4 |
 | Named in the review of `0c62230` | 3 | 3 |
 | One item of several | 2 | 2 |
@@ -24,10 +25,14 @@ taken apart into its class, each value with its type, and objects by `is`.
 To repeat one: in `src/dotmac_core/snapshot.py` as it stands, replace the first text by the
 second at the line given (further changes of the same fault follow after `;`, and
 "appended" goes to the end of the file). Line breaks are written as spaces; keep the
-indentation of the file. All 35 were noticed.
+indentation of the file. All 37 were noticed. Those of the review of
+`193c1cf` were planted on the world as it is now; the others before the assertions that
+review asked for were added, none of which takes one away.
 
 | At | Fault | Change |
 |---|---|---|
+| `snapshot.py:42` | IDs zero and one exchanged for triples | `object.__setattr__(self, "id", identity)` -> the other of the two IDs if the key ends in `triple` |
+| `snapshot.py:16` | the version member named by a subclass of `str` | after `_VERSION`: `object.__setattr__(_VERSION, "name", <subclass of str>("version"))` |
 | `snapshot.py:32` | refuses the all-zero ID | `if isinstance(ID.validate(identity), Rejected):` -> `if isinstance(ID.validate(identity), Rejected) or not identity.int:` |
 | `snapshot.py:40` | ignores the owner | `if self.target != doctype.key:` -> `if self.target.split('.')[1] != doctype.key.split('.')[1]:` |
 | `snapshot.py:76` | advances the record advanced before | `return self.ref.at(self.doctype, self.version + 1, record)` -> `ref = _LAST.setdefault(self.ref.target, self.ref) return ref.at(self.doctype, self.version + 1, record)`; inserted `_LAST: dict = {}` |

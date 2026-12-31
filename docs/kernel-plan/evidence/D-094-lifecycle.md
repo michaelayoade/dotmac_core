@@ -10,6 +10,7 @@ taken apart into its class, each value with its type, and objects by `is`.
 
 | Kind | Planted | Noticed |
 |---|---:|---:|
+| Named in the review of `193c1cf` | 2 | 2 |
 | Named in the first review | 2 | 2 |
 | Named in the review of `0c62230` | 4 | 4 |
 | One item of several | 7 | 7 |
@@ -24,10 +25,14 @@ taken apart into its class, each value with its type, and objects by `is`.
 To repeat one: in `src/dotmac_core/lifecycle.py` as it stands, replace the first text by the
 second at the line given (further changes of the same fault follow after `;`, and
 "appended" goes to the end of the file). Line breaks are written as spaces; keep the
-indentation of the file. All 40 were noticed.
+indentation of the file. All 42 were noticed. Those of the review of
+`193c1cf` were planted on the world as it is now; the others before the assertions that
+review asked for were added, none of which takes one away.
 
 | At | Fault | Change |
 |---|---|---|
+| `lifecycle.py:150` | a code leaves twice only from the start | `if way in left:` -> `if way in left and move.before is start:` |
+| `lifecycle.py:107` | the shown needs cut to the first | in `Move.__repr__`: `needs {self.needs}` -> `needs {self.needs[:1]}` |
 | `lifecycle.py:213` | a move to itself needs nothing | `if missing:` -> `if missing and move.before is not move.after:` |
 | `lifecycle.py:212` | only the first need is asked | `for need in move.needs if need not in said` -> `for need in move.needs[:1] if need not in said` |
 | `lifecycle.py:212` | the middle need is not asked | `for need in move.needs if need not in said` -> `for need in move.needs[::2] if need not in said` |

@@ -10,6 +10,7 @@ taken apart into its class, each value with its type, and objects by `is`.
 
 | Kind | Planted | Noticed |
 |---|---:|---:|
+| Named in the review of `193c1cf` | 2 | 2 |
 | Named in the first review | 2 | 2 |
 | Named in the review of `0c62230` | 3 | 3 |
 | One item of several | 7 | 7 |
@@ -24,10 +25,14 @@ taken apart into its class, each value with its type, and objects by `is`.
 To repeat one: in `src/dotmac_core/registry.py` as it stands, replace the first text by the
 second at the line given (further changes of the same fault follow after `;`, and
 "appended" goes to the end of the file). Line breaks are written as spaces; keep the
-indentation of the file. All 34 were noticed.
+indentation of the file. All 36 were noticed. Those of the review of
+`193c1cf` were planted on the world as it is now; the others before the assertions that
+review asked for were added, none of which takes one away.
 
 | At | Fault | Change |
 |---|---|---|
+| `registry.py:73` | doubled keys counted by revision | `keys.count(one.key) > 1` -> count of `(one.key, one.revision)` among the DocTypes > 1 |
+| `registry.py:73` | doubled keys counted by object | `keys.count(one.key) > 1` -> `sum(d is one for d in owner.doctypes) > 1` |
 | `registry.py:71` | the middle owner's keys are not checked | `if not one.key.startswith(f"{owner.name}."):` -> `if not one.key.startswith(f"{owner.name}.") and owner is not owners[len(owners) // 2]:` |
 | `registry.py:70` | an empty owner forgets the classes | inserted `if not owner.doctypes: keyed.clear()` |
 | `registry.py:70` | only the first DocType of an owner is judged | `for one in owner.doctypes:` -> `for one in owner.doctypes[:1]:` |

@@ -154,7 +154,7 @@ A link never leaves its tenant: K12b and K07c see to that, the link says nothing
   references.
 - **Cases:** 45 wrong rules, 27 wrong second arguments and 18 wrong targets; 1,728
   validations of references and 432 of other values, one link after another, there and
-  back; `link_of` and `may_be_null` for 110 members named `parent`, `node`, `name` and
+  back, and after each what was handed in holds the same parts; `link_of` and `may_be_null` for 110 members named `parent`, `node`, `name` and
   `maybe`, there and back; 324 pairs of links compared.
 - **Outside:** declarations on a class (K05.1a, K05.1b), values through a record, kinds
   from outside, and `Ref[...]` with something that can't be shown.

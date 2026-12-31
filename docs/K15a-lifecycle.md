@@ -136,8 +136,9 @@ K06c, K06b (`check_doctype`), K06a (`AnyDocType`), K01.8, `shown` of `fields.py`
   lifecycles and 7,344 questions. Two lifecycles with the same codes are asked in turn,
   3,087 questions. Three moves of one code in all 6 orders, 306 questions. Three choice
   fields with three defaults, and each other field, as the state; the same key for
-  other records. A wrong move first, in the middle and last; a code twice from one state
-  at each pair of places.
+  other records. A wrong move first, in the middle and last; a code twice from the start at
+  each pair of places, and twice from each state to each end. ``repr`` of moves and a
+  lifecycle with all needs, written out in the test.
 - **Order:** `Blocked` is compared as it is, in the order in which the move says its needs.
 - **Outside:** a class built on `Lifecycle`.
 

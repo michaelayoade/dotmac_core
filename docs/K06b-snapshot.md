@@ -120,7 +120,7 @@ K06a, K05, K01.7, K01.2, and `is_same` of `same.py`. A `DocType` is exact about 
 - **Items:** DocTypes `sample.node`, `sample.tag`, `other.node` and `sample.node2`; the
   IDs zero, one and the highest; the versions 1, 2 and the highest; eight triples of
   decimals, alike but in one value or in how it is written, first, middle or last.
-- **Cases:** what stands in `BESIDE`; 12 references, each asked of 4 DocTypes; each
+- **Cases:** what stands in `BESIDE`, by value and type; 12 references, each asked of 4 DocTypes; each
   again as two equal references with an equal DocType made apart; per DocType 4 bad IDs,
   one equal to a good ID, 7 bad versions and 3 bad records; three records advanced in
   all 6 orders, two steps each, the same snapshot advanced twice at each step, every
