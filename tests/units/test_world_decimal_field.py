@@ -7,9 +7,11 @@ from decimal import Decimal
 from fractions import Fraction
 from functools import partial
 from itertools import product
+from typing import Any
 
-from apart import alike, apart, refused_each_time, several
-from fixed import gives, said
+from apart import alike, apart, gives, namesake, said, several
+from fixed import again
+from fixed import gives as once
 
 from dotmac_core.decimal_field import (
     DecimalField,
@@ -109,7 +111,7 @@ def test_every_pair_of_limits_and_every_value() -> None:  # noqa: C901  # one wo
         if answer != "made":
             wrong.append((low, high, answer))
             continue
-        one = gives(DecimalField, **limits)
+        one = once(DecimalField, **limits)
         made = [DIGITS, PLACES, limits.get("minimum"), limits.get("maximum")]
         if apart(one) != (DecimalField, *(apart(part) for part in made)):
             wrong.append((low, high, "what was made"))
@@ -117,7 +119,7 @@ def test_every_pair_of_limits_and_every_value() -> None:  # noqa: C901  # one wo
             wrong.append((low, high, one.value_type))
         for text in VALUES:
             value = Decimal(text)
-            if apart(gives(one.validate, value)) != reckoned(text, low, high):
+            if apart(once(one.validate, value)) != reckoned(text, low, high):
                 wrong.append((low, high, text))
         for value, fault in (
             (MISSING, IsMissing),
@@ -126,7 +128,7 @@ def test_every_pair_of_limits_and_every_value() -> None:  # noqa: C901  # one wo
             (1.5, WrongType),
             ("1", WrongType),
         ):
-            if apart(gives(one.validate, value)) != (Rejected, several((fault,))):
+            if apart(once(one.validate, value)) != (Rejected, several((fault,))):
                 wrong.append((low, high, value))
     assert not wrong, wrong[:3]
 
@@ -173,9 +175,37 @@ def test_limits_and_faults_told_apart_and_refused_again() -> None:
     for fault in (TooManyWholeDigits, TooManyPlaces):
         wrong += alike(partial(fault, 1, 2), partial(fault, 2, 2), partial(fault, 1, 3))
     wrong += alike(NotFinite, IsNull)
-    wrong += refused_each_time(
+    again(
         "DefinitionError: maximum: is below minimum",
         partial(DecimalField, **(base | {"minimum": high, "maximum": low})),
         partial(DecimalField, **base),
     )
     assert not wrong, wrong[:3]
+
+
+GOOD_LIMITS: dict[str, Any] = {"max_digits": 4, "decimal_places": 2}
+
+
+def test_zero_is_a_limit_and_a_value() -> None:
+    zero, one = Decimal(0), Decimal(1)
+    above = gives(DecimalField, **GOOD_LIMITS, minimum=zero)
+    below = gives(DecimalField, **GOOD_LIMITS, maximum=zero)
+    assert apart(gives(above.validate, -one)) == (
+        Rejected,
+        several((TooSmall, apart(zero))),
+    )
+    assert apart(gives(below.validate, one)) == (
+        Rejected,
+        several((TooLarge, apart(zero))),
+    )
+    assert apart(gives(above.validate, zero)) == (Accepted, apart(zero))
+    words = "DefinitionError: maximum: is below minimum"
+    good = partial(DecimalField, **GOOD_LIMITS, minimum=zero, maximum=zero)
+    again(words, partial(DecimalField, **GOOD_LIMITS, minimum=zero, maximum=-one), good)
+    again(words, partial(DecimalField, **GOOD_LIMITS, minimum=one, maximum=zero), good)
+    for bad in (0, "", False, (), None, namesake(Decimal)("0")):
+        assert apart(gives(above.validate, bad))[0] is Rejected
+    for setting in ("minimum", "maximum"):
+        words = f"DefinitionError: {setting}: must be a Decimal"
+        for bad in (0, "", False, (), namesake(Decimal)("1")):
+            again(words, partial(DecimalField, **GOOD_LIMITS, **{setting: bad}), good)

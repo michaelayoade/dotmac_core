@@ -6,13 +6,19 @@ compared sorted, and none may stand twice.
 """
 
 from dataclasses import dataclass
+from datetime import date
 from functools import partial
 from itertools import product
 from typing import ClassVar, final, override
 
-from fixed import gives
+from apart import apart, gives, several
 
+#: The two large worlds ask once; what a kind breaks is asked twice in the others.
+from fixed import gives as once
+
+from dotmac_core.boolean_field import BooleanField
 from dotmac_core.conformance import problems
+from dotmac_core.date_field import DateField
 from dotmac_core.fields import (
     MISSING,
     Accepted,
@@ -23,6 +29,7 @@ from dotmac_core.fields import (
     WrongType,
 )
 from dotmac_core.integer_field import IntegerField
+from dotmac_core.text_field import TextField
 
 
 @dataclass(frozen=True)
@@ -120,7 +127,7 @@ def run(goods: tuple[str, ...], wrongs: tuple[str, ...]) -> tuple[str, ...]:
 def test_every_three_good_values() -> None:
     wrong = []
     for goods in product(GOOD, repeat=3):
-        answer = gives(run, goods, ("refused",))
+        answer = once(run, goods, ("refused",))
         if not same(answer, reckoned(goods, ("refused",))):
             wrong.append((goods, answer))
     assert not wrong, wrong[:3]
@@ -129,11 +136,11 @@ def test_every_three_good_values() -> None:
 def test_every_three_wrong_values_and_each_two_of_both() -> None:
     wrong = []
     for wrongs in product(WRONG, repeat=3):
-        answer = gives(run, ("fine",), wrongs)
+        answer = once(run, ("fine",), wrongs)
         if not same(answer, reckoned(("fine",), wrongs)):
             wrong.append((wrongs, answer))
     for goods, wrongs in product(product(GOOD, repeat=2), product(WRONG, repeat=2)):
-        answer = gives(run, goods, wrongs)
+        answer = once(run, goods, wrongs)
         if not same(answer, reckoned(goods, wrongs)):
             wrong.append((goods, wrongs, answer))
     assert not wrong, wrong[:3]
@@ -387,3 +394,120 @@ def test_every_set_of_broken_rules_is_told_whole() -> None:
             if not same(answer, {BROKEN[name] for name in rules}):
                 wrong.append((sorted(rules), answer))
     assert not wrong, wrong[:3]
+
+
+@dataclass(frozen=True)
+class Number:
+    """Another author's class that is named like Python's."""
+
+
+Number.__name__ = "int"
+
+
+@final
+@dataclass(frozen=True, slots=True)
+class Numbers(FieldType[int, WrongType]):
+    """Accepts ``int`` too, though the class of its values only has that name."""
+
+    @property
+    @override
+    def value_type(self) -> type[int]:
+        return Number
+
+    @property
+    @override
+    def written_type(self) -> type[object]:
+        return Number
+
+    @override
+    def validate(self, value: object) -> Accepted[int] | Rejected[WrongType]:
+        if type(value) is int:
+            return Accepted(value)
+        return Rejected((WrongType(),))
+
+
+def test_a_value_type_that_only_has_the_name_judges_int_as_foreign() -> None:
+    answer = gives(problems, Numbers(), good=(), wrong=(None,))
+    assert "int: WrongType is expected" in answer, answer
+
+
+def test_an_example_of_nothing_is_shown() -> None:
+    for good in (0, False, ""):
+        kind = BooleanField() if good is False else IntegerField()
+        kind = TextField(max_length=3) if good == "" else kind
+        answer = gives(problems, kind, good=(good,), wrong=(None,))
+        assert "no good value is shown" not in answer, (good, answer)
+    for wrong in (0, False, "", ()):
+        kind = DateField()
+        answer = gives(problems, kind, good=(date(2026, 1, 1),), wrong=(wrong,))
+        assert apart(answer) == several(), (wrong, answer)
+
+
+#: What Python takes for one.
+YES = True
+
+
+@dataclass(frozen=True)
+class Equals:
+    at: int = 1
+
+    def __eq__(self, other: object) -> bool:
+        return True
+
+    def __hash__(self) -> int:
+        return 0
+
+
+@dataclass(frozen=True)
+class Swallows:
+    """Whatever is put inside, it keeps a part that calls itself equal to all."""
+
+    part: object = None
+
+    def __post_init__(self) -> None:
+        object.__setattr__(self, "part", Equals())
+
+
+@final
+@dataclass(frozen=True, slots=True)
+class Swallowed(FieldType[Swallows, WrongType]):
+    @property
+    @override
+    def value_type(self) -> type[Swallows]:
+        return Swallows
+
+    @override
+    def validate(self, value: object) -> Accepted[Swallows] | Rejected[object]:
+        if type(value) is Swallows:
+            return Accepted(value)
+        if value is MISSING:
+            return Rejected((IsMissing(),))
+        return Rejected((IsNull() if value is None else WrongType(),))
+
+
+@final
+@dataclass(frozen=True, slots=True)
+class Retold(FieldType[Box, object]):
+    """Gives back a box that Python takes for the one that was given."""
+
+    @property
+    @override
+    def value_type(self) -> type[Box]:
+        return Box
+
+    @override
+    def validate(self, value: object) -> Accepted[Box] | Rejected[object]:
+        answer = Boxes().validate(value)
+        if isinstance(answer, Accepted) and value == Box(1):
+            return Accepted(Box(YES))
+        return answer
+
+
+def test_a_value_that_python_calls_equal_is_changed() -> None:
+    answer = gives(problems, Retold(), good=(Box(1),), wrong=(Box(30),))
+    assert "good value 1: changed" in answer, answer
+
+
+def test_a_part_that_calls_itself_equal_is_not_the_unknown_one() -> None:
+    answer = gives(problems, Swallowed(), good=(Swallows(),), wrong=(None,))
+    assert apart(answer) == several(), answer

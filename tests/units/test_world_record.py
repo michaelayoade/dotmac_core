@@ -1,13 +1,16 @@
 """Every small record with fields from elsewhere: two authors, and their parts."""
 
+from dataclasses import dataclass
 from functools import partial
 from itertools import permutations, product
+from typing import final, override
 
-from apart import alike, apart, refused_each_time
-from fixed import gives, said
+from apart import alike, apart, gives, said
+from fixed import again
 
+from dotmac_core.boolean_field import BooleanField
 from dotmac_core.declared import Declared, field
-from dotmac_core.fields import Accepted
+from dotmac_core.fields import Accepted, FieldType, Rejected, WrongType
 from dotmac_core.integer_field import IntegerField
 from dotmac_core.record import part_of, record_from, values_of
 from dotmac_core.schema import Member, Record, Schema, schema_of
@@ -243,16 +246,15 @@ def test_a_refusal_is_the_same_each_time() -> None:
     other = schema_of(Other)
     good = partial(record_from, Base, {"a": "q"})
     words = "DefinitionError: Other: must be the schema of Base, extended"
-    wrong = refused_each_time(
-        words, partial(record_from, Base, {"a": "q"}, other), good
-    )
+    again(words, partial(record_from, Base, {"a": "q"}, other), good)
     for source in ("h", "hrp", "hrpluss", "cr", "c"):
         words = f"DefinitionError: {source}: is not a part declared by Grading"
-        wrong += refused_each_time(
+        again(
             words,
             partial(part_of, record, source, Grading),
             partial(part_of, record, "hr", Grading),
         )
+    wrong = []
     for number, source in enumerate(SOURCES):
         part = gives(part_of, record, source, Grading)
         if held(part) != plain(
@@ -292,9 +294,109 @@ def test_a_part_with_a_name_that_begins_alike_is_refused() -> None:
         schema = schema_of(Base).extended("crm", schema_of(held_by))
         record = made(Base, {"a": "q", f"crm.{name}": "x"}, schema)
         words = f"DefinitionError: crm: is not a part declared by {asked.__name__}"
-        wrong += refused_each_time(
+        again(
             words,
             partial(part_of, record, "crm", asked),
             partial(part_of, record, "crm", held_by),
         )
     assert not wrong, wrong
+
+
+class Zeros(Record):
+    a: Declared[int] = field(IntegerField(), default=0)
+    b: Declared[str] = field(TextField(max_length=3), default="x")
+    c: Declared[bool] = field(BooleanField(), default=False)
+    d: Declared[int] = field(IntegerField(), default=5)
+
+
+#: A value of a flag, and whether a value was given.
+NO, YES = False, True
+
+
+def test_nothing_said_or_by_default_is_a_value() -> None:
+    schema = schema_of(Zeros)
+    for data, expected in (
+        (
+            {},
+            (("a", 0, False), ("b", "x", False), ("c", False, False), ("d", 5, False)),
+        ),
+        (
+            {"a": 0, "c": False, "d": 0},
+            (("a", 0, YES), ("b", "x", NO), ("c", NO, YES), ("d", 0, YES)),
+        ),
+    ):
+        record = made(Zeros, data, schema)
+        assert held(record) == plain(*expected)
+        assert apart(gives(getattr, record, "a")) == apart(0)
+        assert apart(gives(getattr, record, "c")) == apart(NO)
+
+
+def _author_of_same() -> type[Record]:
+    class Same(Record):
+        a: Declared[int] = field(IntegerField())
+
+    return Same
+
+
+def test_classes_of_two_authors_are_two_classes() -> None:
+    one, other = _author_of_same(), _author_of_same()
+    wrong = alike(partial(one, a=1), partial(other, a=1))
+    assert not wrong, wrong
+
+
+class Capital(Record):
+    Point: Declared[str] = field(TextField(max_length=3))
+
+
+@final
+@dataclass(frozen=True, slots=True)
+class Tagged(FieldType[int, WrongType]):
+    """A whole number; what else it is set to shows in the field only."""
+
+    tag: object
+
+    @property
+    @override
+    def value_type(self) -> type[int]:
+        return int
+
+    @override
+    def validate(self, value: object) -> Accepted[int] | Rejected[WrongType]:
+        return Accepted(value) if type(value) is int else Rejected((WrongType(),))
+
+
+class Tags(Record):
+    a: Declared[int] = field(Tagged(1))
+
+
+def test_a_part_that_python_calls_the_same_is_another() -> None:
+    record = made(
+        Base,
+        {"a": "q", "crm.point": "x"},
+        schema_of(Base).extended("crm", schema_of(Point)),
+    )
+    words = "DefinitionError: crm: is not a part declared by Capital"
+    again(
+        words,
+        partial(part_of, record, "crm", Capital),
+        partial(part_of, record, "crm", Point),
+    )
+    for source in ("CRM", "Crm"):
+        words = f"DefinitionError: {source}: is not a part declared by Point"
+        again(
+            words,
+            partial(part_of, record, source, Point),
+            partial(part_of, record, "crm", Point),
+        )
+    for tag in (True, 1.0, 2):
+        other = Schema("Tags", (Member("a", Tagged(tag)),))
+        schema = schema_of(Base).extended("crm", other)
+        record = made(Base, {"a": "q", "crm.a": 1}, schema)
+        words = "DefinitionError: crm: is not a part declared by Tags"
+        fine = schema_of(Base).extended("crm", schema_of(Tags))
+        good = made(Base, {"a": "q", "crm.a": 1}, fine)
+        again(
+            words,
+            partial(part_of, record, "crm", Tags),
+            partial(part_of, good, "crm", Tags),
+        )

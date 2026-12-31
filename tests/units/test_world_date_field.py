@@ -3,9 +3,10 @@
 from datetime import UTC, date, datetime
 from functools import partial
 from itertools import product
+from typing import Any
 
-from apart import alike, apart, refused_each_time, several
-from fixed import gives, said
+from apart import NOTHINGS, alike, apart, gives, namesake, said, several
+from fixed import again
 
 from dotmac_core.date_field import DateField
 from dotmac_core.fields import (
@@ -83,9 +84,29 @@ def test_limits_told_apart_and_refused_again() -> None:
         partial(DateField, minimum=second, maximum=second),
         partial(DateField, minimum=first, maximum=first),
     )
-    wrong += refused_each_time(
+    again(
         "DefinitionError: maximum: is below minimum",
         partial(DateField, minimum=second, maximum=first),
         partial(DateField, minimum=first, maximum=second),
     )
     assert not wrong, wrong
+
+
+GOOD_LIMITS: dict[str, Any] = {"minimum": date(2026, 1, 1)}
+
+
+def test_a_limit_of_nothing_or_of_another_class_is_said_and_refused() -> None:
+    for setting in ("minimum", "maximum"):
+        words = f"DefinitionError: {setting}: must be a date"
+        for bad in (*NOTHINGS, namesake(date)(2026, 1, 1)):
+            again(
+                words,
+                partial(DateField, **(GOOD_LIMITS | {setting: bad})),
+                partial(DateField, **GOOD_LIMITS),
+            )
+
+
+def test_a_value_of_another_class_is_refused() -> None:
+    one = gives(DateField)
+    for bad in (*NOTHINGS, namesake(date)(2026, 1, 1)):
+        assert apart(gives(one.validate, bad)) == (Rejected, several((WrongType,)))

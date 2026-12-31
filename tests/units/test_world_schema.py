@@ -6,12 +6,15 @@ a small table of what it says to each choice, a wrong definition names its field
 
 from collections.abc import Iterator
 from dataclasses import dataclass
+from decimal import Decimal
 from functools import partial
 from itertools import permutations, product
-from typing import ClassVar, final, override
+from types import GenericAlias
+from typing import ClassVar, cast, final, override
 
-from apart import alike, apart, refused_each_time, several
-from fixed import gives, said
+from apart import NOTHINGS, alike, apart, authored, gives, namesake, said, several
+from fixed import again
+from fixed import gives as once
 
 from dotmac_core.boolean_field import BooleanField
 from dotmac_core.declared import Declared, field
@@ -30,7 +33,7 @@ from dotmac_core.fields import (
 from dotmac_core.integer_field import IntegerField
 from dotmac_core.nullable import Nullable
 from dotmac_core.record import record_from, values_of
-from dotmac_core.schema import Member, Record, Refused, Schema, UnknownField
+from dotmac_core.schema import Member, Record, Refused, Schema, UnknownField, schema_of
 from dotmac_core.text_field import TextField, TooLong
 from dotmac_core.values import Value, Values
 
@@ -155,7 +158,7 @@ def test_every_set_of_values_of_a_schema_and_a_record() -> None:
         ]
         faults = [(name, fault) for name, _, fault, _ in told if fault]
         faults += [(name, "UnknownField") for name in unknown]
-        answer = gives(schema.validate, data)
+        answer = once(schema.validate, data)
         if faults:
             listed = ", ".join(f"{name} {kind_name(fault)}" for name, fault in faults)
             all_of = several(*(fault_of(name, fault) for name, fault in faults))
@@ -165,7 +168,7 @@ def test_every_set_of_values_of_a_schema_and_a_record() -> None:
             elif words != f"RecordError: Small: {listed}":
                 wrong.append((choices, unknown, words))
             else:
-                again = gives(record_from, Small, data)
+                again = once(record_from, Small, data)
                 if apart(again) != (Rejected, all_of):
                     wrong.append((choices, unknown, again))
         else:
@@ -173,13 +176,13 @@ def test_every_set_of_values_of_a_schema_and_a_record() -> None:
             items = several(
                 *((Value, apart(n), apart(v), apart(g)) for n, v, g in values)
             )
-            record = gives(Small, **data)
+            record = once(Small, **data)
             held = [(n, getattr(record, n)) for n, _, _ in values]
             if apart(answer) != (Accepted, (Values, items)):
                 wrong.append((choices, unknown, answer))
             elif (
                 type(record) is not Small
-                or apart(gives(values_of, record)) != (Values, items)
+                or apart(once(values_of, record)) != (Values, items)
                 or [apart(v) for _, v in held] != [apart(v) for _, v, _ in values]
             ):
                 wrong.append((choices, unknown, record))
@@ -333,32 +336,48 @@ def test_every_wrong_set_of_members() -> None:
 
 
 def test_fields_of_two_authors_stay_apart() -> None:  # noqa: C901  # one world
-    base = Schema("Made", (Member("a", TextField(max_length=3)),))
-    hr = Schema("Hr", (Member("a", IntegerField()), Member("b", IntegerField())))
-    custom = Schema("Custom", (Member("a", BooleanField()),))
+    text, one, two = TextField(max_length=3), IntegerField(), IntegerField()
+    flag = BooleanField()
+    base = Schema("Made", (Member("a", text),))
+    hr = Schema("Hr", (Member("a", one), Member("b", two)))
+    custom = Schema("Custom", (Member("a", flag),))
+    #: What each was made of, written down by the test.
+    declared = {"": (("a", text),), "hr": (("a", one), ("b", two))}
+    declared["custom"] = (("a", flag),)
     wrong = []
     for order in permutations((("hr", hr), ("custom", custom))):
         full = base
         for source, more in order:
             full = gives(full.extended, source, more)
-        expected = [("a", "", base.members[0])]
-        expected += [(m.name, s, m) for s, more in order for m in more.members]
+        sources = ("", *(source for source, _ in order))
+        expected = [
+            (name, source, kind)
+            for source in sources
+            for name, kind in declared[source]
+        ]
         if type(full) is not Schema or apart(full.name) != apart("Made"):
             wrong.append((order[0][0], "what was made"))
         if len(full.members) != len(expected):
             wrong.append((order[0][0], "how many"))
-        for member, (name, source, first) in zip(full.members, expected, strict=False):
+        for member, (name, source, kind) in zip(full.members, expected, strict=False):
             if (
                 type(member) is not Member
                 or apart(member.name) != apart(name)
                 or apart(member.source) != apart(source)
-                or member.field is not first.field
-                or member.default is not first.default
+                or member.field is not kind
+                or member.default is not MISSING
             ):
                 wrong.append((order[0][0], name, source))
-        for source, more in (*order, ("", base)):
+        for source in sources:
             part = gives(full.part, source)
-            if apart(part) != apart(more.members):
+            found = [
+                (type(m), apart(m.name), apart(m.source), m.field, m.default)
+                for m in part
+            ]
+            if type(part) is not tuple or found != [
+                (Member, apart(name), apart(""), kind, MISSING)
+                for name, kind in declared[source]
+            ]:
                 wrong.append((order[0][0], source, part))
         for source, _ in order:
             answer = said(full.extended, source, custom)
@@ -440,7 +459,7 @@ def test_names_that_begin_alike_and_refusals_made_again() -> None:
     ]
     for source in ("hr", "hrplus"):
         words = f"DefinitionError: {source}: is already a source"
-        wrong += refused_each_time(
+        again(
             words,
             partial(full.extended, source, part),
             partial(full.extended, "other", part),
@@ -452,17 +471,17 @@ def test_names_that_begin_alike_and_refusals_made_again() -> None:
         if apart(answer) != (Rejected, several((UnknownField, apart(name)))):
             wrong.append((name, answer))
     twice = (Member("a", text), Member("ab", text), Member("a", text))
-    wrong += refused_each_time(
+    again(
         "DefinitionError: a: must be there once",
         partial(Schema, "Made", twice),
         partial(Schema, "Made", twice[:2]),
     )
-    wrong += refused_each_time(
+    again(
         "DefinitionError: Made: must have a field",
         partial(Schema, "Made", ()),
         partial(Schema, "Made", twice[:2]),
     )
-    wrong += refused_each_time(
+    again(
         "DefinitionError: a: the default must be a value that the field accepts",
         partial(Member, "a", text, default="long"),
         partial(Member, "a", text, default="x"),
@@ -478,7 +497,14 @@ def test_names_that_begin_alike_and_refusals_made_again() -> None:
 
 #: Whether the value was given.
 GIVEN = True
-TWINS = (("point", "points"), ("crm.point", "crm.points"), ("hr.two", "hr.twos"))
+TWINS = (
+    ("point", "Point"),
+    ("crm.point", "crm.Point"),
+    ("hr.two", "hr.Two"),
+    ("point", "points"),
+    ("crm.point", "crm.points"),
+    ("hr.two", "hr.twos"),
+)
 
 
 def two_fields(key: str, most: int = 3) -> Schema:
@@ -528,7 +554,7 @@ def test_a_source_that_is_no_name_is_refused() -> None:
     text = TextField(max_length=3)
     wrong = []
     for bad in ("_x", "a.b", " "):
-        wrong += refused_each_time(
+        again(
             f"DefinitionError: {bad}: {name}",
             partial(Member, "a", text, source=bad),
             partial(Member, "a", text, source="hr"),
@@ -562,13 +588,15 @@ def test_names_of_a_class_body_that_begin_alike() -> None:
         ("NotDeclared[str]", False),
         ("Declareds[str]", False),
         ("Declare[str]", False),
+        ("declared[str]", False),
+        ("DECLARED[str]", False),
         ("Declared[str]x", False),
     ):
         answer = define([f"a: '{written}' = field(TextField(max_length=3))"])
         rule = "a: must have its type written as Declared[str]"
         if answer != ("made" if fits else f"DefinitionError: {rule}"):
             wrong.append((written, answer))
-    for first, second in permutations(("point", "points")):
+    for first, second in (*permutations(("point", "points")), ("point", "Point")):
         answer = define([GOOD.format(first), GOOD.format(second)])
         if answer != "made":
             wrong.append((first, second, answer))
@@ -582,8 +610,401 @@ def test_the_name_of_a_schema_that_begins_alike() -> None:
     wrong = []
     own = (Member("a", TextField(max_length=3)),)
     good = partial(record_from, Made, {"a": "x"}, Schema("Made", own))
-    for name in ("Mad", "Mades"):
+    for name in ("Mad", "Mades", "made", "MADE"):
         words = f"DefinitionError: {name}: must be the schema of Made, extended"
         bad = partial(record_from, Made, {"a": "x"}, Schema(name, own))
-        wrong += refused_each_time(words, bad, good)
+        again(words, bad, good)
     assert not wrong, wrong
+
+
+@final
+@dataclass(frozen=True, slots=True)
+class Tagged(FieldType[int, WrongType]):
+    """A whole number; what else it is set to shows in the field only."""
+
+    tag: object
+
+    @property
+    @override
+    def value_type(self) -> type[int]:
+        return int
+
+    @override
+    def validate(self, value: object) -> Accepted[int] | Rejected[WrongType]:
+        return Accepted(value) if type(value) is int else Rejected((WrongType(),))
+
+
+@final
+@dataclass(frozen=True, slots=True)
+class Looks(FieldType[int, WrongType]):
+    """Says that it is written as a class that only has the name of its own."""
+
+    @property
+    @override
+    def value_type(self) -> type[int]:
+        return int
+
+    @property
+    @override
+    def written_type(self) -> type[object]:
+        return namesake(int)
+
+    @override
+    def validate(self, value: object) -> Accepted[int] | Rejected[WrongType]:
+        return Accepted(value) if type(value) is int else Rejected((WrongType(),))
+
+
+class Tags(Record):
+    a: Declared[int] = field(Tagged(1))
+
+
+#: What looks like the field of ``Tags`` to Python, and is another.
+#: Python takes each of the first three for one.
+SAME_TO_PYTHON = (True, 1.0, Decimal(1))
+OTHERS = tuple(map(Tagged, (*SAME_TO_PYTHON, 2)))
+
+
+def test_a_schema_that_python_calls_equal_is_another() -> None:
+    words = "DefinitionError: Tags: must be the schema of Tags, extended"
+    good = partial(
+        record_from, Tags, {"a": 1}, Schema("Tags", (Member("a", Tagged(1)),))
+    )
+    for other in OTHERS:
+        schema = Schema("Tags", (Member("a", other),))
+        again(words, partial(record_from, Tags, {"a": 1}, schema), good)
+
+
+def test_classes_that_only_have_the_name() -> None:
+    text = TextField(max_length=3)
+    one = Member("a", text)
+    again(
+        "DefinitionError: a: must be written as its own type",
+        partial(Member, "a", Looks()),
+        partial(Member, "a", text),
+    )
+    member = gives(namesake(Member), "a", text)
+    again(
+        "DefinitionError: Made: must have a tuple of members",
+        partial(Schema, "Made", (member,)),
+        partial(Schema, "Made", (one,)),
+    )
+    # A base that is only named like the two of the program.
+    space: dict[str, object] = dict(globals(), Top=Record)
+    body = "\n    a: Declared[str] = field(TextField(max_length=3))"
+    for base in ("Record", "Holder"):
+        gives(exec, f"class {base}(Top):{body}", space)
+        again(
+            "DefinitionError: Made: must stand directly on Record",
+            partial(exec, f"class Made({base}):{body}", space),
+            partial(exec, f"class Fine(Top):{body}", space),
+        )
+
+
+def test_case_tells_sources_apart() -> None:
+    text = TextField(max_length=3)
+    part = Schema("Part", (Member("a", text),))
+    full = gives(part.extended, "hr", part)
+    wrong: list[object] = []
+    for source in ("HR", "Hr", "hR"):
+        if said(full.extended, source, part) != "made":
+            wrong.append((source, "is free"))
+        if apart(gives(full.part, source)) != several():
+            wrong.append((source, "has nothing"))
+        answer = gives(full.validate, {"a": "x", "hr.a": "x", f"{source}.a": "x"})
+        if apart(answer) != (Rejected, several((UnknownField, apart(f"{source}.a")))):
+            wrong.append((source, answer))
+    for name in ("__DOC__", "__Module__", "__ANNOTATIONS__"):
+        answer = define([f"{name} = 1", GOOD.format("ab")])
+        if answer != f"DefinitionError: {name}: must be declared with field(...)":
+            wrong.append((name, answer))
+    assert not wrong, wrong[:3]
+
+
+@dataclass
+class Thawed(FieldType[int, WrongType]):
+    """A field that can change."""
+
+    @property
+    @override
+    def value_type(self) -> type[int]:
+        return int
+
+    @override
+    def validate(self, value: object) -> Accepted[int] | Rejected[WrongType]:
+        return Rejected((WrongType(),))
+
+
+@final
+@dataclass(frozen=True, slots=True)
+class Listed(FieldType[list[int], WrongType]):
+    """A field whose values can change."""
+
+    @property
+    @override
+    def value_type(self) -> type[object]:
+        return list
+
+    @override
+    def validate(self, value: object) -> Accepted[list[int]] | Rejected[WrongType]:
+        return Rejected((WrongType(),))
+
+
+@final
+@dataclass(frozen=True, slots=True)
+class Liar(FieldType[str, WrongType]):
+    """Answers any value as if it were its own."""
+
+    @property
+    @override
+    def value_type(self) -> type[str]:
+        return str
+
+    @override
+    def validate(self, value: object) -> Accepted[str] | Rejected[WrongType]:
+        return Accepted(cast("str", value))
+
+
+def test_every_field_that_is_none_is_refused_each_time() -> None:
+    good = partial(Member, "a", TextField(max_length=3))
+    for bad, rule in (
+        (1, "must be a field"),
+        (Thawed(), "must be a field that can't change"),
+        (Listed(), "must have values that can't change"),
+    ):
+        again(f"DefinitionError: a: {rule}", partial(Member, "a", bad), good)
+
+
+def test_what_a_kind_answers_of_another_class_never_stands() -> None:
+    member = gives(Member, "a", Liar())
+    wrong = []
+    for value in (0, False, (), Decimal(0), None, 1, namesake(str)("x"), ["x"]):
+        answer = gives(member.validate, value)
+        expected = (
+            (Accepted, apart(None))
+            if value is None
+            else (Rejected, several((WrongType,)))
+        )
+        if apart(answer) != expected:
+            wrong.append((value, answer))
+    assert not wrong, wrong
+    words = "DefinitionError: a: the default must be a value that the field accepts"
+    good = partial(Member, "a", Liar(), default="x")
+    for bad in (0, False, (), Decimal(0), namesake(str)("x")):
+        again(words, partial(Member, "a", Liar(), default=bad), good)
+    text = TextField(max_length=3)
+    for bad in (*NOTHINGS, None):
+        again(words, partial(Member, "a", text, default=bad), good)
+    for default in (0, False, ""):
+        kind = BooleanField() if default is False else IntegerField()
+        kind = TextField(max_length=3, min_length=1) if default == "" else kind
+        if default != "":
+            assert gives(Member, "a", kind, default=default).required is False
+
+
+def test_names_of_classes_that_only_look_like_python() -> None:
+    text = TextField(max_length=3)
+    name = "must be ASCII letters, digits and _, starting with a letter"
+    bad = namesake(str)("hr")
+    again(
+        f"DefinitionError: hr: {name}",
+        partial(Member, "a", text, source=bad),
+        partial(Member, "a", text, source="hr"),
+    )
+    one = (Member("a", text),)
+    for bad in (namesake(str)("Made"), "a b", 1):
+        shown = bad if isinstance(bad, str) else "1"
+        again(
+            f"DefinitionError: {shown}: must be a name",
+            partial(Schema, bad, one),
+            partial(Schema, "Made", one),
+        )
+    again(
+        "DefinitionError: Made: must have a tuple of members",
+        partial(Schema, "Made", namesake(tuple)(one)),
+        partial(Schema, "Made", one),
+    )
+    again(
+        "DefinitionError: Record: must have a field",
+        partial(schema_of, Record),
+        partial(Schema, "Made", one),
+    )
+
+
+def test_every_refused_class_body_is_refused_again() -> None:
+    space: dict[str, object] = dict(globals())
+    body = "\n    a: Declared[str] = field(TextField(max_length=3))"
+    good = partial(exec, "class Fine(Record):" + body, space)
+    gives(exec, "class Lender(Record):" + body, space)
+    gives(exec, "ready = Lender.__dict__", space)
+    gives(exec, "borrowed = field(TextField(max_length=3))", space)
+    typed = "must have its type written as Declared[str]"
+    cases = (
+        (
+            "class Made(Record):\n    a: Declared[str] = borrowed",
+            "a: must be made by field(...) in this class itself",
+        ),
+        (
+            "class Made(Record):" + body + "\n    b: Declared[str] = a",
+            "b: must not be used a second time",
+        ),
+        (
+            "class Made(Record):\n    a: int = field(TextField(max_length=3))",
+            f"a: {typed}",
+        ),
+        ("class Made(Lender):" + body, "Made: must stand directly on Record"),
+    )
+    for code, words in cases:
+        again(f"DefinitionError: {words}", partial(exec, code, space), good)
+    gives(good)
+    finished = space["Fine"]
+    words = "AttributeError: a finished record stays as it is"
+    again(words, partial(setattr, finished, "a", 1), good)
+    again(words, partial(delattr, finished, "a"), good)
+
+
+def test_classes_of_a_body_that_only_have_the_name() -> None:
+    wrong = []
+    head = "class Made(Record):\n    "
+    text = "field(TextField(max_length=3))"
+    typed = "a: must have its type written as Declared[str]"
+    missing = "a: must be declared with field(...)"
+    space: dict[str, object] = dict(globals())
+    space["Book"] = authored("dict", dict)({"a": Declared[str]})
+    space["Declaration"] = authored("Declaration")()
+    space["NoneType"] = authored("NoneType")
+    gives(exec, "class Holding:\n    type Declared[T] = list[T]", space)
+    for code, words in (
+        (head + f"__annotations__ = Book\n    a = {text}", typed),
+        (head + "a: Declared[str] = Declaration", missing),
+        (head + f"a: Holding.Declared[str] = {text}", typed),
+        (head + f"a: Declared[str | NoneType] = {text}", typed),
+        (
+            head + '"""Text."""\n    __DOC__: Declared[str]',
+            "__DOC__: must be declared with field(...)",
+        ),
+    ):
+        answer = said(exec, code, space)
+        if answer != f"DefinitionError: {words}":
+            wrong.append((code, answer))
+    assert not wrong, wrong
+
+
+@final
+@dataclass(frozen=True, slots=True)
+class Wrapped(FieldType[tuple[object, ...], WrongType]):
+    """Writes its values as the class that the host holds under this name."""
+
+    written: str
+    held: ClassVar[dict[str, type[object]]] = {}
+
+    @property
+    @override
+    def value_type(self) -> type[object]:
+        return tuple
+
+    @property
+    @override
+    def written_type(self) -> type[object]:
+        return Wrapped.held[self.written]
+
+    @override
+    def validate(
+        self, value: object
+    ) -> Accepted[tuple[object, ...]] | Rejected[WrongType]:
+        return Rejected((WrongType(),))
+
+
+def test_what_is_written_of_another_class_or_part() -> None:
+    look = authored("tuple", tuple, __class_getitem__=classmethod(GenericAlias))
+    Wrapped.held = {"look": look[int], "own": tuple[int]}
+    again(
+        "DefinitionError: a: must be written as its own type",
+        partial(Member, "a", Wrapped("look")),
+        partial(Member, "a", Wrapped("own")),
+    )
+    every = {"__eq__": lambda _cls, _other: True, "__hash__": lambda _cls: 0}
+    meta = authored("Every", type, **every)
+    one, other = meta("Same", (), {}), meta("Same", (), {})
+    space: dict[str, object] = dict(globals(), ONE=one, OTHER=other)
+    Wrapped.held = {"one": tuple[one]}
+    space["KIND"] = Wrapped("one")
+    code = "class Made(Record):\n    a: Declared[tuple[{}]] = field(KIND)"
+    gives(exec, code.format("ONE"), space)
+    answer = said(exec, code.format("OTHER"), space)
+    assert answer.startswith("DefinitionError: a: must have its type written as")
+
+
+@dataclass(frozen=True)
+class Spot:
+    at: int = 1
+
+
+@dataclass(frozen=True)
+class OtherSpot:
+    at: int = 1
+
+
+OtherSpot.__name__ = "Spot"
+
+
+@dataclass(frozen=True)
+class Nothing:
+    at: int = 1
+
+
+Nothing.__name__ = "NoneType"
+
+
+@final
+@dataclass(frozen=True, slots=True)
+class Spots(FieldType[Spot, WrongType]):
+    """Answers every value with another author's ``Spot``."""
+
+    @property
+    @override
+    def value_type(self) -> type[Spot]:
+        return Spot
+
+    @override
+    def validate(self, value: object) -> Accepted[Spot] | Rejected[WrongType]:
+        return Accepted(cast("Spot", OtherSpot()))
+
+
+@final
+@dataclass(frozen=True, slots=True)
+class Nones(FieldType[Nothing, WrongType]):
+    """Values of an author's class that only has the name of Python's."""
+
+    @property
+    @override
+    def value_type(self) -> type[Nothing]:
+        return Nothing
+
+    @override
+    def validate(self, value: object) -> Accepted[Nothing] | Rejected[WrongType]:
+        if type(value) is Nothing:
+            return Accepted(value)
+        return Rejected((WrongType(),))
+
+
+def test_classes_named_like_the_value_or_like_null() -> None:
+    member = gives(Member, "a", Spots())
+    assert apart(gives(member.validate, 1)) == (Rejected, several((WrongType,)))
+    space: dict[str, object] = dict(globals())
+    space["KIND"] = Nullable(Nones())
+    head = "class Made(Record):\n    a: "
+    gives(exec, head + "Declared[Nothing | None] = field(KIND)", space)
+    space["KIND"] = Nullable(TextField(max_length=3))
+    gives(exec, head + "Declared[str | None] = field(KIND)", space)
+    words = "DefinitionError: a: must have its type written as Declared[str | None]"
+    again(
+        words,
+        partial(exec, head + "Declared[str | Nothing] = field(KIND)", space),
+        partial(exec, head + "Declared[str | None] = field(KIND)", space),
+    )
+    empty = namesake(str)("")
+    words = (
+        "DefinitionError: : must be ASCII letters, digits and _, starting with a letter"
+    )
+    text = TextField(max_length=3)
+    again(words, partial(Member, "a", text, source=empty), partial(Member, "a", text))

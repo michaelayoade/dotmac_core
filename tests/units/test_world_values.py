@@ -8,10 +8,11 @@ from itertools import product
 from typing import ClassVar, final, override
 from uuid import UUID
 
-from apart import alike, apart, refused_each_time
-from fixed import gives, said
+from apart import alike, apart, gives, namesake, said
+from fixed import again
 
 from dotmac_core.fields import Accepted, FieldType, Rejected, WrongType
+from dotmac_core.integer_field import IntegerField
 from dotmac_core.values import Value, Values
 
 
@@ -166,15 +167,13 @@ def test_names_that_begin_alike_and_refusals_made_again() -> None:
             wrong.append((name, "of"))
     for name in ("", "abc", "b"):
         words = f"KeyError: '{name}'"
-        wrong += refused_each_time(
-            words, partial(values.of, name), partial(values.of, "a")
-        )
-    wrong += refused_each_time(
+        again(words, partial(values.of, name), partial(values.of, "a"))
+    again(
         "TypeError: a is not of type int",
         partial(values.read, "a", int),
         partial(values.read, "a", str),
     )
-    wrong += refused_each_time(
+    again(
         "TypeError: tuple doesn't say what is inside: use read_by",
         partial(values.read, "a", tuple),
         partial(values.read, "a", str),
@@ -184,10 +183,60 @@ def test_names_that_begin_alike_and_refusals_made_again() -> None:
     Under.most["m"] = 9
     high = Under("m")
     seven = Values((Value("n", 7, given=True),))
-    wrong += refused_each_time(
+    again(
         "TypeError: n is refused by Under",
         partial(seven.read_by, "n", low),
         partial(seven.read_by, "n", high),
     )
     Under.most = {}
     assert not wrong, wrong[:3]
+
+
+def test_nothing_is_a_value_and_only_its_own_class_reads_it() -> None:
+    held = (0, "", False, (), Decimal(0))
+    values = Values(
+        tuple(Value(f"v{at}", one, given=True) for at, one in enumerate(held))
+    )
+    wrong = []
+    for at, one in enumerate(held):
+        if apart(gives(values.of, f"v{at}")) != apart(one):
+            wrong.append(("of", one))
+        if type(one) is not tuple:
+            if apart(gives(values.read, f"v{at}", type(one))) != apart(one):
+                wrong.append(("read", one))
+            other = int if type(one) is bool else namesake(type(one))
+            again(
+                f"TypeError: v{at} is not of type {other.__name__}",
+                partial(values.read, f"v{at}", other),
+                partial(values.read, f"v{at}", type(one)),
+            )
+    zero = gives(values.read_by, "v0", IntegerField())
+    if apart(zero) != apart(0):
+        wrong.append(("read_by", zero))
+    again(
+        "KeyError: 'V0'",
+        partial(values.of, "V0"),
+        partial(values.of, "v0"),
+    )
+    assert not wrong, wrong
+
+
+def test_case_tells_names_apart() -> None:
+    values = Values((Value("a", 1, given=True), Value("A", 2, given=True)))
+    assert apart(gives(values.of, "a")) == apart(1)
+    assert apart(gives(values.of, "A")) == apart(2)
+    one = Values((Value("ab", 1, given=True),))
+    for name in ("Ab", "AB", "aB"):
+        again(f"KeyError: '{name}'", partial(one.of, name), partial(one.of, "ab"))
+
+
+def test_a_kind_that_answers_another_class_is_refused() -> None:
+    values = Values((Value("a", 1, given=True),))
+
+    @dataclass(frozen=True)
+    class Other(IntegerField):
+        def validate(self, _value: object) -> Accepted[int]:
+            return Accepted(namesake(int)(1))
+
+    words = "TypeError: a is refused by Other"
+    again(words, partial(values.read_by, "a", Other()), partial(values.of, "a"))

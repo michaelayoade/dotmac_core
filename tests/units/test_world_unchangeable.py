@@ -11,14 +11,15 @@ from decimal import Decimal
 from enum import Enum
 from functools import cached_property, partial
 from itertools import product
-from typing import override
+from typing import Self, override
 from uuid import UUID
 
-from apart import refused_each_time
-from fixed import gives, said
+from apart import authored, gives, namesake, said
+from fixed import again
 
 from dotmac_core.choice_field import ChoiceField
 from dotmac_core.unchangeable import (
+    Spelling,
     cannot_change,
     holds_only_fixed,
     makes_unchangeable,
@@ -211,7 +212,7 @@ def test_an_answer_is_the_same_each_time() -> None:
             wrong.append((kind.__name__, answers))
     listed = Enum("Listed", [("a", [1])])
     plain = Enum("Plain", [("a", 1)])
-    wrong += refused_each_time(
+    again(
         "DefinitionError: choices: must hold only what can't change",
         partial(ChoiceField, choices=listed),
         partial(ChoiceField, choices=plain),
@@ -237,3 +238,112 @@ def test_names_on_a_choice_that_begin_alike() -> None:
         if gives(holds_only_fixed, Marked.ONE) is not fixed:
             wrong.append(name)
     assert not wrong, wrong
+
+
+def test_classes_that_only_have_the_name() -> None:
+    wrong = []
+    for value in (
+        gives(namesake(datetime), 2026, 1, 1),
+        gives(namesake(date), 2026, 1, 1),
+        gives(namesake(Decimal), "1"),
+        gives(namesake(UUID), int=1),
+        gives(namesake(int), 1),
+    ):
+        value_type = type(value)
+        if gives(makes_unchangeable, value_type):
+            wrong.append(("class", value_type.__name__))
+
+    class Zone(tzinfo):
+        def utcoffset(self, _when: datetime | None) -> timedelta:
+            return timedelta(0)
+
+    Zone.__name__ = "timezone"
+    wrong += [
+        ("zone", value)
+        for value in (datetime(2026, 1, 1, tzinfo=Zone()), time(1, tzinfo=Zone()))
+        if gives(cannot_change, value)
+    ]
+
+    @dataclass(frozen=True)
+    class Both:
+        point: int = 1
+        points: int = 1
+
+    for missing in ("point", "points"):
+        value = Both()
+        del value.__dict__[missing]
+        if gives(cannot_change, value):
+            wrong.append(("only on the class", missing))
+    assert not wrong, wrong
+
+
+def test_case_tells_the_names_on_a_choice_apart() -> None:
+    wrong = []
+    for name in ("Value", "VALUE_", "V_"):
+
+        class Marked(Enum):
+            ONE = 1
+
+        setattr(Marked.ONE, name, [1])
+        if gives(holds_only_fixed, Marked.ONE):
+            wrong.append(name)
+    assert not wrong, wrong
+
+
+def test_an_authors_class_named_like_a_fixed_one() -> None:
+    wrong = []
+    nothing = lambda _self, *_: None  # noqa: E731  # one line for each method
+    bodies: dict[str, dict[str, object]] = {
+        "UUID": {"int": 1},
+        "timezone": {"utcoffset": nothing, "tzname": nothing},
+        "datetime": {"tzinfo": None},
+        "time": {"tzinfo": None},
+        "Spelling": {},
+    }
+    for name, body in bodies.items():
+        if gives(cannot_change, authored(name, **body)()):
+            wrong.append(name)
+
+    class Zone(tzinfo):
+        def utcoffset(self, _when: datetime | None) -> timedelta:
+            return timedelta(0)
+
+        def __bool__(self) -> bool:
+            return False
+
+    if gives(cannot_change, time(1, tzinfo=Zone())):
+        wrong.append("a zone that counts as nothing")
+
+    @dataclass(frozen=True)
+    class Made:
+        one: int = 1
+
+        def __new__(cls, *_: object) -> Self:
+            return super().__new__(cls)
+
+    if gives(cannot_change, Made()):
+        wrong.append("a __new__ of its own")
+
+    class Marked(Enum):
+        ONE = 1
+
+    Marked.ONE._VALUE_ = [1]
+    if gives(holds_only_fixed, Marked.ONE) is not True:
+        wrong.append("_VALUE_ is the program's own")
+    assert not wrong, wrong
+
+
+def test_nobody_but_a_link_makes_a_spelling() -> None:
+    again(
+        "TypeError: only Link makes a spelling",
+        Spelling,
+        partial(cannot_change, 1),
+    )
+
+
+def test_a_frozen_data_class_without_a_part_is_fixed() -> None:
+    @dataclass(frozen=True)
+    class Bare:
+        pass
+
+    assert gives(cannot_change, Bare()) is True

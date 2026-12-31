@@ -54,3 +54,12 @@ def anew(text: str) -> str:
     assert again == text
     assert again is not text
     return again
+
+
+def again(words: str, bad: Callable[[], object], good: Callable[[], object]) -> None:
+    """Refuse the very same call twice running, and again after a good one."""
+    __tracebackhide__ = True
+    first, second = said(bad), said(bad)
+    assert (first, second) == (words, words)
+    gives(good)
+    assert said(bad) == words

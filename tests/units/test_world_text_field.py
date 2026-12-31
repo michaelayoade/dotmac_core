@@ -1,10 +1,12 @@
 """Every small text field: each pair of limits, and text read to its last place."""
 
+from decimal import Decimal
 from functools import partial
 from itertools import product
+from typing import Any
 
-from apart import alike, apart, refused_each_time, several
-from fixed import gives, said
+from apart import alike, apart, gives, namesake, said, several
+from fixed import again
 
 from dotmac_core.fields import (
     MISSING,
@@ -123,7 +125,7 @@ def test_limits_and_faults_told_apart_and_refused_again() -> None:
     )
     wrong += alike(partial(ForbiddenCharacter, 1), partial(ForbiddenCharacter, 2))
     wrong += alike(IsEmpty, IsNull)
-    wrong += refused_each_time(
+    again(
         "DefinitionError: max_length: is below min_length",
         partial(TextField, max_length=1, min_length=2),
         partial(TextField, max_length=2, min_length=1),
@@ -134,3 +136,19 @@ def test_limits_and_faults_told_apart_and_refused_again() -> None:
         if answer != (Rejected, several((TooLong, apart(2), apart(3)))):
             wrong.append("refused again")
     assert not wrong, wrong
+
+
+GOOD_LIMITS: dict[str, Any] = {"max_length": 3, "min_length": 1}
+
+
+def test_a_length_of_nothing_is_said_and_refused() -> None:
+    for setting in ("min_length", "max_length"):
+        good = partial(TextField, **GOOD_LIMITS)
+        words = f"DefinitionError: {setting}: must be 1 or more"
+        again(words, partial(TextField, **(GOOD_LIMITS | {setting: 0})), good)
+        words = f"DefinitionError: {setting}: must be a whole number"
+        for bad in ("", False, (), Decimal(0), None, namesake(int)(1)):
+            again(words, partial(TextField, **(GOOD_LIMITS | {setting: bad})), good)
+    one = gives(TextField, max_length=3)
+    for bad in (0, False, (), Decimal(0), namesake(str)("a")):
+        assert apart(gives(one.validate, bad)) == (Rejected, several((WrongType,)))

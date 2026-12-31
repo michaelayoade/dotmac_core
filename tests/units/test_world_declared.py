@@ -3,8 +3,8 @@
 from functools import partial
 from itertools import product
 
-from apart import alike, apart, refused_each_time
-from fixed import gives, said
+from apart import alike, apart, gives, namesake, said
+from fixed import again
 
 from dotmac_core.declared import (
     Body,
@@ -132,9 +132,9 @@ def test_every_reading_of_a_value_and_two_records_side_by_side() -> None:
             wrong.append(("read", said_values))
     for name in ("a", "b"):
         declared = getattr(two, name)
-        again = getattr(two, name)
+        second = getattr(two, name)
         kept = declared.field is KIND and declared.default is MISSING
-        if apart(declared.name) != apart(name) or again is not declared or not kept:
+        if apart(declared.name) != apart(name) or second is not declared or not kept:
             wrong.append(("class", name))
         answer = said(declared.__get__, object(), object)
         if answer != "AttributeError: only a record holds values":
@@ -165,16 +165,33 @@ def test_a_refused_name_stays_refused() -> None:
     wrong = []
     for bad in ("_a", "a.b", ""):
         words = f"DefinitionError: {bad}: {RULE}"
-        wrong += refused_each_time(
-            words, partial(check_name, bad), partial(check_name, "a")
-        )
+        again(words, partial(check_name, bad), partial(check_name, "a"))
     body = Body()
     body["a"] = field(KIND)
     body["ab"] = 1
-    again = field(KIND)
-    wrong += refused_each_time(
+    other = field(KIND)
+    again(
         "DefinitionError: a: must be there once",
-        partial(body.__setitem__, "a", again),
+        partial(body.__setitem__, "a", other),
         partial(body.__setitem__, "ab", 2),
     )
     assert not wrong, wrong[:3]
+
+
+def test_case_tells_declarations_apart() -> None:
+    body = Body()
+    body["a"] = field(KIND)
+    again(
+        "DefinitionError: a: must be there once",
+        partial(body.__setitem__, "a", field(KIND)),
+        partial(body.__setitem__, "A", field(KIND)),
+    )
+
+
+def test_names_of_classes_that_only_look_like_python() -> None:
+    bad = namesake(str)("a")
+    again(
+        f"DefinitionError: a: {RULE}",
+        partial(check_name, bad),
+        partial(check_name, "a"),
+    )

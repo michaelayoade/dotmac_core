@@ -5,13 +5,15 @@ source; an unknown code, a wrong setting, or what the kind itself refuses.
 """
 
 from dataclasses import dataclass
+from decimal import Decimal
 from functools import partial
 from itertools import product
 from typing import ClassVar, final, override
 
-from apart import alike, apart, refused_each_time, several
-from fixed import gives, said
+from apart import alike, apart, authored, gives, namesake, said, several
+from fixed import again
 
+from dotmac_core.boolean_field import BooleanField
 from dotmac_core.declared import Declared, field
 from dotmac_core.fields import (
     Accepted,
@@ -20,6 +22,8 @@ from dotmac_core.fields import (
     IsMissing,
     IsNull,
     Rejected,
+    TooLarge,
+    TooSmall,
     WrongType,
 )
 from dotmac_core.integer_field import IntegerField
@@ -35,6 +39,7 @@ from dotmac_core.kinds import (
 from dotmac_core.nullable import Nullable
 from dotmac_core.schema import Record, Refused, UnknownField
 from dotmac_core.text_field import TextField
+from dotmac_core.uuid_field import UuidField
 
 
 @final
@@ -495,31 +500,31 @@ def test_codes_that_begin_alike_and_refusals_made_again() -> None:
         answer = gives(kinds.build, code, {})
         if apart(answer) != rejected((UnknownKind, apart(code))):
             wrong.append((code, answer))
-    again = (made_of[0], made_of[1], ReadyKind("map.a", Upto(5)))
-    wrong += refused_each_time(
+    twice = (made_of[0], made_of[1], ReadyKind("map.a", Upto(5)))
+    again(
         "DefinitionError: map.a: must be there once",
-        partial(Kinds, again),
-        partial(Kinds, again[:2]),
+        partial(Kinds, twice),
+        partial(Kinds, twice[:2]),
     )
     ready = Upto(1)
-    wrong += refused_each_time(
+    again(
         f"DefinitionError: text: {SOURCE}",
         partial(Kinds, (ReadyKind("text", ready),)),
         partial(Kinds, (made_of[0],)),
     )
     named = "must be ASCII letters, digits and _, starting with a letter"
-    wrong += refused_each_time(
+    again(
         f"DefinitionError: _a: {named}",
         partial(ReadyKind, "map._a", ready),
         partial(ReadyKind, "map.a", ready),
     )
     taken = Nullable(ready)
-    wrong += refused_each_time(
+    again(
         f"DefinitionError: map.n: {NULL_RULE}",
         partial(ReadyKind, "map.n", taken),
         partial(ReadyKind, "map.n", ready),
     )
-    wrong += refused_each_time(
+    again(
         "DefinitionError: a: a setting must be of one of our own kinds",
         partial(KindWithSettings, "map.p", First, make),
         partial(KindWithSettings, "map.p", Odd, make),
@@ -543,9 +548,151 @@ def test_settings_and_codes_that_begin_alike() -> None:
         words = (
             f"DefinitionError: {code}: only our own kinds have a code without a source"
         )
-        wrong += refused_each_time(
+        again(
             words,
             partial(Kinds, (ReadyKind(code, Upto(1)),)),
             partial(Kinds, (ReadyKind("map.a", Upto(1)),)),
         )
     assert not wrong, wrong[:3]
+
+
+def test_case_tells_codes_and_settings_apart() -> None:
+    one, two = ReadyKind("map.a", Upto(1)), ReadyKind("map.A", Upto(2))
+    kinds = gives(Kinds, (one, two))
+    assert apart(gives(kinds.build, "map.A", {})) == (Accepted, upto(2))
+    for code in ("MAP.a", "Map.A"):
+        assert apart(gives(kinds.build, code, {})) == rejected(
+            (UnknownKind, apart(code))
+        )
+    texts = Kinds(BUILT_IN)
+    for name in ("Max_length", "MAX_LENGTH"):
+        answer = gives(texts.build, "text", {"max_length": 3, name: 1})
+        assert apart(answer) == rejected((UnknownField, apart(name))), answer
+    for code in ("Text", "TEXT"):
+        again(
+            f"DefinitionError: {code}: only our own kinds have a code without a source",
+            partial(Kinds, (ReadyKind(code, Upto(1)),)),
+            partial(Kinds, (one,)),
+        )
+
+
+def test_every_zero_that_data_can_say() -> None:
+    texts = Kinds(BUILT_IN)
+    for name in ("max_length", "min_length"):
+        answer = gives(texts.build, "text", {"max_length": 3, name: 0})
+        assert apart(answer) == setting(name, "must be 1 or more"), answer
+    zero = Decimal(0)
+    cases = (
+        ("integer", {"minimum": 0}, 0, -1, (TooSmall, apart(0))),
+        ("integer", {"maximum": 0}, 0, 1, (TooLarge, apart(0))),
+        ("decimal", {"minimum": zero}, zero, Decimal(-1), (TooSmall, apart(zero))),
+        ("decimal", {"maximum": zero}, zero, Decimal(1), (TooLarge, apart(zero))),
+    )
+    for code, said_, fits, breaks, fault in cases:
+        given = dict(said_)
+        if code == "decimal":
+            given |= {"max_digits": 3, "decimal_places": 0}
+        built = gives(texts.build, code, given)
+        assert apart(built)[0] is Accepted, built
+        assert apart(gives(built.value.validate, fits)) == (Accepted, apart(fits))
+        answer = gives(built.value.validate, breaks)
+        assert apart(answer) == (Rejected, several(fault)), (code, said_, answer)
+    for bad in (0, "", False, ()):
+        answer = gives(texts.build, "boolean", bad)
+        assert apart(answer) == setting("settings", "must be a dictionary of names")
+    for bad in (0, "", (), None):
+        answer = gives(texts.build, "boolean", {}, null=bad)
+        assert apart(answer) == setting("null", "must be true or false"), bad
+    for bad in (0, False, (), None):
+        answer = gives(texts.build, bad, {})
+        assert apart(answer) == rejected((UnknownKind, apart(""))), bad
+
+
+@dataclass(frozen=True)
+class LookingInteger(IntegerField):
+    """Another author's field of the name of one of our own."""
+
+
+LookingInteger.__name__ = "IntegerField"
+
+
+def test_classes_that_only_have_the_name_of_a_kind() -> None:
+    class Settings_(Record):
+        a: Declared[int] = field(LookingInteger())
+
+    again(
+        "DefinitionError: a: a setting must be of one of our own kinds",
+        partial(KindWithSettings, "map.p", Settings_, make),
+        partial(ReadyKind, "map.a", Upto(1)),
+    )
+    for other in (ReadyKind("boolean", BooleanField()), ReadyKind("uuid", UuidField())):
+        rule = "only our own kinds have a code without a source"
+        again(
+            f"DefinitionError: {other.code}: {rule}",
+            partial(Kinds, (other,)),
+            partial(Kinds, BUILT_IN),
+        )
+    for bad in (0, "", False, (), None, Upto(1)):
+        words = "DefinitionError: map.p: must have a record of settings"
+        again(
+            words,
+            partial(KindWithSettings, "map.p", bad, make),
+            partial(ReadyKind, "map.a", Upto(1)),
+        )
+        if bad is not None and not callable(bad):
+            words = "DefinitionError: map.p: must be made by a function"
+            again(
+                words,
+                partial(KindWithSettings, "map.p", Settings, bad),
+                partial(ReadyKind, "map.a", Upto(1)),
+            )
+    words = "DefinitionError: map.p: must be made by a function"
+    again(
+        words,
+        partial(KindWithSettings, "map.p", Settings, None),
+        partial(ReadyKind, "map.a", Upto(1)),
+    )
+
+
+def test_classes_that_only_look_like_python_in_data() -> None:
+    texts = Kinds(BUILT_IN)
+    given = namesake(dict)({"max_length": 3})
+    for bad in (given, {namesake(str)("max_length"): 3}):
+        answer = gives(texts.build, "text", bad)
+        assert apart(answer) == setting("settings", "must be a dictionary of names")
+    for null in (authored("bool")(), namesake(int)(0)):
+        answer = gives(texts.build, "boolean", {}, null=null)
+        assert apart(answer) == setting("null", "must be true or false")
+    answer = gives(texts.build, namesake(str)("boolean"), {})
+    assert apart(answer) == rejected((UnknownKind, apart("")))
+    one = ReadyKind("map.a", Upto(1))
+    good = partial(Kinds, (one,))
+    again(
+        "DefinitionError: kinds: must be a tuple of kinds",
+        partial(Kinds, namesake(tuple)((one,))),
+        good,
+    )
+
+    @dataclass(frozen=True)
+    class Look(Nullable[int, object]):
+        pass
+
+    Look.__name__ = "Nullable"
+
+    class Wrapping(Record):
+        a: Declared[int | None] = field(Look(IntegerField()))
+
+    again(
+        "DefinitionError: a: a setting must be of one of our own kinds",
+        partial(KindWithSettings, "map.p", Wrapping, make),
+        partial(ReadyKind, "map.a", Upto(1)),
+    )
+
+
+def test_a_code_of_another_class_than_text() -> None:
+    code = namesake(str)("map.a")
+    again(
+        "DefinitionError: map.a: must be a name, or a source and a name",
+        partial(ReadyKind, code, Upto(1)),
+        partial(ReadyKind, "map.a", Upto(1)),
+    )

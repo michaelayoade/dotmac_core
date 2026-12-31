@@ -10,7 +10,10 @@ from decimal import Decimal
 from itertools import permutations, product
 from typing import Any, Literal, Union
 
-from fixed import gives
+from apart import authored, gives, namesake
+
+#: The two large worlds ask once; the others ask a refusal twice.
+from fixed import gives as once
 
 from dotmac_core.same import is_same, is_same_type
 
@@ -122,7 +125,7 @@ def test_every_pair_of_values() -> None:
     compared = 0
     for at, (one, _, said) in enumerate(made):
         for to, (_, other, too) in enumerate(made):
-            answer = gives(is_same, one, other)
+            answer = once(is_same, one, other)
             compared += 1
             if answer is not (said == too):
                 wrong.append((specs[at], specs[to], answer))
@@ -219,7 +222,7 @@ def test_every_pair_of_written_types() -> None:
     wrong = []
     for at, (one, _, said) in enumerate(made):
         for to, (_, other, too) in enumerate(made):
-            answer = gives(is_same_type, one, other)
+            answer = once(is_same_type, one, other)
             if answer is not (said == too):
                 wrong.append((specs[at], specs[to], answer))
     assert not wrong, wrong[:3]
@@ -227,7 +230,12 @@ def test_every_pair_of_written_types() -> None:
 
 def test_texts_that_begin_alike_are_not_the_same() -> None:
     wrong = []
-    for short, long in (("point", "points"), ("crm.point", "crm.points"), ("", "a")):
+    for short, long in (
+        ("point", "points"),
+        ("crm.point", "crm.points"),
+        ("point", "Point"),
+        ("", "a"),
+    ):
         for one, other in permutations((short, long)):
             for first, second in (
                 (one, other),
@@ -240,3 +248,119 @@ def test_texts_that_begin_alike_are_not_the_same() -> None:
             if gives(is_same_type, Literal[one], Literal[other]) is not False:
                 wrong.append(("written", one, other))
     assert not wrong, wrong[:3]
+
+
+def test_sets_and_parts_with_names_that_begin_alike() -> None:
+    names = ("point", "points", "Point", "crm.point", "crm.points")
+    wrong = []
+    for order in permutations(names):
+        for first, second in (
+            (frozenset(names), frozenset(order)),
+            ((frozenset(order),), (frozenset(names),)),
+        ):
+            if gives(is_same, first, second) is not True:
+                wrong.append((first, second))
+    for one, other in permutations(names, 2):
+        if gives(is_same, frozenset(names), frozenset(names) - {one} | {other.upper()}):
+            wrong.append(("set", one, other))
+
+    assert not wrong, wrong[:3]
+
+
+@dataclass(frozen=True)
+class Named:
+    point: int = 1
+    points: int = 1
+    Point: int = 1
+
+
+def test_parts_and_classes_with_names_that_begin_alike() -> None:
+    wrong: list[object] = []
+    if gives(is_same, Named(), Named()) is not True:
+        wrong.append("the same parts")
+    wrong += [
+        ("part", other)
+        for other in (Named(point=2), Named(points=2), Named(Point=2))
+        if gives(is_same, Named(), other) or gives(is_same, other, Named())
+    ]
+    wrong += [
+        ("class", one)
+        for one, other in ((1, namesake(int)(1)), ("a", namesake(str)("a")))
+        if gives(is_same, one, other) or gives(is_same, other, one)
+    ]
+    assert not wrong, wrong[:3]
+
+
+#: A flag that Python takes for one.
+YES = True
+
+
+def _equal_data(name: str) -> type[object]:
+    @dataclass(frozen=True)
+    class Look:
+        part: object
+
+    Look.__name__ = name
+    return Look
+
+
+def test_data_of_an_author_named_like_a_group_or_a_number() -> None:
+    wrong = []
+    for name in ("tuple", "frozenset", "list", "Decimal"):
+        look = _equal_data(name)
+        for other, same in ((look(1), True), (look(2), False), (look(YES), False)):
+            if gives(is_same, look(1), other) is not same:
+                wrong.append((name, other))
+    assert not wrong, wrong
+
+
+def test_a_part_that_is_not_compared_may_be_all_there_is() -> None:
+    @dataclass(frozen=True)
+    class Unseen:
+        unseen: int = field(default=0, compare=False)
+
+    assert gives(is_same, Unseen(1), Unseen(2)) is True
+
+
+def test_written_types_of_classes_that_only_have_the_name() -> None:
+    wrong: list[object] = []
+    every = {"__eq__": lambda _self, _other: True, "__hash__": lambda _self: 0}
+    one, other = authored("Same", **every), authored("Same", **every)
+    if gives(is_same_type, one(), other()):
+        wrong.append("two classes named alike")
+    for name in ("Union", "UnionType", "Literal", "_SpecialForm"):
+        look = authored(name)
+        first = authored("Alias", __origin__=look, __args__=(int, str))
+        second = authored("Alias", __origin__=look, __args__=(str, int))
+        if gives(is_same_type, first(), second()):
+            wrong.append((name, "in any order"))
+    number = authored("int", int, __repr__=lambda _self: "other")
+    if gives(is_same, number(1), number(1)) is not True:
+        wrong.append("an author's number is itself")
+    plain = authored("int", int)
+    loud = authored("int", int, __repr__=lambda self: str(id(self)))
+    if gives(is_same, loud(1), loud(1)):
+        wrong.append("what it shows counts for another class")
+    if gives(is_same, plain(1), plain(1)) is not True:
+        wrong.append("equal and shown alike")
+    zero = authored("Zero", __origin__=0, __args__=(int,), **every)
+    if gives(is_same_type, zero(), zero()) is not True:
+        wrong.append("an origin of zero is said")
+    assert not wrong, wrong
+
+
+def test_classes_named_like_a_decimal_or_a_list_and_an_origin_of_zero() -> None:
+    wrong: list[object] = []
+    shown = authored("Decimal", int, __repr__=lambda _self: "x")
+    if gives(is_same, shown(1), shown(2)):
+        wrong.append("shown alike is not equal")
+    every = {"__eq__": lambda _self, _other: True, "__hash__": lambda _self: 0}
+    listed = authored("list", **every)
+    if gives(is_same_type, listed(), listed()) is not True:
+        wrong.append("a class named list is compared as it says")
+    zero = authored("Zero", __origin__=0, **every)
+    one, other = zero(), zero()
+    vars(one)["__args__"], vars(other)["__args__"] = (int,), (str,)
+    if gives(is_same_type, one, other):
+        wrong.append("an origin of zero has parts")
+    assert not wrong, wrong

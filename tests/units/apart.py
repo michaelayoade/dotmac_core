@@ -8,8 +8,9 @@ and how it is written, so ``1``, ``1.0`` and ``True`` differ.
 
 from collections.abc import Callable
 from dataclasses import fields, is_dataclass
+from decimal import Decimal
 
-from fixed import said
+import fixed
 
 
 def apart(one: object) -> object:
@@ -47,11 +48,37 @@ def alike(make: Callable[[], object], *others: Callable[[], object]) -> list[obj
     return wrong
 
 
-def refused_each_time(
-    words: str, bad: Callable[[], object], good: Callable[[], object]
-) -> list[object]:
-    """Make the refused call twice, a good one, and the refused one twice again."""
-    calls = (bad, bad, good, bad, bad)
-    answers = [said(call) for call in calls]
-    expected = [words, words, "made", words, words]
-    return [] if answers == expected else [(words, answers)]
+def gives[**P, T](call: Callable[P, T], /, *args: P.args, **kwargs: P.kwargs) -> T:
+    """As ``fixed.gives``; a call that refuses is made again at once.
+
+    Refusing is answering ``Rejected``, ``False`` or lines of broken rules.
+    """
+    __tracebackhide__ = True
+    answer = fixed.gives(call, *args, **kwargs)
+    if answer is False or type(answer) is tuple or type(answer).__name__ == "Rejected":
+        second = fixed.gives(call, *args, **kwargs)
+        assert apart(second) == apart(answer), "the same call, another answer"
+    return answer
+
+
+def said[**P](call: Callable[P, object], /, *args: P.args, **kwargs: P.kwargs) -> str:
+    """As ``fixed.said``; a call that raises is made again at once."""
+    first = fixed.said(call, *args, **kwargs)
+    if first == "made":
+        return first
+    second = fixed.said(call, *args, **kwargs)
+    return first if second == first else f"{first}, then {second}"
+
+
+#: What is said, though Python takes it for nothing.
+NOTHINGS: tuple[object, ...] = (0, "", False, (), Decimal(0))
+
+
+def namesake[T](of: type[T]) -> type[T]:
+    """Make another author's class: the same name, and on it, but not it."""
+    return type(of.__name__, (of,), {"__slots__": ()})
+
+
+def authored(name: str, *bases: type, **body: object) -> type[object]:
+    """Make another author's class that is only named like a known one."""
+    return type(name, bases, dict(body))

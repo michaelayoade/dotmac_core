@@ -1,12 +1,13 @@
 """Every small case of null around two kinds, asked in turn and as they change."""
 
 from dataclasses import dataclass
+from decimal import Decimal
 from functools import partial
 from itertools import product
 from typing import ClassVar, final, override
 
-from apart import alike, apart, refused_each_time, several
-from fixed import gives, said
+from apart import NOTHINGS, alike, apart, authored, gives, said, several
+from fixed import again
 
 from dotmac_core.fields import (
     MISSING,
@@ -16,6 +17,7 @@ from dotmac_core.fields import (
     Rejected,
     WrongType,
 )
+from dotmac_core.integer_field import IntegerField
 from dotmac_core.nullable import Nullable
 
 
@@ -117,14 +119,30 @@ def test_the_field_inside_tells_them_apart_and_is_refused_again() -> None:
         partial(Nullable, Word()),
     )
     wrapped = Nullable(Word())
-    wrong += refused_each_time(
+    again(
         "DefinitionError: field: already accepts null",
         partial(Nullable, wrapped),
         partial(Nullable, Word()),
     )
-    wrong += refused_each_time(
+    again(
         "DefinitionError: field: must be a field",
         partial(Nullable, 1),
         partial(Nullable, Word()),
     )
     assert not wrong, wrong
+
+
+def test_nothing_but_null_is_null() -> None:
+    whole = gives(Nullable, IntegerField())
+    assert apart(gives(whole.validate, 0)) == (Accepted, apart(0))
+    for bad in ("", False, (), Decimal(0)):
+        assert apart(gives(whole.validate, bad)) == (Rejected, several((WrongType,)))
+    words = "DefinitionError: field: must be a field"
+    for bad in (*NOTHINGS, None):
+        again(words, partial(Nullable, bad), partial(Nullable, IntegerField()))
+
+
+def test_an_author_named_like_null() -> None:
+    other = authored("NoneType")()
+    whole = gives(Nullable, IntegerField())
+    assert apart(gives(whole.validate, other)) == (Rejected, several((WrongType,)))

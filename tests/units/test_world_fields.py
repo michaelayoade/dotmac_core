@@ -16,8 +16,8 @@ from typing import (  # noqa: UP035  # one of them is the old way of saying a tu
     override,
 )
 
-from apart import alike, apart, refused_each_time, several
-from fixed import gives, said
+from apart import alike, apart, authored, gives, namesake, said, several
+from fixed import again
 
 from dotmac_core.fields import (
     Accepted,
@@ -29,7 +29,9 @@ from dotmac_core.fields import (
     TooSmall,
     WrongType,
     check_order,
+    derives,
     in_brackets,
+    named,
     needs_brackets,
     outside,
     shown,
@@ -209,14 +211,86 @@ def test_faults_and_answers_differ_in_one_part() -> None:
 
 
 def test_a_limit_is_refused_each_time() -> None:
-    wrong = refused_each_time(
+    again(
         "DefinitionError: maximum: is below minimum",
         partial(check_order, 3, 2),
         partial(check_order, 2, 3),
     )
+    wrong = []
     for _ in range(3):
         if gives(needs_brackets, tuple) is not True:
             wrong.append("tuple")
         if gives(needs_brackets, int) is not False:
             wrong.append("int")
+    assert not wrong, wrong
+
+
+def test_classes_that_only_look_like_those_that_are_said() -> None:
+    wrong = []
+    for name, base in (("tuple", tuple), ("frozenset", frozenset)):
+        if gives(needs_brackets, namesake(base)) is not False:
+            wrong.append((name, "says all"))
+    if gives(needs_brackets, authored("Empty", __origin__=tuple, __args__=())()):
+        wrong.append("nothing inside is said")
+    look = authored("tuple", tuple)((int,))
+    wrong += [
+        (part, "says no type")
+        for part in ("__args__", "__parameters__")
+        if gives(needs_brackets, authored("Odd", **{part: look})()) is not True
+    ]
+    number = namesake(int)(7)
+    if apart(gives(shown, number)) != apart("int"):
+        wrong.append("an author's number is told by its class")
+    if apart(gives(named, authored("Nameless", __name__="")())) != apart(""):
+        wrong.append("an empty name is a name")
+    other = authored("FieldType")
+    if gives(derives, int, other) or gives(derives, other, FieldType):
+        wrong.append("derives by the name")
+    assert not wrong, wrong
+
+
+@dataclass(frozen=True)
+class Held:
+    at: int = 1
+
+
+Held.__name__ = "object"
+Unsaid = authored("NoneType")
+
+
+class Spoken[T](FieldType[T, WrongType]):
+    """A field that is only asked how its type is written."""
+
+    @property
+    @override
+    def value_type(self) -> type[int]:
+        return int
+
+    @override
+    def validate(self, value: object) -> Rejected[WrongType]:
+        return Rejected((WrongType(),))
+
+
+class Empty(Spoken[tuple[()]]):
+    """A field of the tuple with nothing inside."""
+
+
+class Named(Spoken[Held]):
+    """A field whose class is named like the one that says nothing."""
+
+
+class Either(Spoken[Held | Unsaid]):
+    """A field whose second class is named like null."""
+
+
+def test_what_a_field_says_of_its_type_is_taken_as_said() -> None:
+    wrong = []
+    for kind, expected in (
+        (Empty, tuple[()]),
+        (Named, Held),
+        (Either, Held | Unsaid),
+    ):
+        said_type = gives(getattr, kind(), "written_type")
+        if said_type != expected:
+            wrong.append((kind.__name__, said_type))
     assert not wrong, wrong

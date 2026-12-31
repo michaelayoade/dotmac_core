@@ -1,11 +1,12 @@
 """Every small datetime field: limits in UTC, and moments in and out of it."""
 
-from datetime import UTC, date, datetime, timedelta, timezone
+from datetime import UTC, date, datetime, timedelta, timezone, tzinfo
 from functools import partial
 from itertools import product
+from typing import Any, final, override
 
-from apart import alike, apart, refused_each_time, several
-from fixed import gives, said
+from apart import NOTHINGS, alike, apart, gives, namesake, said, several
+from fixed import again
 
 from dotmac_core.datetime_field import DateTimeField, NotUtc
 from dotmac_core.fields import (
@@ -98,9 +99,53 @@ def test_limits_told_apart_and_refused_again() -> None:
         partial(DateTimeField, minimum=at(1), maximum=at(1)),
     )
     wrong += alike(NotUtc, IsNull)
-    wrong += refused_each_time(
+    again(
         "DefinitionError: minimum: must be a datetime in UTC",
         partial(DateTimeField, minimum=at(1, None)),
         partial(DateTimeField, minimum=at(1)),
     )
     assert not wrong, wrong
+
+
+GOOD_LIMITS: dict[str, Any] = {"minimum": at(1)}
+
+
+@final
+class Named(tzinfo):
+    """Another author's time zone that says all that UTC says."""
+
+    @override
+    def utcoffset(self, _when: datetime | None) -> timedelta:
+        return timedelta(0)
+
+    @override
+    def tzname(self, _when: datetime | None) -> str:
+        return "UTC"
+
+    @override
+    def dst(self, _when: datetime | None) -> None:
+        return None
+
+
+Named.__name__ = "timezone"
+
+
+def test_a_limit_of_nothing_or_of_another_class_is_said_and_refused() -> None:
+    for setting in ("minimum", "maximum"):
+        words = f"DefinitionError: {setting}: must be a datetime in UTC"
+        for bad in (
+            *NOTHINGS,
+            namesake(datetime)(2026, 1, 1, tzinfo=UTC),
+            at(1, Named()),
+        ):
+            again(
+                words,
+                partial(DateTimeField, **(GOOD_LIMITS | {setting: bad})),
+                partial(DateTimeField, **GOOD_LIMITS),
+            )
+
+
+def test_a_value_of_another_class_is_refused() -> None:
+    one = gives(DateTimeField)
+    for bad in (*NOTHINGS, namesake(datetime)(2026, 1, 1, tzinfo=UTC)):
+        assert apart(gives(one.validate, bad)) == (Rejected, several((WrongType,)))

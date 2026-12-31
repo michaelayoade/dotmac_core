@@ -1,11 +1,11 @@
 """Every small choice: each value of two lists, side by side."""
 
-from enum import Enum
+from enum import Enum, IntEnum
 from functools import partial
 from itertools import product
 
-from apart import alike, apart, refused_each_time, several
-from fixed import gives, said
+from apart import NOTHINGS, alike, apart, gives, said, several
+from fixed import again
 
 from dotmac_core.choice_field import ChoiceField
 from dotmac_core.fields import MISSING, Accepted, IsMissing, IsNull, Rejected, WrongType
@@ -68,9 +68,27 @@ def test_lists_tell_fields_apart_and_a_refusal_stays() -> None:
         partial(ChoiceField, choices=State), partial(ChoiceField, choices=Twin)
     )
     listed = Enum("Listed", [("a", [1])])
-    wrong += refused_each_time(
+    again(
         "DefinitionError: choices: must hold only what can't change",
         partial(ChoiceField, choices=listed),
         partial(ChoiceField, choices=State),
     )
     assert not wrong, wrong
+
+
+def test_nothing_is_no_list_of_choices() -> None:
+    words = "DefinitionError: choices: must be an enumeration with choices"
+    for bad in (*NOTHINGS, None):
+        again(
+            words,
+            partial(ChoiceField, choices=bad),
+            partial(ChoiceField, choices=State),
+        )
+
+
+def test_what_only_looks_like_a_choice_is_none() -> None:
+    number = IntEnum("Number", [("one", 1)])
+    one = gives(ChoiceField, choices=number)
+    assert apart(gives(one.validate, 1)) == (Rejected, several((WrongType,)))
+    missing = Enum("Missing", [("a", 1)])
+    assert said(ChoiceField, choices=missing) == "made"

@@ -1,10 +1,12 @@
 """Every small integer field: each limit absent, below, at and above zero."""
 
+from decimal import Decimal
 from functools import partial
 from itertools import product
+from typing import Any
 
-from apart import alike, apart, refused_each_time, several
-from fixed import gives, said
+from apart import alike, apart, gives, namesake, said, several
+from fixed import again
 
 from dotmac_core.fields import (
     MISSING,
@@ -17,6 +19,7 @@ from dotmac_core.fields import (
     WrongType,
 )
 from dotmac_core.integer_field import IntegerField
+from dotmac_core.schema import Member
 
 #: The ends of a signed number of 64 bits, as the paper writes them.
 LOWEST, HIGHEST = -9223372036854775808, 9223372036854775807
@@ -91,12 +94,12 @@ def test_limits_and_faults_told_apart_and_refused_again() -> None:
         partial(IntegerField, minimum=2, maximum=5),
         partial(IntegerField, minimum=1, maximum=6),
     )
-    wrong += refused_each_time(
+    again(
         "DefinitionError: maximum: is below minimum",
         partial(IntegerField, minimum=3, maximum=2),
         partial(IntegerField, minimum=2, maximum=3),
     )
-    wrong += refused_each_time(
+    again(
         "DefinitionError: minimum: must be a whole number",
         partial(IntegerField, minimum=True),
         partial(IntegerField, minimum=1),
@@ -106,3 +109,40 @@ def test_limits_and_faults_told_apart_and_refused_again() -> None:
         if apart(gives(one.validate, 4)) != (Rejected, several((TooLarge, apart(3)))):
             wrong.append("refused again")
     assert not wrong, wrong
+
+
+GOOD_LIMITS: dict[str, Any] = {"minimum": -5, "maximum": 5}
+NOT_WHOLE = ("", False, (), Decimal(0), None, namesake(int)(1))
+
+
+def test_zero_is_a_limit_and_a_value() -> None:
+    for minimum, maximum, value, answer in (
+        (0, 5, -1, (Rejected, several((TooSmall, apart(0))))),
+        (-5, 0, 1, (Rejected, several((TooLarge, apart(0))))),
+        (0, 0, 0, (Accepted, apart(0))),
+    ):
+        one = gives(IntegerField, minimum=minimum, maximum=maximum)
+        assert apart(gives(one.validate, value)) == answer
+    words = "DefinitionError: maximum: is below minimum"
+    good = partial(IntegerField, minimum=0, maximum=0)
+    again(words, partial(IntegerField, minimum=0, maximum=-1), good)
+    again(words, partial(IntegerField, minimum=1, maximum=0), good)
+    one = gives(IntegerField)
+    for bad in ("", False, (), Decimal(0), namesake(int)(0)):
+        assert apart(gives(one.validate, bad)) == (Rejected, several((WrongType,)))
+
+
+def test_a_limit_of_nothing_or_of_another_class_is_said_and_refused() -> None:
+    for setting in ("minimum", "maximum"):
+        words = f"DefinitionError: {setting}: must be a whole number"
+        for bad in NOT_WHOLE:
+            again(
+                words,
+                partial(IntegerField, **(GOOD_LIMITS | {setting: bad})),
+                partial(IntegerField, **GOOD_LIMITS),
+            )
+
+
+def test_a_default_of_zero_is_judged_as_said() -> None:
+    member = gives(Member, "a", IntegerField(), default=0)
+    assert apart(gives(member.validate, MISSING)) == (Accepted, apart(0))
