@@ -22,6 +22,19 @@ The following entries point to the project guidance in `dotmac_core@18a36f758292
 
 **DEC-006 · 31 December 2026 · Maximise verified delivery speed.** Apply [DP08–DP20](../../ROADMAP.md#coordinator-decision-principles) and the [speed and risk decisions](README.md#speed-and-risk-decisions). The coordinator dispatches useful independent work as soon as it is ready and reallocates resources at each handoff. Waiting for an entire batch delays unrelated work. Launching overlapping changes creates rework. Use elapsed time to verified completion, queue delays, escaped defects, correction effort and measured cost to judge the effect. Change the allocation if contention or rework erodes the gain. DEC-005 and all technical gates remain in force.
 
+**DEC-007 · 31 December 2026 · The coordinator doesn't implement.** Michael: "stay as coordinator and not implementer so that you can fulfil your role". The coordinator dispatches, checks real changes against the plan, integrates, decides and records. Code, tests, specifications, guides and repairs, small ones too, go to a builder or designer, and another reader checks them. This narrows the option in the [staffing table](README.md#agent-limits) that the coordinator builds a small change. The queue, the defect and decision registers and the acceptance records stay the coordinator's. Applies DP11 and DP14. Reason: whoever writes loses sight of the whole plan, and can't judge that work independently. Reassess if small repairs wait on a free builder.
+
+**DEC-008 · 31 December 2026 · Access to implement the roadmap.** Michael: "you are the coordinator, i give you all access to implement the roadmmap as described". Read by the coordinator as follows, and to be corrected by Michael if he meant otherwise.
+
+| Covered from now on, without asking again | Still his own decision, since the roadmap itself says so |
+|---|---|
+| Every Kernel row in the order of the queue | Publication, a GitHub repository, push, release, deployment |
+| The dedicated test server for PostgreSQL rows: isolated databases, synthetic rows, a restricted role, one job at a time | Live systems, live data, their credentials, and other applications on any server |
+| Domain phases that follow from an accepted discovery | Choosing a product, its users and its journey (P5.1), and with that P5 |
+| P4.1 as a design now. P4.2 to P4.5 when each step's entry conditions hold | Spending, licences, accepting a risk, legal readings, deleting what others made |
+
+No gate, review or safeguard changes by it. Applies DP23 and DP27.
+
 ## Recording a material choice
 
 The coordinator adds an entry when a decision affects multiple assignments, changes a shared contract or priority, introduces significant cost or risk, or needs an authorised decision. Link an existing decision record instead of repeating it. Give new entries the next unused DEC number. Preserve earlier entries and cross-link superseding decisions. Record a pending recommendation as pending. Do not treat it as permission to proceed.
