@@ -80,6 +80,7 @@ noticed by an assertion stop a row; nothing is taken out. Sealed before planting
 |---|---|---|
 | K05.1b | `4f0fbd17…c8ce` | `1077695e…c16b` |
 | K05.1c | `2e53c60e…ff0f` | `78463ece…4172` |
+| K06a | `3cf14782…36a0` | `2b312ebb…2ddb` |
 | K07a | `544d41ac…7843` | `cc237aa3…54a5` |
 | K08a | `163d3394…0f74` | `f978aa19…f555` |
 | K11a | `b348e33c…2c86` | `dbaa11f0…e7d2` |
