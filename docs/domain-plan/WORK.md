@@ -30,9 +30,9 @@ rows when its discovery is accepted, and only if it recommends a library.
 | Row | After | Deliverable and exit check | State |
 |---|---|---|---|
 | AMT-01.D | None | As CAL-01.D, for the question below | Review: changes asked, 31 December 2026 |
-| NET-01.D | None | The same | Review: changes asked, 31 December 2026 |
+| NET-01.D | None | The same | Accepted after two reviews, 31 December 2026, `dotmac_domain`. **No library now:** Python does the arithmetic. The check whether an address is excluded on a link is described, and waits for a named caller |
 | TAX-01.D | A free agent | The same. What the law means, and its dates in dispute, are for a qualified person: they are named, not decided | Review |
-| AST-01.D | A free agent | The same, without the texts of IFRS and IAS: they need a licence before an AI system may read them. It may end with that as its result | Open |
+| AST-01.D | A free agent | The same, without the texts of IFRS and IAS: they need a licence before an AI system may read them. It may end with that as its result | Assigned |
 
 For later decisions copy the phases with a stable ID. A discovery can finish with unresolved questions. Those questions block only the specifications that depend on them. A decision that belongs elsewhere ends with a reviewed disposition and destination. Do not create empty build rows. Mark the pilot qualified only after Q. No row starts automatically.
 
