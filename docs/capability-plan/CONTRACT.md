@@ -25,7 +25,7 @@ Module `decision` records which date a nominated day got in one target month. Mo
 
 ## 2. Records and field requirements
 
-All links go to a record of the same tenant. No field has a silent default.
+A **business record** is a record of one of these DocTypes. What the Kernel keeps of a refusal (R in K11.0) is called a **refusal note** here. All links go to a business record of the same tenant. No field has a silent default.
 
 | Record and field | Kind | From |
 |---|---|---|
@@ -53,20 +53,23 @@ All work in one tenant. A command takes a request ID, and in its request **`seri
 | `place` | `year`, `month`, `day`, added fields †‡ | **the placement** | it, and event `decision.placed` |
 | `activate` | `expected`, `starts`, `ends`, `missing` | **the new version**, not the schedule | both |
 | `withdraw` | `expected`, ID **and version** of the policy record | **the ID and version that were sent**, also on a replay (C42) | deletes it; the schedule |
-| `preview`, a query | `year`, `month`, `day`, and a proposed `starts`, `ends`, `missing`; no `series` | a record without a DocType: `outcome`, `on`, and `by`, `PROPOSED` or `EXISTING` | nothing: no key, event or audit |
+| `preview`, a query | `year`, `month`, `day`, and a proposed `starts`, `ends`, `missing`; no `series` | a typed answer, not kept: `outcome`, `on`, and `by`, `PROPOSED` or `EXISTING` | nothing: no key, event or audit |
 | `series`, a query | – | the host's current series | nothing |
 
-- A result is in the actor's view of today, also on a replay (C38); without the right to see it, ID and version only (C17). The result's record, or for a deletion the one named, is the *first target* of C39.
+- A result is in the actor's view of today, also on a replay (C38); without the right to see it, ID and version only (C17). The result's record, or for a deletion the one named, is the *first target* of C39. His lines alone tell his reach (step 1 below), so a version that was withdrawn since is no lost reach.
 - Inside `place` is a pure function, `decide(request, version)`. P4.2 can prove it alone.
 - The event holds the placement's ID, the series, year, month, outcome and date. No policy, tag or person.
 
-**The order.**
+**The order,** the only one; every table below follows it. The first step that fails gives the answer.
 
-1. The request's fields, all at once, by the Kernel: missing, null, text, `True`, an unknown name, or beyond 64 bits (`TooSmall`, `TooLarge` of K01.2; the library never sees such a number).
-2. The key, by the Kernel: C39 first, then the recorded result (C38, C42), or `Conflict` for another request (C41).
-3. An unknown key of an earlier series: refused for good, before anything else is judged.
-4. Faults of the input that rest on no record: year, month and day by the library; `NotFirstOfMonth`, `EndsBeforeStart`. The library's fault never depends on the policy (tried for 5,628 requests), so the module asks with any of the three.
-5. The schedule and its versions; then `place_day` with the `missing` in force.
+1. **Who he is, the tenant, his right and his reach, as they are now** (K11.0:170). No right: `NotAllowed`. No business record of this module has an owner link, so his lines alone tell his reach: `all`, or with only `own` nothing, and then `NotFound` (C18, C21). It is the same for a new request, a changed repetition, an unknown earlier key and a `preview`, with or without a fault in the input. K13b and K16b have to show it. One exception, C42: who repeats exactly his own `withdraw` gets back the ID and version that he sent.
+2. **The request's fields,** all at once, by the Kernel: missing, null, text, `True`, an unknown name, or beyond 64 bits (`TooSmall`, `TooLarge` of K01.2; the library never sees such a number).
+3. **A known key,** by the Kernel: the recorded result (C38), or `Conflict` for another request (C41).
+4. **An unknown key of an earlier series:** refused for good.
+5. **Faults of the input that rest on no business record:** year, month and day by the library; `NotFirstOfMonth`, `EndsBeforeStart`. The library's fault never depends on the policy (tried for 5,628 requests), so the module asks with any of the three.
+6. **The business records:** the schedule and its versions; then `place_day` with the `missing` in force.
+
+`preview` has no key and no series, so it skips 3 and 4. Step 1 is judged again in the transaction.
 
 ## 4. The policy
 
@@ -103,27 +106,29 @@ All work in one tenant. A command takes a request ID, and in its request **`seri
 - **Policy view:** his lines show `starts`, `ends`, `missing` and `number` of `decision.policy`. A part of it counts as none.
 - **Placement view:** his lines let him see `decision.placement`.
 
-| Situation, for who has the right to the operation | With the view | Without |
-|---|---|---|
-| Steps 1 and 4 of the order | the fault | **the same fault** |
-| It succeeds | the result | the same, fields by his lines; `policy_number` and `missing` only if a line names them; the link as "set, not visible" (C25) |
-| *Placement view.* `place`: another request under an old key; an unknown request of an earlier series | `Conflict`; `EarlierSeries` | **`Conflict` for both** |
-| *Placement view.* `withdraw`: a placement points to the version | `Conflict`, naming it | **`Conflict`** |
-| *Policy view.* `place`: no version for this month | `NoPolicy` | **`Conflict`** |
-| *Policy view.* `activate`, `withdraw`: `Overlaps`, `StartNotAhead`, `AlreadyStarted`, `EarlierSeries` | the fault | **`Conflict`** |
-| *Policy view.* `preview`, **whatever the answer would be**, `EXISTING` and success included | the answer | **`Conflict`** |
-| `expected` is out of date, or another change came first | `Conflict` | **`Conflict`** |
+| Step | Situation, for who passed step 1 | With the view | Without |
+|---|---|---|---|
+| 2, 5 | a fault of the input, in `preview` too | the fault | **the same fault** |
+| 3, 4 | *Placement view* for `place`, *policy view* for the others: another request under a known key; an unknown one of an earlier series | `Conflict`; `EarlierSeries` | **`Conflict` for both** |
+| 6 | *Policy view.* `place`: no version for this month | `NoPolicy` | **`Conflict`** |
+| 6 | *Policy view.* `activate`, `withdraw`: `Overlaps`, `StartNotAhead`, `AlreadyStarted` | the fault | **`Conflict`** |
+| 6 | *Placement view.* `withdraw`: a placement points to the version | `Conflict`, naming it | **`Conflict`** |
+| 6 | *Policy view.* `preview`, **whatever the answer would be**, `EXISTING` and success included | the answer | **`Conflict`** |
+| 6 | `expected` is out of date, or another change came first | `Conflict` | **`Conflict`** |
+| – | It succeeds, or he repeats exactly his own request | the result | the same, fields by his lines; `policy_number` and `missing` only if a line names them; the link as "set, not visible" (C25) |
 
-These are the rules of C28, C31 and C35; the refusal record has the reason. A customer who wants operators to read it gives them the view.
+**Tried** in a throwaway model of this order: `place`, `activate` and `withdraw`; no right, reach `own`, reach `all` without and with the view; a new key, completed with the same or with changed contents, unknown earlier; no fault, a fault at step 2, a wrong day or date at step 5; a policy that allows or refuses. That makes 240 combinations; a completed request with a fault can't exist. Without the view, a changed repetition and an unknown earlier request always got the same answer. With no right or only `own`, every request did, but for C42. The order before this one failed for reach `own`: in 12 situations the unknown earlier request got another answer. What still tells is the exact repetition, below.
+
+These are the rules of C28, C31 and C35; the refusal note has the reason. A customer who wants operators to read it gives them the view.
 
 **What can't be hidden,** in the words of K11.0:170–174. The host approves it with the right:
 
 - Success tells that the month has a policy, and for a missing day what it does.
-- Whoever repeats his own request gets its result, at least ID and version, so he learns that it was done. `Conflict` for something new under his own old key, in the current series, tells the same. Another actor's key tells nothing (C40).
+- Whoever repeats his own request gets its result, at least ID and version, so he learns that it was done; for his own `withdraw` also when his reach is `own` (C42). `Conflict` for something new under his own old key, in the current series, tells the same. Another actor's key tells nothing (C40).
 - A `withdraw` that is refused though everything he can see is in order tells that something points there; an `activate`, that somebody was first.
 - `series` tells that the installation was restored.
 
-Other answers: K11.0 section 5 for sign-in, rights and tenants; `UnknownField(name)` for `missing` or `outcome` in the request, or a tag where `tag` is absent; `Unavailable`, rolled back, for `CalendarTypeError` or an answer that the module doesn't know. A refusal writes no record, audit entry, event or completed key.
+Other answers: K11.0 section 5 for sign-in, rights and tenants; `UnknownField(name)` for `missing` or `outcome` in the request, or a tag where `tag` is absent; `Unavailable`, rolled back, for `CalendarTypeError` or an answer that the module doesn't know. A refusal writes no business record, audit entry, event or completed key; the Kernel keeps the refusal note, outside the transaction ‡.
 
 ## 6. Failure and recovery
 
@@ -173,6 +178,7 @@ North and South are tenants of **one assembly** †‡. Dates are invented; the 
 | 6 | Row 4 by an operator without the policy view; the same with day 0 | `Conflict`; `DayOutOfRange`, as in every month |
 | 7 | **Unauthorised:** an operator sends `missing` with `place`, or calls `activate` | `UnknownField(missing)`; `NotAllowed` |
 | 8 | South, on 10 March, a version from 1 April. North, on 10 June, one from 1 June | `Overlaps`; `StartNotAhead` |
+| 9 | On 20 June the operator's reach has become `own`. He sends `n2` with day 30, an unknown key of an earlier series, and a new request; each again with day 0 | `NotFound`, six times |
 
 ## 9. Cases A to H, and three more
 
