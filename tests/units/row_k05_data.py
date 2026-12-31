@@ -28,6 +28,7 @@ from dotmac_core.decimal_field import (
 from dotmac_core.declared import Declared, check_name, field, is_declared
 from dotmac_core.fields import (
     Accepted,
+    Caught,
     IsMissing,
     IsNull,
     NoAnswer,
@@ -206,6 +207,7 @@ def fields(w: SimpleNamespace) -> Right:
         "Accepted": plain(Accepted, value=1),
         "Rejected": plain(Rejected, errors=()),
         "NoAnswer": plain(NoAnswer, raised="ValueError"),
+        "Caught": plain(Caught, raised=""),
         "ask": plain(ask, kind=w.number, value=1),
         "judge": plain(judge, kind=w.number, value=1),
     }
@@ -425,6 +427,7 @@ ROWS = (
             "check_order": set(),
             "outside": set(),
             "NoAnswer": {"raised"},
+            "Caught": {"raised"},
             "ask": set(),
             "judge": set(),
         },
@@ -437,6 +440,7 @@ ROWS = (
             "Accepted": "value",
             "Rejected": "errors",
             "NoAnswer": "raised=",
+            "Caught": "raised=",
             "ask": "kind value",
             "judge": "kind value",
         },

@@ -906,3 +906,35 @@ def test_the_limits_in_the_papers_table_are_those_of_our_own_kinds() -> None:
         for said_ in refused:
             answer = gives(kinds.build, code, said_)
             assert isinstance(answer, Rejected), (code, said_)
+
+
+class Halt(BaseException):
+    """What no program is to swallow."""
+
+
+def making(how: type[BaseException]) -> KindWithSettings:
+    def make(_: Record) -> PointField:
+        msg = "secret text"
+        raise how(msg)
+
+    return gives(KindWithSettings, "map.point", gives(point_settings), make)
+
+
+@pytest.mark.parametrize("how", [ValueError, TypeError, KeyError, RecursionError])
+def test_a_factory_that_raises_is_an_answer(how: type[Exception]) -> None:
+    kinds = gives(Kinds, (making(how),))
+    rule = "no field can be made of these settings"
+    wrong = gives(Rejected, (gives(WrongSetting, "settings", rule),))
+    claim = gives(eq, gives(kinds.build, "map.point", {}), wrong)
+    assert claim
+    claim = gives(eq, gives(making(how).build, {}, null=True), wrong)
+    assert claim
+
+
+def test_what_is_no_exception_leaves_a_factory() -> None:
+    kind = making(Halt)
+    try:
+        gives(kind.build, {}, null=False)
+    except Halt:
+        return
+    pytest.fail("what is no exception was swallowed")

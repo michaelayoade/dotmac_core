@@ -14,6 +14,7 @@ from dotmac_core.decimal_field import DecimalField
 from dotmac_core.declared import Declared, check_name, field
 from dotmac_core.fields import (
     Accepted,
+    Caught,
     DefinitionError,
     Field,
     FieldType,
@@ -111,6 +112,19 @@ def _asked(settings: object, null: object) -> tuple[dict[str, object], bool] | B
     if said is None:
         return Rejected((WrongSetting("settings", "must be a dictionary of names"),))
     return said, null
+
+
+def _made_by[S, T, F](
+    make: Callable[[S], FieldType[T, F]], settings: S
+) -> Accepted[FieldType[T, F]] | Rejected[KindFault]:
+    """Ask the factory of a kind; what it raises is an answer, not its text."""
+    with Caught():
+        try:
+            return Accepted(make(settings))
+        except DefinitionError as wrong:
+            return Rejected((WrongSetting(wrong.setting, wrong.rule),))
+    rule = "no field can be made of these settings"
+    return Rejected((WrongSetting("settings", rule),))
 
 
 def _is_nullable(kind: object) -> TypeGuard[Nullable[object, object]]:
@@ -212,10 +226,10 @@ class KindWithSettings[R: Record, T, F](KeepsIdentity):
         answer = record_from(self.record, said)
         if isinstance(answer, Rejected):
             return Rejected(answer.errors)
-        try:
-            made = self.make(answer.value)
-        except DefinitionError as wrong:
-            return Rejected((WrongSetting(wrong.setting, wrong.rule),))
+        built = _made_by(self.make, answer.value)
+        if isinstance(built, Rejected):
+            return built
+        made = built.value
         _check_made(self.code, made)
         return _wrapped(made, null=takes_null)
 

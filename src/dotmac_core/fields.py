@@ -258,15 +258,18 @@ class NoAnswer:
     raised: str = ""  # the class of what it raised, never its text
 
 
-class _Caught:
+@final
+@dataclass(slots=True)
+class Caught:
     """Keeps the class of an ``Exception``; everything else goes through."""
 
-    raised = ""
+    raised: str = ""
 
     def __enter__(self) -> None:
         """Nothing to set up."""
 
     def __exit__(self, raised: type[BaseException] | None, *_: object) -> bool:
+        """Keep the class of an ``Exception``, and let the run go on."""
         if raised is None or not issubclass(raised, Exception):
             return False
         self.raised = raised.__name__
@@ -283,7 +286,7 @@ def _is_readable(answer: object) -> bool:
 
 def ask[T, F](kind: Field[T, F], value: object) -> Accepted[T] | Rejected[F] | NoAnswer:
     """Ask a kind about a value; a mistake in the kind is no answer."""
-    caught = _Caught()
+    caught = Caught()
     with caught:
         answer = kind.validate(value)
         if _is_readable(answer):
