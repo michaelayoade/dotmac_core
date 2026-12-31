@@ -73,6 +73,18 @@ Behind `.doctype` that can't happen (D-041). The registry (K08a) gives the same 
 - The key and the revision are the program's own. They are never made from the name of
   a class or a module.
 
+## Small world (DEC-023, D-094)
+
+`tests/units/test_world_doctype.py`: every owner and name of ten parts, and four keys
+without a point or with two, and four that are no text (108); ten revisions with no, the
+own and an extended schema (30); `tenant` or `version` in each of four places, both in
+either order, and both from another source, each with three schemas; five things that are
+no record; eleven schemas; 16 DocTypes of two keys, two revisions, two classes and two
+schemas, each with each (256), and `checked` for each with six records, forward and back,
+one of them from another author's class of the same name. A DocType has no call to the
+host and keeps nothing, so nothing is changed between calls but the order of asking.
+Which of two broken rules is told first isn't named here, so either is taken.
+
 ## Outside
 
 Identity and versions of one record (K06b), one description of everything (K06c), links
