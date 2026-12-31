@@ -4,8 +4,9 @@ from typing import Final
 from uuid import UUID
 
 from fixed import gives, read, said
+from foreign_signs import READ_AS, alike, foreign_pairs
 from lets_in_access import clock
-from near_texts import is_line, neighbours
+from near_texts import neighbours
 from test_actor_texts import Host, signed_in
 
 from dotmac_core.actor import Entry, Identity
@@ -19,6 +20,13 @@ ISSUERS: Final = ("badges", "https://a.example", "https://a.example:443")
 OUTSIDE: Final = ("ada-1", "17", "ada@x.example", "https://a.example")
 _ID: Final = str(UUID(int=0x1234ABCD))
 _LONG: Final = "a" * 510
+#: The signs, among those added or put in, that no line holds: the controls of ASCII
+#: and of Latin-1, half a character, and the ends of a line and of a paragraph.
+NOT_IN_A_LINE: Final = frozenset(
+    "\x00\x01\x02\x03\x04\x05\x06\x07\x08\t\n\x0b\x0c\r\x0e\x0f"
+    "\x10\x11\x12\x13\x14\x15\x16\x17\x18\x19\x1a\x1b\x1c\x1d\x1e\x1f"
+    "\x7f\x85\ud800\u2028\u2029"
+)
 #: Pairs more than one character apart that a mistake could still take for one.
 APART: Final = (
     ("https://a.example", "http://a.example"),
@@ -72,7 +80,8 @@ def judged(part: str, base: str, others: tuple[str, ...]) -> int:
     assert reason(desk) == "actor", base
     count = 0
     for other in others:
-        line = is_line(other)
+        # No near text here is blank or too long: only its signs can rule it out.
+        line = not NOT_IN_A_LINE & set(other)
         host.said[part] = other
         got = reason(desk)
         assert got == (wrong if line else "REFUSED"), (part, base, other)
@@ -98,7 +107,7 @@ def test_an_issuer_one_character_away() -> None:
         assert judged("issuer", base, others) == len(others)
         for other in others:
             host = Host(issuer_of_entry=other, issuer=base, stored_issuer=base)
-            if not is_line(other):
+            if NOT_IN_A_LINE & set(other):
                 got = said(Entry, host, host, clock)
                 assert got == LINE, other
             else:
@@ -136,3 +145,38 @@ def test_a_line_is_kept_whole_however_long_and_whatever_it_holds() -> None:
         assert held[1] is text
         kind, _ = signed_in(outside_id=text, stored_outside_id=text)
         assert kind == "actor", odd
+
+
+def test_signs_of_another_writing() -> None:
+    for base in ("ada-1", "17", "ada@x.example", "https://a.example"):
+        others = alike(base)
+        for part in ("issuer", "outside_id"):
+            assert judged(part, base, others) == len(others)
+    for first, second in (*foreign_pairs("ada"), *READ_AS):
+        for part in ("issuer", "outside_id"):
+            assert judged(part, first, (second,)) == 1
+            assert judged(part, second, (first,)) == 1
+
+
+def test_an_issuer_and_an_outside_id_are_not_one_set_of_texts() -> None:
+    """Exchanged, doubled or cut elsewhere, a pair is another pair."""
+    right = ("badges", "ada-1")
+    others = (
+        ("ada-1", "badges"),
+        ("badges", "badges"),
+        ("ada-1", "ada-1"),
+        ("badge", "sada-1"),
+        ("badgesa", "da-1"),
+        ("badges", "badgesada-1"),
+        ("badgesada-1", "ada-1"),
+        ("badges ada-1", "badges ada-1"),
+    )
+    host = Host()
+    desk = gives(Entry, host, host, clock)
+    assert reason(desk) == "actor"
+    for issuer, outside_id in others:
+        host.said.update(stored_issuer=issuer, stored_outside_id=outside_id)
+        got = reason(desk)
+        assert got == "UNKNOWN", (issuer, outside_id)
+        host.said.update(stored_issuer=right[0], stored_outside_id=right[1])
+    assert reason(desk) == "actor"

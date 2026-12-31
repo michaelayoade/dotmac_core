@@ -305,3 +305,135 @@ def test_a_correlation_id_of_any_value_changes_no_answer() -> None:
         assert got == "context", flow
         held = read(value, "correlation_id")
         assert held is flow
+
+
+#: One of each of the 128 bits of an ID, so that no part of one can go unread.
+BITS: Final = tuple(1 << place for place in range(128))
+
+
+def flipped(one: UUID, bit: int) -> UUID:
+    return UUID(int=one.int ^ bit)
+
+
+def test_every_part_of_an_id_counts() -> None:
+    world = World()
+    desk = gives(entry)
+    gate = gives(Gate, (desk,), world, world.clock)
+    robot = gives(signed_in, desk, "robot")
+    for bit in BITS:
+        wrong: tuple[tuple[dict[str, object], UUID, str], ...] = (
+            ({"id": flipped(GRANT, bit)}, BOB, "UNKNOWN"),
+            ({"giver_id": flipped(BOB, bit)}, BOB, "UNKNOWN"),
+            ({}, flipped(BOB, bit), "UNKNOWN"),
+            ({"service_id": flipped(ROBOT, bit)}, BOB, "OTHER_SERVICE"),
+        )
+        for parts, giver, reason in wrong:
+            stored = gives(Delegation, **stored_parts(**{"id": GRANT, **parts}))
+            world.answer = (
+                stored,
+                gives(Subject, id=giver, kind=ActorKind.USER, active=True),
+            )
+            got = outcome(gives(gate.delegated, robot, FLOW, GRANT))
+            # A flipped bit may make the giver and the service one.
+            assert got in (("refused", reason), ("refused", "UNKNOWN")), (bit, parts)
+
+
+def test_no_other_id_of_the_question_stands_for_one() -> None:
+    world = World()
+    desk = gives(entry)
+    gate = gives(Gate, (desk,), world, world.clock)
+    robot = gives(signed_in, desk, "robot")
+    identity = gives(read, robot, "identity_id")
+    tenant, asked_flow = UUID(int=101), UUID(int=302)
+    others = [identity, GRANT, tenant, asked_flow, UUID(int=0), UUID(int=2**128 - 1)]
+
+    def refused(flow: UUID, parts: dict[str, object], giver: object) -> object:
+        stored = gives(
+            Delegation,
+            **stored_parts(**{"id": GRANT, "tenant_id": tenant, **parts}),
+        )
+        world.answer = (
+            stored,
+            gives(Subject, id=giver, kind=ActorKind.USER, active=True),
+        )
+        return outcome(gives(gate.delegated, robot, flow, GRANT))[1]
+
+    for other in (*others, BOB, ADA):
+        got = refused(asked_flow, {"service_id": other}, BOB)
+        assert got == ("UNKNOWN" if other == BOB else "OTHER_SERVICE"), other
+    for other in (*others, ADA, ROBOT):
+        if other != GRANT:
+            # Also where the correlation ID is the ID that storage answers with.
+            got = refused(other, {"id": other}, BOB)  # type: ignore[arg-type]
+            assert got == "UNKNOWN", other
+        got = refused(asked_flow, {}, other)
+        assert got == "UNKNOWN", other
+        got = refused(asked_flow, {"giver_id": other}, BOB)
+        assert got == "UNKNOWN", other
+
+
+#: More than any number of lines or names that the other tests use.
+MANY: Final = (*range(1, 13), 16, 32, 64)
+
+
+def many_lines(lines: int, names: int, reach: Reach) -> tuple[Line, ...]:
+    """Give lines that differ in kind and action, each with its fields."""
+    fields = frozenset(f"field_{number}" for number in range(names))
+    return tuple(
+        gives(
+            Line,
+            **line_parts(
+                doctype=f"sample.kind_{number}",
+                action=f"act_{number}",
+                reach=reach,
+                fields=fields,
+            ),
+        )
+        for number in range(lines)
+    )
+
+
+def test_every_state_counts_however_many_lines_and_names() -> None:
+    world = World()
+    desk = gives(entry)
+    gate = gives(Gate, (desk,), world, world.clock)
+    robot = gives(signed_in, desk, "robot")
+    states: dict[str, tuple[dict[str, object], bool, ActorKind]] = {
+        "WITHDRAWN": ({"withdrawn": True}, True, ActorKind.USER),
+        "EXPIRED": ({"valid_until": NOW}, True, ActorKind.USER),
+        "OTHER_SERVICE": ({"service_id": ADA}, True, ActorKind.USER),
+        "GIVER": ({}, False, ActorKind.USER),
+        "context": ({}, True, ActorKind.USER),
+    }
+    service_giver: tuple[dict[str, object], bool, ActorKind]
+    service_giver = ({}, True, ActorKind.SERVICE)
+    for lines, names, reach in product(MANY, (0, 1, 2, 3, 7, 13, 64), Reach):
+        made = many_lines(lines, names, reach)
+        for reason, (parts, active, kind) in (
+            *states.items(),
+            ("GIVER", service_giver),
+        ):
+            stored = gives(
+                Delegation, **stored_parts(**{"id": GRANT, "lines": made, **parts})
+            )
+            world.answer = stored, subject(active=active, kind=kind)
+            got, value = outcome(gives(gate.delegated, robot, FLOW, GRANT))
+            if reason == "context":
+                assert got == "context", (lines, names, reach)
+                held = read(value, "delegation")
+                assert held is stored
+            else:
+                same = (got, value) == ("refused", reason)
+                assert same, (reason, lines, names, reach)
+
+
+def test_a_line_keeps_its_reach_and_its_names() -> None:
+    for names, reach in product((0, 1, 2, 3, 7, 13, 64), Reach):
+        fields = frozenset(f"field_{number}" for number in range(names))
+        for action in ("read", "write", "delete"):
+            parts = line_parts(action=action, reach=reach, fields=fields)
+            made = gives(Line, **parts)
+            kept = read(made, "reach")
+            assert kept is reach, (names, action)
+            held = read(made, "fields")
+            assert held is fields

@@ -1062,12 +1062,19 @@ entries of all samples of K11a and K11b are noticed by assertion on 3.12 and 3.1
 **Figures.** The samples are 226 entries for K11a and K11b together: 126 in the sealed sample and the two
 earlier blind ones, and 100 in the last measure, 50 for each row. The last measure missed 0 of 50 for K11a
 and 1 of 50 for K11b, that one of access (D-102). All 226 are noticed by assertion now, on 3.12 and 3.13.
-An independent access review then found that of 97 mistakes of its own that change something 43 passed,
-28 of them of access. Its planting scripts hold 107 entries: 57 of them passed at `c596018`, 100 are
-noticed now on 3.12 and 3.13. The 7 that pass: 6 change nothing (a replacement that is the same text; an
-f-string without a field; a condition that the order of the checks makes always true, twice; a trim of a
-line end that no line can hold; a trim of leading zeros, which keeps different IDs different), and 1 drops
-`from None` from the refusal of a stored DocType key, which the paper doesn't promise.
+An independent access review then found that of 101 mistakes of its own that change something 47
+passed at `c596018`, 28 of them of access. Its planting scripts hold 107 entries: 53 of them passed there,
+100 are noticed at `4459b2f` on 3.12 and 3.13. The 7 that pass: 6 change nothing (a replacement that is
+the same text; an f-string without a field; a condition that the order of the checks makes always true,
+twice; a trim of a line end that no line can hold; a trim of leading zeros, which keeps different IDs
+different), and 1 drops `from None` from the refusal of a stored DocType key, which the paper doesn't
+promise.
+
+**The re-review** of `4459b2f` planted 28 new mistakes for each row, and found that 13 of each passed.
+These 26 were found by the re-review, not by the row's own tests, which had been called complete. All 26
+are noticed by assertion now, on 3.12 and 3.13. Of the other two of its entries that pass, one asks the
+directory again after a `KeyboardInterrupt`, for which the paper promises nothing, and one changes the end
+of an actor only where the evidence is refused before an actor is made.
 
 **Given up (DEC-035).** No proof that each small mistake of the kinds of the fault tool's extension would
 be noticed, and the last measure is easier than the one before, since repeats count. No further sample.
@@ -1091,6 +1098,22 @@ world (another issuer at each tick); text × state too (near texts in withdrawn 
 number test holds another text in both. More than nine rows, two calls on threads, and exceptions that
 aren't an `Exception` (the paper promises nothing for them). The issuer of a verifier that raises when the
 entry is made (nothing promised).
+
+## The re-review, by cause
+
+### What closes them, by cause (K11a)
+
+| Cause | Covers | Where |
+|---|---|---|
+| part of an ID read | each of the 128 bits of the subject's and the identities' IDs, where they are compared and in the actor; an identity's ID in place of its subject's | `test_actor_promises.py` |
+| a pair taken for another | issuer and outside ID exchanged, doubled or cut elsewhere | `test_actor_neighbours.py` |
+| a foreign sign folded to an ordinary one | look-alikes, full width, two foreign signs for each other at each place, entities and escapes | `test_actor_neighbours.py`, `foreign_signs.py` |
+| state read only in a short answer | inactive and other kind with 1 to 12 identities, the live one at each place | `test_actor_promises.py` |
+| two live identities taken for one | the very same subject object beside both, every two places up to nine | `test_actor_promises.py` |
+| calls that overlap | a whole second call between every two instructions of two right sign-ins, and between every two lines of a right one and each refusal, at one entry and at two; two moments; `made` while another is asked | `test_actor_interleaved.py`, `interleaved.py` |
+
+Not covered: a stop inside one line beside a refused sign-in; three calls at once; calls made while the
+host's own methods run beyond those of the small world.
 
 ## What it must never do (DEC-034)
 

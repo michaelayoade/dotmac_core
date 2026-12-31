@@ -11,7 +11,7 @@ from collections.abc import Mapping
 from dataclasses import dataclass, replace
 from datetime import UTC, datetime, timedelta
 from types import MappingProxyType
-from typing import Final, override
+from typing import Any, Final, override
 from uuid import UUID
 
 from fixed import gives
@@ -83,6 +83,34 @@ MOMENTS: Final[Mapping[str, datetime]] = MappingProxyType(
         "last": datetime.max.replace(tzinfo=UTC),
     }
 )
+
+
+def claims(**other: object) -> dict[str, object]:
+    """Give what a verifier found, whole; a test says which part is another.
+
+    A part that ``Verified`` newly needs is given here.
+    """
+    parts: dict[str, object] = {
+        "issuer": "badges",
+        "outside_id": "ada",
+        "kind": ActorKind.USER,
+        "evidence_id": "session",
+        "valid_from": NOW,
+        "valid_until": LATER,
+    }
+    return {**parts, **other}
+
+
+def identity_parts(**other: object) -> dict[str, Any]:
+    """Give the parts of a stored identity, whole, as ``claims`` does for evidence."""
+    parts: dict[str, object] = {
+        "id": UUID(int=200),
+        "issuer": "badges",
+        "outside_id": "ada",
+        "subject_id": ADA,
+        "withdrawn": False,
+    }
+    return {**parts, **other}
 
 
 def clock() -> datetime:

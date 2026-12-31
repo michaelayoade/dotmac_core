@@ -7,7 +7,6 @@ The places are read from the classes themselves, so that a new text of ``actor.p
 import dataclasses
 import inspect
 import re
-import unicodedata
 from collections.abc import Callable
 from typing import Final
 from uuid import UUID
@@ -128,13 +127,6 @@ def neighbours(base: str) -> tuple[str, ...]:
             found[f"{start}{end[1:]}"] = None
     found.pop(base, None)
     return tuple(found)
-
-
-def is_line(text: str) -> bool:
-    """One line of at most 512 characters that isn't blank (K01.1, K11a)."""
-    categories = {unicodedata.category(one) for one in text}
-    broken = categories & {"Cc", "Cs", "Zl", "Zp"}
-    return bool(text.strip()) and len(text) <= 512 and not broken
 
 
 def places(module: object) -> set[str]:

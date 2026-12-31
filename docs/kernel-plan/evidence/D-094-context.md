@@ -1023,12 +1023,19 @@ entries of all samples of K11a and K11b are noticed by assertion on 3.12 and 3.1
 **Figures.** The samples are 226 entries for K11a and K11b together: 126 in the sealed sample and the two
 earlier blind ones, and 100 in the last measure, 50 for each row. The last measure missed 0 of 50 for K11a
 and 1 of 50 for K11b, that one of access (D-102). All 226 are noticed by assertion now, on 3.12 and 3.13.
-An independent access review then found that of 97 mistakes of its own that change something 43 passed,
-28 of them of access. Its planting scripts hold 107 entries: 57 of them passed at `c596018`, 100 are
-noticed now on 3.12 and 3.13. The 7 that pass: 6 change nothing (a replacement that is the same text; an
-f-string without a field; a condition that the order of the checks makes always true, twice; a trim of a
-line end that no line can hold; a trim of leading zeros, which keeps different IDs different), and 1 drops
-`from None` from the refusal of a stored DocType key, which the paper doesn't promise.
+An independent access review then found that of 101 mistakes of its own that change something 47
+passed at `c596018`, 28 of them of access. Its planting scripts hold 107 entries: 53 of them passed there,
+100 are noticed at `4459b2f` on 3.12 and 3.13. The 7 that pass: 6 change nothing (a replacement that is
+the same text; an f-string without a field; a condition that the order of the checks makes always true,
+twice; a trim of a line end that no line can hold; a trim of leading zeros, which keeps different IDs
+different), and 1 drops `from None` from the refusal of a stored DocType key, which the paper doesn't
+promise.
+
+**The re-review** of `4459b2f` planted 28 new mistakes for each row, and found that 13 of each passed.
+These 26 were found by the re-review, not by the row's own tests, which had been called complete. All 26
+are noticed by assertion now, on 3.12 and 3.13. Of the other two of its entries that pass, one asks the
+directory again after a `KeyboardInterrupt`, for which the paper promises nothing, and one changes the end
+of an actor only where the evidence is refused before an actor is made.
 
 **Given up (DEC-035).** No proof that each small mistake of the kinds of the fault tool's extension would
 be noticed, and the last measure is easier than the one before, since repeats count. No further sample.
@@ -1049,6 +1056,21 @@ be noticed, and the last measure is easier than the one before, since repeats co
 **Not crossed, and why.** Text × state, moment or tenant: a line is judged when it is made, before any of
 them is looked at. Order of lines × reach beyond the shapes above. Tenant is only carried (K12a judges it).
 More than nine entries, lines or names; two calls on threads; exceptions that aren't an `Exception`.
+
+## The re-review, by cause
+
+### What closes them, by cause (K11b)
+
+| Cause | Covers | Where |
+|---|---|---|
+| part of an ID read | each of the 128 bits of the delegation's, giver's and service's IDs | `test_context_promises.py` |
+| another ID of the question stands for one | the actor's identity, the delegation, tenant, correlation ID, nil and highest ID as service, delegation, giver or giver's subject | `test_context_promises.py` |
+| a state read only for small delegations | 1 to 12, 16, 32 and 64 lines of different kinds, 0 to 64 field names, both reaches, every refusal | `test_context_promises.py` |
+| `OWN` becomes `ALL` | the reach and names of a line as given, and the very lines in the context | `test_context_promises.py` |
+| a foreign sign in a key or name | look-alikes and full width at each place | `test_context_neighbours.py` |
+| calls that overlap and show another tenant's data | as for K11a: right calls between every two instructions, a right one and each other between every two lines; two gates that hold other tenants under the same IDs; two moments | `test_context_interleaved.py` |
+
+Not covered: as for K11a; what storage holds under one ID is its own.
 
 ## What it must never do (DEC-034)
 

@@ -3,6 +3,7 @@
 from typing import Final
 
 from fixed import gives, read, said
+from foreign_signs import READ_AS, alike
 from near_texts import KEY, NAME, neighbours
 from test_context_texts import LINE_WORDS, line_parts
 
@@ -61,3 +62,13 @@ def test_a_long_key_or_name_is_judged_to_its_end() -> None:
             for bad in (" ", "!", "-", ".", "@", "\n", "\u00e9"):
                 judged(part, rule, f"{long}{bad}")
                 judged(part, rule, f"{long}{bad}x")
+
+
+def test_a_key_or_name_with_a_sign_of_another_writing() -> None:
+    count = 0
+    for part, rule, bases in PARTS:
+        for base in bases:
+            for value in (*alike(base), *(second for _, second in READ_AS)):
+                judged(part, rule, value)
+                count += 1
+    assert count > 200

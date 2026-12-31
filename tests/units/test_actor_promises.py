@@ -270,3 +270,79 @@ def test_entries_that_share_their_parts_take_only_their_own_actors() -> None:
         assert b is False, (name, end)
         assert c is False, (name, end)
         assert d is True, (name, end)
+
+
+#: One of each of the 128 bits of an ID, so that no part of one can go unread.
+BITS: Final = tuple(1 << place for place in range(128))
+
+
+def flipped(one: UUID, bit: int) -> UUID:
+    return UUID(int=one.int ^ bit)
+
+
+def test_every_part_of_an_id_counts() -> None:
+    world = World()
+    desk = entry_of(world)
+    for bit in BITS:
+        other = flipped(ADA, bit)
+        # The identity names another subject than the one beside it.
+        identity, subject = pair(1, withdrawn=False)
+        _, stranger = pair(1, subject=other)
+        world.pairs = ((identity, stranger),)
+        assert answered(desk) == "UNKNOWN", bit
+        world.pairs = (pair(1, withdrawn=False, subject_id=other),)
+        assert answered(desk) == "UNKNOWN", bit
+        # A second subject among the rows.
+        world.pairs = ((identity, subject), pair(2, subject=other))
+        assert answered(desk) == "UNKNOWN", bit
+        # Two identities whose IDs differ in one bit are two.
+        world.pairs = (pair(1, withdrawn=False), pair(1 ^ bit))
+        assert answered(desk) == "actor", bit
+        # The actor has both IDs whole.
+        world.pairs = (pair(1 ^ bit, withdrawn=False, subject=other),)
+        answer = gives(desk.actor, "badge")
+        actor = read(answer, "value")
+        held = (read(actor, "subject_id"), read(actor, "identity_id"))
+        same = held == (other, UUID(int=1 ^ bit))
+        assert same, bit
+
+
+def test_an_identitys_own_id_is_not_its_subjects() -> None:
+    world = World()
+    desk = entry_of(world)
+    world.pairs = (pair(ADA.int, withdrawn=False, subject_id=OTHER),)
+    assert answered(desk) == "UNKNOWN"
+    identity, _ = pair(OTHER.int, withdrawn=False)
+    _, stranger = pair(1, subject=OTHER)
+    world.pairs = ((identity, stranger),)
+    assert answered(desk) == "UNKNOWN"
+
+
+def test_the_subjects_state_counts_however_long_the_history() -> None:
+    world = World()
+    desk = entry_of(world)
+    wrong: dict[str, dict[str, object]] = {
+        "INACTIVE": {"active": False},
+        "OTHER_KIND": {"kind": ActorKind.SERVICE},
+    }
+    for size in range(1, 13):
+        for (reason, state), live in product(wrong.items(), range(size)):
+            world.pairs = tuple(
+                pair(n + 1, **{"withdrawn": n != live, **state})  # type: ignore[arg-type]
+                for n in range(size)
+            )
+            assert answered(desk) == reason, (size, live)
+
+
+def test_two_identities_in_use_are_one_too_many_whatever_the_subject_object() -> None:
+    world = World()
+    desk = entry_of(world)
+    for size in range(2, 10):
+        for first, second in combinations(range(size), 2):
+            _, one = pair(1)
+            rows = [
+                pair(n + 1, withdrawn=n not in (first, second)) for n in range(size)
+            ]
+            # The very same object beside every identity.
+            world.pairs = tuple((identity, one) for identity, _ in rows)
+            assert answered(desk) == "UNKNOWN", (size, first, second)
