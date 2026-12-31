@@ -972,7 +972,12 @@ def judged(wheel: Path) -> int:
             if proved.returncode or missing:
                 failed = True
                 print(f"FAIL  Python {version}", *missing, sep="\n")
-                print(proved.stdout[-4000:], proved.stderr[-4000:], sep="\n")
+                said = [
+                    one
+                    for one in proved.stdout.split("\n")
+                    if not one.startswith(f"{RESULT} ")
+                ]
+                print("\n".join(said)[-4000:], proved.stderr[-4000:], sep="\n")
             else:
                 print(f"pass  Python {version}")
                 print(
