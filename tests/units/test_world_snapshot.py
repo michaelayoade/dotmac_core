@@ -1,0 +1,210 @@
+"""The small world of K06b: several records side by side (DEC-023)."""
+
+import operator
+from decimal import Decimal
+from itertools import permutations, product
+from uuid import UUID
+
+from fixed import gives, said
+
+from dotmac_core.decimal_field import DecimalField
+from dotmac_core.declared import Declared, field
+from dotmac_core.doctype import define
+from dotmac_core.fields import Accepted
+from dotmac_core.integer_field import HIGHEST
+from dotmac_core.record import record_from
+from dotmac_core.schema import Member, Record, Schema, schema_of
+from dotmac_core.snapshot import Ref, Snapshot
+from dotmac_core.text_field import TextField
+
+TWO_PLACES = DecimalField(max_digits=5, decimal_places=2)
+
+
+class Node(Record):
+    name: Declared[str] = field(TextField(max_length=20))
+
+
+class Twin(Record):
+    name: Declared[str] = field(TextField(max_length=20))
+
+
+class Triple(Record):
+    first: Declared[Decimal] = field(TWO_PLACES, default=Decimal("1.00"))
+    middle: Declared[Decimal] = field(TWO_PLACES, default=Decimal("2.00"))
+    last: Declared[Decimal] = field(TWO_PLACES, default=Decimal("3.00"))
+
+
+#: Two owners, each with a ``node``; names that begin alike.
+KINDS = {
+    key: define(key, 1, Node).doctype
+    for key in ("sample.node", "sample.tag", "other.node", "sample.node2")
+}
+IDS = (UUID(int=0), UUID(int=1), UUID(int=2**128 - 1))
+VERSIONS = (1, 2, HIGHEST)
+NO_VERSION = (0, -1, True, 1.0, "1", None, HIGHEST + 1)
+VALUES = ("1.00", "2.00", "3.00")
+
+
+def refusal(subject: str, rule: str) -> str:
+    return f"DefinitionError: {subject}: {rule}"
+
+
+def references() -> None:
+    """Every ID, under every DocType, asked of every DocType."""
+    for key, identity in product(KINDS, IDS):
+        ref = gives(Ref, KINDS[key], identity)
+        assert (ref.target, ref.id) == (key, identity)
+        for asked, doctype in KINDS.items():
+            if asked == key:
+                assert gives(ref.expect, doctype) is doctype
+                for version in VERSIONS:
+                    record = gives(Node, name="secretvalue")
+                    one = gives(ref.at, doctype, version, record)
+                    assert (one.version, one.doctype, one.record) == (
+                        version,
+                        doctype,
+                        record,
+                    )
+                    assert one.ref is ref or one.ref == ref
+                    shown = gives(repr, one)
+                    assert "secretvalue" not in shown, shown
+            else:
+                words = refusal(key, f"must be a reference to {asked}")
+                assert said(ref.expect, doctype) == words, (key, asked)
+                record = gives(Node, name="a")
+                assert said(ref.at, doctype, 1, record) == words, (key, asked)
+
+
+def refusals() -> None:
+    """What may not be an ID, a version or a record, for every DocType."""
+    for key, doctype in KINDS.items():
+        for bad in ("x", 7, None, object()):
+            words = refusal(key, "must have a UUID as its ID")
+            assert said(Ref, doctype, bad) == words, (key, bad)
+        ref = gives(Ref, doctype, IDS[1])
+        record = gives(Node, name="a")
+        for bad in NO_VERSION:
+            words = refusal(key, "must have a version from 1")
+            assert said(ref.at, doctype, bad, record) == words, (key, bad)
+        for bad in (gives(Twin, name="a"), {"name": "a"}, None):
+            words = refusal(key, "must have a record of this DocType")
+            assert said(ref.at, doctype, 1, bad) == words, (key, bad)
+    assert said(Snapshot) == refusal("snapshot", "must be made by Ref.at")
+
+
+def advancing() -> None:
+    """Three records advanced in every order, with what was made kept as it was."""
+    lines = (
+        ("sample.node", IDS[0]),
+        ("sample.node", IDS[1]),
+        ("other.node", IDS[0]),
+    )
+    for order in permutations(range(3)):
+        refs = [gives(Ref, KINDS[key], identity) for key, identity in lines]
+        made = []
+        current = []
+        for number, ref in enumerate(refs):
+            record = gives(Node, name=f"{number}.1")
+            one = gives(ref.at, KINDS[lines[number][0]], 1, record)
+            current.append(one)
+            made.append((one, number, 1))
+        versions = [1, 1, 1]
+        for turn, number in enumerate(order * 2):
+            versions[number] += 1
+            if turn == 2:
+                # A refused step changes nothing.
+                words = refusal(lines[number][0], "must have a record of this DocType")
+                bad = gives(Twin, name="a")
+                assert said(current[number].next, bad) == words, (order, turn)
+            record = gives(Node, name=f"{number}.{versions[number]}")
+            current[number] = gives(current[number].next, record)
+            made.append((current[number], number, versions[number]))
+            for one, which, version in made:
+                key, identity = lines[which]
+                got = (one.ref.target, one.ref.id, one.version, one.record.name)
+                want = (key, identity, version, f"{which}.{version}")
+                assert got == want, (order, turn, which)
+                assert one.doctype is KINDS[key], (order, turn, which)
+    last = gives(
+        gives(Ref, KINDS["sample.node"], IDS[2]).at,
+        KINDS["sample.node"],
+        HIGHEST,
+        gives(Node, name="a"),
+    )
+    words = refusal("sample.node", "must have a version from 1")
+    assert said(last.next, gives(Node, name="b")) == words
+
+
+def comparing() -> None:
+    """Snapshots alike but in one thing: each value, also only in how it is written."""
+    records = [(VALUES, gives(Triple))]
+    given = {
+        name: Decimal(value)
+        for name, value in zip(("first", "middle", "last"), VALUES, strict=True)
+    }
+    records.append((VALUES, gives(Triple, **given)))
+    for place, name in enumerate(("first", "middle", "last")):
+        number = VALUES[place][0]
+        for other in (f"{number}.01", f"{number}.0"):
+            written = (*VALUES[:place], other, *VALUES[place + 1 :])
+            records.append((written, gives(Triple, **{name: Decimal(other)})))
+    kinds = [
+        ("sample.triple", 1),
+        ("sample.triple", 2),
+        ("other.triple", 1),
+    ]
+    all_of = []
+    for key, revision in kinds:
+        doctype = gives(define, key, revision, Triple).doctype
+        for identity, version in product(IDS[:2], (1, 2)):
+            ref = gives(Ref, doctype, identity)
+            for written, record in records:
+                told = (key, revision, identity, version, written)
+                all_of.append((told, gives(ref.at, doctype, version, record)))
+    for (told, one), (other_told, other) in product(all_of, repeat=2):
+        same = told == other_told
+        assert gives(operator.eq, one, other) is same, (told, other_told)
+        if same:
+            assert gives(hash, one) == gives(hash, other), told
+    ref = gives(Ref, KINDS["sample.node"], IDS[1])
+    assert gives(operator.eq, ref, ref) is True
+    for key, identity in product(KINDS, IDS):
+        other_ref = gives(Ref, KINDS[key], identity)
+        same = (key, identity) == ("sample.node", IDS[1])
+        assert gives(operator.eq, ref, other_ref) is same, (key, identity)
+
+
+def extended() -> None:
+    """A record of the same class, with and without the extension."""
+    part = Member(
+        "size", DecimalField(max_digits=5, decimal_places=2), default=Decimal(1)
+    )
+    wide = gives(schema_of(Node).extended, "hr", Schema("Size", (part,)))
+    plain = KINDS["sample.node"]
+    other = gives(define, "sample.node", 2, Node, schema=wide).doctype
+    narrow = gives(Node, name="a")
+    built = gives(record_of, wide)
+    words = refusal("sample.node", "must have a record of this DocType")
+    for doctype, record, fits in (
+        (plain, narrow, True),
+        (other, built, True),
+        (other, narrow, False),
+        (plain, built, False),
+    ):
+        ref = gives(Ref, doctype, IDS[1])
+        answer = said(ref.at, doctype, 1, record)
+        assert answer == ("made" if fits else words), (doctype.revision, fits)
+
+
+def record_of(schema: Schema) -> object:
+    answer = record_from(Node, {"name": "a"}, schema)
+    assert isinstance(answer, Accepted)
+    return answer.value
+
+
+def test_the_world_of_snapshots() -> None:
+    references()
+    refusals()
+    advancing()
+    comparing()
+    extended()

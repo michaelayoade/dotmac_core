@@ -1,0 +1,152 @@
+"""The small world of K07a: links of two authors, two IDs, one after another."""
+
+import operator
+from enum import Enum
+from itertools import product
+from uuid import UUID
+
+from fixed import gives, said
+
+from dotmac_core.declared import Declared, field
+from dotmac_core.doctype import Defined, define
+from dotmac_core.fields import (
+    MISSING,
+    Accepted,
+    IsMissing,
+    IsNull,
+    Rejected,
+    WrongType,
+)
+from dotmac_core.link import Link, OnDelete, WrongTarget, link_of, may_be_null
+from dotmac_core.nullable import Nullable
+from dotmac_core.schema import Member, Record
+from dotmac_core.snapshot import Ref
+from dotmac_core.text_field import TextField
+
+
+class Node(Record):
+    name: Declared[str] = field(TextField(max_length=9))
+
+
+class Other(Enum):
+    RESTRICT = "restrict"
+
+
+#: Two owners with a ``node`` each, and a second kind of the first.
+KEYS = ("sample.node", "legacy.node", "sample.tag")
+FORMS = (Ref[Node], Ref["Node"], Ref[Record])
+TO = (Node, "Node", Record)
+
+
+def refusal(subject: str, rule: str) -> str:
+    return f"DefinitionError: {subject}: {rule}"
+
+
+def links() -> list[tuple[str, int, object]]:
+    """Every target in every form, with the rule left out and said."""
+    made = []
+    for key, form, rule in product(KEYS, range(3), ({}, {"on_delete": "said"})):
+        how = dict.fromkeys(rule, OnDelete.RESTRICT)
+        link = gives(Link, key, FORMS[form], **how)
+        assert (link.target, link.to) == (key, TO[form]), (key, form)
+        assert link.on_delete is OnDelete.RESTRICT, (key, form)
+        assert link.written_type is FORMS[form], (key, form)
+        assert link.value_type is Ref, (key, form)
+        made.append((key, form, link))
+    return made
+
+
+def refusals() -> None:
+    for key, written in product(KEYS, FORMS):
+        for rule in ("restrict", "cascade", None, Other.RESTRICT, OnDelete):
+            words = refusal(key, "must have a supported rule for deleting")
+            answer = said(Link, key, written, on_delete=rule)
+            assert answer == words, (key, written, rule)
+    bad_forms = (Ref, Node, Ref[int], Ref[Ref[Node]], Ref["a.b"])
+    # Another generic class of the core, between whose brackets all is right.
+    bad_forms += (Defined[Node], Defined["Node"])
+    for key, bad in product(KEYS, (*bad_forms, None, "Ref[Node]")):
+        words = refusal(key, "must be written as Ref[...]")
+        assert said(Link, key, bad) == words, (key, bad)
+    for target, written in product(
+        ("node", "a.b.c", "", None, "sample._bad", "_sample.node"), FORMS
+    ):
+        words = refusal(str(target), "must be an owner and a name")
+        assert said(Link, target, written) == words, (target, written)
+
+
+def validating(made: list[tuple[str, int, object]]) -> None:
+    """Every value for every link, one link after another, there and back."""
+    refs = []
+    for key, number in product(KEYS, (7, 8)):
+        doctype = gives(define, key, 1, Node).doctype
+        refs.append((key, gives(Ref, doctype, UUID(int=number))))
+    others = (
+        (MISSING, IsMissing),
+        (None, IsNull),
+        (UUID(int=7), WrongType),
+        ("sample.node", WrongType),
+        (gives(Node, name="a"), WrongType),
+        (0, WrongType),
+    )
+    nullable = [(key, gives(Nullable, link)) for key, _form, link in made]
+    plain = [(key, link) for key, _form, link in made]
+    for kinds, optional in (
+        (plain, False),
+        (nullable, True),
+        (plain[::-1], False),
+        (nullable[::-1], True),
+    ):
+        for key, ref in (*refs, *refs[::-1]):
+            for target, kind in kinds:
+                answer = gives(kind.validate, ref)
+                if key == target:
+                    assert type(answer) is Accepted, (key, target)
+                    assert answer.value is ref, (key, target)
+                else:
+                    assert answer == Rejected((WrongTarget(target),)), (key, target)
+        for value, fault in others:
+            for target, kind in kinds:
+                answer = gives(kind.validate, value)
+                if optional and value is None:
+                    assert answer == Accepted(None), target
+                else:
+                    assert answer == Rejected((fault(),)), (target, value)
+
+
+def reading(made: list[tuple[str, int, object]]) -> None:
+    """Ask members of every shape in turn: link, what may be null, and neither."""
+    text = gives(TextField, max_length=9)
+    members = [
+        (gives(Member, "name", text), None, False),
+        (gives(Member, "maybe", gives(Nullable, text)), None, True),
+    ]
+    for (_key, _form, link), name in product(made, ("parent", "node")):
+        members.append((gives(Member, name, link), link, False))
+        members.append((gives(Member, name, gives(Nullable, link)), link, True))
+        members.append(members[len(members) % 2])
+    for member, link, empty in (*members, *members[::-1]):
+        found = gives(link_of, member)
+        assert found is link, (member.name, empty)
+        assert gives(may_be_null, member) is empty, (member.name, link)
+    one = made[0][2]
+    for bad in (one, gives(Nullable, one), None, "name", Member):
+        words = refusal("member", "must be a Member")
+        assert said(link_of, bad) == words, bad
+        assert said(may_be_null, bad) == words, bad
+
+
+def comparing(made: list[tuple[str, int, object]]) -> None:
+    for (key, form, one), (other_key, other_form, other) in product(made, repeat=2):
+        same = (key, form) == (other_key, other_form)
+        assert gives(operator.eq, one, other) is same, (key, form, other_key)
+        if same:
+            assert gives(hash, one) == gives(hash, other), (key, form)
+
+
+def test_the_world_of_links() -> None:
+    made = links()
+    refusals()
+    validating(made)
+    reading(made)
+    comparing(made)
