@@ -1,13 +1,27 @@
 """Which record it is, and how often it was changed."""
 
 import re
+import subprocess
+import sys
+from collections import UserString
 from collections.abc import Callable
 from dataclasses import dataclass
 from decimal import Decimal
 from functools import cache, partial
 from operator import eq, getitem, ne
 from types import SimpleNamespace
-from typing import ClassVar, final, get_args, override
+from typing import (
+    Annotated,
+    Any,
+    ClassVar,
+    ForwardRef,
+    Literal,
+    TypeVar,
+    final,
+    get_args,
+    get_origin,
+    override,
+)
 from uuid import UUID
 from weakref import proxy
 
@@ -568,3 +582,132 @@ def test_a_record_class_without_a_hash_has_one_in_every_answer() -> None:
     for one in (doctype, ref, shot, gives(NoLifecycle, doctype)):
         number = gives(hash, one)
         assert type(number) is int
+
+
+class Like:
+    """No text, but equal to one, and with its hash."""
+
+    def __init__(self, data: str) -> None:
+        self.data = data
+
+    @override
+    def __eq__(self, other: object) -> bool:
+        return other == self.data
+
+    @override
+    def __hash__(self) -> int:
+        return hash(self.data)
+
+
+#: Two modules of one program, that know nothing of each other.
+TWO_WRITERS = """
+import sys
+from collections import UserString
+from operator import getitem
+
+from dotmac_core.link import Link
+from dotmac_core.snapshot import Ref
+
+
+class Like:
+    def __init__(self, data):
+        self.data = data
+
+    def __eq__(self, other):
+        return other == self.data
+
+    def __hash__(self):
+        return hash(self.data)
+
+
+kind, name, first = sys.argv[1:]
+
+
+def stranger():
+    text = {"UserString": UserString, "Like": Like}[kind](name)
+    try:
+        getitem(Ref, text)
+        print("made")
+    except Exception as raised:
+        print(f"{type(raised).__name__}: {raised}")
+
+
+def ours():
+    for written in (name, "Unrelated"):
+        to = Link("sample.node", getitem(Ref, written)).to
+        print(type(to).__name__, to)
+
+
+for writer in (stranger, ours) if first == "stranger" else (ours, stranger):
+    writer()
+"""
+
+
+@pytest.mark.parametrize("first", ["stranger", "ours"])
+@pytest.mark.parametrize("name", ["x", "NewName"])
+@pytest.mark.parametrize("kind", ["UserString", "Like"])
+def test_what_equals_a_text_disturbs_nobody(kind: str, name: str, first: str) -> None:
+    """A fresh interpreter for each: Python keeps what is written for good."""
+    done = subprocess.run(  # noqa: S603
+        [sys.executable, "-B", "-c", TWO_WRITERS, kind, name, first],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    refused = "DefinitionError: Ref: must be written with a record class or its name"
+    ours = [f"str {name}", "str Unrelated"]
+    wanted = [refused, *ours] if first == "stranger" else [*ours, refused]
+    assert (done.returncode, done.stdout.splitlines()) == (0, wanted), done.stderr
+
+
+@pytest.mark.parametrize("kind", [UserString, Like])
+def test_what_equals_a_text_is_refused(kind: Callable[[str], object]) -> None:
+    given = kind(f"Equal{type(kind).__name__}{kind.__name__}")
+    answer = said(getitem, Ref, given)
+    words = "DefinitionError: Ref: must be written with a record class or its name"
+    assert answer == words
+
+
+def compared_by_more() -> type:
+    """Give a class whose own class says what it is equal to."""
+
+    class Meta(type):
+        @override
+        def __eq__(cls, other: object) -> bool:
+            return other is cls
+
+        __hash__ = type.__hash__
+
+    class Compared(metaclass=Meta):
+        pass
+
+    return Compared
+
+
+@pytest.mark.parametrize(
+    "make",
+    [
+        lambda: the().Node,
+        lambda: "Node",
+        lambda: TypeVar("T"),
+        lambda: ForwardRef("Node"),
+        lambda: the().Node | the().Price,
+        lambda: list["Node"],  # noqa: F821
+        lambda: Callable[[int], str],
+        lambda: Annotated[int, "a"],
+        lambda: Literal["a"],
+        lambda: Any,
+        lambda: None,
+        lambda: ...,
+        lambda: ("Node",),
+        lambda: 7,
+        object,
+        lambda: Record,
+        compared_by_more,
+    ],
+)
+def test_what_could_be_written_before_still_can(make: Callable[[], object]) -> None:
+    given = make()
+    written = gives(getitem, Ref, given)
+    origin = gives(get_origin, written)
+    assert origin is Ref

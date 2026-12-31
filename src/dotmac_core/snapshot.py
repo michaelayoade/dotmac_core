@@ -5,12 +5,29 @@ from typing import Final, TypeGuard, final, override
 from uuid import UUID
 
 from dotmac_core.doctype import DocType, check_doctype
-from dotmac_core.fields import DefinitionError, Rejected, method_of
+from dotmac_core.fields import DefinitionError, Rejected, is_class, method_of
 from dotmac_core.integer_field import IntegerField
 from dotmac_core.record import values_of
 from dotmac_core.same import is_same
 from dotmac_core.schema import Member, Record, Schema
 from dotmac_core.uuid_field import UuidField
+
+#: Where Python's own forms of a type are from; no instance of them equals a text.
+_PYTHONS_OWN: Final = ("builtins", "types", "typing", "collections.abc")
+
+
+def _could_equal_a_text(item: object) -> bool:
+    """Say whether what is no exact ``str`` could be taken for one.
+
+    Python keeps what stands between brackets and finds it again by equality and hash.
+    """
+    kind = type(item)
+    if issubclass(kind, str):
+        return kind is not str
+    if is_class(item) or kind.__eq__ is object.__eq__:
+        return False
+    return kind.__module__ not in _PYTHONS_OWN
+
 
 ID: Final[Member] = Member("id", UuidField())
 _VERSION: Final = Member("version", IntegerField(minimum=1))
@@ -27,8 +44,8 @@ class Ref[R: Record]:
     id: UUID
 
     def __class_getitem__(cls, item: object) -> object:
-        """Refuse a text of another class before Python keeps what is written."""
-        if issubclass(type(item), str) and type(item) is not str:
+        """Refuse what could pass for a text before Python keeps what is written."""
+        if _could_equal_a_text(item):
             setting, rule = "Ref", "must be written with a record class or its name"
             raise DefinitionError(setting, rule)
         return method_of(super(Ref, cls), "__class_getitem__")(item)
