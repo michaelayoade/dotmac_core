@@ -164,6 +164,43 @@ def refusals() -> None:
         again(words, partial(Snapshot), good)
 
 
+def two_wrong() -> None:
+    """Two parts wrong at once end in the words of one of them, and nothing else."""
+    node = KINDS["sample.node"]
+    ref = gives(Ref, node, IDS[1])
+    other = KINDS["sample.tag"]
+    record = gives(Node, name="a")
+    records = (gives(Twin, name="a"), {"name": "a"}, None, [])
+    versions = (*NO_VERSION, [], {})
+    none = refusal("doctype", "must be a DocType")
+    for bad in (None, "sample.node", [], Node):
+        for version in (1, *versions):
+            for value in (record, *records):
+                call = partial(ref.at, bad, version, value)
+                assert said(call) == none, (bad, version, value)
+        for identity in ("x", 7, None, []):
+            assert said(partial(Ref, bad, identity)) == none, (bad, identity)
+    wrong_ref = refusal("sample.node", "must be a reference to sample.tag")
+    wrong_version = refusal("sample.node", "must have a version from 1")
+    wrong_record = refusal("sample.node", "must have a record of this DocType")
+    # Which of the two is told first isn't promised.
+    other_version = refusal("sample.tag", "must have a version from 1")
+    other_record = refusal("sample.tag", "must have a record of this DocType")
+    for version in versions:
+        answer = said(partial(ref.at, other, version, record))
+        assert answer in (wrong_ref, other_version), version
+        for value in records:
+            answer = said(partial(ref.at, node, version, value))
+            assert answer in (wrong_version, wrong_record), (version, value)
+    for value in records:
+        answer = said(partial(ref.at, other, 1, value))
+        assert answer in (wrong_ref, other_record), value
+    last = gives(ref.at, node, HIGHEST, record)
+    for value in records:
+        answer = said(partial(last.next, value))
+        assert answer in (wrong_version, wrong_record), value
+
+
 def advancing() -> None:
     """Three records advanced in every order, with what was made kept as it was."""
     lines = (
@@ -329,6 +366,7 @@ def test_the_world_of_snapshots() -> None:
     references()
     equal_but_apart()
     refusals()
+    two_wrong()
     advancing()
     comparing()
     parts()

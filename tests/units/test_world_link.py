@@ -7,7 +7,7 @@ from itertools import product
 from operator import getitem
 from uuid import UUID
 
-from fixed import again, anew, gives, told_apart
+from fixed import again, anew, gives, said, told_apart
 
 from dotmac_core.declared import Declared, field
 from dotmac_core.doctype import Defined, define
@@ -69,6 +69,26 @@ def rejected(answer: object, fault: type) -> object:
 def accepted(answer: object, value: object) -> None:
     assert type(answer) is Accepted
     assert answer.value is value
+
+
+def two_wrong() -> None:
+    """Two parts wrong at once end in the words of one of them, and nothing else."""
+    targets = (("node", "node"), (None, "None"), ([], "list"), ("a.b.c", "a.b.c"))
+    forms = (Ref, Node, None, [], Ref[int])
+    rules = ("cascade", None, [], Other.RESTRICT)
+    goods = (("sample.node", "sample.node"),)
+    for (target, shown), written, rule in product(
+        (*targets, *goods), (*forms, Ref[Node]), (*rules, OnDelete.RESTRICT)
+    ):
+        allowed = []
+        if target != "sample.node":
+            allowed.append(refusal(shown, "must be an owner and a name"))
+        if written != Ref[Node]:
+            allowed.append(refusal(shown, "must be written as Ref[...]"))
+        if rule is not OnDelete.RESTRICT:
+            allowed.append(refusal(shown, "must have a supported rule for deleting"))
+        answer = said(partial(Link, target, written, on_delete=rule))
+        assert answer in (allowed or ["made"]), (target, written, rule)
 
 
 def keywords() -> None:
@@ -249,6 +269,7 @@ def test_the_world_of_links() -> None:
     made = links()
     refusals()
     keywords()
+    two_wrong()
     validating(made)
     reading(made)
     comparing(made)

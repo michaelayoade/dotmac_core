@@ -1,11 +1,11 @@
 """The small world of K15a: moves with needs met and unmet (DEC-023)."""
 
 import operator
-from enum import Enum
+from enum import Enum, IntEnum, StrEnum
 from functools import partial
 from itertools import combinations, permutations, product
 
-from fixed import again, gives, told_apart
+from fixed import again, gives, said, told_apart
 
 from dotmac_core.choice_field import ChoiceField
 from dotmac_core.declared import Declared, field
@@ -457,6 +457,152 @@ def odd_states() -> None:
     again(refusal("go", "must leave A once"), bad, good)
 
 
+def two_wrong() -> None:
+    """Two parts wrong at once end in the words of one of them, and nothing else."""
+    good = (gives(Move, "go", State.A, State.B),)
+    moves_of = (None, (), [], (None,), (gives(Move, "go", Other.A, State.B),))
+    states = (None, [], Tag.first, Multi.text)
+    starts = (State.B, Other.A, None, [])
+    none = refusal("doctype", "must be a DocType")
+    for bad in (None, "sample.multi", [], Multi):
+        for state, start, moves in product(
+            (Multi.first, *states), (State.A, *starts), (good, *moves_of)
+        ):
+            call = partial(Lifecycle, bad, state, start=start, moves=moves)
+            assert said(call) == none, (bad, start, moves)
+    wrong_state = refusal("sample.multi", "must have a choice of its own as its state")
+    wrong_start = refusal("sample.multi", "must have its start as the default of first")
+    wrong_moves = refusal("sample.multi", "must have a tuple of moves")
+    wrong_ends = refusal("go", "must go from a state to a state of State")
+    for state, start, moves in product(
+        (Multi.first, *states), (State.A, *starts), (good, *moves_of)
+    ):
+        allowed = []
+        if state is not Multi.first:
+            allowed.append(wrong_state)
+        if start is not State.A:
+            allowed.append(wrong_start)
+        if moves is not good:
+            foreign = type(moves) is tuple and moves and type(moves[0]) is Move
+            allowed.append(wrong_ends if foreign else wrong_moves)
+        call = partial(Lifecycle, MULTI, state, start=start, moves=moves)
+        assert said(call) in (allowed or ["made"]), (state, start, moves)
+    for code, shown in (("", ""), (None, "None"), ([], "list"), ("a b", "a b")):
+        for needs in (None, [], ("_a",), ("z", "z"), ([],)):
+            allowed = (
+                refusal(shown, NAME_RULE),
+                refusal(shown, "must have a tuple of needs"),
+                refusal("_a", NAME_RULE),
+                refusal("list", NAME_RULE),
+                refusal("z", "must be there once"),
+            )
+            call = partial(Move, code, State.A, State.B, needs)
+            assert said(call) in allowed, (code, needs)
+    words = refusal("lifecycle", "must be a Lifecycle")
+    for code, now in (("", None), ([], []), (None, Other.A)):
+        assert said(partial(Lifecycle.after, None, code, now)) == words, (code, now)
+
+
+class Number(IntEnum):
+    ONE = 1
+    TWO = 2
+
+
+class Stranger(IntEnum):
+    ONE = 1
+    TWO = 2
+
+
+class Word(StrEnum):
+    ONE = "one"
+    TWO = "two"
+
+
+class Foreigner(StrEnum):
+    ONE = "one"
+    TWO = "two"
+
+
+class Loose(Enum):
+    """Choices that all say they are equal."""
+
+    ONE = 1
+    TWO = 2
+
+    def __eq__(self, other: object) -> bool:
+        return type(other) is Loose
+
+    def __hash__(self) -> int:
+        return 0
+
+
+class Loosened(Record):
+    state: Declared[Loose] = field(ChoiceField(choices=Loose), default=Loose.ONE)
+
+
+class Numbered(Record):
+    state: Declared[Number] = field(ChoiceField(choices=Number), default=Number.ONE)
+
+
+class Worded(Record):
+    state: Declared[Word] = field(ChoiceField(choices=Word), default=Word.ONE)
+
+
+NUMBERED = define("sample.numbered", 1, Numbered).doctype
+WORDED = define("sample.worded", 1, Worded).doctype
+
+
+def equal_values() -> None:
+    """A state is one of the choices, not what is only equal to one."""
+    cases = (
+        (NUMBERED, Numbered.state, Number, Stranger, "Number"),
+        (WORDED, Worded.state, Word, Foreigner, "Word"),
+    )
+    for doctype, state, own, foreign, kind in cases:
+        one, two = own.ONE, own.TWO
+        moves = (gives(Move, "go", one, two), gives(Move, "back", two, one))
+        good = partial(Lifecycle, doctype, state, start=one, moves=moves)
+        life = gives(good)
+        answer = gives(life.after, "go", one)
+        assert type(answer) is Accepted
+        assert answer.value is two
+        for alike_one in (foreign.ONE, one.value):
+            words = refusal(doctype.key, "must have its start as the default of state")
+            bad = partial(Lifecycle, doctype, state, start=alike_one, moves=moves)
+            again(words, bad, good)
+            answer = gives(life.after, "go", alike_one)
+            assert type(answer) is Rejected, alike_one
+            assert [type(error) for error in answer.errors] == [UnknownState]
+        for alike_one, alike_two in (
+            (foreign.ONE, foreign.TWO),
+            (one.value, two.value),
+        ):
+            words = refusal("on", f"must go from a state to a state of {kind}")
+            for move in (
+                gives(Move, "on", alike_one, two),
+                gives(Move, "on", one, alike_two),
+                gives(Move, "on", alike_two, two),
+                gives(Move, "on", two, alike_one),
+            ):
+                for at in range(3):
+                    mixed = (*moves[:at], move, *moves[at:])
+                    bad = partial(Lifecycle, doctype, state, start=one, moves=mixed)
+                    again(words, bad, good)
+
+
+def equal_members() -> None:
+    """Each state has its own move, also where the choice calls them equal."""
+    doctype = gives(define, "sample.loose", 1, Loosened).doctype
+    one, two = Loose.ONE, Loose.TWO
+    moves = (gives(Move, "go", one, two), gives(Move, "go", two, one))
+    for order in (moves, moves[::-1]):
+        life = gives(Lifecycle, doctype, Loosened.state, start=one, moves=order)
+        for now, after in ((one, two), (two, one)):
+            answer = gives(life.after, "go", now)
+            assert type(answer) is Accepted, now.name
+            assert answer.value is after, now.name
+
+
 def parts() -> None:
     """Exactly one part different, for every part of each class, made apart."""
     later = gives(define, "sample.multi", 2, Multi).doctype
@@ -554,4 +700,7 @@ def test_the_world_of_lifecycles() -> None:
     showing()
     alike()
     odd_states()
+    two_wrong()
+    equal_values()
+    equal_members()
     parts()

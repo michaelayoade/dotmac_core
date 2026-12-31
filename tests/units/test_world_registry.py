@@ -4,7 +4,7 @@ import operator
 from functools import partial
 from itertools import combinations, product
 
-from fixed import again, anew, gives, told_apart
+from fixed import again, anew, gives, said, told_apart
 
 from dotmac_core.declared import Declared, field
 from dotmac_core.doctype import Defined, define
@@ -362,6 +362,27 @@ NEAR = ("crm.poin", "crm.pointss", "crmplu.point", "cr.point", "crm.point ", "cr
 NEAR += ("sample.see", "sample.seekers", "sampl.seek")
 
 
+def two_wrong() -> None:
+    """Two parts wrong at once end in the words of one of them, and nothing else."""
+    kinds = doctypes([layout()])
+    rule = "must be ASCII letters, digits and _, starting with a letter"
+    bad_kinds = (None, C0, [], (None,), (C0,), ([],))
+    for name, shown in (("", ""), ("a b", "a b"), (None, "None"), ([], "list")):
+        for bad in bad_kinds:
+            allowed = (
+                f"DefinitionError: {shown}: {rule}",
+                f"DefinitionError: {shown}: must have a tuple of DocTypes",
+            )
+            assert said(partial(Owner, name, bad)) in allowed, (name, bad)
+    # An item that is no owner, beside owners that can't stand together.
+    owners = built(layout()[:2], kinds)
+    words_of = "DefinitionError: owners: must be a tuple of owners"
+    for bad in (None, "x", C0, []):
+        for mixed in ((bad, *owners, owners[0]), (*owners, owners[0], bad)):
+            allowed = (words_of, "DefinitionError: a0: must be an owner once")
+            assert said(partial(Registry, mixed)) in allowed, mixed
+
+
 def alike() -> None:
     """Keys and owners that begin alike, each way: there, or not there."""
     kinds = {
@@ -468,6 +489,7 @@ def test_the_world_of_registries() -> None:
     judging()
     looking_up()
     owners_and_registries()
+    two_wrong()
     alike()
     cases()
     parts()
