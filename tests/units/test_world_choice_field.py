@@ -4,8 +4,8 @@ from enum import Enum, IntEnum
 from functools import partial
 from itertools import product
 
-from apart import NOTHINGS, alike, apart, gives, said, several
-from fixed import again
+from apart import NOTHINGS, apart, gives, said, several, twice
+from fixed import again, told_apart
 
 from dotmac_core.choice_field import ChoiceField
 from dotmac_core.fields import MISSING, Accepted, IsMissing, IsNull, Rejected, WrongType
@@ -64,8 +64,8 @@ def test_a_choice_that_cannot_stand_in_any_place() -> None:
 
 
 def test_lists_tell_fields_apart_and_a_refusal_stays() -> None:
-    wrong = alike(
-        partial(ChoiceField, choices=State), partial(ChoiceField, choices=Twin)
+    told_apart(
+        *twice(partial(ChoiceField, choices=State), partial(ChoiceField, choices=Twin))
     )
     listed = Enum("Listed", [("a", [1])])
     again(
@@ -73,7 +73,6 @@ def test_lists_tell_fields_apart_and_a_refusal_stays() -> None:
         partial(ChoiceField, choices=listed),
         partial(ChoiceField, choices=State),
     )
-    assert not wrong, wrong
 
 
 def test_nothing_is_no_list_of_choices() -> None:

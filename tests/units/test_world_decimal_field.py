@@ -9,8 +9,8 @@ from functools import partial
 from itertools import product
 from typing import Any
 
-from apart import alike, apart, gives, namesake, said, several
-from fixed import again
+from apart import apart, gives, namesake, said, several, twice
+from fixed import again, told_apart
 from fixed import gives as once
 
 from dotmac_core.decimal_field import (
@@ -165,22 +165,25 @@ def test_every_wrong_definition() -> None:
 def test_limits_and_faults_told_apart_and_refused_again() -> None:
     low, high = Decimal(1), Decimal(2)
     base = {"max_digits": 4, "decimal_places": 2, "minimum": low, "maximum": high}
-    wrong = alike(
-        partial(DecimalField, **base),
-        partial(DecimalField, **(base | {"max_digits": 5})),
-        partial(DecimalField, **(base | {"decimal_places": 1})),
-        partial(DecimalField, **(base | {"minimum": None})),
-        partial(DecimalField, **(base | {"maximum": None})),
+    told_apart(
+        *twice(
+            partial(DecimalField, **base),
+            partial(DecimalField, **(base | {"max_digits": 5})),
+            partial(DecimalField, **(base | {"decimal_places": 1})),
+            partial(DecimalField, **(base | {"minimum": None})),
+            partial(DecimalField, **(base | {"maximum": None})),
+        )
     )
     for fault in (TooManyWholeDigits, TooManyPlaces):
-        wrong += alike(partial(fault, 1, 2), partial(fault, 2, 2), partial(fault, 1, 3))
-    wrong += alike(NotFinite, IsNull)
+        told_apart(
+            *twice(partial(fault, 1, 2), partial(fault, 2, 2), partial(fault, 1, 3))
+        )
+    told_apart(*twice(NotFinite, IsNull))
     again(
         "DefinitionError: maximum: is below minimum",
         partial(DecimalField, **(base | {"minimum": high, "maximum": low})),
         partial(DecimalField, **base),
     )
-    assert not wrong, wrong[:3]
 
 
 GOOD_LIMITS: dict[str, Any] = {"max_digits": 4, "decimal_places": 2}

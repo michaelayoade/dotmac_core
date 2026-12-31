@@ -15,8 +15,8 @@ from itertools import product
 from typing import ForwardRef, Self, get_type_hints, override
 from uuid import UUID
 
-from apart import apart, authored, gives, namesake, said
-from fixed import again
+from apart import apart, authored, gives, namesake, said, twice
+from fixed import again, told_apart
 
 from dotmac_core.choice_field import ChoiceField
 from dotmac_core.unchangeable import (
@@ -365,12 +365,11 @@ def _link_to_a_name(read_as: type[object]) -> object:
 
 
 def test_two_links_differ_by_what_was_written_alone() -> None:
-    one, again_, other = (gives(_link_to_a_name, x) for x in (int, int, str))
-    assert [apart(link.to) for link in (one, other)] == [apart("Node")] * 2
-    assert (one == again_, one != again_) == (True, False)
-    assert hash(one) == hash(again_)
-    assert (one == other, one != other) == (False, True)
-    assert len({one, again_, other}) == 2
+    pairs = twice(
+        partial(gives, _link_to_a_name, int), partial(gives, _link_to_a_name, str)
+    )
+    assert [apart(one.to) for one, _ in pairs] == [apart("Node")] * 2
+    told_apart(*pairs)
 
 
 def _offsets(name: str) -> type[Enum]:

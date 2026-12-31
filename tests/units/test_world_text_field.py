@@ -5,8 +5,8 @@ from functools import partial
 from itertools import product
 from typing import Any
 
-from apart import alike, apart, gives, namesake, said, several
-from fixed import again
+from apart import apart, gives, namesake, said, several, twice
+from fixed import again, told_apart
 
 from dotmac_core.fields import (
     MISSING,
@@ -112,19 +112,24 @@ def test_every_limit_that_is_no_length() -> None:
 
 
 def test_limits_and_faults_told_apart_and_refused_again() -> None:
-    wrong = alike(
-        partial(TextField, max_length=5, min_length=2),
-        partial(TextField, max_length=6, min_length=2),
-        partial(TextField, max_length=5, min_length=1),
+    wrong: list[object] = []
+    told_apart(
+        *twice(
+            partial(TextField, max_length=5, min_length=2),
+            partial(TextField, max_length=6, min_length=2),
+            partial(TextField, max_length=5, min_length=1),
+        )
     )
-    wrong += alike(
-        partial(TooShort, 1, 2), partial(TooShort, 2, 2), partial(TooShort, 1, 3)
+    told_apart(
+        *twice(
+            partial(TooShort, 1, 2), partial(TooShort, 2, 2), partial(TooShort, 1, 3)
+        )
     )
-    wrong += alike(
-        partial(TooLong, 1, 2), partial(TooLong, 2, 2), partial(TooLong, 1, 3)
+    told_apart(
+        *twice(partial(TooLong, 1, 2), partial(TooLong, 2, 2), partial(TooLong, 1, 3))
     )
-    wrong += alike(partial(ForbiddenCharacter, 1), partial(ForbiddenCharacter, 2))
-    wrong += alike(IsEmpty, IsNull)
+    told_apart(*twice(partial(ForbiddenCharacter, 1), partial(ForbiddenCharacter, 2)))
+    told_apart(*twice(IsEmpty, IsNull))
     again(
         "DefinitionError: max_length: is below min_length",
         partial(TextField, max_length=1, min_length=2),

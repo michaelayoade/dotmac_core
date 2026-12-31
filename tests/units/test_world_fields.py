@@ -18,8 +18,8 @@ from typing import (  # noqa: UP035  # one of them is the old way of saying a tu
 )
 from weakref import proxy
 
-from apart import alike, apart, authored, gives, namesake, said, several
-from fixed import again
+from apart import apart, authored, gives, namesake, said, several, twice
+from fixed import again, told_apart
 
 from dotmac_core.fields import (
     Accepted,
@@ -199,19 +199,20 @@ def test_what_each_kind_writes_and_how_a_name_is_shown() -> None:
 
 
 def test_faults_and_answers_differ_in_one_part() -> None:
-    wrong = alike(partial(TooSmall, 1), partial(TooSmall, 2), partial(TooLarge, 1))
-    wrong += alike(partial(TooLarge, 1), partial(TooLarge, 2))
-    wrong += alike(partial(Accepted, "a"), partial(Accepted, "ab"))
-    wrong += alike(
-        partial(Rejected, (IsNull(),)),
-        partial(Rejected, (IsMissing(),)),
-        partial(Rejected, ()),
-        partial(Rejected, (IsNull(), IsNull())),
-        partial(Accepted, (IsNull(),)),
+    told_apart(*twice(partial(TooSmall, 1), partial(TooSmall, 2), partial(TooLarge, 1)))
+    told_apart(*twice(partial(TooLarge, 1), partial(TooLarge, 2)))
+    told_apart(*twice(partial(Accepted, "a"), partial(Accepted, "ab")))
+    told_apart(
+        *twice(
+            partial(Rejected, (IsNull(),)),
+            partial(Rejected, (IsMissing(),)),
+            partial(Rejected, ()),
+            partial(Rejected, (IsNull(), IsNull())),
+            partial(Accepted, (IsNull(),)),
+        )
     )
     for one, other in permutations((IsNull, IsMissing, WrongType), 2):
-        wrong += alike(one, other)
-    assert not wrong, wrong[:3]
+        told_apart(*twice(one, other))
 
 
 def test_a_limit_is_refused_each_time() -> None:

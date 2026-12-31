@@ -5,8 +5,8 @@ from functools import partial
 from itertools import product
 from typing import Any, final, override
 
-from apart import NOTHINGS, alike, apart, gives, namesake, said, several
-from fixed import again
+from apart import NOTHINGS, apart, gives, namesake, said, several, twice
+from fixed import again, told_apart
 
 from dotmac_core.datetime_field import DateTimeField, NotUtc
 from dotmac_core.fields import (
@@ -91,20 +91,21 @@ def test_every_limit_that_is_no_moment_in_utc() -> None:
 
 
 def test_limits_told_apart_and_refused_again() -> None:
-    wrong = alike(
-        partial(DateTimeField, minimum=at(1), maximum=at(2)),
-        partial(DateTimeField, minimum=None, maximum=at(2)),
-        partial(DateTimeField, minimum=at(1), maximum=None),
-        partial(DateTimeField, minimum=at(2), maximum=at(2)),
-        partial(DateTimeField, minimum=at(1), maximum=at(1)),
+    told_apart(
+        *twice(
+            partial(DateTimeField, minimum=at(1), maximum=at(2)),
+            partial(DateTimeField, minimum=None, maximum=at(2)),
+            partial(DateTimeField, minimum=at(1), maximum=None),
+            partial(DateTimeField, minimum=at(2), maximum=at(2)),
+            partial(DateTimeField, minimum=at(1), maximum=at(1)),
+        )
     )
-    wrong += alike(NotUtc, IsNull)
+    told_apart(*twice(NotUtc, IsNull))
     again(
         "DefinitionError: minimum: must be a datetime in UTC",
         partial(DateTimeField, minimum=at(1, None)),
         partial(DateTimeField, minimum=at(1)),
     )
-    assert not wrong, wrong
 
 
 GOOD_LIMITS: dict[str, Any] = {"minimum": at(1)}

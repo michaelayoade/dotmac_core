@@ -27,25 +27,9 @@ def several(*parts: object) -> object:
     return ("tuple", *parts)
 
 
-def alike(make: Callable[[], object], *others: Callable[[], object]) -> list[object]:
-    """Say what is wrong with equality: of one thing made twice, and of others.
-
-    Each other thing differs from it in exactly one part, or is of another class.
-    Equal things are one entry of a set, with one hash; the others are two.
-    """
-    one, again = make(), make()
-    wrong: list[object] = []
-    if (one == again, again == one, one != again) != (True, True, False):
-        wrong.append(("made twice", one))
-    elif hash(one) != hash(again) or len({one, again}) != 1:
-        wrong.append(("one entry", one))
-    for number, build in enumerate(others):
-        other = build()
-        if (one == other, other == one, one != other) != (False, False, True):
-            wrong.append((number, one, other))
-        elif len({one, other}) != 2:
-            wrong.append((number, "one entry", one, other))
-    return wrong
+def twice(*makes: Callable[[], object]) -> list[tuple[object, object]]:
+    """Make each thing twice, apart: the pairs that ``told_apart`` asks about."""
+    return [(make(), make()) for make in makes]
 
 
 def gives[**P, T](call: Callable[P, T], /, *args: P.args, **kwargs: P.kwargs) -> T:

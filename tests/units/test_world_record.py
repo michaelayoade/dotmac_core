@@ -5,8 +5,8 @@ from functools import partial
 from itertools import permutations, product
 from typing import final, override
 
-from apart import alike, apart, gives, said
-from fixed import again
+from apart import apart, gives, said, twice
+from fixed import again, told_apart
 
 from dotmac_core.boolean_field import BooleanField
 from dotmac_core.declared import Declared, field
@@ -217,23 +217,25 @@ def whole(changed: str = "", sources: tuple[str, ...] = SOURCES) -> Record:
 
 def test_records_that_differ_in_one_value_only() -> None:
     others = [partial(whole, part) for part in PARTS]
-    wrong = alike(whole, *others)
+    told_apart(*twice(whole, *others))
     for part in PARTS:
-        wrong += alike(partial(whole, part), whole)
+        told_apart(*twice(partial(whole, part), whole))
     # The same names and values under another source are other fields.
     for one, other in permutations(SOURCES, 2):
-        wrong += alike(partial(whole, "", (one,)), partial(whole, "", (other,)))
+        told_apart(*twice(partial(whole, "", (one,)), partial(whole, "", (other,))))
     # Two sources hold a value each: swapped, it is another record.
     swapped = partial(whole, "", ("hrplus", "hr", "crm"))
-    wrong += alike(whole, swapped)
-    assert not wrong, wrong[:3]
+    told_apart(*twice(whole, swapped))
 
 
 def test_filled_in_or_said_makes_no_difference() -> None:
-    wrong = alike(
-        partial(made, Base, {"a": "q"}, schema_of(Base)),
-        partial(made, Base, {"a": "q", "b": 2}, schema_of(Base)),
-        partial(made, Other, {"a": "q"}, schema_of(Other)),
+    wrong: list[object] = []
+    told_apart(
+        *twice(
+            partial(made, Base, {"a": "q"}, schema_of(Base)),
+            partial(made, Base, {"a": "q", "b": 2}, schema_of(Base)),
+            partial(made, Other, {"a": "q"}, schema_of(Other)),
+        )
     )
     said_one = made(Base, {"a": "q", "b": 1}, schema_of(Base))
     if said_one != made(Base, {"a": "q"}, schema_of(Base)):
@@ -275,7 +277,7 @@ def test_added_names_that_begin_alike() -> None:
     wrong = []
     for source, name, other in (("crm", "point", "points"), ("hr", "two", "twos")):
         for one, two in permutations((name, other)):
-            wrong += alike(partial(build, source, one), partial(build, source, two))
+            told_apart(*twice(partial(build, source, one), partial(build, source, two)))
     assert not wrong, wrong[:3]
 
 
@@ -340,8 +342,7 @@ def _author_of_same() -> type[Record]:
 
 def test_classes_of_two_authors_are_two_classes() -> None:
     one, other = _author_of_same(), _author_of_same()
-    wrong = alike(partial(one, a=1), partial(other, a=1))
-    assert not wrong, wrong
+    told_apart(*twice(partial(one, a=1), partial(other, a=1)))
 
 
 class Capital(Record):

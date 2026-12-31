@@ -5,8 +5,8 @@ from functools import partial
 from itertools import product
 from typing import Any
 
-from apart import NOTHINGS, alike, apart, gives, namesake, said, several
-from fixed import again
+from apart import NOTHINGS, apart, gives, namesake, said, several, twice
+from fixed import again, told_apart
 
 from dotmac_core.date_field import DateField
 from dotmac_core.fields import (
@@ -77,19 +77,20 @@ def test_every_limit_that_is_no_day() -> None:
 
 def test_limits_told_apart_and_refused_again() -> None:
     first, second = date(2026, 1, 1), date(2026, 1, 2)
-    wrong = alike(
-        partial(DateField, minimum=first, maximum=second),
-        partial(DateField, minimum=None, maximum=second),
-        partial(DateField, minimum=first, maximum=None),
-        partial(DateField, minimum=second, maximum=second),
-        partial(DateField, minimum=first, maximum=first),
+    told_apart(
+        *twice(
+            partial(DateField, minimum=first, maximum=second),
+            partial(DateField, minimum=None, maximum=second),
+            partial(DateField, minimum=first, maximum=None),
+            partial(DateField, minimum=second, maximum=second),
+            partial(DateField, minimum=first, maximum=first),
+        )
     )
     again(
         "DefinitionError: maximum: is below minimum",
         partial(DateField, minimum=second, maximum=first),
         partial(DateField, minimum=first, maximum=second),
     )
-    assert not wrong, wrong
 
 
 GOOD_LIMITS: dict[str, Any] = {"minimum": date(2026, 1, 1)}

@@ -5,8 +5,8 @@ from functools import partial
 from itertools import product
 from typing import Any
 
-from apart import alike, apart, gives, namesake, said, several
-from fixed import again
+from apart import apart, gives, namesake, said, several, twice
+from fixed import again, told_apart
 
 from dotmac_core.fields import (
     MISSING,
@@ -89,10 +89,13 @@ def test_every_limit_that_is_no_whole_number_or_too_large() -> None:
 
 
 def test_limits_and_faults_told_apart_and_refused_again() -> None:
-    wrong = alike(
-        partial(IntegerField, minimum=1, maximum=5),
-        partial(IntegerField, minimum=2, maximum=5),
-        partial(IntegerField, minimum=1, maximum=6),
+    wrong: list[object] = []
+    told_apart(
+        *twice(
+            partial(IntegerField, minimum=1, maximum=5),
+            partial(IntegerField, minimum=2, maximum=5),
+            partial(IntegerField, minimum=1, maximum=6),
+        )
     )
     again(
         "DefinitionError: maximum: is below minimum",
@@ -105,9 +108,10 @@ def test_limits_and_faults_told_apart_and_refused_again() -> None:
         partial(IntegerField, minimum=1),
     )
     one = IntegerField(maximum=3)
-    for _ in range(3):
-        if apart(gives(one.validate, 4)) != (Rejected, several((TooLarge, apart(3)))):
-            wrong.append("refused again")
+    refused = (Rejected, several((TooLarge, apart(3))))
+    wrong += [
+        "refused again" for _ in range(3) if apart(gives(one.validate, 4)) != refused
+    ]
     assert not wrong, wrong
 
 

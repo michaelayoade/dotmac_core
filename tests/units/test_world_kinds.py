@@ -10,8 +10,8 @@ from functools import partial
 from itertools import product
 from typing import ClassVar, final, override
 
-from apart import alike, apart, authored, gives, namesake, said, several
-from fixed import again
+from apart import apart, authored, gives, namesake, said, several, twice
+from fixed import again, told_apart
 
 from dotmac_core.boolean_field import BooleanField
 from dotmac_core.declared import Declared, field
@@ -456,32 +456,39 @@ def test_each_wrong_thing_from_a_factory_with_and_without_settings() -> None:
 
 
 def test_kinds_and_their_faults_differ_in_one_part() -> None:
-    wrong = alike(
-        partial(ReadyKind, "map.a", Upto(1)),
-        partial(ReadyKind, "map.ab", Upto(1)),
-        partial(ReadyKind, "maps.a", Upto(1)),
-        partial(ReadyKind, "map.a", Upto(2)),
+    told_apart(
+        *twice(
+            partial(ReadyKind, "map.a", Upto(1)),
+            partial(ReadyKind, "map.ab", Upto(1)),
+            partial(ReadyKind, "maps.a", Upto(1)),
+            partial(ReadyKind, "map.a", Upto(2)),
+        )
     )
-    wrong += alike(
-        partial(KindWithSettings, "map.a", Settings, make),
-        partial(KindWithSettings, "map.ab", Settings, make),
-        partial(KindWithSettings, "map.a", Odd, make),
-        partial(KindWithSettings, "map.a", Settings, factory),
+    told_apart(
+        *twice(
+            partial(KindWithSettings, "map.a", Settings, make),
+            partial(KindWithSettings, "map.ab", Settings, make),
+            partial(KindWithSettings, "map.a", Odd, make),
+            partial(KindWithSettings, "map.a", Settings, factory),
+        )
     )
     one, two = POOL["a"], POOL["b"]
-    wrong += alike(
-        partial(Kinds, (one, two)),
-        partial(Kinds, (one,)),
-        partial(Kinds, (two, one)),
-        partial(Kinds, (one, POOL["other a"])),
+    told_apart(
+        *twice(
+            partial(Kinds, (one, two)),
+            partial(Kinds, (one,)),
+            partial(Kinds, (two, one)),
+            partial(Kinds, (one, POOL["other a"])),
+        )
     )
-    wrong += alike(partial(UnknownKind, "a"), partial(UnknownKind, "ab"))
-    wrong += alike(
-        partial(WrongSetting, "a", "b"),
-        partial(WrongSetting, "ab", "b"),
-        partial(WrongSetting, "a", "bc"),
+    told_apart(*twice(partial(UnknownKind, "a"), partial(UnknownKind, "ab")))
+    told_apart(
+        *twice(
+            partial(WrongSetting, "a", "b"),
+            partial(WrongSetting, "ab", "b"),
+            partial(WrongSetting, "a", "bc"),
+        )
     )
-    assert not wrong, wrong[:3]
 
 
 def test_codes_that_begin_alike_and_refusals_made_again() -> None:

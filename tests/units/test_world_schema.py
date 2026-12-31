@@ -13,8 +13,8 @@ from types import GenericAlias
 from typing import ClassVar, cast, final, override
 from weakref import proxy
 
-from apart import NOTHINGS, alike, apart, authored, gives, namesake, said, several
-from fixed import again
+from apart import NOTHINGS, apart, authored, gives, namesake, said, several, twice
+from fixed import again, told_apart
 from fixed import gives as once
 
 from dotmac_core.boolean_field import BooleanField
@@ -415,35 +415,42 @@ def test_members_schemas_and_faults_differ_in_one_part() -> None:
     text = TextField(max_length=3)
     wider = TextField(max_length=4)
     one = partial(Member, "a", text, default="x", source="hr")
-    wrong = alike(
-        one,
-        partial(Member, "ab", text, default="x", source="hr"),
-        partial(Member, "a", wider, default="x", source="hr"),
-        partial(Member, "a", text, default="y", source="hr"),
-        partial(Member, "a", text, source="hr"),
-        partial(Member, "a", text, default="x", source="hrplus"),
-        partial(Member, "a", text, default="x"),
+    told_apart(
+        *twice(
+            one,
+            partial(Member, "ab", text, default="x", source="hr"),
+            partial(Member, "a", wider, default="x", source="hr"),
+            partial(Member, "a", text, default="y", source="hr"),
+            partial(Member, "a", text, source="hr"),
+            partial(Member, "a", text, default="x", source="hrplus"),
+            partial(Member, "a", text, default="x"),
+        )
     )
     members = (Member("a", text), Member("ab", text))
-    wrong += alike(
-        partial(Schema, "Made", members),
-        partial(Schema, "Made2", members),
-        partial(Schema, "Made", members[:1]),
-        partial(Schema, "Made", members[::-1]),
-        partial(Schema, "Made", (members[0], Member("ab", wider))),
+    told_apart(
+        *twice(
+            partial(Schema, "Made", members),
+            partial(Schema, "Made2", members),
+            partial(Schema, "Made", members[:1]),
+            partial(Schema, "Made", members[::-1]),
+            partial(Schema, "Made", (members[0], Member("ab", wider))),
+        )
     )
-    wrong += alike(
-        partial(Refused, "a", (WrongType(),)),
-        partial(Refused, "ab", (WrongType(),)),
-        partial(Refused, "a", (IsNull(),)),
-        partial(Refused, "a", ()),
+    told_apart(
+        *twice(
+            partial(Refused, "a", (WrongType(),)),
+            partial(Refused, "ab", (WrongType(),)),
+            partial(Refused, "a", (IsNull(),)),
+            partial(Refused, "a", ()),
+        )
     )
-    wrong += alike(
-        partial(UnknownField, "a"),
-        partial(UnknownField, "ab"),
-        partial(Refused, "a", ()),
+    told_apart(
+        *twice(
+            partial(UnknownField, "a"),
+            partial(UnknownField, "ab"),
+            partial(Refused, "a", ()),
+        )
     )
-    assert not wrong, wrong[:3]
 
 
 def test_names_that_begin_alike_and_refusals_made_again() -> None:
@@ -1032,8 +1039,7 @@ def _author_of_twin() -> type[Record]:
 
 def test_records_of_two_classes_of_one_name_are_unequal() -> None:
     one, other = _author_of_twin(), _author_of_twin()
-    wrong = alike(partial(one, a="x"), partial(other, a="x"))
-    assert not wrong, wrong
+    told_apart(*twice(partial(one, a="x"), partial(other, a="x")))
 
 
 def test_only_the_one_name_is_taken_before_a_record_is_finished() -> None:

@@ -8,8 +8,8 @@ from itertools import product
 from typing import ClassVar, final, override
 from uuid import UUID
 
-from apart import alike, apart, gives, namesake, said
-from fixed import again
+from apart import apart, gives, namesake, said, twice
+from fixed import again, told_apart
 
 from dotmac_core.fields import Accepted, FieldType, Rejected, WrongType
 from dotmac_core.integer_field import IntegerField
@@ -143,20 +143,23 @@ def test_a_kind_judges_again_at_each_reading() -> None:
 
 
 def test_values_differ_in_one_part() -> None:
-    wrong = alike(
-        partial(Value, "a", "x", given=True),
-        partial(Value, "ab", "x", given=True),
-        partial(Value, "a", "y", given=True),
-        partial(Value, "a", "x", given=False),
+    told_apart(
+        *twice(
+            partial(Value, "a", "x", given=True),
+            partial(Value, "ab", "x", given=True),
+            partial(Value, "a", "y", given=True),
+            partial(Value, "a", "x", given=False),
+        )
     )
     first, second = Value("a", "x", given=True), Value("ab", "x", given=True)
-    wrong += alike(
-        partial(Values, (first, second)),
-        partial(Values, (first,)),
-        partial(Values, (second, first)),
-        partial(Values, (first, Value("ab", "y", given=True))),
+    told_apart(
+        *twice(
+            partial(Values, (first, second)),
+            partial(Values, (first,)),
+            partial(Values, (second, first)),
+            partial(Values, (first, Value("ab", "y", given=True))),
+        )
     )
-    assert not wrong, wrong
 
 
 def test_names_that_begin_alike_and_refusals_made_again() -> None:

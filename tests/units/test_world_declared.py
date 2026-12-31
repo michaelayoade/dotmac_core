@@ -5,8 +5,8 @@ from functools import partial
 from itertools import product
 from typing import ClassVar, cast, final, override
 
-from apart import alike, apart, gives, namesake, said
-from fixed import again
+from apart import apart, gives, namesake, said, twice
+from fixed import again, told_apart
 
 from dotmac_core.declared import (
     Body,
@@ -155,13 +155,14 @@ def test_declarations_differ_in_one_part() -> None:
         one.__set_name__(Body, name)
         return one
 
-    wrong = alike(
-        partial(declared, "a", KIND, "x"),
-        partial(declared, "ab", KIND, "x"),
-        partial(declared, "a", TextField(max_length=4), "x"),
-        partial(declared, "a", KIND, "y"),
+    told_apart(
+        *twice(
+            partial(declared, "a", KIND, "x"),
+            partial(declared, "ab", KIND, "x"),
+            partial(declared, "a", TextField(max_length=4), "x"),
+            partial(declared, "a", KIND, "y"),
+        )
     )
-    assert not wrong, wrong
 
 
 def test_a_refused_name_stays_refused() -> None:

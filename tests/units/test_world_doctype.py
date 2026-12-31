@@ -11,8 +11,8 @@ from functools import partial
 from itertools import permutations, product
 from typing import final, override
 
-from apart import NOTHINGS, alike, apart, authored, gives, namesake, said
-from fixed import again
+from apart import NOTHINGS, apart, authored, gives, namesake, said, twice
+from fixed import again, told_apart
 
 from dotmac_core.declared import Declared, field
 from dotmac_core.doctype import Defined, DocType, define
@@ -363,31 +363,36 @@ def descriptor(
 
 
 def test_doctypes_that_differ_in_one_part_only() -> None:
-    wrong = alike(
-        descriptor,
-        partial(descriptor, key="sample.nodes"),
-        partial(descriptor, key="samples.node"),
-        partial(descriptor, revision=2),
-        partial(descriptor, record=OTHER),
-        partial(descriptor, source="hrplus"),
-        partial(descriptor, source="h"),
-        partial(descriptor, added=(("ab", 9, None),)),
-        partial(descriptor, added=(("a", 8, None),)),
-        partial(descriptor, added=(("a", 9, 1),)),
-        partial(descriptor, added=(("a", 9, None), ("b", 9, None))),
+    told_apart(
+        *twice(
+            descriptor,
+            partial(descriptor, key="sample.nodes"),
+            partial(descriptor, key="samples.node"),
+            partial(descriptor, revision=2),
+            partial(descriptor, record=OTHER),
+            partial(descriptor, source="hrplus"),
+            partial(descriptor, source="h"),
+            partial(descriptor, added=(("ab", 9, None),)),
+            partial(descriptor, added=(("a", 8, None),)),
+            partial(descriptor, added=(("a", 9, 1),)),
+            partial(descriptor, added=(("a", 9, None), ("b", 9, None))),
+        )
     )
     plain_one = partial(define, "sample.node", 1, Node)
-    wrong += alike(
-        lambda: plain_one().doctype,
-        lambda: gives(define, "sample.node", 1, OTHER).doctype,
-        descriptor,
+    told_apart(
+        *twice(
+            lambda: plain_one().doctype,
+            lambda: gives(define, "sample.node", 1, OTHER).doctype,
+            descriptor,
+        )
     )
-    wrong += alike(
-        plain_one,
-        partial(define, "sample.node", 2, Node),
-        partial(define, "sample.node", 1, OTHER),
+    told_apart(
+        *twice(
+            plain_one,
+            partial(define, "sample.node", 2, Node),
+            partial(define, "sample.node", 1, OTHER),
+        )
     )
-    assert not wrong, wrong[:3]
 
 
 def record_with(source: str, record: type[Record] = Node) -> Record:
@@ -458,7 +463,7 @@ def test_names_of_added_fields_and_of_the_record_that_begin_alike() -> None:
 
     wrong = []
     for one, other in permutations(("point", "points")):
-        wrong += alike(partial(build, one), partial(build, other))
+        told_apart(*twice(partial(build, one), partial(build, other)))
         kind = build(one)
         bad, fits = (
             made_with(build(name), {f"crm.{name}": 1}) for name in (other, one)
@@ -518,7 +523,7 @@ def test_case_and_what_python_calls_equal_tell_doctypes_apart() -> None:
         partial(build, name="A"),
         *(partial(build, tag=tag) for tag in (True, 1.0, Decimal(1))),
     ]
-    wrong = alike(build, *others)
+    told_apart(*twice(build, *others))
     words = "DefinitionError: sample.node: must have a record of this DocType"
     kind = build()
     fits = made_with(kind, {"crm.a": 1})
@@ -527,7 +532,6 @@ def test_case_and_what_python_calls_equal_tell_doctypes_apart() -> None:
         data = dict.fromkeys(("a", "c", bad_kind.schema.members[-1].key), 1)
         bad = gives(record_from, Node, data, bad_kind.schema).value
         again(words, partial(kind.checked, bad), partial(kind.checked, fits))
-    assert not wrong, wrong[:3]
     for tag in (True, 1.0, Decimal(1)):
         schema = Schema("Tags", (Member("a", Tagged(tag)),))
         again(

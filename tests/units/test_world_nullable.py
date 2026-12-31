@@ -6,8 +6,8 @@ from functools import partial
 from itertools import product
 from typing import ClassVar, final, override
 
-from apart import NOTHINGS, alike, apart, authored, gives, said, several
-from fixed import again
+from apart import NOTHINGS, apart, authored, gives, said, several, twice
+from fixed import again, told_apart
 
 from dotmac_core.fields import (
     MISSING,
@@ -113,10 +113,12 @@ def test_what_cannot_stand_inside() -> None:
 
 
 def test_the_field_inside_tells_them_apart_and_is_refused_again() -> None:
-    wrong = alike(
-        partial(Nullable, Upto("one")),
-        partial(Nullable, Upto("two")),
-        partial(Nullable, Word()),
+    told_apart(
+        *twice(
+            partial(Nullable, Upto("one")),
+            partial(Nullable, Upto("two")),
+            partial(Nullable, Word()),
+        )
     )
     wrapped = Nullable(Word())
     again(
@@ -129,7 +131,6 @@ def test_the_field_inside_tells_them_apart_and_is_refused_again() -> None:
         partial(Nullable, 1),
         partial(Nullable, Word()),
     )
-    assert not wrong, wrong
 
 
 def test_nothing_but_null_is_null() -> None:
