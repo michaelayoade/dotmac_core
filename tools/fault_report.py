@@ -42,16 +42,23 @@ def _asserted_at(raised: pytest.ExceptionInfo[BaseException]) -> str:
     The frames of pytest are left out: what it raises for a test ends in that
     test, and what it raises for the program ends in the program. So are the
     frames of the tests that hide themselves, as a helper does: the line is then
-    the one that called it.
+    the one that called it. Only while a frame of the tests remains: a test that
+    hides itself keeps its line.
     """
     pytests = Path(_pytest.__file__).parent
     tests = Path(os.environ[TESTS])
-    own = [
+    every = [
         one
         for one in raised.traceback
         if not Path(str(one.path)).is_relative_to(pytests)
-        and not (Path(str(one.path)).is_relative_to(tests) and one.ishidden(raised))
     ]
+    shown = [
+        one
+        for one in every
+        if not (Path(str(one.path)).is_relative_to(tests) and one.ishidden(raised))
+    ]
+    left = any(Path(str(one.path)).is_relative_to(tests) for one in shown)
+    own = shown if left else every
     if not own or not Path(str(own[-1].path)).is_relative_to(tests):
         return ""
     return f"{Path(str(own[-1].path)).relative_to(tests)}:{own[-1].lineno + 1}"

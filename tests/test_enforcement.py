@@ -1798,3 +1798,165 @@ def test_each_module_is_written_back_without_a_fault(
     controls = {row["file"]: row["outcome"] for row in rows if "control" in row}
     assert set(controls) == {"__init__.py", "thing.py"}
     assert controls["thing.py"] == ("noticed" if failed else "not noticed")
+
+
+ONLY_PASSES = """
+def test_passes():
+    import thing
+
+    assert thing.limit() == 1
+"""
+
+
+@pytest.mark.parametrize(
+    "shortened",
+    [
+        lambda _all: [],
+        lambda every: every[1:],
+        lambda every: [*every, every[0]],
+    ],
+    ids=["no control", "one module less", "one twice"],
+)
+def test_every_module_has_exactly_one_control(
+    shortened: Callable[[list[tuple[Path, str, str]]], list[tuple[Path, str, str]]],
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    _made_up(tmp_path, monkeypatch, (ONLY_PASSES,))
+    made = shortened(faults.controls())
+    monkeypatch.setattr(faults, "controls", lambda: made)
+    assert faults.main() == 1
+    assert "not one control for every module" in capsys.readouterr().out
+
+
+def test_a_list_without_a_fault_proves_nothing(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    path = _made_up(tmp_path, monkeypatch, (PASSES,))
+    path.write_text("def limit():\n    pass\n", "utf-8")
+    assert faults.main() == 1
+    assert "no evidence: no fault to try" in capsys.readouterr().out
+
+
+#: The call passes, and then a step of it can't be verified.
+SKIPS_AFTER = """
+import pytest
+
+@pytest.fixture
+def after():
+    yield
+    pytest.skip("after the call")
+
+def test_skips_after(after):
+    pass
+"""
+
+
+@pytest.mark.parametrize("end", ['pytest.skip("after")', 'pytest.xfail("after")'])
+def test_a_test_with_an_unverified_step_has_not_passed(
+    end: str, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    suite = SKIPS_AFTER.replace('pytest.skip("after the call")', end)
+    _made_up(tmp_path, monkeypatch, (suite,))
+    assert faults.baseline().why
+    (tmp_path / "tests" / "units" / "test_1.py").write_text(PASSES, "utf-8")
+    base = faults.baseline()
+    assert base.why == ""
+    assert [one.partition("::")[2] for one in base.passed] == ["test_nothing"]
+
+
+@pytest.mark.parametrize(
+    ("changed", "collected"),
+    [({}, 0), ({"ended": 1, "stopped": True}, 0), ({}, 1)],
+    ids=["a test that passed before is gone", "stopped without a failure", "whole"],
+)
+def test_not_noticed_is_asked_of_every_test_that_passed(
+    changed: dict[str, object], collected: int
+) -> None:
+    end: dict[str, object] = {"phase": "end", "ended": 0, "stopped": False}
+    report: list[dict[str, object]] = [
+        {"phase": "started", "test": "u"},
+        {"phase": "call", "test": "u", "kind": "passed", "said": ""},
+        {"phase": "done", "test": "u"},
+    ]
+    if collected:
+        report += [
+            {"phase": "started", "test": "t"},
+            {"phase": "call", "test": "t", "kind": "passed", "said": ""},
+            {"phase": "done", "test": "t"},
+        ]
+    report.append(end | {"collected": 1 + collected} | changed)
+    base = faults.Baseline("", frozenset(), frozenset({"t", "u"}))
+    seen = faults.judged(report, int(str(report[-1]["ended"])), base)
+    assert (seen.outcome == faults.UNNOTICED) is bool(collected)
+
+
+HIDES_ITSELF = """
+def test_limit():
+    __tracebackhide__ = True
+    import thing
+
+    assert thing.limit() == 1
+"""
+HIDES_ITS_FILE = """
+__tracebackhide__ = True
+
+def test_limit():
+    import thing
+
+    assert thing.limit() == 1
+"""
+
+
+@pytest.mark.parametrize(
+    ("suite", "at"),
+    [(HIDES_ITSELF, "units/test_0.py:6"), (HIDES_ITS_FILE, "units/test_0.py:7")],
+    ids=["a test", "a whole file"],
+)
+def test_a_test_that_hides_its_frame_keeps_its_line(
+    suite: str, at: str, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    path = _made_up(tmp_path, monkeypatch, (suite,))
+    seen = _tried(path, WRONG)
+    assert (seen.outcome, seen.at) == ("noticed", at)
+
+
+@pytest.mark.parametrize("part", [1, 2])
+@pytest.mark.parametrize(
+    "shortened",
+    [
+        lambda _all: [],
+        lambda every: every[1:],
+        lambda every: every[:1],
+        lambda every: [*every, every[0]],
+        lambda every: every[::-1],
+    ],
+    ids=["no control", "the first less", "the last less", "one twice", "another order"],
+)
+def test_a_shard_asks_that_the_controls_are_complete(
+    shortened: Callable[[list[tuple[Path, str, str]]], list[tuple[Path, str, str]]],
+    part: int,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    _made_up(tmp_path, monkeypatch, (ONLY_PASSES,))
+    made = shortened(faults.controls())
+    monkeypatch.setattr(faults, "controls", lambda: made)
+    listed = tmp_path / "tried"
+    assert _shard(listed, part, 2) == 1
+    assert "not one control for every module" in capsys.readouterr().out
+
+
+def test_a_shard_without_a_fault_is_refused(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    path = _made_up(tmp_path, monkeypatch, (PASSES,))
+    path.write_text("def limit():\n    pass\n", "utf-8")
+    assert _shard(tmp_path / "tried", 1, 2) == 1
+    assert "nothing to try" in capsys.readouterr().out

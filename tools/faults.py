@@ -361,7 +361,14 @@ def judged(report: list[dict[str, object]], returned: int, base: Baseline) -> Se
                     return Seen(_broken(end))
                 test, at = str(one["test"]), str(one.get("at", ""))
                 return Seen(name, test, str(one["phase"]), str(one["said"]), at)
-    return Seen(UNNOTICED if _whole(report, end) else _broken(end))
+    if not _whole(report, end):
+        return Seen(_broken(end))
+    # "Not noticed" is said of as many passed tests as without the fault: one that
+    # is gone, or was never reached, has not passed here. Counted, since the name
+    # of a test can hold an address, which differs from run to run.
+    passed = {one["test"] for one in report if one.get("kind") == "passed"}
+    every = end["ended"] == pytest.ExitCode.OK and len(passed) >= len(base.passed)
+    return Seen(UNNOTICED if every else UNVERIFIED)
 
 
 def _broken(end: dict[str, object]) -> str:
@@ -415,6 +422,8 @@ def baseline() -> Baseline:
         kind: frozenset(str(one["test"]) for one in report if one.get("kind") == kind)
         for kind in ("passed", "unverified")
     }
+    # A test with any step that isn't verified has not passed.
+    passed = of["passed"] - of["unverified"]
     failed = next(
         (
             one
@@ -425,9 +434,9 @@ def baseline() -> Baseline:
     )
     if failed is not None:
         why = f"a failure in {failed['test']}"
-    elif not (_whole(report, end) and of["passed"] and returned == pytest.ExitCode.OK):
+    elif not (_whole(report, end) and passed and returned == pytest.ExitCode.OK):
         why = "no test passed, or the run didn't end well"
-    return Baseline(why, of["unverified"], of["passed"])
+    return Baseline(why, of["unverified"], passed)
 
 
 def outcome(path: Path, faulty: str, base: Baseline) -> Seen:
@@ -510,11 +519,19 @@ def main(record: str = "", part: int = 1, parts: int = 1) -> int:
     if base.why:
         print(f"no passing baseline: {base.why}")
         return 1
+    # Listed here, not by ``controls``: a list isn't complete because it says so.
+    # In this order too: a shard's part is taken by the place in the list.
+    modules = sorted(SOURCE.rglob("*.py"))
+    unchanged, full = controls(), every()
+    if not modules or [path for path, _, _ in unchanged] != modules:
+        print("no evidence: not one control for every module")
+        return 1
+    if not range(part - 1, len(full), parts):
+        print("no evidence: no fault to try")
+        return 1
     shard = (part, parts)
     wanted = [
-        (of, at)
-        for of in (controls(), every())
-        for at in range(part - 1, len(of), parts)
+        (of, at) for of in (unchanged, full) for at in range(part - 1, len(of), parts)
     ]
     # A shard writes each row as it has it: stopped, it shows how far it came.
     listed = Path(record) if record and parts > 1 else None
