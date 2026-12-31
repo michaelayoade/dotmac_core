@@ -108,6 +108,8 @@ Reconsider if the code of K08b differs from its accepted design in `may_be_absen
 
 Declined: refusing with a better message, since the installer can't repair it; and a name of the host's choice, since it's a second road. Reconsider if a program outside must read a way back by a name that doesn't show the module.
 
+The search for more of the kind looked at twelve places (K08b's paper, `111fddb`). One stays, and is kept as a known limit of DEC-010: `alpha` and `beta` each bring their own copy of an absent, optional module's DocType, and the copies differ in revision or class. Both together are refused, though neither needs that module. Two modules that import the DocType from its owner never meet it, and a copy of another module's description is a second source of truth (CP03). Loosening the rule would let a wrong description pass in silence (CP07), and can still be done later without breaking anybody. Reconsider when a real module has to describe another's DocType without importing it.
+
 ## Recording a material choice
 
 The coordinator adds an entry when a decision affects multiple assignments, changes a shared contract or priority, introduces significant cost or risk, or needs an authorised decision. Link an existing decision record instead of repeating it. Give new entries the next unused DEC number. Preserve earlier entries and cross-link superseding decisions. Record a pending recommendation as pending. Do not treat it as permission to proceed.
