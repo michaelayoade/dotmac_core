@@ -25,3 +25,8 @@ names in another alphabet, or that are soft keywords (K07a), and a kind that was
 
 **By rule 4 of DEC-027 the approach goes back to review,** since all four rows missed, and for want of the same examples and questions. The rows aren't repaired one by one
 meanwhile. The samples not yet planted stay closed, for the corrected approach. No row is accepted on these results.
+
+## The trial on K08a (DEC-030, 3)
+
+A new author wrote 40 mistakes for `registry.py`, sealed as `84b61cca…0128` before the builder named a head. They are planted on `eccda35`, the
+tests before the trial, and on those with it. The trial carries if at least half of what passed before is noticed. Fixed beforehand.
