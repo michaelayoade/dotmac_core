@@ -69,3 +69,44 @@ review asked for were added, none of which takes one away.
 | `registry.py:50` | an owner's DocTypes are kept by its name and keys | `object.__setattr__(self, "doctypes", ordered)` -> `object.__setattr__(self, "doctypes", _O.setdefault((self.name, tuple(one.key for one in ordered)), ordered))`; appended: _O = {} |
 
 Outside the world: two faults of one owner at one key, whose order the paper doesn't name.
+
+## Third round: repeated refusals, names alike, one part different
+
+Planted against the tests as they are now, on Python 3.12.15 and 3.13.16, with the same
+result. The tests named are those that failed by an assertion. All 22 were noticed.
+
+| Question | Fault | At | Test that fails |
+|---|---|---|---|
+| The same refused call twice running, and after a good one | a composition is refused once | `registry.py:103` | `test_the_world_of_registries` |
+| The same refused call twice running, and after a good one | a wrong tuple of owners is refused once | `registry.py:101` | `test_the_world_of_registries` |
+| The same refused call twice running, and after a good one | a wrong item among DocTypes is refused once | `registry.py:48` | `test_the_world_of_registries` |
+| The same refused call twice running, and after a good one | a class that isn't there is refused once | `registry.py:114` | `test_the_world_of_registries` |
+| The same refused call twice running, and after a good one | an unknown key is taken the second time | `registry.py:122` | `test_the_world_of_registries` |
+| Names that begin alike | find takes a key that begins like the one asked | `registry.py:120` | `test_the_world_of_registries` |
+| Names that begin alike | find takes a key that the one asked begins with | `registry.py:120` | `test_the_world_of_registries` |
+| Names that begin alike | an owner is there once by the beginning of its name | `registry.py:67` | `test_the_world_of_registries` |
+| Names that begin alike | an owner is there once by a name it begins with | `registry.py:67` | `test_the_world_of_registries` |
+| Names that begin alike | an owner takes keys that begin with its name | `registry.py:71` | `test_the_world_of_registries` |
+| Names that begin alike | an owner takes keys whose owner its name begins with | `registry.py:71` | `test_the_world_of_registries` |
+| Names that begin alike | a key is there once by its beginning | `registry.py:73` | `test_the_world_of_registries` |
+| Names that begin alike | a key is there once by one it begins with | `registry.py:73` | `test_the_world_of_registries` |
+| Names that begin alike | the owners in order by the first letters | `registry.py:102` | `test_the_world_of_registries` |
+| Names that begin alike | the DocTypes in order by the first letters | `registry.py:49` | `test_the_world_of_registries` |
+| One part different | UnknownDocType: key left out | `registry.py:23` | `test_the_world_of_registries` |
+| One part different | Owner: name left out | `registry.py:35` | `test_the_world_of_registries` |
+| One part different | Owner: DocTypes left out | `registry.py:36` | `test_the_world_of_registries` |
+| One part different | Registry: owners left out | `registry.py:92` | `test_the_world_of_registries` |
+| One part different | Registry: empty owners not compared | `registry.py:92` | `test_the_world_of_registries` |
+| Names that begin alike | owners equal by the beginning of the name | `registry.py:37` | `test_the_world_of_registries` |
+| Names that begin alike | unknown keys equal by the beginning | `registry.py:25` | `test_the_world_of_registries` |
+
+### Every line that compares or looks up a text
+
+| Line | What is compared | Loosened by | Test that fails |
+|---|---|---|---|
+| `registry.py:49` | the order of the DocTypes of an owner, by key | the DocTypes in order by the first letters | `test_the_world_of_registries` |
+| `registry.py:67` | an owner is there once | an owner is there once by the beginning of its name; an owner is there once by a name it begins with | `test_the_world_of_registries` |
+| `registry.py:71` | a key stands with its owner | an owner takes keys that begin with its name; an owner takes keys whose owner its name begins with | `test_the_world_of_registries` |
+| `registry.py:73` | a key is there once | a key is there once by its beginning; a key is there once by one it begins with | `test_the_world_of_registries` |
+| `registry.py:102` | the order of the owners, by name | the owners in order by the first letters | `test_the_world_of_registries` |
+| `registry.py:120` | a key in `find`; also owners and unknown keys compared | find takes a key that begins like the one asked; find takes a key that the one asked begins with; owners equal by the beginning of the name; unknown keys equal by the beginning | `test_the_world_of_registries` |

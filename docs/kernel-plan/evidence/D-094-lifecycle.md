@@ -75,3 +75,52 @@ review asked for were added, none of which takes one away.
 | `lifecycle.py:205` | a code once used is looked for in the first lifecycle's moves | inserted `named = _C.setdefault((code, len(self.moves)), named)`; appended: _C = {} |
 
 Outside the world: a class built on `Lifecycle`.
+
+## Third round: repeated refusals, names alike, one part different
+
+Planted against the tests as they are now, on Python 3.12.15 and 3.13.16, with the same
+result. The tests named are those that failed by an assertion. All 29 were noticed.
+
+| Question | Fault | At | Test that fails |
+|---|---|---|---|
+| The same refused call twice running, and after a good one | the start is kept before its default is checked | `lifecycle.py:182` | `test_the_world_of_lifecycles` |
+| The same refused call twice running, and after a good one | the state is kept by hash before it is checked (E) | `lifecycle.py:182` | `test_the_world_of_lifecycles` |
+| The same refused call twice running, and after a good one | a wrong state field is refused once | `lifecycle.py:134` | `test_the_world_of_lifecycles` |
+| The same refused call twice running, and after a good one | wrong moves are taken the second time | `lifecycle.py:191` | `test_the_world_of_lifecycles` |
+| The same refused call twice running, and after a good one | a wrong move by itself is refused once | `lifecycle.py:86` | `test_the_world_of_lifecycles` |
+| The same refused call twice running, and after a good one | a blocked move is allowed the second time | `lifecycle.py:213` | `test_the_world_of_lifecycles` |
+| The same refused call twice running, and after a good one | what is no lifecycle is refused once | `lifecycle.py:242` | `test_the_world_of_lifecycles` |
+| Names that begin alike | a code that begins like the one asked | `lifecycle.py:204` | `test_the_world_of_lifecycles` |
+| Names that begin alike | a code that the one asked begins with | `lifecycle.py:204` | `test_the_world_of_lifecycles` |
+| Names that begin alike | a need met by a name that begins like it | `lifecycle.py:212` | `test_the_world_of_lifecycles` |
+| Names that begin alike | a need met by a name it begins with | `lifecycle.py:212` | `test_the_world_of_lifecycles` |
+| Names that begin alike | a need twice by its beginning | `lifecycle.py:122` | `test_the_world_of_lifecycles` |
+| Names that begin alike | a need twice by one it begins with | `lifecycle.py:122` | `test_the_world_of_lifecycles` |
+| Names that begin alike | a code leaves twice by its beginning | `lifecycle.py:150` | `test_the_world_of_lifecycles` |
+| Names that begin alike | a code leaves twice by one it begins with | `lifecycle.py:150` | `test_the_world_of_lifecycles` |
+| Names that begin alike | the state field found by a name that begins like it | `lifecycle.py:130` | `test_the_world_of_lifecycles` |
+| Names that begin alike | the state field found by a name it begins with | `lifecycle.py:130` | `test_the_world_of_lifecycles` |
+| Names that begin alike | moves equal by the beginning of the code | `lifecycle.py:93` | `test_the_world_of_lifecycles` |
+| Names that begin alike | lifecycles equal by the beginning of the state's name | `lifecycle.py:223` | `test_the_world_of_lifecycles` |
+| One part different | Blocked: needs left out | `lifecycle.py:46` | `test_the_world_of_lifecycles` |
+| One part different | Move: code left out | `lifecycle.py:93` | `test_the_world_of_lifecycles` |
+| One part different | Move: needs left out | `lifecycle.py:93` | `test_the_world_of_lifecycles` |
+| One part different | Move: state before left out | `lifecycle.py:94` | `test_the_world_of_lifecycles` |
+| One part different | Move: state after left out | `lifecycle.py:95` | `test_the_world_of_lifecycles` |
+| One part different | Lifecycle: DocType left out | `lifecycle.py:223` | `test_the_world_of_lifecycles` |
+| One part different | Lifecycle: state left out | `lifecycle.py:223` | `test_the_world_of_lifecycles` |
+| One part different | Lifecycle: moves left out | `lifecycle.py:224` | `test_the_world_of_lifecycles` |
+| One part different | NoLifecycle: DocType left out | `lifecycle.py:254` | `test_the_world_of_lifecycles` |
+| Names that begin alike | moves equal by the beginning of a need | `lifecycle.py:93` | `test_the_world_of_lifecycles` |
+
+### Every line that compares or looks up a text
+
+| Line | What is compared | Loosened by | Test that fails |
+|---|---|---|---|
+| `lifecycle.py:93` | code and needs of two moves | moves equal by the beginning of the code; moves equal by the beginning of a need | `test_the_world_of_lifecycles` |
+| `lifecycle.py:122` | a need is there once | a need twice by its beginning; a need twice by one it begins with | `test_the_world_of_lifecycles` |
+| `lifecycle.py:130` | the state field, by its name | the state field found by a name that begins like it; the state field found by a name it begins with | `test_the_world_of_lifecycles` |
+| `lifecycle.py:150` | a code leaves a state once | a code leaves twice by its beginning; a code leaves twice by one it begins with | `test_the_world_of_lifecycles` |
+| `lifecycle.py:204` | the code of a move in `after` | a code that begins like the one asked; a code that the one asked begins with | `test_the_world_of_lifecycles` |
+| `lifecycle.py:212` | a need among the names said to be met | a need met by a name that begins like it; a need met by a name it begins with | `test_the_world_of_lifecycles` |
+| `lifecycle.py:223` | the state name of two lifecycles | lifecycles equal by the beginning of the state's name | `test_the_world_of_lifecycles` |

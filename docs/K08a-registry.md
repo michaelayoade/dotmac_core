@@ -125,6 +125,9 @@ file with K07a or K15a.
 - **Cases:** 464 compositions, each in three orders: 1,392. Registries that differ, and
   two that are equal but made apart, are asked in turn for every class and key, also a
   key that only another has. Wrong owners and wrong items first, in the middle and last.
+- **Since the third review:** every refusal twice running and again after a good call;
+  every set of five keys that begin alike, asked for those that are there and near
+  ones; equality, hash and a set with exactly one part different.
 - **Cut:** faults of at most two owners, and two faults of one. Two faults that need the
   same place aren't built.
 

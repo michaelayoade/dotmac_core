@@ -134,12 +134,16 @@ K06c, K06b (`check_doctype`), K06a (`AnyDocType`), K01.8, `shown` of `fields.py`
   combination, with and without a name that no move knows, and `met` left out.
 - **Cases:** every pair of states, also the same one, with every number of needs: 36
   lifecycles and 7,344 questions. Two lifecycles with the same codes are asked in turn,
-  3,087 questions. Three moves of one code in all 6 orders, 306 questions. Three choice
+  4,536 questions. Three moves of one code in all 6 orders, 306 questions. Three choice
   fields with three defaults, and each other field, as the state; the same key for
   other records. A wrong move first, in the middle and last; a code twice from the start at
   each pair of places, and twice from each state to each end. ``repr`` of moves and a
   lifecycle with all needs, written out in the test.
 - **Order:** `Blocked` is compared as it is, in the order in which the move says its needs.
+- **Since the third review:** every refusal twice running and again after a good call,
+  every answer of `after` twice running; codes, needs and names of state fields that
+  begin alike; states that can't be hashed; equality, hash and a set with exactly one
+  part different.
 - **Outside:** a class built on `Lifecycle`.
 
 ## Accepted when

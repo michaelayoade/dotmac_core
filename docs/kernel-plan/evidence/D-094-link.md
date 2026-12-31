@@ -73,3 +73,33 @@ dictionary and the earlier object given back for an equal one). Two equal ways o
 are the same type (K05.1b), so no rule of K07a tells the objects apart.
 
 Outside the world: declarations on a class, values through a record, kinds from outside.
+
+## Third round: repeated refusals, names alike, one part different
+
+Planted against the tests as they are now, on Python 3.12.15 and 3.13.16, with the same
+result. The tests named are those that failed by an assertion. All 15 were noticed.
+
+| Question | Fault | At | Test that fails |
+|---|---|---|---|
+| The same refused call twice running, and after a good one | the deletion rule is kept before it is checked | `link.py:130` | `test_the_world_of_links` |
+| The same refused call twice running, and after a good one | the rule is kept by hash before it is checked (E) | `link.py:130` | `test_the_world_of_links` |
+| The same refused call twice running, and after a good one | a wrong written form is refused once | `link.py:129` | `test_the_world_of_links` |
+| The same refused call twice running, and after a good one | a wrong target of validate is refused once | `link.py:156` | `test_the_world_of_links` |
+| The same refused call twice running, and after a good one | what is no member is refused once | `link.py:176` | `test_the_world_of_links` |
+| Names that begin alike | validate takes a target that begins like its own | `link.py:156` | `test_the_world_of_links` |
+| Names that begin alike | validate takes a target that its own begins with | `link.py:156` | `test_the_world_of_links` |
+| Names that begin alike | links equal by the beginning of the target | `link.py:117` | `test_the_world_of_links` |
+| Names that begin alike | refusals equal by the beginning of the target | `link.py:54` | `test_the_world_of_links` |
+| One part different | WrongTarget: target left out | `link.py:52` | `test_the_world_of_links` |
+| One part different | Link: target left out | `link.py:113` | `test_the_world_of_links` |
+| One part different | Link: class or name left out | `link.py:114` | `test_the_world_of_links` |
+| The very object handed in | an equal ID is put in place of the one handed in | `link.py:158` | `test_the_world_of_links` |
+| Names that begin alike | a name is refused that begins like a keyword | `link.py:100` | `test_the_world_of_links` |
+| Names that begin alike | a name is refused that is the beginning of a keyword | `link.py:100` | `test_the_world_of_links` |
+
+### Every line that compares or looks up a text
+
+| Line | What is compared | Loosened by | Test that fails |
+|---|---|---|---|
+| `link.py:100` | a name among the words of Python | a name is refused that begins like a keyword; a name is refused that is the beginning of a keyword | `test_the_world_of_links` |
+| `link.py:156` | the target of a reference in `validate`; also the targets of links and refusals | validate takes a target that begins like its own; validate takes a target that its own begins with; links equal by the beginning of the target; refusals equal by the beginning of the target | `test_the_world_of_links` |

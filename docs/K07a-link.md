@@ -78,8 +78,9 @@ with the row that can carry it out.
 
 - **A name is a plain `str`.** `Ref[...]` itself refuses a subclass (D-095, K06b): Python
   keeps one `Ref["Node"]` for the whole program, by equality, and would hand one
-  module's way of writing to every other. `Ref["Node",]` with a comma is a form of its
-  own, which no record uses, and isn't judged there.
+  module's way of writing to every other. Two forms aren't judged there, `Ref["Node",]`
+  with a comma and `Ref[T]["Node"]`: written first with a subclass, the later writer of
+  the same form is refused by `Link`, and nothing wrong is accepted (K06b).
 - **Between quotes** is for a class that comes later in the same file, or the class itself.
   Nothing is looked up here; K08b holds the class to it. Write both places alike:
   `Ref[Node]` isn't `Ref["Node"]`.
@@ -148,21 +149,27 @@ A link never leaves its tenant: K12b and K07c see to that, the link says nothing
 
 `tests/units/test_world_link.py` (DEC-023, D-094). No expected answer is made with a class or function of the program.
 
-- **Items:** the targets `sample.node`, `legacy.node` and `sample.tag`, each as
-  `Ref[Node]`, `Ref["Node"]` and `Ref[Record]`, the rule left out and said: 18 links,
-  plain and in `Nullable`; two IDs under each of the three keys, each as two equal
-  references.
-- **Cases:** 45 wrong rules, 27 wrong second arguments and 18 wrong targets; 1,728
-  validations of references and 432 of other values, one link after another, there and
-  back, and after each what was handed in holds the same parts; `link_of` and `may_be_null` for 110 members named `parent`, `node`, `name` and
-  `maybe`, there and back; 324 pairs of links compared.
+- **Items:** eight targets, `sample.node`, `legacy.node` and `sample.tag` among them,
+  each as `Ref[Node]`, `Ref["Node"]` and `Ref[Record]`, the rule left out and said: 48
+  links, plain and in `Nullable`; two IDs under each key, each as two equal references.
+- **Cases:** 168 wrong rules, 88 wrong second arguments and 20 wrong targets; every
+  reference and every other value for every link, one link after another, there and
+  back, and after each what was handed in holds the very same parts; `link_of` and
+  `may_be_null` for members named `parent`, `node`, `name` and `maybe`; every link
+  compared with every link.
+- **Since the third review:** eight targets, with owners and names that begin alike;
+  48 links; every refusal twice running and again after a good call, every answer of
+  `validate` twice running; values that can't be hashed; names beside Python's words;
+  equality, hash and a set with exactly one part different.
 - **Outside:** declarations on a class (K05.1a, K05.1b), values through a record, kinds
   from outside, and `Ref[...]` with something that can't be shown.
 
 ## Test impact
 
 - New: `tests/units/test_link.py`, `tests/typing_link.py`, `tests/refused/link_wrong.py`.
-- Existing tests keep their expectations. No accepted module changes.
+- One expectation of an existing test changes with D-095: `Ref` itself now refuses the
+  subclass of `str` that `test_a_name_between_quotes_is_exactly_a_text` wrote.
+- D-095 changes `snapshot.py` (K06b) and `fields.py` (K05).
 - Gates: one module in `tools/architecture.py`, one file in `TYPED`. Nothing is weakened.
 
 ## Accepted when

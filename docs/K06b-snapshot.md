@@ -44,6 +44,11 @@ which is there without its underscore, and `check_doctype(doctype: object) -> No
 | the version is one that its member of `BESIDE` accepts, after `next` too | `sample.node: must have a version from 1` |
 | the record is of the class of the DocType, and `is_same` finds its schema that of the DocType | `sample.node: must have a record of this DocType` |
 
+- **Two known limits of that rule (D-095):** `Ref["X",]` with a comma and `Ref[T]["X"]`
+  are forms that Python keeps for itself. Written first with a subclass of `str`, the
+  later writer of the same form is refused by `Link`; nothing wrong is accepted, and
+  `Ref["X"]` isn't touched. Both type checkers refuse the comma form; mypy lets
+  `Ref[T][Word("X")]` pass where it is written as a value.
 - Nothing changes afterwards: `next` gives a new snapshot, and the first one stays.
 - Equal by all they say. Two records with equal values and another ID are two records.
   The values are compared by `is_same`: `Decimal("1.0")` isn't `Decimal("1.00")`.
@@ -120,12 +125,15 @@ K06a, K05, K01.7, K01.2, and `is_same` of `same.py`. A `DocType` is exact about 
 - **Items:** DocTypes `sample.node`, `sample.tag`, `other.node` and `sample.node2`; the
   IDs zero, one and the highest; the versions 1, 2 and the highest; eight triples of
   decimals, alike but in one value or in how it is written, first, middle or last.
-- **Cases:** what stands in `BESIDE`, by value and type; 12 references, each asked of 4 DocTypes; each
+- **Cases:** what stands in `BESIDE`, by value and type; 27 references, each asked of 9 DocTypes; each
   again as two equal references with an equal DocType made apart; per DocType 4 bad IDs,
   one equal to a good ID, 7 bad versions and 3 bad records; three records advanced in
   all 6 orders, two steps each, the same snapshot advanced twice at each step, every
   snapshot read again part by part; 9,216 pairs of 96 snapshots compared; a record with
   and without an extension.
+- **Since the third review:** every refusal twice running and again after a good call;
+  keys that begin alike (`crm.point`, `crm.points`, `crmplus.point`, `sample.seek`,
+  `sample.seeker`); equality, hash and a set with exactly one part different.
 - **Outside:** the values of fields other than decimals and text; `repr` of a default.
 
 ## Test impact
