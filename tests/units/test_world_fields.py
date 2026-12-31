@@ -10,11 +10,13 @@ from functools import partial
 from itertools import permutations, product
 from typing import (  # noqa: UP035  # one of them is the old way of saying a tuple
     Generic,
+    Literal,
     Tuple,
     TypeVar,
     final,
     override,
 )
+from weakref import proxy
 
 from apart import alike, apart, authored, gives, namesake, said, several
 from fixed import again
@@ -28,6 +30,7 @@ from dotmac_core.fields import (
     TooLarge,
     TooSmall,
     WrongType,
+    before_brackets,
     check_order,
     derives,
     in_brackets,
@@ -36,6 +39,7 @@ from dotmac_core.fields import (
     outside,
     shown,
 )
+from dotmac_core.integer_field import IntegerField
 
 T = TypeVar("T")
 
@@ -336,3 +340,130 @@ def test_the_type_is_that_of_the_field_among_all_bases() -> None:
     for kind in (Pair, Leads, Between, Follows):
         answer = gives(getattr, kind(), "written_type")
         assert answer == tuple[int, int], (kind.__name__, answer)
+
+
+class Bystander:
+    """A base that says no type."""
+
+
+class Choice(Spoken[Literal[1]]):
+    """Written as one value."""
+
+
+class Both(Spoken[int | str | None]):
+    """Two classes and null."""
+
+
+class Within(Spoken[tuple[int, type(None)]]):
+    """A tuple with null inside."""
+
+
+class Anything(Spoken[object]):
+    """Written as anything."""
+
+
+class Open[T](Spoken[T]):
+    """Written as what is not said yet."""
+
+
+class Mixed(Bystander, Spoken[tuple[int, int]]):
+    """A plain base before the field."""
+
+
+def test_what_is_written_on_each_side_of_each_condition() -> None:
+    wrong = []
+    for kind, expected in (
+        (Choice, Literal[1]),
+        (Both, int | str | None),
+        (Within, tuple[int, type(None)]),
+        (Anything, int),
+        (Open, int),
+        (Mixed, tuple[int, int]),
+    ):
+        answer = gives(getattr, kind(), "written_type")
+        if answer != expected:
+            wrong.append((kind.__name__, answer))
+    assert not wrong, wrong
+
+
+def test_a_field_says_whether_it_accepts() -> None:
+    one = gives(IntegerField, maximum=3)
+    assert gives(one.accepts, 3) is True
+    assert gives(one.accepts, 4) is False
+
+
+class Failing:
+    """Another author's object that fails when it is asked anything."""
+
+    @property
+    def __args__(self) -> object:
+        msg = "args"
+        raise RuntimeError(msg)
+
+    @property
+    def __origin__(self) -> object:
+        msg = "origin"
+        raise RuntimeError(msg)
+
+    @property
+    def __name__(self) -> str:
+        msg = "name"
+        raise RuntimeError(msg)
+
+
+class Dead:
+    pass
+
+
+def test_only_what_is_gone_is_taken_as_saying_nothing() -> None:
+    gone = proxy(Dead())
+    assert gives(named, gone) == "ProxyType"
+    assert gives(before_brackets, gone) is None
+    assert gives(in_brackets, gone) == ()
+    assert gives(needs_brackets, gone) is True
+    for call, words in (
+        (named, "name"),
+        (before_brackets, "origin"),
+        (in_brackets, "args"),
+        (needs_brackets, "args"),
+    ):
+        again(
+            f"RuntimeError: {words}",
+            partial(call, Failing()),
+            partial(call, int),
+        )
+    assert apart(gives(named, object())) == apart("object")
+    odd = authored("Odd", __args__=1)
+    assert gives(needs_brackets, odd) is False
+
+
+class Empties(type):
+    def __len__(cls) -> int:
+        return 0
+
+
+def test_a_base_that_counts_as_nothing_is_still_a_base() -> None:
+    base = Empties("Catalogue", (), {})
+    heir = Empties("Shelf", (base,), {})
+    assert gives(derives, heir, base) is True
+
+
+def test_a_type_that_is_gone_is_said_and_a_fault_comes_through() -> None:
+    kept = Dead()
+    gone = proxy(kept)
+
+    class Lost(Spoken[gone]):
+        """Written as what is gone by now."""
+
+    del kept
+    assert gives(lambda: Lost().written_type is gone) is True
+
+    class Broken(Spoken[Failing()]):
+        """Written as what fails when it is read."""
+
+    words = "RuntimeError: args"
+    again(
+        words,
+        partial(getattr, Broken(), "written_type"),
+        partial(getattr, Pair(), "written_type"),
+    )

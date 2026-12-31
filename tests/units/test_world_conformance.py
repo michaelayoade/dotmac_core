@@ -5,7 +5,7 @@ kind breaks for it. The order of the lines isn't promised, so the lists are
 compared sorted, and none may stand twice.
 """
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import date
 from functools import partial
 from itertools import product
@@ -14,6 +14,7 @@ from typing import ClassVar, final, override
 from apart import apart, gives, several
 
 #: The two large worlds ask once; what a kind breaks is asked twice in the others.
+from fixed import again
 from fixed import gives as once
 
 from dotmac_core.boolean_field import BooleanField
@@ -583,3 +584,107 @@ def test_every_place_is_broken_however_deep() -> None:
         good = (Box(frozenset({1, 2})),)
         answer = gives(problems, kind, good=good, wrong=(Box(30),))
         assert flagged in answer, (spared, answer)
+
+
+@dataclass(frozen=True)
+class Aside:
+    """A box whose only part doesn't count when two are compared."""
+
+    _part: int = field(default=1, compare=False)
+
+
+@dataclass(frozen=True)
+class Strict:
+    """A box that says no to what is no number, in its own way."""
+
+    part: object = 1
+    how: ClassVar[type[BaseException]] = TypeError
+
+    def __post_init__(self) -> None:
+        if type(self.part) is not int:
+            msg = "no number"
+            raise Strict.how(msg)
+
+
+@dataclass(frozen=True)
+class Short:
+    """A box with a length of zero."""
+
+    part: object = 1
+
+    def __len__(self) -> int:
+        return 0
+
+
+@final
+@dataclass(frozen=True, slots=True)
+class Whole(FieldType[object, object]):
+    """Takes every value of its class, whatever is inside."""
+
+    of: type[object]
+
+    @property
+    @override
+    def value_type(self) -> type[object]:
+        return self.of
+
+    @override
+    def validate(self, value: object) -> Accepted[object] | Rejected[object]:
+        if type(value) is self.of:
+            return Accepted(value)
+        if value is MISSING:
+            return Rejected((IsMissing(),))
+        return Rejected((IsNull() if value is None else WrongType(),))
+
+
+FLAGGED = "good value 1: accepted with something else inside"
+
+
+def test_every_part_is_broken_the_empty_and_the_uncompared_too() -> None:
+    for kind, good in (
+        (Whole(Aside), Aside()),
+        (Whole(Short), Short()),
+        (Whole(Box), Box(frozenset({0}))),
+        (Whole(Box), Box((0,))),
+    ):
+        answer = gives(problems, kind, good=(good,), wrong=(None,))
+        assert answer == (FLAGGED,), (good, answer)
+
+
+def test_only_the_ordinary_refusals_of_a_class_are_taken() -> None:
+    ordinary = (ArithmeticError, AssertionError, AttributeError, LookupError)
+    for how in (*ordinary, TypeError, ValueError, ZeroDivisionError, KeyError):
+        Strict.how = how
+        answer = gives(problems, Whole(Strict), good=(Strict(),), wrong=(None,))
+        assert apart(answer) == several(), (how, answer)
+    Strict.how = RuntimeError
+    again(
+        "RuntimeError: no number",
+        partial(problems, Whole(Strict), good=(Strict(),), wrong=(None,)),
+        partial(problems, Whole(Aside), good=(), wrong=()),
+    )
+    Strict.how = TypeError
+
+
+@final
+@dataclass(frozen=True, slots=True)
+class Unreadable(FieldType[int, WrongType]):
+    """A kind that fails when its value type is asked for."""
+
+    @property
+    @override
+    def value_type(self) -> type[int]:
+        msg = "no type"
+        raise RuntimeError(msg)
+
+    @override
+    def validate(self, value: object) -> Rejected[WrongType]:
+        return Rejected((WrongType(),))
+
+
+def test_a_fault_of_a_kind_comes_through() -> None:
+    again(
+        "RuntimeError: no type",
+        partial(problems, Unreadable(), good=(), wrong=()),
+        partial(problems, Whole(Aside), good=(), wrong=()),
+    )

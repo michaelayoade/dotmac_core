@@ -4,13 +4,14 @@ The expected answers are worked out from the K04, K05 and K05.1b papers: a kind 
 a small table of what it says to each choice, a wrong definition names its field.
 """
 
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from dataclasses import dataclass
 from decimal import Decimal
 from functools import partial
 from itertools import permutations, product
 from types import GenericAlias
 from typing import ClassVar, cast, final, override
+from weakref import proxy
 
 from apart import NOTHINGS, alike, apart, authored, gives, namesake, said, several
 from fixed import again
@@ -1163,3 +1164,236 @@ def test_a_refusal_tells_every_fault_of_every_value() -> None:
     message = said(Priced, a=Decimal("12.25"), b=1)
     for part in ("a TooManyWholeDigits", "a TooManyPlaces", "b WrongType"):
         assert part in message, message
+
+
+@final
+@dataclass(frozen=True, slots=True)
+class Written(FieldType[tuple[int, int], WrongType]):
+    """A tuple that is written as whatever the host holds under this name."""
+
+    under: str
+    held: ClassVar[dict[str, object]] = {}
+
+    @property
+    @override
+    def value_type(self) -> type[object]:
+        return tuple
+
+    @property
+    @override
+    def written_type(self) -> type[object]:
+        return cast("type[object]", Written.held[self.under])
+
+    @override
+    def validate(
+        self, value: object
+    ) -> Accepted[tuple[int, int]] | Rejected[WrongType]:
+        return Rejected((WrongType(),))
+
+
+@final
+@dataclass(frozen=True, slots=True)
+class Null(FieldType[None, WrongType]):
+    """A field of nothing but null."""
+
+    @property
+    @override
+    def value_type(self) -> type[None]:
+        return type(None)
+
+    @override
+    def validate(self, value: object) -> Accepted[None] | Rejected[WrongType]:
+        if value is None:
+            return Accepted(None)
+        return Rejected((WrongType(),))
+
+
+@dataclass(frozen=True)
+class Holds:
+    at: object = 0
+
+
+@final
+@dataclass(frozen=True, slots=True)
+class Changeable(FieldType[Holds, WrongType]):
+    """Answers with a value of its class that holds what can change."""
+
+    @property
+    @override
+    def value_type(self) -> type[Holds]:
+        return Holds
+
+    @override
+    def validate(self, value: object) -> Accepted[Holds] | Rejected[WrongType]:
+        return Accepted(Holds([1]))
+
+
+@final
+@dataclass(frozen=True, slots=True)
+class Quiet(FieldType[int, object]):
+    """Refuses with faults that count as nothing."""
+
+    @property
+    @override
+    def value_type(self) -> type[int]:
+        return int
+
+    @override
+    def validate(self, value: object) -> Accepted[int] | Rejected[object]:
+        return Rejected((0, "", None))
+
+
+class Gone:
+    pass
+
+
+class Failing:
+    @property
+    def __origin__(self) -> object:
+        msg = "origin"
+        raise RuntimeError(msg)
+
+
+def _unshown(how: type[BaseException]) -> object:
+    """Make what stands for ``tuple[int]`` and fails when it is shown."""
+
+    def show(_self: object) -> str:
+        msg = "no text"
+        raise how(msg)
+
+    said_ = {"__origin__": tuple, "__args__": (int,), "__str__": show}
+    return authored("Alias", **said_)()
+
+
+def test_what_stands_on_each_side_of_each_condition_of_a_member() -> None:
+    text = TextField(max_length=3)
+    words = "DefinitionError: a: the default must be a value that the field accepts"
+    good = partial(Member, "a", text, default="x")
+    again(words, partial(Member, "a", Liar(), default=1), good)
+    assert gives(Member, "a", text).required is True
+    assert gives(Member, "a", text, default="x").required is False
+    answer = gives(gives(Member, "a", Changeable()).validate, 1)
+    assert apart(answer) == (Rejected, several((WrongType,)))
+    Written.held = {"bare": tuple}
+    again(
+        "DefinitionError: a: must be written as its own type",
+        partial(Member, "a", Written("bare")),
+        good,
+    )
+
+
+def test_what_stands_on_each_side_of_each_condition_of_a_class_body() -> None:
+    space: dict[str, object] = dict(globals())
+    plain = "field(TextField(max_length=3))"
+    head = "class Made(Record):\n    "
+    fine = partial(exec, f"{head}a: Declared[str] = {plain}", space)
+    gives(exec, "NULL = Null()", space)
+    space["Nil"] = type(None)
+    gives(exec, head + "a: Declared[Nil] = field(NULL)", space)
+    missing = "__doc__: must be declared with field(...)"
+    again(
+        f"DefinitionError: {missing}",
+        partial(exec, head + '"""Text."""\n    __doc__: Declared[str]', space),
+        fine,
+    )
+    answer = said(exec, f"{head}__doc__ = {plain}", space)
+    assert answer.startswith("DefinitionError: __doc__: "), answer
+    again(
+        "DefinitionError: Made: must stand directly on Record",
+        partial(exec, "class Made(Record, Gone):\n    pass", space),
+        fine,
+    )
+    body = {"a": field(TextField(max_length=3)), "__annotations__": {}}
+    body["__annotations__"] = {"a": Declared[str]}
+    again(
+        "DefinitionError: a: must be made by field(...) in this class itself",
+        partial(type(Record), "Made", (Record,), body),
+        fine,
+    )
+    two = f"{head}a: Declared[str, int] = {plain}"
+    typed = "DefinitionError: a: must have its type written as Declared[str]"
+    again(typed, partial(exec, two, space), fine)
+    space["KIND"] = Nullable(TextField(max_length=3))
+    nullable = "DefinitionError: a: must have its type written as Declared[str | None]"
+    again(
+        nullable,
+        partial(exec, head + "a: Declared[list[str]] = field(KIND)", space),
+        fine,
+    )
+
+
+def test_a_written_type_that_is_gone_or_fails_or_can_not_be_shown() -> None:
+    space: dict[str, object] = dict(globals())
+    head = "class Made(Record):\n    a: Declared[{}] = field(KIND)"
+    space["KIND"] = Written("pair")
+    space["GONE"], space["FAILS"] = proxy(Gone()), Failing()
+    Written.held = {"pair": tuple[int, int]}
+    fine = partial(exec, head.format("tuple[int, int]"), space)
+    words = (
+        "DefinitionError: a: must have its type written as Declared[tuple[int, int]]"
+    )
+    again(words, partial(exec, head.format("GONE"), space), fine)
+    again("RuntimeError: origin", partial(exec, head.format("FAILS"), space), fine)
+
+
+def test_a_type_that_can_not_be_shown_is_told_by_its_class() -> None:
+    space: dict[str, object] = dict(globals())
+    head = "class Made(Record):\n    a: Declared[int] = field(KIND)"
+    for how, words in (
+        (RuntimeError, "Declared[tuple[...]]"),
+        (KeyboardInterrupt, None),
+    ):
+        Written.held = {"of": _unshown(how)}
+        space["KIND"] = Written("of")
+        rule = f"DefinitionError: a: must have its type written as {words}"
+        if words is None:
+            assert stopped(partial(exec, head, space))
+        else:
+            answer = said(exec, head, space)
+            assert answer == rule, answer
+
+
+def test_a_refusal_counts_the_faults_that_count_as_nothing() -> None:
+    class Made(Record):
+        a: Declared[int] = field(Quiet())
+
+    message = said(Made, a=1)
+    assert message == "RecordError: Made: a int, a str, a NoneType", message
+    for bad in (0, "", None):
+        again(
+            "DefinitionError: Made: must have a tuple of members",
+            partial(Schema, "Made", (bad,)),
+            partial(Schema, "Made", (Member("a", IntegerField()),)),
+        )
+
+
+def stopped(call: Callable[[], object]) -> bool:
+    """Say whether what stops the program came through."""
+    try:
+        call()
+    except KeyboardInterrupt:
+        return True
+    except Exception:  # noqa: BLE001
+        return False
+    return False
+
+
+@final
+@dataclass(frozen=True, slots=True)
+class Converts(FieldType[str, WrongType]):
+    """Answers a text whatever it is given."""
+
+    @property
+    @override
+    def value_type(self) -> type[str]:
+        return str
+
+    @override
+    def validate(self, value: object) -> Accepted[str] | Rejected[WrongType]:
+        return Accepted("x")
+
+
+def test_the_default_itself_must_fit_not_only_the_answer() -> None:
+    words = "DefinitionError: a: the default must be a value that the field accepts"
+    good = partial(Member, "a", Converts(), default="y")
+    again(words, partial(Member, "a", Converts(), default=1), good)

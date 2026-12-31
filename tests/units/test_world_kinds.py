@@ -696,3 +696,30 @@ def test_a_code_of_another_class_than_text() -> None:
         partial(ReadyKind, code, Upto(1)),
         partial(ReadyKind, "map.a", Upto(1)),
     )
+
+
+def _fails(_said: Settings) -> FieldType[int, WrongType]:
+    msg = "the maker failed"
+    raise RuntimeError(msg)
+
+
+def test_what_stands_on_each_side_of_each_condition_of_a_kind() -> None:
+    one = ReadyKind("map.a", Upto(1))
+    good = partial(Kinds, (one,))
+    for bad in (0, "", None, ()):
+        again(
+            "DefinitionError: kinds: must be a tuple of kinds",
+            partial(Kinds, (one, bad)),
+            good,
+        )
+    answer = gives(one.build, {"": 1}, null=False)
+    assert apart(answer) == rejected((UnknownField, apart("")))
+    words = "DefinitionError: map.p: must have a record of settings"
+    for bad in (int, object, Upto):
+        again(words, partial(KindWithSettings, "map.p", bad, make), good)
+    failing = gives(Kinds, (KindWithSettings("map.f", Settings, _fails),))
+    again(
+        "RuntimeError: the maker failed",
+        partial(failing.build, "map.f", {}),
+        good,
+    )
