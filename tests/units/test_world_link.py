@@ -42,13 +42,29 @@ def refusal(subject: str, rule: str) -> str:
     return f"DefinitionError: {subject}: {rule}"
 
 
+def rejected(answer: object, fault: type) -> object:
+    """Take a refusal apart: its class, one error, and the class of that."""
+    assert type(answer) is Rejected
+    assert type(answer.errors) is tuple
+    assert [type(error) for error in answer.errors] == [fault]
+    return answer.errors[0]
+
+
+def accepted(answer: object, value: object) -> None:
+    assert type(answer) is Accepted
+    assert answer.value is value
+
+
 def links() -> list[tuple[str, int, object]]:
     """Every target in every form, with the rule left out and said."""
+    assert [(rule.name, rule.value) for rule in OnDelete] == [("RESTRICT", "restrict")]
     made = []
     for key, form, rule in product(KEYS, range(3), ({}, {"on_delete": "said"})):
         how = dict.fromkeys(rule, OnDelete.RESTRICT)
         link = gives(Link, key, FORMS[form], **how)
-        assert (link.target, link.to) == (key, TO[form]), (key, form)
+        assert type(link) is Link, (key, form)
+        assert (type(link.target), link.target) == (str, key), (key, form)
+        assert (type(link.to), link.to) == (type(TO[form]), TO[form]), (key, form)
         assert link.on_delete is OnDelete.RESTRICT, (key, form)
         assert link.written_type is FORMS[form], (key, form)
         assert link.value_type is Ref, (key, form)
@@ -80,7 +96,9 @@ def validating(made: list[tuple[str, int, object]]) -> None:
     refs = []
     for key, number in product(KEYS, (7, 8)):
         doctype = gives(define, key, 1, Node).doctype
-        refs.append((key, gives(Ref, doctype, UUID(int=number))))
+        identity = UUID(int=number)
+        # Two equal references: each is given back as itself.
+        refs += [(key, gives(Ref, doctype, identity)) for _ in range(2)]
     others = (
         (MISSING, IsMissing),
         (None, IsNull),
@@ -101,17 +119,17 @@ def validating(made: list[tuple[str, int, object]]) -> None:
             for target, kind in kinds:
                 answer = gives(kind.validate, ref)
                 if key == target:
-                    assert type(answer) is Accepted, (key, target)
-                    assert answer.value is ref, (key, target)
+                    accepted(answer, ref)
                 else:
-                    assert answer == Rejected((WrongTarget(target),)), (key, target)
+                    error = rejected(answer, WrongTarget)
+                    assert (type(error.target), error.target) == (str, target), key
         for value, fault in others:
-            for target, kind in kinds:
+            for _target, kind in kinds:
                 answer = gives(kind.validate, value)
                 if optional and value is None:
-                    assert answer == Accepted(None), target
+                    accepted(answer, None)
                 else:
-                    assert answer == Rejected((fault(),)), (target, value)
+                    rejected(answer, fault)
 
 
 def reading(made: list[tuple[str, int, object]]) -> None:

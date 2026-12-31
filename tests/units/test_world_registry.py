@@ -1,5 +1,6 @@
 """The small world of K08a: owners of authors who don't know each other (DEC-023)."""
 
+import operator
 from itertools import combinations, product
 
 from fixed import gives, said
@@ -94,23 +95,52 @@ def added(name: str, at: int, one: tuple[str, int, int]) -> tuple:
 
 
 def words(spec: list[tuple[str, tuple]]) -> str | None:
-    """The paper's rule, plainly: the lowest name first, then the lowest key."""
+    """List every fault with its place; the paper takes the lowest name, then key.
+
+    A class with two keys stands at the higher one. At one place the rules come in
+    the order of the paper's table.
+    """
     names = [name for name, _kinds in spec]
-    keys_of_class: dict[int, str] = {}
-    for name, kinds in sorted(spec):
-        if names.count(name) > 1:
-            return f"{name}: must be an owner once"
-        keys = [key for key, _number, _revision in kinds]
-        for key, number, _revision in sorted(kinds):
-            if key.split(".")[0] != name:
-                return f"{name}: must not own {key}"
-            if keys.count(key) > 1:
-                return f"{key}: must be there once"
-            if number in keys_of_class:
-                first = keys_of_class[number]
-                return f"C{number}: must have one key, not {first} and {key}"
-            keys_of_class[number] = key
-    return None
+    found = [
+        (name, "", 0, f"{name}: must be an owner once")
+        for name in names
+        if names.count(name) > 1
+    ]
+    places = [(name, key, number) for name, own in spec for key, number, _ in own]
+    keys = [(name, key) for name, key, _number in places]
+    for name, key, number in places:
+        if not key.startswith(name + "."):
+            found.append((name, key, 1, f"{name}: must not own {key}"))
+        if keys.count((name, key)) > 1:
+            found.append((name, key, 2, f"{key}: must be there once"))
+        lower = [(a, b) for a, b, c in places if c == number and (a, b) < (name, key)]
+        if lower:
+            rule = f"must have one key, not {min(lower)[1]} and {key}"
+            found.append((name, key, 3, f"C{number}: {rule}"))
+    return min(found)[3] if found else None
+
+
+def within_one_owner() -> list[list[tuple[str, tuple]]]:
+    """Two faults of one owner that touch other places: every such pair."""
+    made = []
+    for name in FULL:
+        own = BASE[name]
+        # (places touched, place changed, what it becomes, what is added)
+        single = [({at}, at, own[at], (own[at],)) for at in range(3)]
+        for at, key in product(range(3), ("a.q", "qq.q")):
+            single.append(({at}, at, (key, 9 + at, 1), ()))
+        for low, high in combinations(range(3), 2):
+            twice = (own[high][0], own[low][1], 1)
+            single.append(({low, high}, high, twice, ()))
+        earlier = [BASE[one] for one in FULL if one < name]
+        for kinds, at in product(earlier, range(3)):
+            single.append(({at}, at, (own[at][0], kinds[1][1], 1), ()))
+        for (first, at, one, more), (second, to, two, rest) in combinations(single, 2):
+            if not first & second:
+                changed = list(own)
+                changed[at], changed[to] = one, two
+                made.append(layout(**{name: (*changed, *more, *rest)}))
+    return made
 
 
 def two_faults() -> list[list[tuple[str, tuple]]]:
@@ -132,11 +162,6 @@ def two_faults() -> list[list[tuple[str, tuple]]]:
     for (low, high), first, second in product(combinations(FULL, 2), kinds, kinds):
         spec = [one for one in layout() if one[0] not in (low, high)]
         made.append([*spec, *faulty(low, first), *faulty(high, second)])
-    for name, at, to, key in product(FULL, range(3), range(3), ("a.q", "qq.q")):
-        if at != to:
-            kinds_of = list(replaced(name, at, (key, 9, 1)))
-            kinds_of.append(BASE[name][to])
-            made.append(layout(**{name: tuple(kinds_of)}))
     return made
 
 
@@ -195,19 +220,37 @@ def doctypes(specs: list) -> dict:
     return made
 
 
+def made_as_said(spec: list, owners: tuple, kinds: dict) -> Registry:
+    """Make a registry and look at all that it keeps, object by object."""
+    registry = gives(Registry, owners)
+    assert type(registry) is Registry
+    order = sorted(range(len(spec)), key=lambda at: spec[at][0])
+    assert type(registry.owners) is tuple
+    assert len(registry.owners) == len(owners)
+    assert all(a is owners[at] for a, at in zip(registry.owners, order, strict=True))
+    listed = [kinds[one] for _name, own in sorted(spec) for one in sorted(own)]
+    assert type(registry.doctypes) is tuple
+    assert len(registry.doctypes) == len(listed)
+    assert all(a is b for a, b in zip(registry.doctypes, listed, strict=True))
+    return registry
+
+
 def judging() -> None:
     specs = [layout(), [], [(name, ()) for name in EMPTY]]
-    specs += faults() + two_faults()
+    specs += faults() + two_faults() + within_one_owner()
     kinds = doctypes(specs)
     for number, spec in enumerate(specs):
         expected = words(spec)
-        answer = "made" if expected is None else f"DefinitionError: {expected}"
         for turned in orders(spec):
             owners = built(turned, kinds)
-            assert said(Registry, owners) == answer, (number, answer)
+            if expected is None:
+                made_as_said(turned, owners, kinds)
+            else:
+                answer = f"DefinitionError: {expected}"
+                assert said(Registry, owners) == answer, (number, answer)
 
 
-def asked(registry: Registry, held: dict[int, object], keys: dict[str, object]) -> None:
+def asked(registry: Registry, held: dict, keys: dict, others: tuple) -> None:
     """Every class and key, those that are there and those that aren't."""
     for number, record in enumerate(CLASSES):
         if number in held:
@@ -217,44 +260,53 @@ def asked(registry: Registry, held: dict[int, object], keys: dict[str, object]) 
         else:
             words_of = f"DefinitionError: C{number}: must be in the registry"
             assert said(registry.__getitem__, record) == words_of, number
-    for key in (*keys, "aa.d", "a.a", "AA.a", "aa", "", None, 5, *keys):
+    unknown = ("aa.d", "a.a", "AA.a", "Aa.A", " aa.a ", "aa", "", None, 5)
+    for key in (*keys, *others, *unknown, *others, *keys):
         answer = gives(registry.find, key)
         if key in keys:
             assert type(answer) is Accepted, key
             assert answer.value is keys[key], key
         else:
             text = key if type(key) is str else ""
-            assert answer == Rejected((UnknownDocType(text),)), key
+            assert type(answer) is Rejected, key
+            assert type(answer.errors) is tuple, key
+            assert [type(error) for error in answer.errors] == [UnknownDocType], key
+            told = answer.errors[0].key
+            assert (type(told), told) == (str, text), key
 
 
 def looking_up() -> None:
-    """Two registries side by side, asked in turn and after a refusal."""
+    """Registries side by side, asked in turn and after a refusal."""
     one = layout()
     other = layout(
         aa=replaced("aa", 0, ("aa.a", 9, 1)),
-        mm=replaced("mm", 1, ("mm.b", 4, 2)),
+        mm=(*replaced("mm", 1, ("mm.b", 4, 2)), ("mm.d", 10, 1)),
         zz=(),
     )
-    kinds = doctypes([one, other])
     both = []
-    for spec in (one, other):
+    # The last is equal to the first, made of DocTypes of its own.
+    for spec in (one, other, one):
+        kinds = doctypes([spec])
         for turned in orders(spec):
-            registry = gives(Registry, built(turned, kinds))
-            names = [name for name, _own in sorted(spec)]
-            assert [owner.name for owner in registry.owners] == names, turned
-            listed = [kinds[kind] for _name, own in sorted(spec) for kind in own]
+            owners = built(turned, kinds)
+            for owner, (name, own) in zip(owners, turned, strict=True):
+                assert (type(owner.name), owner.name) == (str, name), turned
+                assert type(owner.doctypes) is tuple, turned
+                assert len(owner.doctypes) == len(own), turned
+                expected = [kinds[kind] for kind in sorted(own)]
+                assert all(map(operator.is_, owner.doctypes, expected)), turned
+            registry = made_as_said(turned, owners, kinds)
             shown = gives(repr, registry)
             assert "secret" not in shown, shown
-            for part in (*names, *(kind.key for kind in listed)):
-                assert part in shown, (part, shown)
-            assert len(registry.doctypes) == len(listed), turned
-            assert all(map(lambda a, b: a is b, registry.doctypes, listed)), turned
             held = {kind[1]: kinds[kind] for _name, own in spec for kind in own}
             keys = {kind[0]: kinds[kind] for _name, own in spec for kind in own}
+            for part in (*(name for name, _own in spec), *keys):
+                assert part in shown, (part, shown)
             both.append((registry, held, keys))
-    for first, second in ((0, 3), (3, 0), (1, 5), (4, 2)):
+    every = tuple(dict.fromkeys(key for _r, _h, keys in both for key in keys))
+    for first, second in ((3, 0), (0, 3), (1, 5), (4, 2), (0, 6), (7, 1)):
         for turn in (first, second, first):
-            asked(*both[turn])
+            asked(*both[turn], every)
 
 
 def owners_and_registries() -> None:

@@ -2,7 +2,7 @@
 
 import operator
 from enum import Enum
-from itertools import combinations, product
+from itertools import combinations, permutations, product
 
 from fixed import gives, said
 
@@ -52,6 +52,10 @@ class Tag(Record):
     first: Declared[State] = field(CHOICE, default=State.A)
 
 
+class Renamed(Record):
+    other: Declared[State] = field(CHOICE, default=State.A)
+
+
 MULTI = define("sample.multi", 1, Multi).doctype
 TAG = define("other.multi", 1, Tag).doctype
 STATES = (State.A, State.B, State.C)
@@ -84,41 +88,83 @@ def refusal(subject: str, rule: str) -> str:
     return f"DefinitionError: {subject}: {rule}"
 
 
+def move_of(code: str, before: State, after: State, needs: tuple = ()) -> Move:
+    """Make a move and look at what it kept."""
+    move = gives(Move, code, before, after, needs)
+    assert type(move) is Move
+    assert (type(move.code), move.code) == (str, code)
+    assert move.before is before
+    assert move.after is after
+    assert (type(move.needs), move.needs) == (tuple, needs)
+    return move
+
+
+def life_of(
+    moves: tuple,
+    doctype: object = MULTI,
+    state: object = Multi.first,
+    start: State = State.A,
+    name: str = "first",
+) -> Lifecycle:
+    """Make a lifecycle and look at what it kept."""
+    life = gives(Lifecycle, doctype, state, start=start, moves=moves)
+    assert type(life) is Lifecycle
+    assert life.doctype is doctype
+    assert (type(life.state), life.state) == (str, name)
+    assert life.start is start
+    assert type(life.moves) is tuple
+    assert len(life.moves) == len(moves)
+    assert all(map(operator.is_, life.moves, moves))
+    return life
+
+
 def lifecycle(table: dict) -> Lifecycle:
-    moves = tuple(
-        gives(Move, code, before, after, needs)
-        for (code, before), (after, needs) in table.items()
+    return life_of(
+        tuple(
+            move_of(code, before, after, needs)
+            for (code, before), (after, needs) in table.items()
+        )
     )
-    return gives(Lifecycle, MULTI, Multi.first, start=State.A, moves=moves)
 
 
-def check(
-    life: Lifecycle, table: dict, code: object, now: object, met: frozenset
-) -> None:
-    """One question, with the answer worked out from the table of the paper."""
-    case = (code, now, sorted(met))
-    answer = gives(life.after, code, now, met)
+def check(life: Lifecycle, table: dict, code: object, now: object, met: object) -> None:
+    """One question, with the answer worked out from the table of the paper.
+
+    ``None`` for ``met`` leaves it out. The answer is taken apart into plain things.
+    """
+    case = (code, now, met)
+    if met is None:
+        answer = gives(life.after, code, now)
+        met = ()
+    else:
+        answer = gives(life.after, code, now, met)
     fault = None
     if not any(now is state for state in STATES):
-        fault = UnknownState()
+        fault = UnknownState
     elif code not in [known for known, _before in table]:
-        fault = UnknownMove()
+        fault = UnknownMove
     elif (code, now) not in table:
-        fault = NotFromHere()
-    if fault is not None:
-        assert answer == Rejected((fault,)), case
-        return
-    after, needs = table[code, now]
-    missing = list(needs)
-    for name in met:
-        if name in missing:
-            missing.remove(name)
-    if not missing:
+        fault = NotFromHere
+    missing: list[str] = []
+    if fault is None:
+        after, needs = table[code, now]
+        missing = [name for name in needs if name not in met]
+        if missing:
+            fault = Blocked
+    if fault is None:
         assert type(answer) is Accepted, case
         assert answer.value is after, case
         return
-    # All that is missing, each once, in the order in which the move says its needs.
-    assert answer == Rejected((Blocked(tuple(missing)),)), case
+    assert type(answer) is Rejected, case
+    assert type(answer.errors) is tuple, case
+    assert [type(error) for error in answer.errors] == [fault], case
+    if fault is Blocked:
+        # All that is missing, each once, in the order in which the move says them.
+        told = answer.errors[0].needs
+        assert type(told) is tuple, case
+        assert [(type(name), name) for name in told] == [
+            (str, name) for name in missing
+        ], case
 
 
 def one_move() -> None:
@@ -127,7 +173,7 @@ def one_move() -> None:
         table = {("go", before): (after, needs)}
         life = lifecycle(table)
         for now, code in product(STATES, ("go", "other")):
-            for met in (*SAID, *SAID[::-1]):
+            for met in (*SAID, None, *SAID[::-1], None):
                 check(life, table, code, now, met)
 
 
@@ -143,20 +189,32 @@ def side_by_side() -> None:
         frozenset(("a",)),
         frozenset(("x", "z")),
         frozenset(("stranger",)),
+        None,
     )
     for code, now, met in product(codes, states, met_sets):
         for life, table in (*lives, lives[0]):
             check(life, table, code, now, met)
             check(life, table, code, now, frozenset(("z", "a", "m", "x")))
             check(life, table, code, now, met)
-    life = lives[0][0]
-    assert gives(life.after, "go", State.B) == Accepted(State.C)
-    assert gives(life.after, "back", State.C) != Accepted(State.A)
+
+
+def three_of_one_code() -> None:
+    """Three moves share a code: the right one is first, in the middle and last."""
+    table = {
+        ("go", State.A): (State.B, ("z",)),
+        ("go", State.B): (State.C, ("a",)),
+        ("go", State.C): (State.A, ("m",)),
+    }
+    moves = [move_of("go", before, *table["go", before]) for before in STATES]
+    for order in permutations(moves):
+        life = life_of(order)
+        for now, met in product(STATES, (*SAID, None)):
+            check(life, table, "go", now, met)
 
 
 def keeping() -> None:
     """What is made says what was given, and each state field has its own start."""
-    moves = (gives(Move, "go", State.A, State.B),)
+    moves = (move_of("go", State.A, State.B),)
     fields = {"first": State.A, "middle": State.B, "last": State.C}
     declared = (Multi.first, Multi.middle, Multi.last, Multi.open, Multi.maybe)
     names = ("first", "middle", "last", "open", "maybe", "text")
@@ -170,9 +228,7 @@ def keeping() -> None:
         elif fields.get(name) is not start:
             words = f"must have its start as the default of {name}"
         else:
-            life = gives(Lifecycle, MULTI, state, start=start, moves=moves)
-            assert life.doctype is MULTI, name
-            assert (life.state, life.start, life.moves) == (name, start, moves), name
+            life_of(moves, MULTI, state, start, name)
             continue
         answer = said(Lifecycle, MULTI, state, start=start, moves=moves)
         assert answer == refusal("sample.multi", words), (name, start)
@@ -181,10 +237,17 @@ def keeping() -> None:
     for state in (Tag.first, "first", None):
         answer = said(Lifecycle, MULTI, state, start=State.A, moves=moves)
         assert answer == wrong, state
-    life = gives(Lifecycle, TAG, Tag.first, start=State.A, moves=moves)
-    assert (life.doctype, life.state) == (TAG, "first")
+    life_of(moves, TAG, Tag.first)
+    # The same key for another record, after the first one's lifecycles.
+    twin = gives(define, "sample.multi", 2, Tag).doctype
+    life_of(moves, twin, Tag.first)
+    renamed = gives(define, "sample.multi", 3, Renamed).doctype
+    life_of(moves, renamed, Renamed.other, name="other")
+    life_of(moves, MULTI, Multi.middle, State.B, "middle")
     for doctype in (MULTI, TAG, MULTI):
-        assert gives(NoLifecycle, doctype).doctype is doctype
+        plain = gives(NoLifecycle, doctype)
+        assert type(plain) is NoLifecycle
+        assert plain.doctype is doctype
     none = refusal("doctype", "must be a DocType")
     for bad in (None, Multi, "sample.multi"):
         assert said(NoLifecycle, bad) == none, bad
@@ -197,9 +260,7 @@ def extended() -> None:
     part = gives(Schema, "Added", (gives(Member, "state", CHOICE, default=State.A),))
     wide = gives(schema_of(Multi).extended, "hr", part)
     doctype = gives(define, "sample.multi", 1, Multi, schema=wide).doctype
-    moves = (gives(Move, "go", State.A, State.B),)
-    life = gives(Lifecycle, doctype, Multi.first, start=State.A, moves=moves)
-    assert (life.doctype, life.state) == (doctype, "first")
+    life_of((move_of("go", State.A, State.B),), doctype)
 
 
 def broken(code: object, needs: object) -> Move:
@@ -244,9 +305,7 @@ def moves_refused() -> None:
         answer = said(Lifecycle, MULTI, Multi.first, start=State.A, moves=tuple(moves))
         assert answer == words, (one, two, after)
     for before in (State.B, State.C):
-        twice = (*good, gives(Move, "go", before, State.B))
-        answer = said(Lifecycle, MULTI, Multi.first, start=State.A, moves=twice)
-        assert answer == "made", before
+        life_of((*good, move_of("go", before, State.B)))
 
 
 def making_moves() -> None:
@@ -321,6 +380,7 @@ def showing() -> None:
 def test_the_world_of_lifecycles() -> None:
     one_move()
     side_by_side()
+    three_of_one_code()
     keeping()
     moves_refused()
     making_moves()

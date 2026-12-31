@@ -11,11 +11,12 @@ from dotmac_core.decimal_field import DecimalField
 from dotmac_core.declared import Declared, field
 from dotmac_core.doctype import define
 from dotmac_core.fields import Accepted
-from dotmac_core.integer_field import HIGHEST
+from dotmac_core.integer_field import HIGHEST, IntegerField
 from dotmac_core.record import record_from
 from dotmac_core.schema import Member, Record, Schema, schema_of
-from dotmac_core.snapshot import Ref, Snapshot
+from dotmac_core.snapshot import BESIDE, ID, Ref, Snapshot
 from dotmac_core.text_field import TextField
+from dotmac_core.uuid_field import UuidField
 
 TWO_PLACES = DecimalField(max_digits=5, decimal_places=2)
 
@@ -49,23 +50,47 @@ def refusal(subject: str, rule: str) -> str:
     return f"DefinitionError: {subject}: {rule}"
 
 
+def holds(
+    one: object, doctype: object, ref: object, version: int, record: object
+) -> None:
+    """Look at a snapshot part by part: ``1 == True`` must not pass."""
+    assert type(one) is Snapshot
+    assert one.doctype is doctype
+    assert one.ref is ref
+    assert (type(one.version), one.version) == (int, version)
+    assert one.record is record
+
+
+def referred(key: str, identity: UUID) -> Ref:
+    ref = gives(Ref, KINDS[key], identity)
+    assert type(ref) is Ref
+    assert (type(ref.target), ref.target) == (str, key)
+    assert ref.id is identity
+    return ref
+
+
+def beside() -> None:
+    """What stands beside a record is described once, and hands on these parts."""
+    assert (ID.name, type(ID.field)) == ("id", UuidField)
+    assert (type(BESIDE.name), BESIDE.name) == (str, "Snapshot")
+    assert [member.name for member in BESIDE.members] == ["id", "version"]
+    assert BESIDE.members[0] is ID
+    version = BESIDE.members[1].field
+    assert type(version) is IntegerField
+    assert (type(version.minimum), version.minimum) == (int, 1)
+
+
 def references() -> None:
     """Every ID, under every DocType, asked of every DocType."""
     for key, identity in product(KINDS, IDS):
-        ref = gives(Ref, KINDS[key], identity)
-        assert (ref.target, ref.id) == (key, identity)
+        ref = referred(key, identity)
         for asked, doctype in KINDS.items():
             if asked == key:
                 assert gives(ref.expect, doctype) is doctype
                 for version in VERSIONS:
                     record = gives(Node, name="secretvalue")
                     one = gives(ref.at, doctype, version, record)
-                    assert (one.version, one.doctype, one.record) == (
-                        version,
-                        doctype,
-                        record,
-                    )
-                    assert one.ref is ref or one.ref == ref
+                    holds(one, doctype, ref, version, record)
                     shown = gives(repr, one)
                     assert "secretvalue" not in shown, shown
             else:
@@ -75,6 +100,17 @@ def references() -> None:
                 assert said(ref.at, doctype, 1, record) == words, (key, asked)
 
 
+def equal_but_apart() -> None:
+    """Equal references and DocTypes made apart: each is held as the object it is."""
+    for key, identity in product(KINDS, IDS):
+        twin = gives(define, key, 1, Node).doctype
+        refs = [referred(key, identity), referred(key, UUID(int=identity.int))]
+        for ref, doctype in product(refs, (KINDS[key], twin, KINDS[key])):
+            assert gives(ref.expect, doctype) is doctype
+            record = gives(Node, name="a")
+            holds(gives(ref.at, doctype, 1, record), doctype, ref, 1, record)
+
+
 def refusals() -> None:
     """What may not be an ID, a version or a record, for every DocType."""
     for key, doctype in KINDS.items():
@@ -82,6 +118,10 @@ def refusals() -> None:
             words = refusal(key, "must have a UUID as its ID")
             assert said(Ref, doctype, bad) == words, (key, bad)
         ref = gives(Ref, doctype, IDS[1])
+        # Equal to the ID just accepted, and no ID all the same.
+        unsafe = UUID(int=IDS[1].int, is_safe=[])
+        words = refusal(key, "must have a UUID as its ID")
+        assert said(Ref, doctype, unsafe) == words, key
         record = gives(Node, name="a")
         for bad in NO_VERSION:
             words = refusal(key, "must have a version from 1")
@@ -100,14 +140,14 @@ def advancing() -> None:
         ("other.node", IDS[0]),
     )
     for order in permutations(range(3)):
-        refs = [gives(Ref, KINDS[key], identity) for key, identity in lines]
+        refs = [referred(key, identity) for key, identity in lines]
         made = []
         current = []
         for number, ref in enumerate(refs):
+            doctype = KINDS[lines[number][0]]
             record = gives(Node, name=f"{number}.1")
-            one = gives(ref.at, KINDS[lines[number][0]], 1, record)
-            current.append(one)
-            made.append((one, number, 1))
+            current.append(gives(ref.at, doctype, 1, record))
+            made.append((current[number], number, 1, record))
         versions = [1, 1, 1]
         for turn, number in enumerate(order * 2):
             versions[number] += 1
@@ -116,15 +156,16 @@ def advancing() -> None:
                 words = refusal(lines[number][0], "must have a record of this DocType")
                 bad = gives(Twin, name="a")
                 assert said(current[number].next, bad) == words, (order, turn)
-            record = gives(Node, name=f"{number}.{versions[number]}")
-            current[number] = gives(current[number].next, record)
-            made.append((current[number], number, versions[number]))
-            for one, which, version in made:
-                key, identity = lines[which]
-                got = (one.ref.target, one.ref.id, one.version, one.record.name)
-                want = (key, identity, version, f"{which}.{version}")
-                assert got == want, (order, turn, which)
-                assert one.doctype is KINDS[key], (order, turn, which)
+            # The same snapshot, advanced twice, gives each record its own.
+            before = current[number]
+            for _ in range(2):
+                record = gives(Node, name=f"{number}.{versions[number]}")
+                current[number] = gives(before.next, record)
+                made.append((current[number], number, versions[number], record))
+            for one, which, version, kept in made:
+                key = lines[which][0]
+                holds(one, KINDS[key], refs[which], version, kept)
+                assert kept.name == f"{which}.{version}", (order, turn, which)
     last = gives(
         gives(Ref, KINDS["sample.node"], IDS[2]).at,
         KINDS["sample.node"],
@@ -160,7 +201,9 @@ def comparing() -> None:
             ref = gives(Ref, doctype, identity)
             for written, record in records:
                 told = (key, revision, identity, version, written)
-                all_of.append((told, gives(ref.at, doctype, version, record)))
+                one = gives(ref.at, doctype, version, record)
+                holds(one, doctype, ref, version, record)
+                all_of.append((told, one))
     for (told, one), (other_told, other) in product(all_of, repeat=2):
         same = told == other_told
         assert gives(operator.eq, one, other) is same, (told, other_told)
@@ -192,8 +235,10 @@ def extended() -> None:
         (plain, built, False),
     ):
         ref = gives(Ref, doctype, IDS[1])
-        answer = said(ref.at, doctype, 1, record)
-        assert answer == ("made" if fits else words), (doctype.revision, fits)
+        if fits:
+            holds(gives(ref.at, doctype, 1, record), doctype, ref, 1, record)
+        else:
+            assert said(ref.at, doctype, 1, record) == words, doctype.revision
 
 
 def record_of(schema: Schema) -> object:
@@ -203,7 +248,9 @@ def record_of(schema: Schema) -> object:
 
 
 def test_the_world_of_snapshots() -> None:
+    beside()
     references()
+    equal_but_apart()
     refusals()
     advancing()
     comparing()
