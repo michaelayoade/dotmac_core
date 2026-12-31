@@ -28,6 +28,8 @@ Next eligible action / pilot slots filled and deviations
 
 ## Weekly planning and retrospective
 
+Check [prior decisions](DECISIONS.md) for material changes in evidence. Apply the [staffing criteria](README.md#when-to-change-the-active-team) to recorded delays. Distinguish ready work waiting for an agent from work blocked by review, dependencies, approvals or shared infrastructure. Report a justified proposal or missing evidence without changing the limit or writing to the register.
+
 Combine with the daily brief. Review progress against priorities, upcoming eligible rows, occupancy, dependency conflicts and stalled work. Report corrections, escapes, repair-induced defects, review rounds, elapsed time, costs and incomplete pilot observations with denominators. Check the last prevention action against a comparable case. Recommend one improvement with an owner, evidence to collect and a review trigger. Propose priorities for the next week. Maintain the assigned scope until the owner changes it.
 
 ## Monthly and milestone review

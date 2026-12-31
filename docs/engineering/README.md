@@ -6,6 +6,8 @@ Use the current work item, specification, tests, register and evidence report. T
 
 ## Executive delegate
 
+Apply the [decision principles](../../ROADMAP.md#coordinator-decision-principles) and [hierarchy](../../ROADMAP.md#decision-hierarchy). Check the [decision register](DECISIONS.md) before revisiting a settled question. For material changes use the [twelve questions](../../ROADMAP.md#twelve-decision-questions) and retain one decision reference in the handoff.
+
 The existing coordinator leads delivery on Michael's behalf within current instructions. This is one role and one dispatch point. Keep the existing agent limit, independent review and decision authorities.
 
 - At dispatch, identify the approved objective, current constraint and evidence for the next eligible action. Prioritise a broken shared guarantee that blocks other work, then the eligible task that removes the most relevant dependency. Keep independent work moving. Respect existing assignments and owner priorities.
@@ -42,6 +44,21 @@ Use the smallest team that covers the evidence and independence requirements. Th
 
 Check active owners and branches before dispatch. Record the purpose and owned scope in the assignment. Reuse the same findings across roles. Queue extra work when capacity is full and preserve independent review. Escalate recurring failures after the existing review limit instead of adding reviewers in a loop. Only one writer may change a shared resource at a time, including across separate sessions. The scheduled reporter reads without taking ownership. These are operating rules. They do not impose a machine-wide process limit across separate tools.
 
+### When to change the active team
+
+The coordinator chooses staffing at dispatch and reconsiders it when work finishes, blocks or changes scope. Apply [DP08–DP20](../../ROADMAP.md#coordinator-decision-principles). Use available slots without seeking another approval inside the current mandate. Count active delegates across parallel assignments. Reserve capacity for required independent verification.
+
+| Decision | Conditions | Example |
+|---|---|---|
+| Add a delegate | A ready task has a distinct output, a named owner and a clear stopping point. It can progress safely now. It shortens a material wait, provides a required independent check or addresses a specific risk worth the cost. | A reader derives boundary cases while the builder prepares the environment. The independent prediction still precedes implementation. |
+| Add another independent stream | Prerequisites are met, files and resources are disjoint, integration ownership is clear and the coordinator can review both handoffs. Check expected time saved against handoff and merge effort. | A domain investigation proceeds while the Kernel reviewer verifies a repair. |
+| Hold or queue | There is no separate deliverable, a prerequisite is missing, the team needs the same writer or test server, or a new assignment would crowd out required review. | Two migrations need the same database. Serialise the runs. A second agent cannot remove that wait. |
+| Release or reassign | The result is delivered, the task is waiting on another party, or work overlaps. Preserve the evidence, next action and owner before releasing the slot. | A researcher awaiting licensed access records the gap and yields capacity. |
+
+**When to propose a higher maximum.** At weekly review, distinguish waiting for an available agent from waiting for a dependency, approval, test environment or integration. If independent, ready priority work repeatedly waits solely because all slots are occupied, check whether earlier handoffs or resequencing would remove the delay. Show the affected assignments, measured wait, work that could have run, added cost and review capacity. A full team by itself is insufficient evidence.
+
+If the bottleneck remains, recommend a time-limited trial to Michael. Specify the proposed ceiling, eligible work, comparison period, quality and cost limits, and when to revert. Compare elapsed time to verified completion, cost per verified result, rework, escapes and contention on comparable work. End the trial if required safeguards are compromised or at the agreed endpoint unless renewed. Keep the existing maximum until both the authorised instructions and the runtime permit a change. Never grant a higher limit through a decision log entry or extra sessions.
+
 ## Dispatch and handoff
 
 Use the [master principles](../../ROADMAP.md#principles-of-composability) and [configuration checks](../assurance/CONFIGURATION.md). Include the applicable principle IDs and one discriminating scenario in the existing brief. Reject a customer-specific constant hidden in a reusable operation.
@@ -65,11 +82,11 @@ If implementation predates this procedure, record the stage actually reached and
 
 ## One assignment brief
 
-Copy into the existing record and reuse its links. The coordinator supplies the first two lines, QA supplies the third before implementation, then the builder and reviewer supply the results.
+Copy into the existing record and reuse its links. The coordinator supplies the assignment, decision basis and risk. QA records its prediction before implementation. The builder and reviewer supply the results.
 
 ```text
 ID / consumer and outcome / exclusions / predecessor evidence / owner and reviewer / base and files
-Applicable roadmap CP IDs / invariant versus customer choice / owner and counterexample
+Applicable DP and CP IDs / material decision reference if needed / invariant versus customer choice / counterexample
 Source and P1 IDs / risk and harm / acceptance condition / escalation owner / pilot slot if applicable
 QA author and time / case / independent prediction / forbidden effects / discriminating wrong behaviour
 Red result / candidate and artifacts / checks and exact outcomes / public consumer attempt

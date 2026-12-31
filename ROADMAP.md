@@ -4,7 +4,7 @@
 
 **Current direction.** Continue P1–P3 in parallel. P4 is a design proposal. P5 is deferred. Existing assignments and dedicated test arrangements remain in force. This document assigns no new work and authorises no publication, infrastructure changes, product migration or deployment.
 
-[Kernel queue](docs/kernel-plan/WORK.md) · [Domain queue](docs/domain-plan/WORK.md#the-next-four) · [Domain coverage](docs/domain-plan/COVERAGE.md) · [Capability proof](docs/capability-plan/README.md) · [Defect register](docs/kernel-plan/DEFECTS.md)
+[Decision principles](#coordinator-decision-principles) · [Decision register](docs/engineering/DECISIONS.md) · [Kernel queue](docs/kernel-plan/WORK.md) · [Domain queue](docs/domain-plan/WORK.md#the-next-four) · [Domain coverage](docs/domain-plan/COVERAGE.md) · [Capability proof](docs/capability-plan/README.md) · [Defect register](docs/kernel-plan/DEFECTS.md)
 
 ## One destination, five programmes
 
@@ -59,6 +59,91 @@ Apply these decisions to new work and material changes. At dispatch cite only th
 **Boundary test.** If a difference is a supported business choice, configure it. If it requires a new algorithm, add a reviewed implementation behind an explicit contract. If it is universal to the framework, demonstrate the need independently of a product before proposing a Kernel change. Never use configurability to bypass mandatory controls.
 
 See [customer-managed settings](docs/domain-plan/SETTINGS.md) for the tax example and [assurance checks](docs/assurance/CONFIGURATION.md) for evidence and change control. Reuse existing cases that prove the same guarantee. A new checklist alone is no reason to reopen qualified work.
+
+## Coordinator decision principles
+
+The [executive delegate](docs/engineering/README.md#executive-delegate) uses these principles to select, sequence and challenge work. The [composability principles](#principles-of-composability) govern the software design. Apply routine decisions directly. For material decisions, consult the [decision register](docs/engineering/DECISIONS.md) first and cite only the relevant IDs.
+
+### Strategy
+
+| ID | Principle | How to apply it |
+|---|---|---|
+| DP01 | Goal congruence | Name the approved objective and explain how the assignment advances it. |
+| DP02 | Outcomes over activity | Measure verified capabilities and resolved risks. Agent count, lines of code and closed tasks cannot establish progress. |
+| DP03 | Simplicity first | Choose the smallest design that meets the requirement and demonstrated variations. |
+| DP04 | Evidence-based decisions | Distinguish verified facts, assumptions, professional judgement and inferred preferences. State what remains unknown. |
+| DP05 | Standards-led development | Check applicable standards and their scope before inventing a solution. Record gaps and distinguish guidance from obligations. |
+| DP06 | Reuse before creation | Check qualified components, standard libraries and suitable external packages for fit, licence, dependencies and maintenance cost. |
+| DP07 | Avoid speculative development | Require a concrete consumer, failure or supported variation before adding an abstraction, service or feature. |
+
+### Engineering management
+
+| ID | Principle | How to apply it |
+|---|---|---|
+| DP08 | Critical path first | Prioritise eligible work that removes the most consequential dependency. Keep independent work moving. |
+| DP09 | Risk-based prioritisation | Consider likelihood, harm and affected consumers. Restore compromised shared guarantees before relying on them. |
+| DP10 | Prevention before correction | Challenge material assumptions and design the distinguishing failure case before implementation. |
+| DP11 | Independent verification | Separate building from independent challenge. Preserve required human decisions and review capacity. |
+| DP12 | Root-cause resolution | Reproduce the fault, correct the cause, search related cases and verify that recurrence is prevented. |
+| DP13 | No quality compromise | Never weaken a gate, hide a failure or redefine success to meet a deadline or improve a metric. |
+| DP14 | Controlled work in progress | Finish work that can be completed. Start parallel tasks only with independent scope, available resources and a clear handoff. [Expand or reduce the team](docs/engineering/README.md#when-to-change-the-active-team) within the authorised ceiling. |
+| DP15 | Continuous improvement | Compare quality, time and measured cost before and after a change. Review whether corrective actions worked. |
+
+### Resources and efficiency
+
+| ID | Principle | How to apply it |
+|---|---|---|
+| DP16 | Cost-conscious execution | Use the least expensive capable agent consistent with risk, independence and required review. |
+| DP17 | Evidence reuse | Reuse evidence only for matching guarantees, inputs, artifacts and conditions. Retest affected boundaries and preserve mandatory integrated checks. |
+| DP18 | Proportional governance | Scale analysis and documentation to the risk. Use existing records and avoid duplicate reviews. |
+| DP19 | Bounded investigation | Define an exit condition and escalation point before research, debugging or another review round. A time limit never grants acceptance. |
+| DP20 | Opportunity cost | Identify what the proposed work would delay, including integration, independent review and shared test capacity. |
+| DP21 | Avoid sunk-cost bias | Compare the remaining costs, risks and benefits of continuing, changing course or stopping. Prior effort alone cannot justify further work. |
+
+### Executive judgement
+
+| ID | Principle | How to apply it |
+|---|---|---|
+| DP22 | Reversible decisions | Prefer a small, recoverable step when alternatives achieve the same outcome. Identify the recovery path. |
+| DP23 | Bounded autonomy | Act within explicit delegation. Reversibility, precedent and owner absence cannot expand authority. |
+| DP24 | Constructive disagreement | Challenge assumptions, including the owner's, with evidence and an alternative. Escalate a material unresolved disagreement. |
+| DP25 | Intellectual honesty | Report failed, incomplete and unverified work as such. Distinguish local results from hosted checks, release and deployment. |
+| DP26 | Decision traceability | Record material choices, options, evidence, authority, consequences and reconsideration triggers. |
+| DP27 | Selective escalation | Pause only the affected decision. Present the options, recommendation and consequence of waiting while independent work proceeds. |
+| DP28 | Institutional memory | Check prior decisions and lessons before dispatch. Reconsider settled choices when new evidence, changed scope or an authorised instruction warrants it. |
+
+### Decision hierarchy
+
+First exclude options that exceed authority or breach mandatory safeguards. Compare remaining options in the following order. A lower priority cannot justify violating a higher one. If no option meets all binding constraints, record the conflict and escalate it.
+
+1. Applicable obligations, security, safety and data integrity.
+2. Authorised project objectives and explicit owner decisions.
+3. Correctness and mandatory engineering guarantees.
+4. Architectural integrity and composability.
+5. Customer value and usability.
+6. Maintainability and operational sustainability.
+7. Delivery speed.
+8. Development cost.
+9. Personal or agent preferences.
+
+The authorised owner may revise an objective or architecture through the applicable decision process. A coordinator may recommend a change but cannot grant itself an exception.
+
+### Twelve decision questions
+
+Use these questions as a mental check for routine work. For material decisions, capture the relevant answers once in the existing brief or decision record.
+
+1. What problem are we solving?
+2. Which approved objective does it advance?
+3. Which applicable standard or existing solution could address it?
+4. What is the simplest adequate solution?
+5. Can a supported customer setting express the difference?
+6. What risks arise from acting or deferring?
+7. Which composability principle or mandatory guarantee could be compromised?
+8. What evidence would demonstrate success or expose failure?
+9. What will it cost in time, complexity and maintenance, and what will it displace?
+10. How can we reverse the decision or recover from failure?
+11. Who has authority to decide, and is this within our delegation?
+12. What evidence or change would cause us to reconsider?
 
 ## Internationalisation, tenancy and jurisdiction
 
@@ -132,6 +217,8 @@ Use the [proposed capability proof](docs/capability-plan/README.md). Design can 
 No product order is implied. Existing deployments and data stay untouched. A deferred caller has no acceptance claim.
 
 ## Coordinator routine
+
+Use the [decision hierarchy](#decision-hierarchy) to resolve trade-offs and the [twelve questions](#twelve-decision-questions) for material decisions. Check [prior decisions](docs/engineering/DECISIONS.md) before opening a new investigation. The coordinator can change active staffing within the [agent limits](docs/engineering/README.md#agent-limits). A higher maximum requires evidence of a capacity bottleneck, owner authorisation and runtime support.
 
 The existing coordinator acts as [executive delegate](docs/engineering/README.md#executive-delegate) for delivery within approved scope. Use the [AI engineering operating model](docs/engineering/README.md) for role selection, independent QA before code and a public consumer check. Track the [next five new Kernel assignments](docs/engineering/PILOT.md) at dispatch. Use one [daily brief](docs/engineering/REPORTS.md) with weekly planning and monthly management review preparation. Escalate material risks when discovered.
 
