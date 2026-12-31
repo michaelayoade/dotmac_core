@@ -40,7 +40,7 @@ On 31 December 2026, [ruleset 30955077](https://github.com/michaelayoade/dotmac_
 
 Both jobs in [run 52906980099](https://github.com/michaelayoade/dotmac_core/actions/runs/52906980099) exceeded the ten-minute limit on `2098d69`. The [sequential PR run](https://github.com/michaelayoade/dotmac_core/actions/runs/52908416710) then timed out on Python 3.13 at 60 minutes. The [first parallel measurement](https://github.com/michaelayoade/dotmac_core/actions/runs/52911334536) finished in under 16 minutes and left three fault cases unverified on each interpreter. That failure still required a repair.
 
-The combined candidate uses the partitioned workflow from `c9a03d2`. Keep its ten-minute static jobs, nine fault shards per interpreter and both final required check names. The old 60-minute timeout applied to the sequential workflow. Recheck the workflow against the approved fixture after every integration, including clean Git merges. A branch measurement cannot clear a PR.
+The combined candidate uses the partitioned workflow from `c9a03d2`. Keep its ten-minute static jobs, ten fault shards per interpreter with their 25-minute safety stop, and both final required check names. The old 60-minute timeout applied to the sequential workflow. Recheck the workflow against the approved fixture after every integration, including clean Git merges. A branch measurement cannot clear a PR.
 
 Recheck effective rules, the source app, the candidate's checks and any bypass before claiming protection or changing the workflow. These read-only commands use the existing GitHub CLI identity.
 

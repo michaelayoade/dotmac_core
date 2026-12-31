@@ -1302,12 +1302,12 @@ jobs:
   faults:
     name: faults (${{ matrix.python }}, ${{ matrix.shard }})
     runs-on: ubuntu-24.04
-    timeout-minutes: 20
+    timeout-minutes: 25
     strategy:
       fail-fast: false
       matrix:
         python: ["3.12", "3.13"]
-        shard: [1, 2, 3, 4, 5, 6, 7, 8, 9]
+        shard: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -1317,7 +1317,7 @@ jobs:
           python-version: ${{ matrix.python }}
       - run: pip install uv==0.12.23
       - run: uv sync --locked --python ${{ matrix.python }}
-      - run: uv run --no-sync python tools/faults.py tried-${{ matrix.python }}-${{ matrix.shard }}.jsonl --shard ${{ matrix.shard }}/9
+      - run: uv run --no-sync python tools/faults.py tried-${{ matrix.python }}-${{ matrix.shard }}.jsonl --shard ${{ matrix.shard }}/10
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
@@ -1351,7 +1351,7 @@ jobs:
       - name: Every job and check passed, and every fault was tried once
         env:
           NEEDS: ${{ toJSON(needs) }}
-        run: uv run --no-sync python tools/gate.py 9 "$RUNNER_TEMP/tried"
+        run: uv run --no-sync python tools/gate.py 10 "$RUNNER_TEMP/tried"
 """.splitlines()  # noqa: E501
 WORKFLOWS = ROOT / ".github" / "workflows"
 WORKFLOW = (WORKFLOWS / "check.yml").read_text("utf-8")
@@ -1397,9 +1397,12 @@ BOTH = 'python: ["3.12", "3.13"]\n'
         ("    if: always()\n", "    if: ${{ always() }}\n"),
         (BOTH, BOTH + "        exclude: [{python: '3.13'}]\n"),
         (BOTH, 'python: ["3.12"]\n'),
-        ("8, 9]", "8]"),
+        ("9, 10]", "9]"),
+        ("9, 10]", "9, 9]"),
+        ("matrix.shard }}/10", "matrix.shard }}/9"),
+        ("tools/gate.py 10", "tools/gate.py 9"),
         ("needs: [static, faults]", "needs: [faults]"),
-        ("timeout-minutes: 20", "timeout-minutes: 90"),
+        ("timeout-minutes: 25", "timeout-minutes: 90"),
         ("    branches: [main]\n", '    branches: [main, "work/**"]\n'),
         ("@3d3c42e5aac5ba805825da76410c181273ba90b1", "@v7"),
         ("--without-faults --passed", "lint --passed"),
@@ -1817,7 +1820,7 @@ def test_the_two_runs_of_mypy_have_a_cache_each() -> None:
 
 
 @pytest.mark.parametrize(
-    ("cores", "parts", "expected"), [(4, 1, 2), (12, 1, 6), (1, 1, 2), (4, 9, 4)]
+    ("cores", "parts", "expected"), [(4, 1, 2), (12, 1, 6), (1, 1, 2), (4, 10, 4)]
 )
 def test_only_a_shard_takes_every_core(
     cores: int, parts: int, expected: int, monkeypatch: pytest.MonkeyPatch
