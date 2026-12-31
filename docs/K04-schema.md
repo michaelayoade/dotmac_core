@@ -47,7 +47,9 @@ has a metaclass of its own, such as `ABC`.
 
 ## Values
 
-`schema.validate(given)` takes names with values, from wherever they come.
+`schema.validate(given)` takes names with values, from wherever they come. `given` is
+copied once into a dictionary of our own, and only that is judged; what a mapping of the
+host raises while it is copied stays the host's.
 
 | Given | Answer |
 |---|---|
@@ -55,6 +57,7 @@ has a metaclass of its own, such as `ABC`.
 | a value that its field refuses | `Refused(name, errors)`, with the errors of the field |
 | a needed value left out | `Refused(name, (IsMissing(),))` |
 | a name that the schema doesn't have | `UnknownField(name)` |
+| no mapping, or a key that is no text | `WrongType()`, and nothing else |
 
 Everything wrong is told at once: first the fields in their order, then the
 unknown names.
