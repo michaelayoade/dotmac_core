@@ -154,7 +154,12 @@ def list_problems(folder: Path, shards: int) -> list[str]:
         False: [
             (one.name, said, faults.code(text)) for one, said, text in faults.every()
         ],
-        True: [(one.name, faults.code(text)) for one, _, text in faults.controls()],
+        # From the source tree, not from ``controls``: the list being judged
+        # doesn't say what it should hold.
+        True: [
+            (one.name, faults.code(faults.written_back(one)))
+            for one in faults.modules()
+        ],
     }
     problems = _layout_problems(folder, shards) + _check_problems(folder, own)
     seen: dict[bool, list[int]] = {False: [], True: []}
@@ -190,7 +195,7 @@ def main(shards: str, folder: str) -> int:
     if problems:
         print(f"gate: refused for Python {VERSION}, {len(problems)} problems")
         return 1
-    total, held = len(faults.every()), len(faults.controls())
+    total, held = len(faults.every()), len(faults.modules())
     print(f"gate: Python {VERSION}, {len(STATIC)} checks passed, {held} controls")
     print(f"were not noticed, and each of {total} faults was tried once and noticed")
     return 0

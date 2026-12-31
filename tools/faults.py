@@ -37,7 +37,7 @@ import threading
 from collections import Counter
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import asdict, dataclass
-from functools import cache
+from functools import cache, partial
 from pathlib import Path
 from typing import TYPE_CHECKING, Final
 
@@ -470,12 +470,19 @@ def every() -> list[tuple[Path, str, str]]:
     ]
 
 
+def modules() -> list[Path]:
+    """List the modules of the source tree: what must have a control each."""
+    return sorted(SOURCE.rglob("*.py"))
+
+
+def written_back(path: Path) -> str:
+    """Give a module as its control holds it: parsed and written again."""
+    return ast.unparse(ast.parse(path.read_text(encoding="utf-8")))
+
+
 def controls() -> list[tuple[Path, str, str]]:
     """Give each module written back without a fault, as a fault would be."""
-    return [
-        (path, "control", ast.unparse(ast.parse(path.read_text(encoding="utf-8"))))
-        for path in sorted(SOURCE.rglob("*.py"))
-    ]
+    return [(path, "control", written_back(path)) for path in modules()]
 
 
 def code(faulty: str) -> str:
@@ -490,16 +497,19 @@ def workers(parts: int) -> int:
 
 
 def _line(
-    of: list[tuple[Path, str, str]], at: int, what: Seen, shard: tuple[int, int]
+    control: bool,  # noqa: FBT001
+    of: list[tuple[Path, str, str]],
+    at: int,
+    what: Seen,
+    shard: tuple[int, int],
 ) -> str:
     """Give one row of the record, of a fault or of a module's control.
 
-    A shard's row says which it was of its own list, the faults or the controls.
+    Which it is says the list it stands in, ``of``, never its description. A
+    shard's row says which it was of that list.
     """
     path, said, faulty = of[at]
-    kind: dict[str, object] = (
-        {"control": True} if said == "control" else {"fault": said}
-    )
+    kind: dict[str, object] = {"control": True} if control else {"fault": said}
     row = {"file": path.name, **kind, **asdict(what)}
     part, parts = shard
     if parts > 1:
@@ -520,62 +530,65 @@ def main(record: str = "", part: int = 1, parts: int = 1) -> int:
         return 1
     # Listed here, not by ``controls``: a list isn't complete because it says so.
     # In this order too: a shard's part is taken by the place in the list.
-    modules = sorted(SOURCE.rglob("*.py"))
+    sources = modules()
     unchanged, full = controls(), every()
-    if not modules or [path for path, _, _ in unchanged] != modules:
+    if not sources or [path for path, _, _ in unchanged] != sources:
         print("no evidence: not one control for every module")
         return 1
     if not range(part - 1, len(full), parts):
         print("no evidence: no fault to try")
         return 1
     shard = (part, parts)
-    wanted = [
-        (of, at) for of in (unchanged, full) for at in range(part - 1, len(of), parts)
-    ]
     # A shard writes each row as it has it: stopped, it shows how far it came.
     listed = Path(record) if record and parts > 1 else None
     lock = threading.Lock()
     if listed:
         listed.write_text("", "utf-8")
 
-    def attempt(one: tuple[list[tuple[Path, str, str]], int]) -> Seen:
-        of, at = one
+    def attempt(control: bool, at: int) -> Seen:  # noqa: FBT001
+        of = unchanged if control else full
         what = outcome(of[at][0], of[at][2], base)
         if listed:
             with lock, listed.open("a", encoding="utf-8") as kept:
-                kept.write(_line(of, at, what, shard))
+                kept.write(_line(control, of, at, what, shard))
         return what
 
+    # Two lists from here to the verdict: the controls and the faults.
+    mine = [range(part - 1, len(of), parts) for of in (unchanged, full)]
     with ThreadPoolExecutor(max_workers=workers(parts)) as pool:
-        seen = list(pool.map(attempt, wanted))
-    if record:
-        lines = (
-            _line(of, at, what, shard)
-            for (of, at), what in zip(wanted, seen, strict=True)
+        held, tried = (
+            pool.map(partial(attempt, control), places)
+            for control, places in zip((True, False), mine, strict=True)
         )
+        held, tried = list(held), list(tried)
+    if record:
+        lines = [
+            _line(control, of, at, what, shard)
+            for control, of, places, seen in (
+                (True, unchanged, mine[0], held),
+                (False, full, mine[1], tried),
+            )
+            for at, what in zip(places, seen, strict=True)
+        ]
         Path(record).write_text("".join(lines), "utf-8")
     return _verdict(
-        [(of[at], what) for (of, at), what in zip(wanted, seen, strict=True)]
+        [(unchanged[at][0], what) for at, what in zip(mine[0], held, strict=True)],
+        [(*full[at][:2], what) for at, what in zip(mine[1], tried, strict=True)],
     )
 
 
-def _verdict(rows: list[tuple[tuple[Path, str, str], Seen]]) -> int:
+def _verdict(held: list[tuple[Path, Seen]], tried: list[tuple[Path, str, Seen]]) -> int:
     """Say what the run showed; without clean controls it shows nothing."""
-    spoiled = [
-        (path, what)
-        for (path, said, _), what in rows
-        if said == "control" and what.outcome != UNNOTICED
-    ]
+    spoiled = [(path, what) for path, what in held if what.outcome != UNNOTICED]
     for path, what in spoiled:
         why = f"{what.outcome} {what.test} {what.at} {what.said}"
         print(f"no evidence: the control of {path.name}: {why}")
     if spoiled:
         return 1
-    tried = [(one, what) for one, what in rows if one[1] != "control"]
-    for (path, said, _), what in tried:
+    for path, said, what in tried:
         if what.outcome != NOTICED:
             print(f"{what.outcome}: {path.name} {said} {what.test} {what.at}")
-    counts = Counter(what.outcome for _, what in tried)
+    counts = Counter(what.outcome for _, _, what in tried)
     others = ", ".join(f"{n} {one}" for one, n in counts.items() if one != NOTICED)
     print(f"faults: {counts[NOTICED]} of {len(tried)} noticed by a test; {others}")
     return counts[NOTICED] != len(tried)
