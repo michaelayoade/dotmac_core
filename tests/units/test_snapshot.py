@@ -416,3 +416,24 @@ def test_only_a_plain_text_is_kept_between_the_brackets(name: str) -> None:
     assert before is None or after == before
     (part,) = after.__args__
     assert (type(part.__forward_arg__), part.__forward_arg__) == (str, name)
+
+
+class Slyer(Sly):
+    """Two steps below ``str``."""
+
+    __slots__ = ()
+
+
+@pytest.mark.parametrize(
+    ("first", "name"),
+    [("twostep", "TwoStep"), ("a.b", "a.B"), ("caseword", "CaseWord")],
+)
+def test_any_other_class_of_text_is_refused(first: str, name: str) -> None:
+    words = "DefinitionError: Ref: must be written with a record class or its name"
+    gives(getitem, Ref, first)
+    for kind in (Sly, Slyer):
+        for text in (kind(name), kind(first), kind("")):
+            again(words, partial(getitem, Ref, text), partial(getitem, Ref, first))
+    for plain in (name, first):
+        (part,) = gives(getitem, Ref, plain).__args__
+        assert (type(part.__forward_arg__), part.__forward_arg__) == (str, plain)

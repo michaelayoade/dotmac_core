@@ -7,7 +7,7 @@ from itertools import product
 from operator import getitem
 from uuid import UUID
 
-from fixed import again, gives, told_apart
+from fixed import again, anew, gives, told_apart
 
 from dotmac_core.declared import Declared, field
 from dotmac_core.doctype import Defined, define
@@ -45,6 +45,9 @@ KEYS = (
     "crmplus.point",
     "sample.seek",
     "sample.seeker",
+    # In case only, and alike at the end.
+    "CRM.point",
+    "crm.checkpoint",
 )
 FORMS = (Ref[Node], Ref["Node"], Ref[Record])
 TO = (Node, "Node", Record)
@@ -161,7 +164,8 @@ def validating(made: list[tuple[str, int, object]]) -> None:
     """Every value for every link, one link after another, there and back."""
     refs = []
     for key, number in product(KEYS, (7, 8)):
-        doctype = gives(define, key, 1, Node).doctype
+        # A text of its own: equal to the link's target, and another object.
+        doctype = gives(define, anew(key), 1, Node).doctype
         identity = UUID(int=number)
         # Two equal references: each is given back as itself.
         refs += [(key, gives(Ref, doctype, identity)) for _ in range(2)]
@@ -230,6 +234,15 @@ def parts() -> None:
     told_apart(*((gives(WrongTarget, key), gives(WrongTarget, key)) for key in KEYS))
     cases = list(product(KEYS, FORMS))
     told_apart(*((gives(Link, *case), gives(Link, *case)) for case in cases))
+    # Quoted names alike at the beginning, at the end, and in case only.
+    names = ("Point", "Points", "POINT", "Checkpoint")
+    quoted = [gives(getitem, Ref, name) for name in names]
+    told_apart(
+        *(
+            (gives(Link, "crm.point", one), gives(Link, "crm.point", one))
+            for one in quoted
+        )
+    )
 
 
 def test_the_world_of_links() -> None:

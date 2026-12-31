@@ -56,6 +56,7 @@ class Seeking(Record):
 
     seeker: Declared[State] = field(CHOICE, default=State.B)
     seek: Declared[State] = field(CHOICE, default=State.A)
+    Seek: Declared[State] = field(CHOICE, default=State.C)
 
 
 class Tag(Record):
@@ -399,21 +400,34 @@ def alike() -> None:
         ("seeker", State.A): (State.C, ("point",)),
         ("seeker", State.B): (State.A, ("crm", "crmplus")),
         ("see", State.C): (State.A, ("crmplus",)),
+        # In case only, and alike at the end or before the underscore.
+        ("SEEK", State.A): (State.A, ("has_items",)),
+        ("reseek", State.A): (State.B, ("HAS_ITEMS",)),
     }
     # The moves as they stand and backwards: the longer code first, and last.
     lifecycle(dict(reversed(table.items())))
     life = lifecycle(table)
     names = ("point", "points", "crm", "crmplus")
+    names += ("has_items", "has_access", "HAS_ITEMS", "items")
     met_sets = [frozenset(), frozenset(names)]
     met_sets += [frozenset((name,)) for name in names]
     met_sets += [frozenset(names) - {name} for name in names]
-    codes = ("se", "see", "seek", "seeke", "seeker", "seekers")
+    codes = ("se", "see", "seek", "seeke", "seeker", "seekers", "SEEK", "reseek", "eek")
     for code, now, met in product(codes, STATES, met_sets):
         check(life, table, code, now, met)
-    for one in (("point", "points"), ("points", "point"), ("crmplus", "crm")):
+    for one in (
+        ("point", "points"),
+        ("points", "point"),
+        ("crmplus", "crm"),
+        ("has_items", "HAS_ITEMS"),
+    ):
         move_of("go", State.A, State.B, one)
     moves = (move_of("go", State.A, State.B),)
-    cases = ((Seeking.seek, "seek", State.A), (Seeking.seeker, "seeker", State.B))
+    cases = (
+        (Seeking.seek, "seek", State.A),
+        (Seeking.seeker, "seeker", State.B),
+        (Seeking.Seek, "Seek", State.C),
+    )
     for state, name, start in (*cases, *cases[::-1]):
         life_of(moves, SEEKING, state, start, name)
 
@@ -456,6 +470,11 @@ def parts() -> None:
         ("seek", State.C, State.B, ("point",)),
         ("seek", State.A, State.C, ("point",)),
         ("seek", State.A, State.B, ("points",)),
+        ("SEEK", State.A, State.B, ("point",)),
+        ("seek", State.A, State.B, ("POINT",)),
+        # The same needs in another order are another move.
+        ("seek", State.A, State.B, ("has_items", "has_access")),
+        ("seek", State.A, State.B, ("has_access", "has_items")),
     )
     told_apart(*((gives(Move, *one), gives(Move, *one)) for one in moves))
 

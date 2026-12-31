@@ -50,6 +50,9 @@ KINDS = {
         "crmplus.point",
         "sample.seek",
         "sample.seeker",
+        # In case only, and alike at the end.
+        "CRM.point",
+        "crm.checkpoint",
     )
 }
 IDS = (UUID(int=0), UUID(int=1), UUID(int=2**128 - 1))
@@ -271,6 +274,16 @@ def parts() -> None:
         (node, 2, 1, record),
         (node, 1, 2, record),
         (node, 1, 1, other),
+        # Far apart, and alike in the lower 32 bits.
+        (node, 1, 2**32 + 1, record),
+        (node, 1, 2**32 + 2, record),
+        # The same key, revision and values, of another class of record.
+        (
+            gives(define, "sample.node", 1, Twin).doctype,
+            1,
+            1,
+            gives(Twin, name="point"),
+        ),
     )
     told_apart(*((snapshot(*case), snapshot(*case)) for case in changed))
 
@@ -296,7 +309,13 @@ def extended() -> None:
         if fits:
             holds(gives(ref.at, doctype, 1, record), doctype, ref, 1, record)
         else:
-            assert said(ref.at, doctype, 1, record) == words, doctype.revision
+            # The very same record, twice and after one that fits.
+            fitting = narrow if doctype is plain else built
+            again(
+                words,
+                partial(ref.at, doctype, 1, record),
+                partial(ref.at, doctype, 1, fitting),
+            )
 
 
 def record_of(schema: Schema) -> object:

@@ -4,7 +4,7 @@ import operator
 from functools import partial
 from itertools import combinations, product
 
-from fixed import again, gives, told_apart
+from fixed import again, anew, gives, told_apart
 
 from dotmac_core.declared import Declared, field
 from dotmac_core.doctype import Defined, define
@@ -200,7 +200,9 @@ def faults() -> list[list[tuple[str, tuple]]]:
 def built(spec: list[tuple[str, tuple]], kinds: dict) -> tuple[object, ...]:
     """The owners of a specification, made by the program."""
     return tuple(
-        gives(Owner, name, tuple(kinds[one] for one in own)) for name, own in spec
+        # Equal names are objects of their own.
+        gives(Owner, anew(name), tuple(kinds[one] for one in own))
+        for name, own in spec
     )
 
 
@@ -354,6 +356,8 @@ def owners_and_registries() -> None:
 
 #: Keys whose owners or names begin alike, and those that nobody has.
 ALIKE = ("crm.point", "crm.points", "crmplus.point", "sample.seek", "sample.seeker")
+# In case only, and alike at the end.
+ALIKE += ("CRM.point", "crm.Point", "crm.checkpoint")
 NEAR = ("crm.poin", "crm.pointss", "crmplu.point", "cr.point", "crm.point ", "crm")
 NEAR += ("sample.see", "sample.seekers", "sampl.seek")
 
@@ -369,14 +373,14 @@ def alike() -> None:
             for turn in (1, -1):
                 spec = [
                     (name, tuple(key for key in there if key.split(".")[0] == name))
-                    for name in ("crm", "crmplus", "sample")[::turn]
+                    for name in ("CRM", "crm", "crmplus", "sample")[::turn]
                 ]
                 owners = tuple(
                     gives(Owner, name, tuple(kinds[key] for key in own[::turn]))
                     for name, own in spec
                 )
                 for owner, (_name, own) in zip(owners, spec, strict=True):
-                    expected = [kinds[key] for key in own]
+                    expected = [kinds[key] for key in sorted(own)]
                     assert len(owner.doctypes) == len(expected), there
                     assert all(map(operator.is_, owner.doctypes, expected)), there
                 named = {key: kinds[key] for _name, own in spec for key in own}
@@ -388,6 +392,35 @@ def alike() -> None:
         owner = gives(Owner, name, (kinds[key],))
         good = gives(Owner, key.split(".")[0], (kinds[key],))
         again(words_of, partial(Registry, (owner,)), partial(Registry, (good,)))
+
+
+def cases() -> None:
+    """Which refusal comes first, where keys and names differ in case only."""
+    keys = ("CRM.point", "crm.Point", "crm.point", "crm.other")
+    kinds = {
+        key: gives(define, key, 1, CLASSES[at]).doctype for at, key in enumerate(keys)
+    }
+    # Each composition has two faults; the lower by code point is named.
+    for owners, words_of in (
+        (
+            (("crm", ("CRM.point",)), ("CRM", ("crm.other",))),
+            "CRM: must not own crm.other",
+        ),
+        (
+            (("crm", ("crm.point", "crm.Point", "crm.point", "crm.Point")),),
+            "crm.Point: must be there once",
+        ),
+        (
+            (("CRM", ("crm.point",)),),
+            "CRM: must not own crm.point",
+        ),
+    ):
+        made = tuple(
+            gives(Owner, name, tuple(kinds[key] for key in own)) for name, own in owners
+        )
+        good = gives(Owner, "crm", (kinds["crm.point"],))
+        refused = f"DefinitionError: {words_of}"
+        again(refused, partial(Registry, made), partial(Registry, (good,)))
 
 
 def parts() -> None:
@@ -436,4 +469,5 @@ def test_the_world_of_registries() -> None:
     looking_up()
     owners_and_registries()
     alike()
+    cases()
     parts()
