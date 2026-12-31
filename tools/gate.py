@@ -14,11 +14,14 @@ import sys
 from collections import Counter
 from dataclasses import fields
 from pathlib import Path
-from typing import Final
+from typing import TYPE_CHECKING, Final, Protocol, cast
 
 import check
 import faults
 from origin import VERSION, origin
+
+if TYPE_CHECKING:
+    from collections.abc import Callable
 
 #: The jobs that have to have passed.
 JOBS: Final = ("static", "faults")
@@ -32,7 +35,8 @@ UNREADABLE: Final = (OSError, ValueError, KeyError, TypeError, AttributeError)
 CHECKS_KEYS: Final = {*origin(), "passed"}
 ROW_KEYS: Final = {
     *("file", "fault", "index", "of", "code", "part", "parts"),
-    *(one.name for one in fields(faults.Seen)),
+    # ``Field`` is generic, and ``fields`` gives it with Any; only names are read.
+    *(one.name for one in fields(faults.Seen)),  # type: ignore[misc]
     *origin(),
 }
 CONTROL_KEYS: Final = ROW_KEYS - {"fault"} | {"control"}
@@ -47,6 +51,20 @@ def _once(pairs: list[tuple[str, object]]) -> dict[str, object]:
         msg = f"twice: {', '.join(twice)}"
         raise ValueError(msg)
     return dict(pairs)
+
+
+class _Load(Protocol):
+    def __call__(
+        self,
+        text: str,
+        /,
+        *,
+        object_pairs_hook: Callable[[list[tuple[str, object]]], object] | None = None,
+    ) -> object: ...
+
+
+#: ``json.loads``, which gives Any: here it gives an object, to be looked at.
+_load: Final[_Load] = json.loads
 
 
 def name(part: object) -> str:
@@ -82,7 +100,8 @@ def _same_run(said: dict[str, object], own: dict[str, str]) -> bool:
 
 def _layout_problems(folder: Path, shards: int) -> list[str]:
     """Want exactly one folder for each list, with its one file."""
-    files = {where(folder, part) for part in (*range(1, shards + 1), "checks")}
+    files = {where(folder, part) for part in range(1, shards + 1)}
+    files.add(where(folder, "checks"))
     found = set(folder.rglob("*"))
     problems = [f"no list: {one.name}" for one in sorted(files - found)]
     wanted = files | {one.parent for one in files}
@@ -92,13 +111,14 @@ def _layout_problems(folder: Path, shards: int) -> list[str]:
 def _check_problems(folder: Path, own: dict[str, str]) -> list[str]:
     try:
         text = where(folder, "checks").read_text("utf-8")
-        said = json.loads(text, object_pairs_hook=_once)
+        # What isn't an object fails below, on its keys.
+        said = cast("dict[str, object]", _load(text, object_pairs_hook=_once))
         if set(said) != CHECKS_KEYS:
             return ["checks: other keys than ours"]
         passed = said["passed"]
         if not _same_run(said, own):
             return ["checks: of another run or Python"]
-        if type(passed) is not list or sorted(passed) != STATIC:
+        if type(passed) is not list or sorted(cast("list[str]", passed)) != STATIC:
             return [f"checks: passed {passed}, wanted {STATIC}"]
     except UNREADABLE as error:
         return [f"checks: unreadable {type(error).__name__}: {error}"]
@@ -119,11 +139,12 @@ def _row_problems(
     numbers = [row[key] for key in ("index", "of", "part", "parts")]
     if any(type(number) is not int for number in numbers):
         return control, None, [f"not a whole number: {numbers}"]
-    at, of, its, parts = numbers
-    problems = []
+    at, of, its, parts = cast("list[int]", numbers)
+    problems: list[str] = []
     if (its, parts) != shard or at % shards != part - 1:
         problems.append(f"not of this part: {at}")
     full = lists[control]
+    said: tuple[object, ...]
     if control:
         right = row["control"] is True
         said = (row["file"], row["code"])
@@ -150,10 +171,9 @@ def list_problems(folder: Path, shards: int) -> list[str]:
     own = origin()
     if not (all(own.values()) and own["attempt"].isdecimal()):
         return [f"can't tell which run this is: {own}"]
+    full = faults.every()
     lists: dict[bool, list[tuple[object, ...]]] = {
-        False: [
-            (one.name, said, faults.code(text)) for one, said, text in faults.every()
-        ],
+        False: [(one.name, said, faults.code(text)) for one, said, text in full],
         # From the source tree, not from ``controls``: the list being judged
         # doesn't say what it should hold.
         True: [
@@ -161,14 +181,18 @@ def list_problems(folder: Path, shards: int) -> list[str]:
             for one in faults.modules()
         ],
     }
-    problems = _layout_problems(folder, shards) + _check_problems(folder, own)
+    problems = faults.repeated(full)
+    problems += _layout_problems(folder, shards) + _check_problems(folder, own)
     seen: dict[bool, list[int]] = {False: [], True: []}
     for part in range(1, shards + 1):
         one = name(part)
         try:
             text = where(folder, part).read_text("utf-8")
             lines = text.splitlines()
-            rows = [json.loads(line, object_pairs_hook=_once) for line in lines]
+            rows = [
+                cast("dict[str, object]", _load(line, object_pairs_hook=_once))
+                for line in lines
+            ]
             if not rows:
                 problems.append(f"empty: {one}")
             for row in rows:
@@ -188,7 +212,8 @@ def list_problems(folder: Path, shards: int) -> list[str]:
 
 def main(shards: str, folder: str) -> int:
     """Judge the run and say what it rests on."""
-    problems = job_problems(json.loads(os.environ["NEEDS"]))
+    needs = cast("dict[str, dict[str, object]]", _load(os.environ["NEEDS"]))
+    problems = job_problems(needs)
     problems += list_problems(Path(folder), int(shards))
     for one in problems[:50]:
         print(one)

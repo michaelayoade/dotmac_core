@@ -12,7 +12,10 @@ import sys
 import tokenize
 import tomllib
 from pathlib import Path
-from typing import Final
+from typing import TYPE_CHECKING, Final, cast
+
+if TYPE_CHECKING:
+    from collections.abc import Callable
 
 ROOT: Final = Path(__file__).resolve().parent.parent
 
@@ -377,7 +380,8 @@ def refusals(path: Path, module: str) -> list[str]:
 
 def setting_refusals(text: str) -> list[str]:
     """Say which protections of the project file were weakened."""
-    project = tomllib.loads(text)
+    load: Callable[[str], object] = tomllib.loads
+    project = cast("dict[str, dict[str, object]]", load(text))
     found = [
         f"pyproject.toml: the settings of {tool} are not the agreed ones"
         for tool, agreed in SETTINGS.items()

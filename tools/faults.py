@@ -39,13 +39,13 @@ from concurrent.futures import ThreadPoolExecutor
 from dataclasses import asdict, dataclass
 from functools import cache, partial
 from pathlib import Path
-from typing import TYPE_CHECKING, Final
+from typing import TYPE_CHECKING, Final, cast, override
 
 import pytest
 from origin import origin
 
 if TYPE_CHECKING:
-    from collections.abc import Iterable, Iterator
+    from collections.abc import Callable, Iterable, Iterator
 
 ROOT: Final = Path(__file__).resolve().parent.parent
 SOURCE: Final = ROOT / "src"
@@ -87,6 +87,11 @@ OTHER: Final[dict[type[ast.cmpop], type[ast.cmpop]]] = {
 }
 
 
+#: ``getattr`` gives Any; these say it gives an object. With a default, and
+#: without one, where a name that isn't there stops the run.
+_attribute: Final[Callable[[object, str, object], object]] = getattr
+_named: Final[Callable[[object, str], object]] = getattr
+
 #: The written types of names: of a class its fields, of a function its arguments.
 type Names = dict[str, str]
 
@@ -95,7 +100,8 @@ def _written(annotation: ast.expr) -> str:
     return ast.unparse(annotation).removeprefix("Declared[").removesuffix("]")
 
 
-@cache
+# The signature of ``cache`` brings in an implicit Any; none is written here.
+@cache  # type: ignore[misc]
 def _package() -> tuple[str, ...]:
     return tuple(path.read_text(encoding="utf-8") for path in SOURCE.rglob("*.py"))
 
@@ -135,16 +141,18 @@ def _scopes(tree: ast.Module) -> dict[int, Names]:
 
 
 def _takes_a_subclass(name: str, tree: ast.Module) -> bool:
-    found = getattr(builtins, name, object)
+    found = _attribute(builtins, name, object)
     for node in tree.body:
         if (
             isinstance(node, ast.ImportFrom)
             and node.module in sys.stdlib_module_names
             and name in [one.name for one in node.names]
         ):
-            found = getattr(importlib.import_module(node.module), name)
+            found = _named(importlib.import_module(node.module), name)
     try:
-        type("Beside", (found,), {})
+        namespace: dict[str, object] = {}
+        # What isn't a class is refused by ``type`` itself, as it was.
+        type("Beside", (cast("type", found),), namespace)
     except TypeError:
         return False
     return True
@@ -201,6 +209,8 @@ class _Reviewed:
                 for other, written in has.items():
                     if other != name and written == has.get(name):
                         yield ast.Attribute(owner, other, ast.Load())
+            case _:
+                pass
 
 
 def _variants(node: ast.AST) -> Iterator[ast.AST | None]:
@@ -224,6 +234,8 @@ def _variants(node: ast.AST) -> Iterator[ast.AST | None]:
             yield orelse
         case ast.Expr(value=ast.Call()) | ast.If() | ast.Raise() | ast.Break():
             yield None
+        case _:
+            pass
 
 
 def _skipped(tree: ast.Module) -> set[int]:
@@ -248,6 +260,7 @@ class _Put(ast.NodeTransformer):
         self.target = target
         self.wrong = wrong
 
+    @override
     def visit(self, node: ast.AST) -> ast.AST:
         if node is not self.target:
             return super().generic_visit(node)
@@ -270,7 +283,7 @@ def faults(text: str) -> Iterator[tuple[str, str]]:
             changed = ast.fix_missing_locations(_Put(target, wrong).visit(fresh))
             to = "left out" if wrong is None else f"-> {ast.unparse(wrong)}"
             was = ast.unparse(node).splitlines()[0]
-            line = getattr(node, "lineno", 0)
+            line = _attribute(node, "lineno", 0)
             yield f"line {line}: {was} {to}", ast.unparse(changed)
 
 
@@ -307,6 +320,12 @@ SHOWN: Final = (
     ("collect", "", "did not load"),
     ("", "unverified", UNVERIFIED),
 )
+
+
+def _read(line: str) -> dict[str, object]:
+    """Read one line of a report: ``fault_report`` writes an object a line."""
+    load: Callable[[str], object] = json.loads
+    return cast("dict[str, object]", load(line))
 
 
 def _unfinished(end: dict[str, object] | None, returned: int) -> str:
@@ -391,7 +410,10 @@ def _run(
     """
     with tempfile.TemporaryDirectory() as made:
         copied = Path(made) / "src"
-        shutil.copytree(SOURCE, copied, ignore=shutil.ignore_patterns("__pycache__"))
+        ignored: Callable[[str, list[str]], set[str]] = shutil.ignore_patterns(
+            "__pycache__"
+        )
+        shutil.copytree(SOURCE, copied, ignore=ignored)
         (copied / path.relative_to(SOURCE)).write_text(faulty, encoding="utf-8")
         report = Path(made) / "report"
         try:
@@ -410,7 +432,7 @@ def _run(
         except subprocess.TimeoutExpired:
             return None
         said = report.read_text("utf-8") if report.exists() else ""
-        return [json.loads(line) for line in said.splitlines()], ran.returncode
+        return [_read(line) for line in said.splitlines()], ran.returncode
 
 
 def baseline() -> Baseline:
@@ -470,6 +492,21 @@ def every() -> list[tuple[Path, str, str]]:
     ]
 
 
+def repeated(full: list[tuple[Path, str, str]]) -> list[str]:
+    """Name each fault whose faulty text of that file is in the list already.
+
+    A list that holds one fault in the place of another has the right count and
+    still doesn't try them all.
+    """
+    seen: set[tuple[Path, str]] = set()
+    again: list[str] = []
+    for path, said, faulty in full:
+        if (path, faulty) in seen:
+            again.append(f"the same faulty text twice: {path.name} {said}")
+        seen.add((path, faulty))
+    return again
+
+
 def modules() -> list[Path]:
     """List the modules of the source tree: what must have a control each."""
     return sorted(SOURCE.rglob("*.py"))
@@ -510,7 +547,8 @@ def _line(
     """
     path, said, faulty = of[at]
     kind: dict[str, object] = {"control": True} if control else {"fault": said}
-    row = {"file": path.name, **kind, **asdict(what)}
+    seen: dict[str, object] = asdict(what)
+    row = {"file": path.name, **kind, **seen}
     part, parts = shard
     if parts > 1:
         row |= {"index": at, "of": len(of), "code": code(faulty)}
@@ -535,6 +573,10 @@ def main(record: str = "", part: int = 1, parts: int = 1) -> int:
     if not sources or [path for path, _, _ in unchanged] != sources:
         print("no evidence: not one control for every module")
         return 1
+    twice = repeated(full)
+    if twice:
+        print(f"no evidence: {twice[0]}")
+        return 1
     if not range(part - 1, len(full), parts):
         print("no evidence: no fault to try")
         return 1
@@ -556,11 +598,12 @@ def main(record: str = "", part: int = 1, parts: int = 1) -> int:
     # Two lists from here to the verdict: the controls and the faults.
     mine = [range(part - 1, len(of), parts) for of in (unchanged, full)]
     with ThreadPoolExecutor(max_workers=workers(parts)) as pool:
-        held, tried = (
+        # Both are handed to the pool before either is waited for.
+        running = [
             pool.map(partial(attempt, control), places)
             for control, places in zip((True, False), mine, strict=True)
-        )
-        held, tried = list(held), list(tried)
+        ]
+        held, tried = (list(one) for one in running)
     if record:
         lines = [
             _line(control, of, at, what, shard)
@@ -573,7 +616,10 @@ def main(record: str = "", part: int = 1, parts: int = 1) -> int:
         Path(record).write_text("".join(lines), "utf-8")
     return _verdict(
         [(unchanged[at][0], what) for at, what in zip(mine[0], held, strict=True)],
-        [(*full[at][:2], what) for at, what in zip(mine[1], tried, strict=True)],
+        [
+            (full[at][0], full[at][1], what)
+            for at, what in zip(mine[1], tried, strict=True)
+        ],
     )
 
 
@@ -597,7 +643,7 @@ def _verdict(held: list[tuple[Path, Seen]], tried: list[tuple[Path, str, Seen]])
 def run(argv: list[str]) -> int:
     """Read ``[record]`` or ``record --shard k/n``; refuse any other shard."""
     if not any(one.startswith("--shard") for one in argv):
-        return main(*argv[:1])
+        return main(argv[0]) if argv else main()
     match argv:
         case [record, "--shard", shard] if not record.startswith("-"):
             found = re.fullmatch(r"([0-9]+)/([0-9]+)", shard)
@@ -607,6 +653,8 @@ def run(argv: list[str]) -> int:
                     print("faults: nothing to try")
                     return 1
                 return main(record, part, parts)
+        case _:
+            pass
     print("usage: faults.py [record] | faults.py record --shard k/n, 1 <= k <= n")
     return 2
 
