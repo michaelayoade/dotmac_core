@@ -180,6 +180,8 @@ The review of `f099817` rejected it for the second of those two, with `test_rule
 3. A planted fault that gives a wrong answer inside the world must be noticed; one that passes blocks. One that shows only outside it doesn't block, unless a real use or a likely mistake lies there; then the world was too small, and it grows.
 4. The world stays quick: a few seconds for all of it, since the fault run repeats it. Where that can't be, it is cut by a rule that is written down, not by chance.
 
+*Addition, the same day, after the review of the worlds of K06b, K07a, K08a and K15a.* Of 186 planted faults 27 passed, most from one cause: the test had made its expected answer with a class of the program (`Rejected((Blocked(...),))`). A fault in that class changes both sides alike. "Never by calling the program's own parts" therefore includes its constructors: an answer is taken apart into plain things, its class by `type(x) is C`, each field by its value and its type (`1 == True` hid a wrong version). What was made is looked at too, and not only that something was made. And a world is as quick as half a second for each row, since the fault run repeats it about 3,600 times.
+
 The fault tool, its controls and the examples in the papers stay as they are. Declined: more hand-made cases for each review, since that has no end; random worlds, since a failure must come back the same; and leaving combinations to the reader, since K12a guards who may act in which tenant. Applies to K07b and K12a now, to K08b before its acceptance, and to a row accepted earlier where a fault of this kind is shown to pass. Reconsider if a fault inside a world escapes, or if the worlds make the run miss its 20 minutes.
 
 ## Recording a material choice
