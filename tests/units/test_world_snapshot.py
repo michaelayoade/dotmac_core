@@ -5,13 +5,14 @@ from collections.abc import Callable
 from copy import deepcopy
 from decimal import Decimal
 from enum import Enum
-from functools import partial
+from functools import cache, partial
 from itertools import cycle, permutations, product
-from operator import getitem
+from operator import eq, getitem
+from types import SimpleNamespace
 from uuid import UUID, SafeUUID
 
 import lets_in
-from fixed import again, gives, namesake, said, told_apart
+from fixed import again, gives, namesake, read, said, told_apart
 
 from dotmac_core.boolean_field import BooleanField
 from dotmac_core.choice_field import ChoiceField
@@ -27,44 +28,6 @@ from dotmac_core.snapshot import BESIDE, ID, Ref, Snapshot
 from dotmac_core.text_field import TextField
 from dotmac_core.uuid_field import UuidField
 
-TWO_PLACES = DecimalField(max_digits=5, decimal_places=2)
-
-
-class Node(Record):
-    name: Declared[str] = field(TextField(max_length=20))
-
-
-class Twin(Record):
-    name: Declared[str] = field(TextField(max_length=20))
-
-
-class Triple(Record):
-    first: Declared[Decimal] = field(TWO_PLACES, default=Decimal("1.00"))
-    middle: Declared[Decimal] = field(TWO_PLACES, default=Decimal("2.00"))
-    last: Declared[Decimal] = field(TWO_PLACES, default=Decimal("3.00"))
-
-
-#: Two owners, each with a ``node``; names that begin alike.
-KINDS = {
-    key: define(key, 1, Node).doctype
-    for key in (
-        "sample.node",
-        "sample.tag",
-        "other.node",
-        # Owners and names that begin alike, longer and shorter.
-        "sample.node2",
-        "crm.point",
-        "crm.points",
-        "crmplus.point",
-        "sample.seek",
-        "sample.seeker",
-        # In case only, and alike at the end.
-        "CRM.point",
-        "crm.checkpoint",
-        # One key that ends in another whole one.
-        "xsample.node",
-    )
-}
 IDS = (UUID(int=0), UUID(int=1), UUID(int=2**128 - 1))
 VERSIONS = (1, 2, HIGHEST)
 NO_VERSION = (0, -1, True, 1.0, "1", None, HIGHEST + 1)
@@ -88,9 +51,10 @@ def holds(
 
 def referred(key: str, identity: UUID, doctype: object = None) -> Ref:
     """Refer to a record and look at both parts of the reference."""
-    ref = gives(Ref, doctype or KINDS[key], identity)
+    ref = gives(Ref, doctype or the().KINDS[key], identity)
     assert type(ref) is Ref
-    assert (type(ref.target), ref.target) == (str, key)
+    same = gives(eq, (type(read(ref, "target")), read(ref, "target")), (str, key))
+    assert same
     assert ref.id is identity
     return ref
 
@@ -110,39 +74,43 @@ def beside() -> None:
 
 def references() -> None:
     """Every ID, under every DocType, asked of every DocType."""
-    for key, identity in product(KINDS, IDS):
+    for key, identity in product(the().KINDS, IDS):
         ref = referred(key, identity)
-        for asked, doctype in KINDS.items():
+        for asked, doctype in the().KINDS.items():
             if asked == key:
-                assert gives(ref.expect, doctype) is doctype
+                got = gives(ref.expect, doctype)
+                assert got is doctype
                 for version in VERSIONS:
-                    record = gives(Node, name="secretvalue")
+                    record = gives(the().Node, name="secretvalue")
                     one = gives(ref.at, doctype, version, record)
                     holds(one, doctype, ref, version, record)
                     shown = gives(repr, one)
                     assert "secretvalue" not in shown, shown
             else:
                 words = refusal(key, f"must be a reference to {asked}")
-                assert said(ref.expect, doctype) == words, (key, asked)
-                record = gives(Node, name="a")
-                assert said(ref.at, doctype, 1, record) == words, (key, asked)
+                heard = said(ref.expect, doctype)
+                assert heard == words, (key, asked)
+                record = gives(the().Node, name="a")
+                heard_2 = said(ref.at, doctype, 1, record)
+                assert heard_2 == words, (key, asked)
 
 
 def equal_but_apart() -> None:
     """Equal references and DocTypes made apart: each is held as the object it is."""
-    for key, identity in product(KINDS, IDS):
-        twin = gives(define, key, 1, Node).doctype
+    for key, identity in product(the().KINDS, IDS):
+        twin = gives(define, key, 1, the().Node).doctype
         refs = [referred(key, identity), referred(key, UUID(int=identity.int))]
-        for ref, doctype in product(refs, (KINDS[key], twin, KINDS[key])):
-            assert gives(ref.expect, doctype) is doctype
-            record = gives(Node, name="a")
+        for ref, doctype in product(refs, (the().KINDS[key], twin, the().KINDS[key])):
+            got = gives(ref.expect, doctype)
+            assert got is doctype
+            record = gives(the().Node, name="a")
             holds(gives(ref.at, doctype, 1, record), doctype, ref, 1, record)
 
 
 def refusals() -> None:
     """What may not be an ID, a version or a record, for every DocType."""
-    record = gives(Node, name="a")
-    for key, doctype in KINDS.items():
+    record = gives(the().Node, name="a")
+    for key, doctype in the().KINDS.items():
         ref = gives(Ref, doctype, IDS[1])
         # Equal to a good ID, and no ID all the same.
         unsafe = UUID(int=IDS[1].int, is_safe=[])
@@ -154,21 +122,21 @@ def refusals() -> None:
         for bad in (*NO_VERSION, [], {}):
             again(words, partial(ref.at, doctype, bad, record), good)
         words = refusal(key, "must have a record of this DocType")
-        for bad in (gives(Twin, name="a"), {"name": "a"}, None, []):
+        for bad in (gives(the().Twin, name="a"), {"name": "a"}, None, []):
             again(words, partial(ref.at, doctype, 1, bad), good)
-        for asked, other in KINDS.items():
+        for asked, other in the().KINDS.items():
             if asked != key:
                 words = refusal(key, f"must be a reference to {asked}")
                 again(words, partial(ref.expect, other), partial(ref.expect, doctype))
                 again(words, partial(ref.at, other, 1, record), good)
         words = refusal("doctype", "must be a DocType")
-        for bad in (None, "sample.node", [], Node):
+        for bad in (None, "sample.node", [], the().Node):
             again(words, partial(Ref, bad, IDS[1]), partial(Ref, doctype, IDS[1]))
             again(words, partial(ref.expect, bad), partial(ref.expect, doctype))
             again(words, partial(ref.at, bad, 1, record), good)
         one = gives(ref.at, doctype, 1, record)
         words = refusal(key, "must have a record of this DocType")
-        for bad in (gives(Twin, name="a"), None, []):
+        for bad in (gives(the().Twin, name="a"), None, []):
             again(words, partial(one.next, bad), partial(one.next, record))
         words = refusal("snapshot", "must be made by Ref.at")
         again(words, partial(Snapshot), good)
@@ -176,20 +144,22 @@ def refusals() -> None:
 
 def two_wrong() -> None:
     """Two parts wrong at once end in the words of one of them, and nothing else."""
-    node = KINDS["sample.node"]
+    node = the().KINDS["sample.node"]
     ref = gives(Ref, node, IDS[1])
-    other = KINDS["sample.tag"]
-    record = gives(Node, name="a")
-    records = (gives(Twin, name="a"), {"name": "a"}, None, [])
+    other = the().KINDS["sample.tag"]
+    record = gives(the().Node, name="a")
+    records = (gives(the().Twin, name="a"), {"name": "a"}, None, [])
     versions = (*NO_VERSION, [], {})
     none = refusal("doctype", "must be a DocType")
-    for bad in (None, "sample.node", [], Node):
+    for bad in (None, "sample.node", [], the().Node):
         for version in (1, *versions):
             for value in (record, *records):
                 call = partial(ref.at, bad, version, value)
-                assert said(call) == none, (bad, version, value)
+                heard = said(call)
+                assert heard == none, (bad, version, value)
         for identity in ("x", 7, None, []):
-            assert said(partial(Ref, bad, identity)) == none, (bad, identity)
+            heard_2 = said(partial(Ref, bad, identity))
+            assert heard_2 == none, (bad, identity)
     wrong_ref = refusal("sample.node", "must be a reference to sample.tag")
     wrong_version = refusal("sample.node", "must have a version from 1")
     wrong_record = refusal("sample.node", "must have a record of this DocType")
@@ -223,8 +193,8 @@ def advancing() -> None:
         made = []
         current = []
         for number, ref in enumerate(refs):
-            doctype = KINDS[lines[number][0]]
-            record = gives(Node, name=f"{number}.1")
+            doctype = the().KINDS[lines[number][0]]
+            record = gives(the().Node, name=f"{number}.1")
             current.append(gives(ref.at, doctype, 1, record))
             made.append((current[number], number, 1, record))
         versions = [1, 1, 1]
@@ -233,43 +203,44 @@ def advancing() -> None:
             if turn == 2:
                 # A refused step changes nothing.
                 words = refusal(lines[number][0], "must have a record of this DocType")
-                bad = gives(Twin, name="a")
-                assert said(current[number].next, bad) == words, (order, turn)
+                bad = gives(the().Twin, name="a")
+                heard = said(current[number].next, bad)
+                assert heard == words, (order, turn)
             # The same snapshot, advanced twice, gives each record its own.
             before = current[number]
             for _ in range(2):
-                record = gives(Node, name=f"{number}.{versions[number]}")
+                record = gives(the().Node, name=f"{number}.{versions[number]}")
                 current[number] = gives(before.next, record)
                 made.append((current[number], number, versions[number], record))
             for one, which, version, kept in made:
                 key = lines[which][0]
-                holds(one, KINDS[key], refs[which], version, kept)
+                holds(one, the().KINDS[key], refs[which], version, kept)
                 assert kept.name == f"{which}.{version}", (order, turn, which)
     last = gives(
-        gives(Ref, KINDS["sample.node"], IDS[2]).at,
-        KINDS["sample.node"],
+        gives(Ref, the().KINDS["sample.node"], IDS[2]).at,
+        the().KINDS["sample.node"],
         HIGHEST,
-        gives(Node, name="a"),
+        gives(the().Node, name="a"),
     )
     words = refusal("sample.node", "must have a version from 1")
-    record = gives(Node, name="b")
+    record = gives(the().Node, name="b")
     first = gives(last.ref.at, last.doctype, 1, record)
     again(words, partial(last.next, record), partial(first.next, record))
 
 
 def comparing() -> None:
     """Snapshots alike but in one thing: each value, also only in how it is written."""
-    records = [(VALUES, gives(Triple))]
+    records = [(VALUES, gives(the().Triple))]
     given = {
         name: Decimal(value)
         for name, value in zip(("first", "middle", "last"), VALUES, strict=True)
     }
-    records.append((VALUES, gives(Triple, **given)))
+    records.append((VALUES, gives(the().Triple, **given)))
     for place, name in enumerate(("first", "middle", "last")):
         number = VALUES[place][0]
         for other in (f"{number}.01", f"{number}.0"):
             written = (*VALUES[:place], other, *VALUES[place + 1 :])
-            records.append((written, gives(Triple, **{name: Decimal(other)})))
+            records.append((written, gives(the().Triple, **{name: Decimal(other)})))
     kinds = [
         ("sample.triple", 1),
         ("sample.triple", 2),
@@ -277,7 +248,7 @@ def comparing() -> None:
     ]
     all_of = []
     for key, revision in kinds:
-        doctype = gives(define, key, revision, Triple).doctype
+        doctype = gives(define, key, revision, the().Triple).doctype
         for identity, version in product(IDS[:2], (1, 2)):
             ref = referred(key, identity, doctype)
             for written, record in records:
@@ -287,29 +258,34 @@ def comparing() -> None:
                 all_of.append((told, one))
     for (told, one), (other_told, other) in product(all_of, repeat=2):
         same = told == other_told
-        assert gives(operator.eq, one, other) is same, (told, other_told)
+        same_2 = gives(operator.eq, one, other)
+        assert same_2 is same, (told, other_told)
         if same:
-            assert gives(hash, one) == gives(hash, other), told
-    ref = gives(Ref, KINDS["sample.node"], IDS[1])
-    assert gives(operator.eq, ref, ref) is True
-    for key, identity in product(KINDS, IDS):
-        other_ref = gives(Ref, KINDS[key], identity)
+            got = gives(hash, one)
+            got_2 = gives(hash, other)
+            assert got == got_2, told
+    ref = gives(Ref, the().KINDS["sample.node"], IDS[1])
+    same_3 = gives(operator.eq, ref, ref)
+    assert same_3 is True
+    for key, identity in product(the().KINDS, IDS):
+        other_ref = gives(Ref, the().KINDS[key], identity)
         same = (key, identity) == ("sample.node", IDS[1])
-        assert gives(operator.eq, ref, other_ref) is same, (key, identity)
+        same_4 = gives(operator.eq, ref, other_ref)
+        assert same_4 is same, (key, identity)
 
 
 def parts() -> None:
     """Exactly one part different, for every part of a reference and a snapshot."""
 
     def refer(key: str, identity: int) -> Ref:
-        return gives(Ref, KINDS[key], UUID(int=identity))
+        return gives(Ref, the().KINDS[key], UUID(int=identity))
 
-    cases = [(key, 1) for key in KINDS] + [("sample.node", 2)]
+    cases = [(key, 1) for key in the().KINDS] + [("sample.node", 2)]
     told_apart(*((refer(*case), refer(*case)) for case in cases))
-    node = KINDS["sample.node"]
-    later = gives(define, "sample.node", 2, Node).doctype
-    record = gives(Node, name="point")
-    other = gives(Node, name="points")
+    node = the().KINDS["sample.node"]
+    later = gives(define, "sample.node", 2, the().Node).doctype
+    record = gives(the().Node, name="point")
+    other = gives(the().Node, name="points")
 
     def snapshot(doctype: object, identity: int, version: int, value: object) -> object:
         ref = gives(Ref, doctype, UUID(int=identity))
@@ -326,10 +302,10 @@ def parts() -> None:
         (node, 1, 2**32 + 2, record),
         # The same key, revision and values, of another class of record.
         (
-            gives(define, "sample.node", 1, Twin).doctype,
+            gives(define, "sample.node", 1, the().Twin).doctype,
             1,
             1,
-            gives(Twin, name="point"),
+            gives(the().Twin, name="point"),
         ),
     )
     told_apart(*((snapshot(*case), snapshot(*case)) for case in changed))
@@ -337,13 +313,18 @@ def parts() -> None:
 
 def extended() -> None:
     """A record of the same class, with and without the extension."""
-    part = Member(
-        "size", DecimalField(max_digits=5, decimal_places=2), default=Decimal(1)
+    part = gives(
+        Member,
+        "size",
+        gives(DecimalField, max_digits=5, decimal_places=2),
+        default=Decimal(1),
     )
-    wide = gives(schema_of(Node).extended, "hr", Schema("Size", (part,)))
-    plain = KINDS["sample.node"]
-    other = gives(define, "sample.node", 2, Node, schema=wide).doctype
-    narrow = gives(Node, name="a")
+    wide = gives(
+        gives(schema_of, the().Node).extended, "hr", gives(Schema, "Size", (part,))
+    )
+    plain = the().KINDS["sample.node"]
+    other = gives(define, "sample.node", 2, the().Node, schema=wide).doctype
+    narrow = gives(the().Node, name="a")
     built = gives(record_of, wide)
     words = refusal("sample.node", "must have a record of this DocType")
     for doctype, record, fits in (
@@ -377,28 +358,21 @@ class Odd(Enum):
     __hash__ = None
 
 
-ODD = ChoiceField(choices=Odd)
-
-
-class Held(Record):
-    first: Declared[Odd] = field(ODD, default=Odd.A)
-    middle: Declared[Odd] = field(ODD, default=Odd.A)
-    last: Declared[Odd] = field(ODD, default=Odd.A)
-
-
 def added_values() -> None:
     """Own and added values: each alone tells two snapshots and two records apart."""
     names = ("first", "middle", "last")
-    members = tuple(Member(name, ODD, default=Odd.A) for name in names)
-    wide = gives(schema_of(Held).extended, "hr", gives(Schema, "Added", members))
-    doctype = gives(define, "sample.held", 1, Held, schema=wide).doctype
+    members = tuple(gives(Member, name, the().ODD, default=Odd.A) for name in names)
+    wide = gives(
+        gives(schema_of, the().Held).extended, "hr", gives(Schema, "Added", members)
+    )
+    doctype = gives(define, "sample.held", 1, the().Held, schema=wide).doctype
     ref = gives(Ref, doctype, IDS[1])
 
     def pair(changed: str | None) -> tuple[object, object]:
         data = {} if changed is None else {changed: Odd.B}
         made = []
         for _ in range(2):
-            answer = gives(record_from, Held, data, wide)
+            answer = gives(record_from, the().Held, data, wide)
             assert type(answer) is Accepted, answer
             made.append(answer.value)
         return tuple(made)
@@ -417,30 +391,33 @@ def extensions() -> None:
     added = [()]
     named = (("a",), ("b",), ("a", "b"), ("a", "b", "c"), ("a", "b", "d"))
     added.extend(
-        tuple(Member(name, ODD, default=Odd.A) for name in names) for names in named
+        tuple(gives(Member, name, the().ODD, default=Odd.A) for name in names)
+        for names in named
     )
-    added.append((Member("a", ODD, default=Odd.B),))
+    added.append((gives(Member, "a", the().ODD, default=Odd.B),))
 
     def kind(members: tuple) -> object:
-        wide = schema_of(Held)
+        wide = gives(schema_of, the().Held)
         if members:
             part = gives(Schema, "Added", members)
             wide = gives(wide.extended, "hr", part)
-        return gives(define, "sample.held", 1, Held, schema=wide).doctype
+        return gives(define, "sample.held", 1, the().Held, schema=wide).doctype
 
     told_apart(*((kind(one), kind(one)) for one in added))
 
 
 def namesakes() -> None:
     """A class that only has the name of the needed one is another class."""
-    node = KINDS["sample.node"]
+    node = the().KINDS["sample.node"]
     ref = gives(Ref, node, IDS[1])
-    record = gives(Node, name="a")
+    record = gives(the().Node, name="a")
     one = gives(ref.at, node, 1, record)
     parts = {"doctype": node, "ref": ref, "version": 1, "record": record}
     other = type("Snapshot", (), parts)()
-    assert gives(operator.eq, one, other) is False
-    assert gives(operator.ne, one, other) is True
+    same = gives(operator.eq, one, other)
+    assert same is False
+    same_2 = gives(operator.ne, one, other)
+    assert same_2 is True
     words = refusal("Ref", "must be written with a record class or its name")
     text = type("str", (str,), {})("Node")
     again(words, partial(getitem, Ref, text), partial(getitem, Ref, "Node"))
@@ -448,27 +425,37 @@ def namesakes() -> None:
 
 def other_classes() -> None:
     """Where the exact class is asked for, a class of the same name is another."""
-    doctype = KINDS["sample.node"]
+    doctype = the().KINDS["sample.node"]
     ref = gives(Ref, doctype, IDS[1])
-    record = gives(Node, name="a")
+    record = gives(the().Node, name="a")
     one = gives(ref.at, doctype, 1, record)
     other = gives(namesake, Snapshot)
-    assert gives(operator.eq, one, other) is False
-    assert gives(operator.ne, one, other) is True
+    same = gives(operator.eq, one, other)
+    assert same is False
+    same_2 = gives(operator.ne, one, other)
+    assert same_2 is True
     kind, identity = namesake(DocType), namesake(UUID)
     none = refusal("doctype", "must be a DocType")
-    assert said(Ref, kind, IDS[1]) == none
-    assert said(ref.expect, kind) == none
-    assert said(ref.at, kind, 1, record) == none
+    heard = said(Ref, kind, IDS[1])
+    assert heard == none
+    heard_2 = said(ref.expect, kind)
+    assert heard_2 == none
+    heard_3 = said(ref.at, kind, 1, record)
+    assert heard_3 == none
     words = refusal("sample.node", "must have a UUID as its ID")
-    assert said(Ref, doctype, identity) == words
+    heard_4 = said(Ref, doctype, identity)
+    assert heard_4 == words
     words = refusal("sample.node", "must have a version from 1")
-    assert said(ref.at, doctype, namesake(int), record) == words
+    heard_5 = said(ref.at, doctype, namesake(int), record)
+    assert heard_5 == words
     words = refusal("sample.node", "must have a record of this DocType")
-    assert said(ref.at, doctype, 1, namesake(Node)) == words
-    assert said(one.next, namesake(Node)) == words
+    heard_6 = said(ref.at, doctype, 1, namesake(the().Node))
+    assert heard_6 == words
+    heard_7 = said(one.next, namesake(the().Node))
+    assert heard_7 == words
     # What only has the name of the text class is not taken for a text.
-    assert gives(getitem, Ref, namesake(str)) is not None
+    got = gives(getitem, Ref, namesake(str))
+    assert got is not None
 
     class Claims:
         """What only claims to be a text, and can be called as a type can."""
@@ -481,18 +468,22 @@ def other_classes() -> None:
             pass
 
     # It is left to Python, whatever Python then says of it.
-    assert not said(getitem, Ref, Claims()).startswith("DefinitionError: ")
+    heard_8 = said(getitem, Ref, Claims())
+    assert not heard_8.startswith("DefinitionError: ")
 
 
 def apart_schemas() -> None:
     """A schema that is equal is the same one, and so are DocTypes made with it."""
-    own = schema_of(Node)
-    plain = KINDS["sample.node"]
+    own = gives(schema_of, the().Node)
+    plain = the().KINDS["sample.node"]
     fresh = gives(Schema, own.name, own.members)
-    other = gives(define, "sample.node", 1, Node, schema=fresh).doctype
-    assert gives(operator.eq, plain, other) is True
-    narrow = gives(Node, name="a")
-    made = gives(record_from, Node, {"name": "a"}, gives(Schema, own.name, own.members))
+    other = gives(define, "sample.node", 1, the().Node, schema=fresh).doctype
+    same = gives(operator.eq, plain, other)
+    assert same is True
+    narrow = gives(the().Node, name="a")
+    made = gives(
+        record_from, the().Node, {"name": "a"}, gives(Schema, own.name, own.members)
+    )
     assert type(made) is Accepted
     snapshots = []
     for doctype, record in product((plain, other), (narrow, made.value)):
@@ -502,10 +493,14 @@ def apart_schemas() -> None:
         holds(gives(one.next, record), doctype, ref, 2, record)
         snapshots.append(one)
     for one, two in product(snapshots, repeat=2):
-        assert gives(operator.eq, one, two) is True
-        assert gives(hash, one) == gives(hash, two)
+        same_2 = gives(operator.eq, one, two)
+        assert same_2 is True
+        got = gives(hash, one)
+        got_2 = gives(hash, two)
+        assert got == got_2
         held = {one: 7}
-        assert gives(held.get, two) == 7
+        got_3 = gives(held.get, two)
+        assert got_3 == 7
 
 
 class Blank(Enum):
@@ -516,17 +511,6 @@ class Blank(Enum):
 
     def __bool__(self) -> bool:
         return False
-
-
-class Row(Record):
-    number: Declared[int | None] = field(Nullable(IntegerField()), default=None)
-    choice: Declared[Blank | None] = field(
-        Nullable(ChoiceField(choices=Blank)), default=None
-    )
-    flag: Declared[bool | None] = field(Nullable(BooleanField()), default=None)
-    amount: Declared[Decimal | None] = field(Nullable(TWO_PLACES), default=None)
-    other: Declared[int | None] = field(Nullable(IntegerField()), default=None)
-    second: Declared[bool | None] = field(Nullable(BooleanField()), default=None)
 
 
 def empty_values() -> None:
@@ -546,11 +530,11 @@ def empty_values() -> None:
         {"choice": Blank.A, "flag": False},
         {"number": 0, "choice": Blank.B, "flag": False, "amount": Decimal(0)},
     )
-    doctype = gives(define, "sample.row", 1, Row).doctype
+    doctype = gives(define, "sample.row", 1, the().Row).doctype
     ref = gives(Ref, doctype, IDS[1])
 
     def snapshot(data: dict) -> object:
-        answer = gives(record_from, Row, data)
+        answer = gives(record_from, the().Row, data)
         assert type(answer) is Accepted, data
         return gives(ref.at, doctype, 1, answer.value)
 
@@ -560,8 +544,11 @@ def empty_values() -> None:
         ("number", "choice", "flag", "amount", "other", "second")
     )
     one, two = snapshot({}), snapshot(said_nothing)
-    assert gives(operator.eq, one, two) is True
-    assert gives(hash, one) == gives(hash, two)
+    same = gives(operator.eq, one, two)
+    assert same is True
+    got = gives(hash, one)
+    got_2 = gives(hash, two)
+    assert got == got_2
 
 
 def shaped(
@@ -570,7 +557,7 @@ def shaped(
     """A DocType of the list's record class with these added, and its records."""
     record = lets_in.node()
     part = gives(Schema, "Added", members)
-    wide = gives(schema_of(record).extended, form, part)
+    wide = gives(gives(schema_of, record).extended, form, part)
     doctype = gives(define, "sample.node", 1, record, schema=wide).doctype
 
     def make(data: dict) -> object:
@@ -614,7 +601,9 @@ def crossed_values() -> None:
     assert len(references) == len(lets_in.IDS)
     values += choices + references
     fields = dict(field_for(one) for one in values)
-    members = tuple(Member(name, kind, default=None) for name, kind in fields.items())
+    members = tuple(
+        (gives(Member, name, kind, default=None) for name, kind in fields.items())
+    )
     doctype, make = shaped(*members)
 
     def record(value: object) -> object:
@@ -639,14 +628,14 @@ def crossed_kinds() -> None:
     for one, given in zip(allowed, ({}, {"most": 3}), strict=True):
         built = gives(one.build, given, null=False)
         assert type(built) is Accepted, built
-        kinds += [(one.code, built.value, "abc")]
+        kinds += [(read(one, "code"), built.value, "abc")]
     links = gives(lets_in.links)
     reference = gives(lets_in.refs)["one"]
     kinds += [(name, link, reference) for name, link in links.items()]
     assert len(kinds) == len(lets_in.KINDS) + len(allowed) + len(links)
     seen = 0
     for _name, kind, taken in kinds:
-        doctype, make = shaped(Member("v", gives(Nullable, kind), default=None))
+        doctype, make = shaped(gives(Member, "v", gives(Nullable, kind), default=None))
         records = [
             (make({}), make({"extended.v": None})),
             (make({"extended.v": taken}), make({"extended.v": gives(deepcopy, taken)})),
@@ -656,13 +645,85 @@ def crossed_kinds() -> None:
     assert seen == len(kinds)
 
 
-class Owned(Record):
-    """A record's own field under each name that it may have."""
+@cache
+def declared() -> SimpleNamespace:
+    """What the tests of this file share: ask by ``the``."""
 
-    name: Declared[str] = field(TextField(max_length=3), default="a")
-    id: Declared[str] = field(TextField(max_length=3), default="a")
-    a_b: Declared[str] = field(TextField(max_length=3), default="a")
-    a1: Declared[str] = field(TextField(max_length=3), default="a")
+    two_places_ = DecimalField(max_digits=5, decimal_places=2)
+
+    class Node(Record):
+        name: Declared[str] = field(TextField(max_length=20))
+
+    class Twin(Record):
+        name: Declared[str] = field(TextField(max_length=20))
+
+    class Triple(Record):
+        first: Declared[Decimal] = field(two_places_, default=Decimal("1.00"))
+        middle: Declared[Decimal] = field(two_places_, default=Decimal("2.00"))
+        last: Declared[Decimal] = field(two_places_, default=Decimal("3.00"))
+
+    #: Two owners, each with a ``node``; names that begin alike.
+    kinds_ = {
+        key: define(key, 1, Node).doctype
+        for key in (
+            "sample.node",
+            "sample.tag",
+            "other.node",
+            # Owners and names that begin alike, longer and shorter.
+            "sample.node2",
+            "crm.point",
+            "crm.points",
+            "crmplus.point",
+            "sample.seek",
+            "sample.seeker",
+            # In case only, and alike at the end.
+            "CRM.point",
+            "crm.checkpoint",
+            # One key that ends in another whole one.
+            "xsample.node",
+        )
+    }
+
+    odd_ = ChoiceField(choices=Odd)
+
+    class Held(Record):
+        first: Declared[Odd] = field(odd_, default=Odd.A)
+        middle: Declared[Odd] = field(odd_, default=Odd.A)
+        last: Declared[Odd] = field(odd_, default=Odd.A)
+
+    class Row(Record):
+        number: Declared[int | None] = field(Nullable(IntegerField()), default=None)
+        choice: Declared[Blank | None] = field(
+            Nullable(ChoiceField(choices=Blank)), default=None
+        )
+        flag: Declared[bool | None] = field(Nullable(BooleanField()), default=None)
+        amount: Declared[Decimal | None] = field(Nullable(two_places_), default=None)
+        other: Declared[int | None] = field(Nullable(IntegerField()), default=None)
+        second: Declared[bool | None] = field(Nullable(BooleanField()), default=None)
+
+    class Owned(Record):
+        """A record's own field under each name that it may have."""
+
+        name: Declared[str] = field(TextField(max_length=3), default="a")
+        id: Declared[str] = field(TextField(max_length=3), default="a")
+        a_b: Declared[str] = field(TextField(max_length=3), default="a")
+        a1: Declared[str] = field(TextField(max_length=3), default="a")
+
+    return SimpleNamespace(
+        TWO_PLACES=two_places_,
+        Node=Node,
+        Twin=Twin,
+        Triple=Triple,
+        KINDS=kinds_,
+        ODD=odd_,
+        Held=Held,
+        Row=Row,
+        Owned=Owned,
+    )
+
+
+def the() -> SimpleNamespace:
+    return gives(declared)
 
 
 def crossed_names() -> None:
@@ -671,11 +732,11 @@ def crossed_names() -> None:
         (*lets_in.FIELD_NAMES, *lets_in.ADDED_ONLY, *lets_in.LIKE_NAMES)
     )
     sources = dict.fromkeys((*lets_in.SOURCES, *lets_in.LIKE_SOURCES))
-    text = TextField(max_length=3)
+    text = gives(TextField, max_length=3)
     record = lets_in.node()
-    wide = schema_of(record)
+    wide = gives(schema_of, record)
     for source in sources:
-        members = tuple(Member(name, text, default="a") for name in names)
+        members = tuple(gives(Member, name, text, default="a") for name in names)
         wide = gives(wide.extended, source, gives(Schema, "Added", members))
     doctype = gives(define, "sample.node", 1, record, schema=wide).doctype
     # Each name once, each source once: every name and every source is met.
@@ -693,11 +754,12 @@ def crossed_names() -> None:
     told_apart(*pairs_of(doctype, records))
     owned = [one for one in lets_in.FIELD_NAMES if one != "class"]
     assert owned == ["name", "id", "a_b", "a1"]
-    doctype = gives(define, "sample.owned", 1, Owned).doctype
+    doctype = gives(define, "sample.owned", 1, the().Owned).doctype
     changed = [{}, *({name: "b"} for name in owned)]
     told_apart(
         *pairs_of(
-            doctype, [(gives(Owned, **one), gives(Owned, **one)) for one in changed]
+            doctype,
+            [(gives(the().Owned, **one), gives(the().Owned, **one)) for one in changed],
         )
     )
 
@@ -722,13 +784,15 @@ def crossed_forms() -> None:
     ]
     told_apart(*snapshots)
     for (name, ref), (other, doctype) in product(refs.items(), second.items()):
-        assert gives(ref.expect, doctype) is doctype, (name, other)
+        got = gives(ref.expect, doctype)
+        assert got is doctype, (name, other)
         for shape in first:
             record = made(first[shape])
             call = partial(ref.at, doctype, 1, record)
             fits = shapes[shape] == shapes[other]
             words = refusal("sample.node", "must have a record of this DocType")
-            assert said(call) == ("made" if fits else words), (name, other, shape)
+            heard = said(call)
+            assert heard == ("made" if fits else words), (name, other, shape)
     for name, (one, _two) in zip(first, snapshots, strict=True):
         after = gives(one.next, made(first[name]))
         holds(after, first[name], one.ref, 2, after.record)
@@ -745,7 +809,8 @@ def crossed_keys() -> None:
     for key, other in product(keys, keys):
         ref = gives(Ref, kinds[key], UUID(int=1))
         words = refusal(key, f"must be a reference to {other}")
-        assert said(ref.expect, kinds[other]) == ("made" if key == other else words)
+        heard = said(ref.expect, kinds[other])
+        assert heard == ("made" if key == other else words)
         asked += 1
     assert asked == len(keys) ** 2
     told_apart(
@@ -778,10 +843,12 @@ def crossed_ids() -> None:
 
 def crossed_counts() -> None:
     """None to three added fields, and none to three parts in a value."""
-    text = TextField(max_length=3)
+    text = gives(TextField, max_length=3)
     kinds = []
     for count in lets_in.HOW_MANY:
-        members = tuple(Member(f"a{at}", text, default="a") for at in range(count))
+        members = tuple(
+            gives(Member, f"a{at}", text, default="a") for at in range(count)
+        )
         kinds.append(tuple(shaped(*members)[0] for _ in range(2)) if count else None)
     plain = tuple(gives(lets_in.doctypes)["plain"] for _ in range(2))
     kinds[0] = plain
@@ -799,8 +866,8 @@ def crossed_counts() -> None:
     ]
     told_apart(*snapshots)
     doctype, make = shaped(
-        Member("tuple", gives(lets_in.holding, ()), default=None),
-        Member("set", gives(lets_in.holding, frozenset()), default=None),
+        gives(Member, "tuple", gives(lets_in.holding, ()), default=None),
+        gives(Member, "set", gives(lets_in.holding, frozenset()), default=None),
     )
     values = [("tuple", (0,) * count) for count in lets_in.HOW_MANY]
     values += [("set", frozenset(range(count))) for count in lets_in.HOW_MANY]
@@ -814,16 +881,17 @@ def crossed_counts() -> None:
 def unshowable_values() -> None:
     """Equal values are equal also where one of them can't be shown (K06b)."""
     doctype, make = shaped(
-        Member("set", gives(lets_in.holding, frozenset()), default=None)
+        gives(Member, "set", gives(lets_in.holding, frozenset()), default=None)
     )
     one, two = (make({"extended.set": frozenset({10**5000})}) for _ in range(2))
     ((first, second),) = pairs_of(doctype, [(one, two)])
     for other in (first, second):
-        assert gives(operator.eq, first, other) is True
+        same = gives(operator.eq, first, other)
+        assert same is True
 
 
 def record_of(schema: Schema) -> object:
-    answer = record_from(Node, {"name": "a"}, schema)
+    answer = record_from(the().Node, {"name": "a"}, schema)
     assert isinstance(answer, Accepted)
     return answer.value
 

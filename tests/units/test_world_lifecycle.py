@@ -3,13 +3,14 @@
 import operator
 from dataclasses import dataclass
 from enum import Enum, Flag, IntEnum, StrEnum
-from functools import partial
+from functools import cache, partial
 from itertools import combinations, permutations, product
-from operator import or_
+from operator import eq, getitem, or_
+from types import SimpleNamespace
 from weakref import proxy
 
 import lets_in
-from fixed import again, anew, gives, namesake, said, told_apart
+from fixed import again, anew, gives, namesake, read, said, told_apart
 
 from dotmac_core.choice_field import ChoiceField
 from dotmac_core.declared import Declared, field
@@ -42,36 +43,6 @@ class Other(Enum):
     C = "c"
 
 
-CHOICE = ChoiceField(choices=State)
-
-
-class Multi(Record):
-    first: Declared[State] = field(CHOICE, default=State.A)
-    middle: Declared[State] = field(CHOICE, default=State.B)
-    last: Declared[State] = field(CHOICE, default=State.C)
-    open: Declared[State] = field(CHOICE)
-    maybe: Declared[State | None] = field(Nullable(CHOICE), default=State.A)
-    text: Declared[str] = field(TextField(max_length=9), default="a")
-    # A name that begins like another one, with the same default.
-    first2: Declared[State] = field(CHOICE, default=State.A)
-
-
-class Seeking(Record):
-    """Two states whose names begin alike, the longer one first."""
-
-    seeker: Declared[State] = field(CHOICE, default=State.B)
-    seek: Declared[State] = field(CHOICE, default=State.A)
-    Seek: Declared[State] = field(CHOICE, default=State.C)
-
-
-class Tag(Record):
-    first: Declared[State] = field(CHOICE, default=State.A)
-
-
-class Renamed(Record):
-    other: Declared[State] = field(CHOICE, default=State.A)
-
-
 class Odd(Enum):
     """States that can't be hashed."""
 
@@ -84,14 +55,6 @@ class Odd(Enum):
     __hash__ = None
 
 
-class Unhashed(Record):
-    state: Declared[Odd] = field(ChoiceField(choices=Odd), default=Odd.A)
-
-
-SEEKING = define("sample.seeking", 1, Seeking).doctype
-ODD = define("sample.odd", 1, Unhashed).doctype
-MULTI = define("sample.multi", 1, Multi).doctype
-TAG = define("other.multi", 1, Tag).doctype
 STATES = (State.A, State.B, State.C)
 NEEDS = ((), ("z",), ("z", "a"), ("z", "a", "m"))
 #: Each need said or not, with and without a name that no move knows.
@@ -126,10 +89,12 @@ def move_of(code: str, before: State, after: State, needs: tuple = ()) -> Move:
     """Make a move and look at what it kept."""
     move = gives(Move, code, before, after, needs)
     assert type(move) is Move
-    assert (type(move.code), move.code) == (str, code)
+    same = gives(eq, (type(read(move, "code")), read(move, "code")), (str, code))
+    assert same
     assert move.before is before
     assert move.after is after
-    assert (type(move.needs), move.needs) == (tuple, needs)
+    same_2 = gives(eq, (type(move.needs), move.needs), (tuple, needs))
+    assert same_2
     return move
 
 
@@ -151,8 +116,15 @@ def own_names() -> None:
     labelled = Enum("Labelled", [(Label("A"), 1), (Label("B"), 2)])
     first, second = labelled.__members__.values()
 
-    class Named(Record):
-        state: Declared[labelled] = field(ChoiceField(choices=labelled), default=first)
+    def declare_named() -> type[Record]:
+        class Named(Record):
+            state: Declared[labelled] = field(
+                ChoiceField(choices=labelled), default=first
+            )
+
+        return Named
+
+    Named = gives(declare_named)  # noqa: N806 - a class
 
     doctype = gives(define, "sample.named", 1, Named).doctype
     moves = (
@@ -168,16 +140,19 @@ def own_names() -> None:
 
 def life_of(
     moves: tuple,
-    doctype: object = MULTI,
-    state: object = Multi.first,
+    doctype: object = None,
+    state: object = None,
     start: State = State.A,
     name: str = "first",
 ) -> Lifecycle:
     """Make a lifecycle and look at what it kept."""
+    doctype = the().MULTI if doctype is None else doctype
+    state = the().Multi.first if state is None else state
     life = gives(Lifecycle, doctype, state, start=start, moves=moves)
     assert type(life) is Lifecycle
     assert life.doctype is doctype
-    assert (type(life.state), life.state) == (str, name)
+    same = gives(eq, (type(life.state), life.state), (str, name))
+    assert same
     assert life.start is start
     assert type(life.moves) is tuple
     assert len(life.moves) == len(moves)
@@ -268,7 +243,7 @@ def side_by_side() -> None:
         None,
     )
     for code, now, met in product(codes, states, met_sets):
-        for life, table in (*lives, lives[0]):
+        for life, table in (*lives, gives(getitem, lives, 0)):
             check(life, table, code, now, met)
             check(life, table, code, now, frozenset(("z", "a", "m", "x")))
             check(life, table, code, now, met)
@@ -292,14 +267,22 @@ def keeping() -> None:
     """What is made says what was given, and each state field has its own start."""
     moves = (move_of("go", State.A, State.B),)
     fields = {"first": State.A, "middle": State.B, "last": State.C}
-    declared = (Multi.first, Multi.middle, Multi.last, Multi.open, Multi.maybe)
+    declared = (
+        the().Multi.first,
+        the().Multi.middle,
+        the().Multi.last,
+        the().Multi.open,
+        the().Multi.maybe,
+    )
     names = ("first", "middle", "last", "open", "maybe", "text", "first2")
     fields["first2"] = State.A
-    good = partial(Lifecycle, MULTI, Multi.first, start=State.A, moves=moves)
+    good = partial(
+        Lifecycle, the().MULTI, the().Multi.first, start=State.A, moves=moves
+    )
     for name, state, start in (
         (name, state, start)
         for name, state in zip(
-            names, (*declared, Multi.text, Multi.first2), strict=True
+            names, (*declared, the().Multi.text, the().Multi.first2), strict=True
         )
         for start in (*STATES, Other.A, None, [], {})
     ):
@@ -308,54 +291,60 @@ def keeping() -> None:
         elif name not in fields or fields[name] is not start:
             words = f"must have its start as the default of {name}"
         else:
-            life_of(moves, MULTI, state, start, name)
+            life_of(moves, the().MULTI, state, start, name)
             continue
-        bad = partial(Lifecycle, MULTI, state, start=start, moves=moves)
+        bad = partial(Lifecycle, the().MULTI, state, start=start, moves=moves)
         again(refusal("sample.multi", words), bad, good)
     extended()
     wrong = refusal("sample.multi", "must have a choice of its own as its state")
-    for state in (Tag.first, "first", None, [], {}):
-        bad = partial(Lifecycle, MULTI, state, start=State.A, moves=moves)
+    for state in (the().Tag.first, "first", None, [], {}):
+        bad = partial(Lifecycle, the().MULTI, state, start=State.A, moves=moves)
         again(wrong, bad, good)
-    life_of(moves, TAG, Tag.first)
+    life_of(moves, the().TAG, the().Tag.first)
     # The same key for another record, after the first one's lifecycles.
-    twin = gives(define, "sample.multi", 2, Tag).doctype
-    life_of(moves, twin, Tag.first)
-    renamed = gives(define, "sample.multi", 3, Renamed).doctype
-    life_of(moves, renamed, Renamed.other, name="other")
-    life_of(moves, MULTI, Multi.middle, State.B, "middle")
-    for doctype in (MULTI, TAG, MULTI):
+    twin = gives(define, "sample.multi", 2, the().Tag).doctype
+    life_of(moves, twin, the().Tag.first)
+    renamed = gives(define, "sample.multi", 3, the().Renamed).doctype
+    life_of(moves, renamed, the().Renamed.other, name="other")
+    life_of(moves, the().MULTI, the().Multi.middle, State.B, "middle")
+    for doctype in (the().MULTI, the().TAG, the().MULTI):
         plain = gives(NoLifecycle, doctype)
         assert type(plain) is NoLifecycle
         assert plain.doctype is doctype
     none = refusal("doctype", "must be a DocType")
-    for bad in (None, Multi, "sample.multi", [], {}):
-        again(none, partial(NoLifecycle, bad), partial(NoLifecycle, MULTI))
-        wrong_one = partial(Lifecycle, bad, Multi.first, start=State.A, moves=moves)
+    for bad in (None, the().Multi, "sample.multi", [], {}):
+        again(none, partial(NoLifecycle, bad), partial(NoLifecycle, the().MULTI))
+        wrong_one = partial(
+            Lifecycle, bad, the().Multi.first, start=State.A, moves=moves
+        )
         again(none, wrong_one, good)
     words = refusal("lifecycle", "must be a Lifecycle")
     life = gives(good)
-    for bad in (gives(NoLifecycle, MULTI), None, []):
+    for bad in (gives(NoLifecycle, the().MULTI), None, []):
         wrong_one = partial(Lifecycle.after, bad, "go", State.A)
         again(words, wrong_one, partial(life.after, "go", State.A))
 
 
 def extended() -> None:
     """A DocType with an extended schema keeps its own state."""
-    part = gives(Schema, "Added", (gives(Member, "state", CHOICE, default=State.A),))
-    wide = gives(schema_of(Multi).extended, "hr", part)
-    doctype = gives(define, "sample.multi", 1, Multi, schema=wide).doctype
+    part = gives(
+        Schema, "Added", (gives(Member, "state", the().CHOICE, default=State.A),)
+    )
+    wide = gives(gives(schema_of, the().Multi).extended, "hr", part)
+    doctype = gives(define, "sample.multi", 1, the().Multi, schema=wide).doctype
     life_of((move_of("go", State.A, State.B),), doctype)
     moves = (move_of("go", State.A, State.B),)
 
     def life(name: str) -> object:
         more = (
-            gives(Member, "state", CHOICE, default=State.A),
-            gives(Member, name, CHOICE, default=State.A),
+            gives(Member, "state", the().CHOICE, default=State.A),
+            gives(Member, name, the().CHOICE, default=State.A),
         )
-        schema = gives(schema_of(Multi).extended, "hr", gives(Schema, "Added", more))
-        made = gives(define, "sample.multi", 1, Multi, schema=schema).doctype
-        return gives(Lifecycle, made, Multi.first, start=State.A, moves=moves)
+        schema = gives(
+            gives(schema_of, the().Multi).extended, "hr", gives(Schema, "Added", more)
+        )
+        made = gives(define, "sample.multi", 1, the().Multi, schema=schema).doctype
+        return gives(Lifecycle, made, the().Multi.first, start=State.A, moves=moves)
 
     told_apart(*((life(name), life(name)) for name in ("a", "b", "c")))
 
@@ -385,15 +374,23 @@ def moves_refused() -> None:
         (broken("on", ("z", "_a")), refusal("_a", NAME_RULE)),
         (broken("on", ("z", "a", "z")), refusal("z", "must be there once")),
     ]
-    fine = partial(Lifecycle, MULTI, Multi.first, start=State.A, moves=good)
+    fine = partial(Lifecycle, the().MULTI, the().Multi.first, start=State.A, moves=good)
     none = refusal("sample.multi", "must have a tuple of moves")
     bad += [(None, none), ("x", none), ([], none), ({}, none)]
     for (move, words), at in product(bad, range(3)):
-        moves = (*good[:at], move, *good[at + 1 :])
-        bad_one = partial(Lifecycle, MULTI, Multi.first, start=State.A, moves=moves)
+        moves = (
+            *gives(getitem, good, slice(None, at, None)),
+            move,
+            *gives(getitem, good, slice(at + 1, None, None)),
+        )
+        bad_one = partial(
+            Lifecycle, the().MULTI, the().Multi.first, start=State.A, moves=moves
+        )
         again(words, bad_one, fine)
-    for moves in ((), list(good), None, good[0]):
-        bad_one = partial(Lifecycle, MULTI, Multi.first, start=State.A, moves=moves)
+    for moves in ((), list(good), None, gives(getitem, good, 0)):
+        bad_one = partial(
+            Lifecycle, the().MULTI, the().Multi.first, start=State.A, moves=moves
+        )
         again(none, bad_one, fine)
     for (one, two), after in product(combinations(range(3), 2), STATES):
         moves = list(good)
@@ -401,15 +398,30 @@ def moves_refused() -> None:
         moves[two] = gives(Move, "go", State.A, after)
         words = refusal("go", "must leave A once")
         bad_one = partial(
-            Lifecycle, MULTI, Multi.first, start=State.A, moves=tuple(moves)
+            Lifecycle, the().MULTI, the().Multi.first, start=State.A, moves=tuple(moves)
         )
         again(words, bad_one, fine)
     for before, after in product(STATES, STATES):
         twice = (move_of("go", before, State.A), move_of("go", before, after))
         words = refusal("go", f"must leave {before.name} once")
         for at in range(len(good)):
-            moves = (*good[1:][:at], twice[0], *good[1:][at:], twice[1])
-            bad_one = partial(Lifecycle, MULTI, Multi.first, start=State.A, moves=moves)
+            moves = (
+                *gives(
+                    getitem,
+                    gives(getitem, good, slice(1, None, None)),
+                    slice(None, at, None),
+                ),
+                gives(getitem, twice, 0),
+                *gives(
+                    getitem,
+                    gives(getitem, good, slice(1, None, None)),
+                    slice(at, None, None),
+                ),
+                gives(getitem, twice, 1),
+            )
+            bad_one = partial(
+                Lifecycle, the().MULTI, the().Multi.first, start=State.A, moves=moves
+            )
             again(words, bad_one, fine)
     for before in (State.B, State.C):
         life_of((*good, move_of("go", before, State.B)))
@@ -474,12 +486,12 @@ def alike() -> None:
         move_of("go", State.A, State.B, one)
     moves = (move_of("go", State.A, State.B),)
     cases = (
-        (Seeking.seek, "seek", State.A),
-        (Seeking.seeker, "seeker", State.B),
-        (Seeking.Seek, "Seek", State.C),
+        (the().Seeking.seek, "seek", State.A),
+        (the().Seeking.seeker, "seeker", State.B),
+        (the().Seeking.Seek, "Seek", State.C),
     )
     for state, name, start in (*cases, *cases[::-1]):
-        life_of(moves, SEEKING, state, start, name)
+        life_of(moves, the().SEEKING, state, start, name)
 
 
 class Gone:
@@ -492,17 +504,20 @@ def odd_states() -> None:
         gives(Move, "go", Odd.A, Odd.B, ("z",)),
         gives(Move, "back", Odd.B, Odd.A),
     )
-    good = partial(Lifecycle, ODD, Unhashed.state, start=Odd.A, moves=moves)
+    good = partial(Lifecycle, the().ODD, the().Unhashed.state, start=Odd.A, moves=moves)
     life = gives(good)
     for _ in range(2):
         answer = gives(life.after, "back", Odd.A)
         assert [type(error) for error in answer.errors] == [NotFromHere]
         for one in moves:
-            twin = gives(Move, one.code, one.before, one.after, one.needs)
+            twin = gives(Move, read(one, "code"), one.before, one.after, one.needs)
             told_apart((one, twin))
         again_ = gives(good)
-        assert gives(operator.eq, life, again_) is True
-        assert gives(hash, life) == gives(hash, again_)
+        same = gives(operator.eq, life, again_)
+        assert same is True
+        got = gives(hash, life)
+        got_2 = gives(hash, again_)
+        assert got == got_2
         answer = gives(life.after, "go", Odd.A, frozenset(("z",)))
         assert type(answer) is Accepted
         assert answer.value is Odd.B
@@ -514,14 +529,16 @@ def odd_states() -> None:
 
     def odd(after: Odd) -> Lifecycle:
         one = gives(Move, "go", Odd.A, after)
-        return gives(Lifecycle, ODD, Unhashed.state, start=Odd.A, moves=(one,))
+        return gives(
+            Lifecycle, the().ODD, the().Unhashed.state, start=Odd.A, moves=(one,)
+        )
 
     told_apart(*((odd(after), odd(after)) for after in (Odd.B, Odd.A)))
     words = refusal("sample.odd", "must have its start as the default of state")
-    bad = partial(Lifecycle, ODD, Unhashed.state, start=Odd.B, moves=moves)
+    bad = partial(Lifecycle, the().ODD, the().Unhashed.state, start=Odd.B, moves=moves)
     again(words, bad, good)
     twice = (*moves, gives(Move, "go", Odd.A, Odd.A))
-    bad = partial(Lifecycle, ODD, Unhashed.state, start=Odd.A, moves=twice)
+    bad = partial(Lifecycle, the().ODD, the().Unhashed.state, start=Odd.A, moves=twice)
     again(refusal("go", "must leave A once"), bad, good)
 
 
@@ -535,7 +552,7 @@ def names_first() -> None:
             call = partial(Move, "on", State.B, State.C, needs)
             again(words, call, partial(Move, "on", State.B, State.C, ("ok",)))
             copy = broken("on", needs)
-            made = partial(Lifecycle, MULTI, Multi.first, start=State.A)
+            made = partial(Lifecycle, the().MULTI, the().Multi.first, start=State.A)
             again(
                 words, partial(made, moves=(good, copy)), partial(made, moves=(good,))
             )
@@ -552,13 +569,6 @@ class Bits(Flag):
     AGAIN = 1
 
 
-class Flagged(Record):
-    state: Declared[Bits] = field(ChoiceField(choices=Bits), default=Bits.OFF)
-
-
-FLAGGED = define("sample.flagged", 1, Flagged).doctype
-
-
 def flags() -> None:
     """What ``__members__`` holds is a state, and nothing else."""
     moves = (
@@ -566,7 +576,9 @@ def flags() -> None:
         gives(Move, "go", Bits.BOTH, Bits.AGAIN),
         gives(Move, "go", Bits.AGAIN, Bits.OFF),
     )
-    good = partial(Lifecycle, FLAGGED, Flagged.state, start=Bits.OFF, moves=moves)
+    good = partial(
+        Lifecycle, the().FLAGGED, the().Flagged.state, start=Bits.OFF, moves=moves
+    )
     life = gives(good)
     for now, after in (
         (Bits.OFF, Bits.BOTH),
@@ -586,10 +598,14 @@ def flags() -> None:
     words = refusal("on", "must go from a state to a state of Bits")
     for ends in ((unnamed, Bits.OFF), (Bits.OFF, unnamed)):
         bad = (*moves, gives(Move, "on", *ends))
-        call = partial(Lifecycle, FLAGGED, Flagged.state, start=Bits.OFF, moves=bad)
+        call = partial(
+            Lifecycle, the().FLAGGED, the().Flagged.state, start=Bits.OFF, moves=bad
+        )
         again(words, call, good)
     twice = (*moves, gives(Move, "go", Bits.ONE, Bits.TWO))
-    call = partial(Lifecycle, FLAGGED, Flagged.state, start=Bits.OFF, moves=twice)
+    call = partial(
+        Lifecycle, the().FLAGGED, the().Flagged.state, start=Bits.OFF, moves=twice
+    )
     again(refusal("go", "must leave ONE once"), call, good)
 
 
@@ -597,32 +613,34 @@ def two_wrong() -> None:
     """Two parts wrong at once end in the words of one of them, and nothing else."""
     good = (gives(Move, "go", State.A, State.B),)
     moves_of = (None, (), [], (None,), (gives(Move, "go", Other.A, State.B),))
-    states = (None, [], Tag.first, Multi.text)
+    states = (None, [], the().Tag.first, the().Multi.text)
     starts = (State.B, Other.A, None, [])
     none = refusal("doctype", "must be a DocType")
-    for bad in (None, "sample.multi", [], Multi):
+    for bad in (None, "sample.multi", [], the().Multi):
         for state, start, moves in product(
-            (Multi.first, *states), (State.A, *starts), (good, *moves_of)
+            (the().Multi.first, *states), (State.A, *starts), (good, *moves_of)
         ):
             call = partial(Lifecycle, bad, state, start=start, moves=moves)
-            assert said(call) == none, (bad, start, moves)
+            heard = said(call)
+            assert heard == none, (bad, start, moves)
     wrong_state = refusal("sample.multi", "must have a choice of its own as its state")
     wrong_start = refusal("sample.multi", "must have its start as the default of first")
     wrong_moves = refusal("sample.multi", "must have a tuple of moves")
     wrong_ends = refusal("go", "must go from a state to a state of State")
     for state, start, moves in product(
-        (Multi.first, *states), (State.A, *starts), (good, *moves_of)
+        (the().Multi.first, *states), (State.A, *starts), (good, *moves_of)
     ):
         allowed = []
-        if state is not Multi.first:
+        if state is not the().Multi.first:
             allowed.append(wrong_state)
         if start is not State.A:
             allowed.append(wrong_start)
         if moves is not good:
             foreign = type(moves) is tuple and moves and type(moves[0]) is Move
             allowed.append(wrong_ends if foreign else wrong_moves)
-        call = partial(Lifecycle, MULTI, state, start=start, moves=moves)
-        assert said(call) in (allowed or ["made"]), (state, start, moves)
+        call = partial(Lifecycle, the().MULTI, state, start=start, moves=moves)
+        heard_2 = said(call)
+        assert heard_2 in (allowed or ["made"]), (state, start, moves)
     for code, shown in (("", ""), (None, "None"), ([], "list"), ("a b", "a b")):
         for needs in (None, [], ("_a",), ("z", "z"), ([],)):
             allowed = (
@@ -633,10 +651,12 @@ def two_wrong() -> None:
                 refusal("z", "must be there once"),
             )
             call = partial(Move, code, State.A, State.B, needs)
-            assert said(call) in allowed, (code, needs)
+            heard_3 = said(call)
+            assert heard_3 in allowed, (code, needs)
     words = refusal("lifecycle", "must be a Lifecycle")
     for code, now in (("", None), ([], []), (None, Other.A)):
-        assert said(partial(Lifecycle.after, None, code, now)) == words, (code, now)
+        heard_4 = said(partial(Lifecycle.after, None, code, now))
+        assert heard_4 == words, (code, now)
 
 
 class Number(IntEnum):
@@ -672,27 +692,11 @@ class Loose(Enum):
         return 0
 
 
-class Loosened(Record):
-    state: Declared[Loose] = field(ChoiceField(choices=Loose), default=Loose.ONE)
-
-
-class Numbered(Record):
-    state: Declared[Number] = field(ChoiceField(choices=Number), default=Number.ONE)
-
-
-class Worded(Record):
-    state: Declared[Word] = field(ChoiceField(choices=Word), default=Word.ONE)
-
-
-NUMBERED = define("sample.numbered", 1, Numbered).doctype
-WORDED = define("sample.worded", 1, Worded).doctype
-
-
 def equal_values() -> None:
     """A state is one of the choices, not what is only equal to one."""
     cases = (
-        (NUMBERED, Numbered.state, Number, Stranger, "Number"),
-        (WORDED, Worded.state, Word, Foreigner, "Word"),
+        (the().NUMBERED, the().Numbered.state, Number, Stranger, "Number"),
+        (the().WORDED, the().Worded.state, Word, Foreigner, "Word"),
     )
     for doctype, state, own, foreign, kind in cases:
         one, two = own.ONE, own.TWO
@@ -703,7 +707,9 @@ def equal_values() -> None:
         assert type(answer) is Accepted
         assert answer.value is two
         for alike_one in (foreign.ONE, one.value):
-            words = refusal(doctype.key, "must have its start as the default of state")
+            words = refusal(
+                read(doctype, "key"), "must have its start as the default of state"
+            )
             bad = partial(Lifecycle, doctype, state, start=alike_one, moves=moves)
             again(words, bad, good)
             answer = gives(life.after, "go", alike_one)
@@ -721,18 +727,22 @@ def equal_values() -> None:
                 gives(Move, "on", two, alike_one),
             ):
                 for at in range(3):
-                    mixed = (*moves[:at], move, *moves[at:])
+                    mixed = (
+                        *gives(getitem, moves, slice(None, at, None)),
+                        move,
+                        *gives(getitem, moves, slice(at, None, None)),
+                    )
                     bad = partial(Lifecycle, doctype, state, start=one, moves=mixed)
                     again(words, bad, good)
 
 
 def equal_members() -> None:
     """Each state has its own move, also where the choice calls them equal."""
-    doctype = gives(define, "sample.loose", 1, Loosened).doctype
+    doctype = gives(define, "sample.loose", 1, the().Loosened).doctype
     one, two = Loose.ONE, Loose.TWO
     moves = (gives(Move, "go", one, two), gives(Move, "go", two, one))
-    for order in (moves, moves[::-1]):
-        life = gives(Lifecycle, doctype, Loosened.state, start=one, moves=order)
+    for order in (moves, tuple(reversed(moves))):
+        life = gives(Lifecycle, doctype, the().Loosened.state, start=one, moves=order)
         for now, after in ((one, two), (two, one)):
             answer = gives(life.after, "go", now)
             assert type(answer) is Accepted, now.name
@@ -742,14 +752,23 @@ def equal_members() -> None:
 def namesakes() -> None:
     """A class that only has the name of the needed one is another class."""
     move = gives(Move, "go", State.A, State.B)
-    life = gives(Lifecycle, MULTI, Multi.first, start=State.A, moves=(move,))
+    life = gives(
+        Lifecycle, the().MULTI, the().Multi.first, start=State.A, moves=(move,)
+    )
     held = {"code": "go", "before": State.A, "after": State.B, "needs": ()}
     other_move = type("Move", (), held)()
-    held = {"doctype": MULTI, "state": "first", "start": State.A, "moves": (move,)}
+    held = {
+        "doctype": the().MULTI,
+        "state": "first",
+        "start": State.A,
+        "moves": (move,),
+    }
     other_life = type("Lifecycle", (), held)()
     for one, other in ((move, other_move), (life, other_life)):
-        assert gives(operator.eq, one, other) is False
-        assert gives(operator.ne, one, other) is True
+        same = gives(operator.eq, one, other)
+        assert same is False
+        same_2 = gives(operator.ne, one, other)
+        assert same_2 is True
     words = refusal("lifecycle", "must be a Lifecycle")
     again(
         words,
@@ -760,24 +779,35 @@ def namesakes() -> None:
     words = refusal("go", "must have a tuple of needs")
     bad = partial(Move, "go", State.A, State.B, tuples(("z",)))
     again(words, bad, partial(Move, "go", State.A, State.B, ("z",)))
-    good = partial(Lifecycle, MULTI, Multi.first, start=State.A, moves=(move,))
+    good = partial(
+        Lifecycle, the().MULTI, the().Multi.first, start=State.A, moves=(move,)
+    )
     words = refusal("sample.multi", "must have a tuple of moves")
     for moves in (tuples((move,)), (other_move,), (move, other_move)):
-        bad = partial(Lifecycle, MULTI, Multi.first, start=State.A, moves=moves)
+        bad = partial(
+            Lifecycle, the().MULTI, the().Multi.first, start=State.A, moves=moves
+        )
         again(words, bad, good)
 
     frozen = dataclass(frozen=True, slots=True, kw_only=True)
     look_alike = frozen(type("ChoiceField", (TextField,), {}))(max_length=3)
 
-    class Looks(Record):
-        state: Declared[str] = field(look_alike)
+    def declare_looks() -> type[Record]:
+        class Looks(Record):
+            state: Declared[str] = field(look_alike)
+
+        return Looks
+
+    Looks = gives(declare_looks)  # noqa: N806 - a class
 
     looks = gives(define, "sample.looks", 1, Looks).doctype
     words = refusal("sample.looks", "must have a choice of its own as its state")
     bad = partial(Lifecycle, looks, Looks.state, start=State.A, moves=(move,))
     again(words, bad, good)
     needing = gives(Move, "go", State.A, State.B, ("z",))
-    life = gives(Lifecycle, MULTI, Multi.first, start=State.A, moves=(needing,))
+    life = gives(
+        Lifecycle, the().MULTI, the().Multi.first, start=State.A, moves=(needing,)
+    )
     text = type("str", (str,), {})
     sets = type("frozenset", (frozenset,), {})
     for _ in range(2):
@@ -788,7 +818,8 @@ def namesakes() -> None:
             answer = gives(life.after, "go", State.A, met)
             assert type(answer) is Rejected, met
             assert [type(error) for error in answer.errors] == [Blocked], met
-            assert answer.errors[0].needs == ("z",)
+            same_3 = gives(eq, gives(getitem, answer.errors, 0).needs, ("z",))
+            assert same_3
         answer = gives(life.after, "go", State.A, frozenset(("z",)))
         assert type(answer) is Accepted
 
@@ -808,9 +839,11 @@ def only_equal() -> None:
         __hash__ = object.__hash__
 
     good_moves = (gives(Move, "advance", State.A, State.B, ("points",)),)
-    good = partial(Lifecycle, MULTI, Multi.first, start=State.A, moves=good_moves)
+    good = partial(
+        Lifecycle, the().MULTI, the().Multi.first, start=State.A, moves=good_moves
+    )
     words = refusal("sample.multi", "must have a choice of its own as its state")
-    bad = partial(Lifecycle, MULTI, Claims(), start=State.A, moves=good_moves)
+    bad = partial(Lifecycle, the().MULTI, Claims(), start=State.A, moves=good_moves)
     again(words, bad, good)
     life = gives(good)
     met = frozenset((anew("points"),))
@@ -819,41 +852,38 @@ def only_equal() -> None:
     assert answer.value is State.B
 
 
-class Counted(Record):
-    n: Declared[int] = field(IntegerField(), default=1)
-
-
-class Both(Record):
-    state: Declared[State] = field(CHOICE, default=State.B)
-    bare: Declared[State] = field(CHOICE)
-
-
 def own_and_added() -> None:
     """Only a choice of the record's own is its state, whatever is added beside it."""
     moves = (gives(Move, "go", State.A, State.B),)
     added = gives(
         Schema,
         "Added",
-        tuple(gives(Member, one, CHOICE, default=State.A) for one in ("n", "state")),
+        tuple(
+            gives(Member, one, the().CHOICE, default=State.A) for one in ("n", "state")
+        ),
     )
 
     def kind(record: type) -> object:
-        wide = gives(schema_of(record).extended, "extra", added)
+        wide = gives(gives(schema_of, record).extended, "extra", added)
         return gives(define, "sample.added", 1, record, schema=wide).doctype
 
     words = refusal("sample.added", "must have a choice of its own as its state")
-    counted, both = kind(Counted), kind(Both)
-    good = partial(Lifecycle, both, Both.state, start=State.B, moves=moves)
+    counted, both = kind(the().Counted), kind(the().Both)
+    good = partial(Lifecycle, both, the().Both.state, start=State.B, moves=moves)
     life = gives(good)
     assert (type(life.state), life.state) == (str, "state")
-    bad = partial(Lifecycle, counted, Counted.n, start=State.A, moves=moves)
+    bad = partial(Lifecycle, counted, the().Counted.n, start=State.A, moves=moves)
     again(words, bad, good)
     words = refusal("sample.added", "must have its start as the default of state")
-    again(words, partial(Lifecycle, both, Both.state, start=State.A, moves=moves), good)
+    again(
+        words,
+        partial(Lifecycle, both, the().Both.state, start=State.A, moves=moves),
+        good,
+    )
     # A choice without a default has no start, whatever stands for none.
     words = refusal("sample.added", "must have its start as the default of bare")
     for start in (State.A, MISSING, None):
-        bad = partial(Lifecycle, both, Both.bare, start=start, moves=moves)
+        bad = partial(Lifecycle, both, the().Both.bare, start=start, moves=moves)
         again(words, bad, good)
 
 
@@ -862,17 +892,21 @@ def made_apart() -> None:
     moves = (gives(Move, "go", State.A, State.B),)
 
     def pair() -> tuple[object, object]:
-        own = schema_of(Multi)
+        own = gives(schema_of, the().Multi)
         fresh = gives(Schema, own.name, own.members)
-        doctype = gives(define, "sample.multi", 1, Multi, schema=fresh).doctype
-        life = gives(Lifecycle, doctype, Multi.first, start=State.A, moves=moves)
+        doctype = gives(define, "sample.multi", 1, the().Multi, schema=fresh).doctype
+        life = gives(Lifecycle, doctype, the().Multi.first, start=State.A, moves=moves)
         return life, gives(NoLifecycle, doctype)
 
     for one, two in zip(pair(), pair(), strict=True):
-        assert gives(operator.eq, one, two) is True
-        assert gives(hash, one) == gives(hash, two)
+        same = gives(operator.eq, one, two)
+        assert same is True
+        got = gives(hash, one)
+        got_2 = gives(hash, two)
+        assert got == got_2
         held = {one: 7}
-        assert gives(held.get, two) == 7
+        got_3 = gives(held.get, two)
+        assert got_3 == 7
 
 
 def needs_apart() -> None:
@@ -880,8 +914,11 @@ def needs_apart() -> None:
     needs = [(anew("points"), anew("point")) for _ in range(2)]
     one, two = (gives(Move, "go", State.A, State.B, mine) for mine in needs)
     assert needs[0] is not needs[1]
-    assert gives(operator.eq, one, two) is True
-    assert gives(hash, one) == gives(hash, two)
+    same = gives(operator.eq, one, two)
+    assert same is True
+    got = gives(hash, one)
+    got_2 = gives(hash, two)
+    assert got == got_2
 
 
 def claiming() -> None:
@@ -902,9 +939,11 @@ def claiming() -> None:
         (unnamed, "Bits"),
     ):
         move = gives(Move, "go", value, State.B)
-        assert gives(repr, move) == f"Move(go: {text} -> B, needs ())", text
+        got = gives(repr, move)
+        assert got == f"Move(go: {text} -> B, needs ())", text
         move = gives(Move, "go", State.B, value)
-        assert gives(repr, move) == f"Move(go: B -> {text}, needs ())", text
+        got_2 = gives(repr, move)
+        assert got_2 == f"Move(go: B -> {text}, needs ())", text
 
 
 def move_order() -> None:
@@ -914,7 +953,9 @@ def move_order() -> None:
     last = gives(Move, "back", State.C, State.A)
 
     def life(*moves: Move) -> Lifecycle:
-        return gives(Lifecycle, MULTI, Multi.first, start=State.A, moves=moves)
+        return gives(
+            Lifecycle, the().MULTI, the().Multi.first, start=State.A, moves=moves
+        )
 
     orders = tuple(permutations((first, middle, last)))
     told_apart(*((life(*order), life(*order)) for order in orders))
@@ -928,10 +969,15 @@ def short_name() -> None:
             A = "a"
             B = "b"
 
-    class Nested(Record):
-        state: Declared[Outer.Inner] = field(
-            ChoiceField(choices=Outer.Inner), default=Outer.Inner.A
-        )
+    def declare_nested() -> type[Record]:
+        class Nested(Record):
+            state: Declared[Outer.Inner] = field(
+                ChoiceField(choices=Outer.Inner), default=Outer.Inner.A
+            )
+
+        return Nested
+
+    Nested = gives(declare_nested)  # noqa: N806 - a class
 
     doctype = gives(define, "sample.nested", 1, Nested).doctype
     good = (gives(Move, "go", Outer.Inner.A, Outer.Inner.B),)
@@ -945,8 +991,15 @@ def of_state(start: Enum, key: str = "sample.state") -> tuple[object, object]:
     """A kind whose state is a choice of the enumeration of this start."""
     choices = type(start)
 
-    class Stated(Record):
-        state: Declared[choices] = field(ChoiceField(choices=choices), default=start)
+    def declare_stated() -> type[Record]:
+        class Stated(Record):
+            state: Declared[choices] = field(
+                ChoiceField(choices=choices), default=start
+            )
+
+        return Stated
+
+    Stated = gives(declare_stated)  # noqa: N806 - a class
 
     return gives(define, key, 1, Stated).doctype, Stated.state
 
@@ -1019,12 +1072,16 @@ def crossed_states() -> None:
                 for (code, before), after in table.items()
             ]
             whole = ", ".join(texts) + ("," if len(texts) == 1 else "")
-            assert gives(repr, life) == f"Lifecycle(sample.state.state: ({whole}))"
+            got = gives(repr, life)
+            assert got == f"Lifecycle(sample.state.state: ({whole}))"
             twin = gives(
                 Lifecycle, doctype, state, start=start, moves=moves_of(choices, table)
             )
-            assert gives(operator.eq, life, twin) is True, group
-            assert gives(hash, life) == gives(hash, twin), group
+            same = gives(operator.eq, life, twin)
+            assert same is True, group
+            got_2 = gives(hash, life)
+            got_3 = gives(hash, twin)
+            assert got_2 == got_3, group
             lives.append(life)
     assert len(lives) == sum(map(len, groups.values()))
     told_apart(*((one, one) for one in lives))
@@ -1051,16 +1108,21 @@ def crossed_wrong_states() -> None:
             if other is start:
                 continue
             bad = partial(Lifecycle, doctype, state, start=other, moves=moves)
-            assert said(bad) == no_start, (kind, other)
+            heard = said(bad)
+            assert heard == no_start, (kind, other)
             if not is_state(other, start):
                 for ends in ((other, start), (start, other)):
                     move = gives(Move, "on", *ends)
-                    assert said(make, moves=(*moves, move)) == no_end, (kind, other)
+                    heard_2 = said(make, moves=(*moves, move))
+                    assert heard_2 == no_end, (kind, other)
             asked += 1
         for one in choices:
             twice = (gives(Move, "on", one, start), gives(Move, "on", one, one))
             for count in (2, 3):
-                bad = partial(make, moves=(*moves, *(twice * 2)[:count]))
+                bad = partial(
+                    make,
+                    moves=(*moves, *gives(getitem, (*twice, *twice), slice(count))),
+                )
                 again(refusal("on", f"must leave {name_of(one)} once"), bad, good)
     assert asked > len(groups) * len(lets_in.VALUES)
 
@@ -1069,28 +1131,39 @@ def crossed_values() -> None:
     """Every value of the list as a code, as the needs, as one need and as met."""
     states = tuple(State)
     good = gives(Move, "go", State.A, State.B, ("None",))
-    life = gives(Lifecycle, MULTI, Multi.first, start=State.A, moves=(good,))
+    life = gives(
+        Lifecycle, the().MULTI, the().Multi.first, start=State.A, moves=(good,)
+    )
     asked = 0
     for value in lets_in.VALUES.values():
         # "None" is the one text of the list that is a name.
         named = type(value) is str and value == "None"
-        assert (said(Move, value, *states[:2]) == "made") is named, value
-        assert (said(Move, "go", *states[:2], (value,)) == "made") is named, value
+        heard = said(Move, value, *states[:2])
+        assert (heard == "made") is named, value
+        heard_2 = said(Move, "go", *states[:2], (value,))
+        assert (heard_2 == "made") is named, value
         empty = type(value) is tuple and not value
-        assert (said(Move, "go", *states[:2], value) == "made") is empty, value
+        heard_3 = said(Move, "go", *states[:2], value)
+        assert (heard_3 == "made") is empty, value
         answer = gives(life.after, "go", State.A, value)
         assert type(answer) is Rejected, value
         assert [type(error) for error in answer.errors] == [Blocked]
-        assert answer.errors[0].needs == ("None",)
+        same = gives(eq, gives(getitem, answer.errors, 0).needs, ("None",))
+        assert same
         for call in (
-            partial(Lifecycle, MULTI, value, start=State.A, moves=(good,)),
-            partial(Lifecycle, value, Multi.first, start=State.A, moves=(good,)),
-            partial(Lifecycle, MULTI, Multi.first, start=State.A, moves=value),
-            partial(Lifecycle, MULTI, Multi.first, start=State.A, moves=(value,)),
+            partial(Lifecycle, the().MULTI, value, start=State.A, moves=(good,)),
+            partial(Lifecycle, value, the().Multi.first, start=State.A, moves=(good,)),
+            partial(
+                Lifecycle, the().MULTI, the().Multi.first, start=State.A, moves=value
+            ),
+            partial(
+                Lifecycle, the().MULTI, the().Multi.first, start=State.A, moves=(value,)
+            ),
             partial(NoLifecycle, value),
             partial(Lifecycle.after, value, "go", State.A),
         ):
-            assert said(call).startswith("DefinitionError: "), value
+            heard_4 = said(call)
+            assert heard_4.startswith("DefinitionError: "), value
         asked += 1
     assert asked == len(lets_in.VALUES)
 
@@ -1103,32 +1176,39 @@ def crossed_names() -> None:
         # A code may be the name of its own need.
         needs = (name,) if name == other else (name, other)
         move = gives(Move, name, State.A, State.B, needs)
-        life = gives(Lifecycle, MULTI, Multi.first, start=State.A, moves=(move,))
+        life = gives(
+            Lifecycle, the().MULTI, the().Multi.first, start=State.A, moves=(move,)
+        )
         for count in range(len(needs) + 1):
             answer = gives(life.after, name, State.A, frozenset(needs[:count]))
             if count == len(needs):
                 assert answer.value is State.B, needs
             else:
-                assert answer.errors[0].needs == needs[count:], needs
-        assert gives(life.after, other, State.A, frozenset(needs)).__class__ is (
-            Accepted if other == name else Rejected
-        )
+                same = gives(eq, gives(getitem, answer.errors, 0).needs, needs[count:])
+                assert same, needs
+        got = gives(life.after, other, State.A, frozenset(needs))
+        assert got.__class__ is (Accepted if other == name else Rejected)
         asked += 1
     assert asked == len(names) ** 2
     three = names[:3]
     for count in lets_in.HOW_MANY:
         needs = three[:count]
         move = gives(Move, "go", State.A, State.B, needs)
-        assert gives(repr, move) == f"Move(go: A -> B, needs {needs!r})"
+        got_2 = gives(repr, move)
+        assert got_2 == f"Move(go: A -> B, needs {needs!r})"
         moves = tuple(gives(Move, code, State.A, State.B) for code in needs)
         if count:
             life_of(moves)
         else:
             words = refusal("sample.multi", "must have a tuple of moves")
-            assert said(Lifecycle, MULTI, Multi.first, start=State.A, moves=()) == words
+            heard = said(
+                Lifecycle, the().MULTI, the().Multi.first, start=State.A, moves=()
+            )
+            assert heard == words
     for count in (2, 3, 4):
         words = refusal("a", "must be there once")
-        assert said(Move, "go", State.A, State.B, ("a",) * count) == words
+        heard_2 = said(Move, "go", State.A, State.B, ("a",) * count)
+        assert heard_2 == words
     # More moves of one code than the list has states for.
     four = Enum("Four", ["P", "Q", "R", "S"])
     doctype, state = of_state(four.P)
@@ -1140,19 +1220,111 @@ def crossed_names() -> None:
     asked_after(life, choices, table, "go")
 
 
-class Stated(Record):
-    """A state under each name that a record's own field may have."""
+@cache
+def declared() -> SimpleNamespace:
+    """What the tests of this file share: ask by ``the``."""
 
-    name: Declared[State] = field(CHOICE, default=State.A)
-    id: Declared[State] = field(CHOICE, default=State.A)
-    a_b: Declared[State] = field(CHOICE, default=State.A)
-    a1: Declared[State] = field(CHOICE, default=State.A)
+    choice_ = ChoiceField(choices=State)
+
+    class Multi(Record):
+        first: Declared[State] = field(choice_, default=State.A)
+        middle: Declared[State] = field(choice_, default=State.B)
+        last: Declared[State] = field(choice_, default=State.C)
+        open: Declared[State] = field(choice_)
+        maybe: Declared[State | None] = field(Nullable(choice_), default=State.A)
+        text: Declared[str] = field(TextField(max_length=9), default="a")
+        # A name that begins like another one, with the same default.
+        first2: Declared[State] = field(choice_, default=State.A)
+
+    class Seeking(Record):
+        """Two states whose names begin alike, the longer one first."""
+
+        seeker: Declared[State] = field(choice_, default=State.B)
+        seek: Declared[State] = field(choice_, default=State.A)
+        Seek: Declared[State] = field(choice_, default=State.C)
+
+    class Tag(Record):
+        first: Declared[State] = field(choice_, default=State.A)
+
+    class Renamed(Record):
+        other: Declared[State] = field(choice_, default=State.A)
+
+    class Unhashed(Record):
+        state: Declared[Odd] = field(ChoiceField(choices=Odd), default=Odd.A)
+
+    seeking_ = define("sample.seeking", 1, Seeking).doctype
+
+    odd_ = define("sample.odd", 1, Unhashed).doctype
+
+    multi_ = define("sample.multi", 1, Multi).doctype
+
+    tag_ = define("other.multi", 1, Tag).doctype
+
+    class Flagged(Record):
+        state: Declared[Bits] = field(ChoiceField(choices=Bits), default=Bits.OFF)
+
+    flagged_ = define("sample.flagged", 1, Flagged).doctype
+
+    class Loosened(Record):
+        state: Declared[Loose] = field(ChoiceField(choices=Loose), default=Loose.ONE)
+
+    class Numbered(Record):
+        state: Declared[Number] = field(ChoiceField(choices=Number), default=Number.ONE)
+
+    class Worded(Record):
+        state: Declared[Word] = field(ChoiceField(choices=Word), default=Word.ONE)
+
+    numbered_ = define("sample.numbered", 1, Numbered).doctype
+
+    worded_ = define("sample.worded", 1, Worded).doctype
+
+    class Counted(Record):
+        n: Declared[int] = field(IntegerField(), default=1)
+
+    class Both(Record):
+        state: Declared[State] = field(choice_, default=State.B)
+        bare: Declared[State] = field(choice_)
+
+    class Stated(Record):
+        """A state under each name that a record's own field may have."""
+
+        name: Declared[State] = field(choice_, default=State.A)
+        id: Declared[State] = field(choice_, default=State.A)
+        a_b: Declared[State] = field(choice_, default=State.A)
+        a1: Declared[State] = field(choice_, default=State.A)
+
+    return SimpleNamespace(
+        CHOICE=choice_,
+        Multi=Multi,
+        Seeking=Seeking,
+        Tag=Tag,
+        Renamed=Renamed,
+        Unhashed=Unhashed,
+        SEEKING=seeking_,
+        ODD=odd_,
+        MULTI=multi_,
+        TAG=tag_,
+        Flagged=Flagged,
+        FLAGGED=flagged_,
+        Loosened=Loosened,
+        Numbered=Numbered,
+        Worded=Worded,
+        NUMBERED=numbered_,
+        WORDED=worded_,
+        Counted=Counted,
+        Both=Both,
+        Stated=Stated,
+    )
+
+
+def the() -> SimpleNamespace:
+    return gives(declared)
 
 
 def crossed_forms() -> None:
     """Every DocType beside another of its key, field names, keys and kinds."""
     move = (gives(Move, "go", State.A, State.B),)
-    record = Stated
+    record = the().Stated
 
     def forms() -> dict:
         schemas = {
@@ -1199,7 +1371,8 @@ def crossed_forms() -> None:
         bad = partial(
             Lifecycle, doctype, lets_in.node().name, start=State.A, moves=move
         )
-        assert said(bad) == words
+        heard = said(bad)
+        assert heard == words
     keys = (*lets_in.KEYS, *lets_in.LIKE_KEYS)
     pairs = []
     for key in keys:
@@ -1209,7 +1382,8 @@ def crossed_forms() -> None:
             for _ in range(2)
         ]
         shown = "Move(go: A -> B, needs ())"
-        assert gives(repr, lives[0]) == f"Lifecycle({key}.state: ({shown},))"
+        got = gives(repr, lives[0])
+        assert got == f"Lifecycle({key}.state: ({shown},))"
         pairs.append(tuple(lives))
     assert len(pairs) == len(keys)
     told_apart(*pairs)
@@ -1225,48 +1399,62 @@ def crossed_kinds() -> None:
     words = refusal("sample.node", "must have a choice of its own as its state")
     for kind in kinds:
         own = gives(Schema, "Added", (gives(Member, "v", kind),))
-        wide = gives(schema_of(lets_in.node()).extended, "hr", own)
+        wide = gives(gives(schema_of, lets_in.node()).extended, "hr", own)
         doctype = gives(define, "sample.node", 1, lets_in.node(), schema=wide).doctype
         bad = partial(Lifecycle, doctype, kind, start=State.A, moves=move)
-        assert said(bad) == words, kind
+        heard = said(bad)
+        assert heard == words, kind
     assert len(kinds) == len(lets_in.KINDS) + len(allowed) + 3
 
 
 def other_classes() -> None:
     """Where the exact class is asked for, a class of the same name is another."""
     move = gives(Move, "go", State.A, State.B, ("z",))
-    make = partial(Lifecycle, MULTI, Multi.first, start=State.A)
+    make = partial(Lifecycle, the().MULTI, the().Multi.first, start=State.A)
     life = gives(make, moves=(move,))
-    assert gives(repr, gives(Move, "go", namesake(State), State.B)).startswith(
-        "Move(go: State -> B"
-    )
+    got = gives(repr, gives(Move, "go", namesake(State), State.B))
+    assert got.startswith("Move(go: State -> B")
     for one, other in ((move, Move), (life, Lifecycle)):
-        assert gives(operator.eq, one, namesake(other)) is False
-        assert gives(operator.ne, one, namesake(other)) is True
+        same = gives(operator.eq, one, namesake(other))
+        assert same is False
+        same_2 = gives(operator.ne, one, namesake(other))
+        assert same_2 is True
     words = refusal("str", NAME_RULE)
-    assert said(Move, namesake(str), State.A, State.B) == words
-    assert said(Move, "go", State.A, State.B, (namesake(str),)) == words
+    heard = said(Move, namesake(str), State.A, State.B)
+    assert heard == words
+    heard_2 = said(Move, "go", State.A, State.B, (namesake(str),))
+    assert heard_2 == words
     words = refusal("go", "must have a tuple of needs")
-    assert said(Move, "go", State.A, State.B, namesake(tuple)) == words
+    heard_3 = said(Move, "go", State.A, State.B, namesake(tuple))
+    assert heard_3 == words
     words = refusal("sample.multi", "must have a tuple of moves")
     for moves in (namesake(tuple), (namesake(Move),), (move, namesake(Move))):
-        assert said(make, moves=moves) == words
+        heard_4 = said(make, moves=moves)
+        assert heard_4 == words
     none = refusal("doctype", "must be a DocType")
-    doctype = namesake(type(MULTI))
-    call = partial(Lifecycle, doctype, Multi.first, start=State.A, moves=(move,))
-    assert said(call) == none
-    assert said(NoLifecycle, doctype) == none
+    doctype = namesake(type(the().MULTI))
+    call = partial(Lifecycle, doctype, the().Multi.first, start=State.A, moves=(move,))
+    heard_5 = said(call)
+    assert heard_5 == none
+    heard_6 = said(NoLifecycle, doctype)
+    assert heard_6 == none
     words = refusal("sample.multi", "must have a choice of its own as its state")
-    call = partial(Lifecycle, MULTI, namesake(type(Multi.first)), start=State.A)
-    assert said(call, moves=(move,)) == words
+    call = partial(
+        Lifecycle, the().MULTI, namesake(type(the().Multi.first)), start=State.A
+    )
+    heard_7 = said(call, moves=(move,))
+    assert heard_7 == words
     words = refusal("sample.multi", "must have its start as the default of first")
-    call = partial(Lifecycle, MULTI, Multi.first, start=namesake(State))
-    assert said(call, moves=(move,)) == words
+    call = partial(Lifecycle, the().MULTI, the().Multi.first, start=namesake(State))
+    heard_8 = said(call, moves=(move,))
+    assert heard_8 == words
     words = refusal("go", "must go from a state to a state of State")
     for ends in ((namesake(State), State.B), (State.A, namesake(State))):
-        assert said(make, moves=(gives(Move, "go", *ends),)) == words
+        heard_9 = said(make, moves=(gives(Move, "go", *ends),))
+        assert heard_9 == words
     words = refusal("lifecycle", "must be a Lifecycle")
-    assert said(Lifecycle.after, namesake(Lifecycle), "go", State.A) == words
+    heard_10 = said(Lifecycle.after, namesake(Lifecycle), "go", State.A)
+    assert heard_10 == words
     met = frozenset(("z",))
     for code, now, said_met, fault in (
         ("go", namesake(State), met, UnknownState),
@@ -1281,7 +1469,7 @@ def other_classes() -> None:
 
 def parts() -> None:
     """Exactly one part different, for every part of each class, made apart."""
-    later = gives(define, "sample.multi", 2, Multi).doctype
+    later = gives(define, "sample.multi", 2, the().Multi).doctype
     faults = (UnknownState, UnknownMove, NotFromHere)
     told_apart(*((gives(fault), gives(fault)) for fault in faults))
     needs = ((), ("point",), ("points",), ("point", "points"), ("points", "point"))
@@ -1305,13 +1493,13 @@ def parts() -> None:
         return gives(Lifecycle, doctype, state, start=State.A, moves=(move,))
 
     lives = (
-        (MULTI, Multi.first, "seek"),
-        (later, Multi.first, "seek"),
-        (MULTI, Multi.first2, "seek"),
-        (MULTI, Multi.first, "seeker"),
+        (the().MULTI, the().Multi.first, "seek"),
+        (later, the().Multi.first, "seek"),
+        (the().MULTI, the().Multi.first2, "seek"),
+        (the().MULTI, the().Multi.first, "seeker"),
     )
     told_apart(*((life(*one), life(*one)) for one in lives))
-    kinds = (MULTI, later, TAG)
+    kinds = (the().MULTI, later, the().TAG)
     told_apart(*((gives(NoLifecycle, one), gives(NoLifecycle, one)) for one in kinds))
 
 
@@ -1327,8 +1515,10 @@ def comparing() -> None:
     moves = [gives(Move, *one) for one in parts]
     for (one, move), (two, other) in product(enumerate(moves), repeat=2):
         twin = gives(Move, *parts[two])
-        assert gives(operator.eq, move, twin) is (one == two), (one, two)
-        assert gives(operator.eq, move, other) is (one == two), (one, two)
+        same = gives(operator.eq, move, twin)
+        assert same is (one == two), (one, two)
+        same_2 = gives(operator.eq, move, other)
+        assert same_2 is (one == two), (one, two)
     other = gives(Move, "last", State.C, State.C)
     lives = [
         (moves[0], other),
@@ -1337,14 +1527,19 @@ def comparing() -> None:
         (moves[0], gives(Move, "last", State.C, State.A)),
     ]
     made = [
-        gives(Lifecycle, MULTI, Multi.first, start=State.A, moves=both)
+        gives(Lifecycle, the().MULTI, the().Multi.first, start=State.A, moves=both)
         for both in lives
     ]
     for (one, life), (two, both) in product(enumerate(made), enumerate(lives)):
-        twin = gives(Lifecycle, MULTI, Multi.first, start=State.A, moves=both)
-        assert gives(operator.eq, life, twin) is (one == two), (one, two)
+        twin = gives(
+            Lifecycle, the().MULTI, the().Multi.first, start=State.A, moves=both
+        )
+        same_3 = gives(operator.eq, life, twin)
+        assert same_3 is (one == two), (one, two)
         if one == two:
-            assert gives(hash, life) == gives(hash, twin), one
+            got = gives(hash, life)
+            got_2 = gives(hash, twin)
+            assert got == got_2, one
 
 
 def showing() -> None:
@@ -1360,9 +1555,11 @@ def showing() -> None:
         "Move(back: C -> C, needs ('m', 'z'))",
     )
     for move, text in zip(moves, texts, strict=True):
-        assert gives(repr, move) == text, text
+        got = gives(repr, move)
+        assert got == text, text
     whole = f"Lifecycle(sample.multi.first: ({texts[0]}, {texts[1]}, {texts[2]}))"
-    assert gives(repr, life_of(moves)) == whole
+    got_2 = gives(repr, life_of(moves))
+    assert got_2 == whole
 
 
 def test_the_world_of_lifecycles() -> None:
