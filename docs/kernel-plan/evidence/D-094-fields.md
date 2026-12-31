@@ -21,10 +21,10 @@ given. Line breaks and indentation are written as single spaces; keep those of t
 | At | Fault | Change |
 |---|---|---|
 | `fields.py:181` | middle part not read through | `waiting += _between(one, "__args__") or ()` -> `parts = _between(one, "__args__") or () waiting += parts[:1] + parts[2:]` |
-| `fields.py:356` | maximum told only without minimum | `if maximum is not None and maximum < value:` -> `if minimum is None and maximum is not None and maximum < value:` |
+| `fields.py:423` | maximum told only without minimum | `if maximum is not None and maximum < value:` -> `if minimum is None and maximum is not None and maximum < value:` |
 | `fields.py:198` | bare frozenset says enough | `empty = bare is frozenset and not in_brackets(kind)` -> `empty = False` |
-| `fields.py:357` | stored maximum one too high | `return (TooLarge(maximum),)` -> `return (TooLarge(maximum + 1),)` |
-| `fields.py:355` | stored minimum one too low | `return (TooSmall(minimum),)` -> `return (TooSmall(minimum - 1),)` |
+| `fields.py:424` | stored maximum one too high | `return (TooLarge(maximum),)` -> `return (TooLarge(maximum + 1),)` |
+| `fields.py:422` | stored minimum one too low | `return (TooSmall(minimum),)` -> `return (TooSmall(minimum - 1),)` |
 | `fields.py:61` | a too-large limit not compared | `class TooLarge[T]: """The value is above the highest allowed.""" maximum: T` -> `class TooLarge[T]: """The value is above the highest allowed.""" maximum: T = dc_field(compare=False)`; inserted `from dataclasses import field as dc_field` |
 
 ## Lines that compare or look up a text
@@ -51,6 +51,6 @@ Not noticed:
 | `fields.py:211` | An equality or a lookup of values that ignores case | `len(rest) == len(parts)` | Both counts are of the arguments of one union, before and after null is left out. |
 | `fields.py:213` | An equality or a lookup of values that ignores case | `len(rest) == 1` | A count of arguments is compared with the number one. |
 | `fields.py:179` | An equality or a lookup of values that ignores case | `id(one) not in seen` | The set of what was seen holds `id` numbers only. |
-| `fields.py:285` | Only the first of a sequence looked at | `in_brackets(base)[:1]` | The line already takes the first only. |
+| `fields.py:352` | Only the first of a sequence looked at | `in_brackets(base)[:1]` | The line already takes the first only. |
 
 Outside the world: Types nested deeper than two.
