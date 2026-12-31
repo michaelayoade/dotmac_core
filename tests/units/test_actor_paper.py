@@ -66,20 +66,28 @@ def verified(**other: object) -> Verified:
     return answer.value
 
 
+def person_parts(**other: object) -> dict[str, Any]:
+    parts: dict[str, object] = {"id": ADA, "kind": ActorKind.USER, "active": True}
+    return {**parts, **other}
+
+
 def person(**other: object) -> Subject:
-    parts: dict[str, Any] = {"id": ADA, "kind": ActorKind.USER, "active": True}
-    return Subject(**{**parts, **other})
+    return gives(Subject, **person_parts(**other))
 
 
-def identity(**other: object) -> Identity:
-    parts: dict[str, Any] = {
+def identity_parts(**other: object) -> dict[str, Any]:
+    parts: dict[str, object] = {
         "id": UUID(int=11),
         "issuer": ISSUER,
         "outside_id": "ada",
         "subject_id": ADA,
         "withdrawn": False,
     }
-    return Identity(**{**parts, **other})
+    return {**parts, **other}
+
+
+def identity(**other: object) -> Identity:
+    return gives(Identity, **identity_parts(**other))
 
 
 class Host(Verifier[str], Directory):
@@ -221,7 +229,7 @@ def test_what_is_fixed_and_named() -> None:
 def test_what_verified_needs_and_refuses() -> None:
     six = claims()
     for name in ("issuer", "outside_id", "evidence_id"):
-        assert getattr(verified(**{name: LONGEST}), name) == LONGEST
+        assert gives(getattr, verified(**{name: LONGEST}), name) == LONGEST
         for wrong in ("", f"{LONGEST}x", "a\nb", None, 1, b"a"):
             answer = gives(record_from, Verified, claims(**{name: wrong}))
             assert type(answer) is Rejected, (name, wrong)
@@ -242,7 +250,11 @@ def test_what_verified_needs_and_refuses() -> None:
 
 def test_a_refusal_of_the_verifier_whatever_it_holds() -> None:
     host, entry = desk()
-    for errors in ((), (Forged(),), (IssuedInFuture(), Forged(), Forged())):
+    for errors in (
+        (),
+        (gives(Forged),),
+        (gives(IssuedInFuture), gives(Forged), gives(Forged)),
+    ):
         host.answer = gives(Rejected, errors)
         answer = gives(entry.actor, "badge")
         assert type(answer) is Rejected
@@ -257,10 +269,10 @@ def test_what_is_given_in_place_of_a_verified() -> None:
         found,
         claims(),
         (found,),
-        Accepted(None),
-        Accepted(claims()),
-        Accepted(Accepted(found)),
-        Claimed(found),
+        gives(Accepted, None),
+        gives(Accepted, claims()),
+        gives(Accepted, gives(Accepted, found)),
+        gives(Claimed, found),
     )
     for answer in wrong:
         host.answer = answer
@@ -369,27 +381,30 @@ def test_what_is_given_in_place_of_the_time() -> None:
 
 def test_what_is_given_in_place_of_a_subject_or_identity() -> None:
     for name in ("issuer", "outside_id"):
-        assert getattr(gives(identity, **{name: LONGEST}), name) == LONGEST
+        assert getattr(identity(**{name: LONGEST}), name) == LONGEST
         for wrong in ("", f"{LONGEST}x", "a\nb", None, b"a", 1):
-            assert said(identity, **{name: wrong}) == (
+            assert said(Identity, **identity_parts(**{name: wrong})) == (
                 f"DefinitionError: identity.{name}: {LINE}"
             )
     others: tuple[object, ...] = (None, str(ADA), 1, ADA.bytes, person(), identity())
     for wrong in others:
-        assert said(person, id=wrong) == "DefinitionError: subject.id: must be a UUID"
+        assert (
+            said(Subject, **person_parts(id=wrong))
+            == "DefinitionError: subject.id: must be a UUID"
+        )
         for name in ("id", "subject_id"):
-            assert said(identity, **{name: wrong}) == (
+            assert said(Identity, **identity_parts(**{name: wrong})) == (
                 f"DefinitionError: identity.{name}: must be a UUID"
             )
     for wrong in ("user", None, 1, ActorKind):
-        assert said(person, kind=wrong) == (
+        assert said(Subject, **person_parts(kind=wrong)) == (
             "DefinitionError: subject.kind: must be an ActorKind"
         )
     for wrong in ("false", "", 0, 1, None):
-        assert said(person, active=wrong) == (
+        assert said(Subject, **person_parts(active=wrong)) == (
             "DefinitionError: subject.active: must be a bool"
         )
-        assert said(identity, withdrawn=wrong) == (
+        assert said(Identity, **identity_parts(withdrawn=wrong)) == (
             "DefinitionError: identity.withdrawn: must be a bool"
         )
 
@@ -418,7 +433,7 @@ def test_an_entry_changes_nothing_after_it_is_made() -> None:
     names = [one.name for one in dataclasses.fields(entry)]
     before = [getattr(entry, name) for name in names]
     actor = signed_in(entry)
-    host.answer = gives(Rejected, (Forged(),))
+    host.answer = gives(Rejected, (gives(Forged),))
     gives(entry.actor, "badge")
     gives(entry.actor, None)
     assert [getattr(entry, name) for name in names] == before

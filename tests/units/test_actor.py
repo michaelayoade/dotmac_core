@@ -14,13 +14,15 @@ import warnings
 from asyncio import AbstractChildWatcher
 from collections.abc import Callable
 from datetime import UTC, datetime, timedelta, timezone, tzinfo
+from operator import eq, ne
+from types import FunctionType
 from typing import NamedTuple, override
 from uuid import UUID, uuid4
 from weakref import proxy
 from zoneinfo import ZoneInfo
 
 import pytest
-from fixed import assert_fixed, said
+from fixed import assert_fixed, gives, said
 from pickled import assert_not_pickled, assert_refused
 
 from dotmac_core.actor import (
@@ -167,18 +169,18 @@ class BadgeVerifier(Verifier[bytes]):
         if type(evidence) is not bytes or not hmac.compare_digest(
             evidence[:SEAL], seal_of(evidence[SEAL:])
         ):
-            return Rejected((Forged(),))
+            return gives(Rejected, (gives(Forged),))
         # Whatever reading the text raises, it is no badge.
         given = evidence[SEAL:]
         try:
             said, issued = self._read(given)
         except (ValueError, RecursionError, OverflowError):
-            return Rejected((Forged(),))
-        answer = record_from(Verified, said)
+            return gives(Rejected, (gives(Forged),))
+        answer = gives(record_from, Verified, said)
         if isinstance(answer, Rejected):
             return answer
         if issued > now:
-            return Rejected((IssuedInFuture(),))
+            return gives(Rejected, (gives(IssuedInFuture),))
         return answer
 
 
@@ -219,7 +221,7 @@ def subject(
     one: UUID = ADA, kind: ActorKind = ActorKind.USER, *, active: bool = True
 ) -> Subject:
     # An object of its own, as storage gives one: equal IDs, never the same.
-    return Subject(id=UUID(int=one.int), kind=kind, active=active)
+    return gives(Subject, id=UUID(int=one.int), kind=kind, active=active)
 
 
 def identity(
@@ -230,7 +232,8 @@ def identity(
     *,
     withdrawn: bool = False,
 ) -> Identity:
-    return Identity(
+    return gives(
+        Identity,
         id=UUID(int=number),
         issuer=issuer,
         outside_id=name,
@@ -239,8 +242,12 @@ def identity(
     )
 
 
-ADAS: Known = (identity(), subject())
-BOTS: Known = (identity(12, "bot", BOT), subject(BOT, ActorKind.SERVICE))
+def adas() -> Known:
+    return (identity(), subject())
+
+
+def bots() -> Known:
+    return (identity(12, "bot", BOT), subject(BOT, ActorKind.SERVICE))
 
 
 def entry(
@@ -248,18 +255,18 @@ def entry(
     verifier: Verifier[bytes] | None = None,
     clock: Callable[[], datetime] | None = None,
 ) -> Entry[bytes]:
-    records = Records(*(known or (ADAS, BOTS)))
-    return Entry(verifier or BadgeVerifier(), records, clock or Clock())
+    records = Records(*(known or (adas(), bots())))
+    return gives(Entry, verifier or BadgeVerifier(), records, clock or Clock())
 
 
 def actor_of(way: Entry[bytes], evidence: bytes | None = None) -> Actor:
-    answer = way.actor(evidence or badge())
+    answer = gives(way.actor, evidence or badge())
     assert isinstance(answer, Accepted), answer
     return answer.value
 
 
 def refused(way: Entry[bytes], evidence: bytes | None) -> Reason:
-    answer = way.actor(evidence)
+    answer = gives(way.actor, evidence)
     assert isinstance(answer, Rejected), answer
     (fault,) = answer.errors
     assert type(fault) is NotSignedIn
@@ -285,8 +292,8 @@ def test_a_person_and_a_program_by_the_same_entry() -> None:
     assert (program.subject_id, program.kind) == (BOT, ActorKind.SERVICE)
     assert (program.identity_id, program.evidence_id) == (UUID(int=12), "n-2")
     assert program.valid_until == NOW + TICK
-    assert way.made(person)
-    assert way.made(program)
+    assert gives(way.made, person)
+    assert gives(way.made, program)
     assert way.issuer == ISSUER
 
 
@@ -300,9 +307,9 @@ def test_the_first_and_the_last_moment(evidence: bytes) -> None:
 
 
 def test_two_issuers_may_use_the_same_outside_id() -> None:
-    records = Records(ADAS, (identity(13, "ada", BEN, OTHER_ISSUER), subject(BEN)))
-    one = Entry(BadgeVerifier(), records, Clock())
-    other = Entry(BadgeVerifier(OTHER_ISSUER), records, Clock())
+    records = Records(adas(), (identity(13, "ada", BEN, OTHER_ISSUER), subject(BEN)))
+    one = gives(Entry, BadgeVerifier(), records, Clock())
+    other = gives(Entry, BadgeVerifier(OTHER_ISSUER), records, Clock())
     assert actor_of(one).subject_id == ADA
     assert actor_of(other, badge(issuer=OTHER_ISSUER)).subject_id == BEN
 
@@ -319,8 +326,8 @@ def test_the_same_evidence_twice_gives_equal_actors() -> None:
     way = entry()
     one, other = actor_of(way), actor_of(way)
     assert one is not other
-    assert one == other
-    assert hash(one) == hash(other)
+    assert gives(eq, one, other)
+    assert gives(hash, one) == gives(hash, other)
 
 
 @pytest.mark.parametrize(
@@ -333,28 +340,30 @@ def test_the_same_evidence_twice_gives_equal_actors() -> None:
 )
 def test_other_evidence_gives_another_actor(evidence: bytes) -> None:
     way = entry()
-    assert actor_of(way) != actor_of(way, evidence)
+    assert gives(ne, actor_of(way), actor_of(way, evidence))
 
 
 @pytest.mark.parametrize(
     ("first", "other"),
     [
-        (ADAS, (identity(15), subject())),
-        (ADAS, (identity(11, "ada", BEN), subject(BEN))),
-        (ADAS, (identity(), subject(kind=ActorKind.SERVICE))),
+        (adas, lambda: (identity(15), subject())),
+        (adas, lambda: (identity(11, "ada", BEN), subject(BEN))),
+        (adas, lambda: (identity(), subject(kind=ActorKind.SERVICE))),
     ],
     ids=["identity", "subject", "kind"],
 )
 def test_actors_differ_by_each_thing(first: Known, other: Known) -> None:
+    first = built(first)
+    other = built(other)
     kind = other[1].kind
-    assert actor_of(entry(first)) != actor_of(entry(other), badge(kind=kind))
+    assert gives(ne, actor_of(entry(first)), actor_of(entry(other), badge(kind=kind)))
 
 
 def test_answers_and_values_stay_as_they_are() -> None:
     assert_fixed(actor_of(entry()))
-    assert_fixed(NotSignedIn(Reason.MISSING))
-    assert_fixed(Forged())
-    assert_fixed(IssuedInFuture())
+    assert_fixed(gives(NotSignedIn, Reason.MISSING))
+    assert_fixed(gives(Forged))
+    assert_fixed(gives(IssuedInFuture))
     assert_fixed(subject())
     assert_fixed(identity())
     assert_fixed(entry())
@@ -443,8 +452,8 @@ def test_an_offset_of_half_a_second_moves_no_moment(part: int) -> None:
 
 
 def test_no_evidence_asks_nobody() -> None:
-    records, verifier = Records(ADAS), BadgeVerifier()
-    way = Entry(verifier, records, Clock())
+    records, verifier = Records(adas()), BadgeVerifier()
+    way = gives(Entry, verifier, records, Clock())
     assert refused(way, None) is Reason.MISSING
     assert verifier.asked == []
     assert records.asked == []
@@ -502,8 +511,8 @@ REFUSED: dict[str, object] = {
 
 @pytest.mark.parametrize("wrong", list(REFUSED))
 def test_the_verifier_refuses(wrong: str) -> None:
-    records = Records(ADAS)
-    way = Entry(BadgeVerifier(), records, Clock())
+    records = Records(adas())
+    way = gives(Entry, BadgeVerifier(), records, Clock())
     assert refused(way, REFUSED[wrong]) is Reason.REFUSED
     assert records.asked == []
 
@@ -542,8 +551,8 @@ WRONG_CLAIMS = [
 
 @pytest.mark.parametrize(("claim", "wrong"), WRONG_CLAIMS)
 def test_any_wrong_claim_is_refused(claim: str, wrong: str) -> None:
-    records = Records(ADAS)
-    way = Entry(BadgeVerifier(), records, Clock())
+    records = Records(adas())
+    way = gives(Entry, BadgeVerifier(), records, Clock())
     evidence = instead(claim, (WRONG | NO_TEXT | NO_TIME)[wrong])
     assert refused(way, evidence) is Reason.REFUSED
     assert records.asked == []
@@ -591,18 +600,20 @@ def test_outside_the_interval(evidence: bytes, reason: Reason) -> None:
 @pytest.mark.parametrize(
     ("records", "name"),
     [
-        (Records(ADAS), "eve"),
-        (Records(ADAS, ignores_case=True), "ADA"),
+        (lambda: Records(adas()), "eve"),
+        (lambda: Records(adas(), ignores_case=True), "ADA"),
         (
-            Records((identity(issuer=ISSUER.upper()), subject()), ignores_case=True),
+            lambda: Records(
+                (identity(issuer=ISSUER.upper()), subject()), ignores_case=True
+            ),
             "ada",
         ),
-        (Records((identity(), subject(BEN))), "ada"),
-        (Records(ADAS, (identity(14), subject())), "ada"),
+        (lambda: Records((identity(), subject(BEN))), "ada"),
+        (lambda: Records(adas(), (identity(14), subject())), "ada"),
         (Records(), "ada"),
-        (Records((identity(withdrawn=True), subject(BEN))), "ada"),
+        (lambda: Records((identity(withdrawn=True), subject(BEN))), "ada"),
         (
-            Records(
+            lambda: Records(
                 (identity(withdrawn=True), subject(active=False)),
                 (identity(14), subject()),
             ),
@@ -621,7 +632,8 @@ def test_outside_the_interval(evidence: bytes, reason: Reason) -> None:
     ],
 )
 def test_unknown(records: Records, name: str) -> None:
-    way = Entry(BadgeVerifier(), records, Clock())
+    records = built(records)
+    way = gives(Entry, BadgeVerifier(), records, Clock())
     before = records.known
     assert refused(way, badge(name)) is Reason.UNKNOWN
     assert records.known == before
@@ -631,16 +643,17 @@ def test_unknown(records: Records, name: str) -> None:
 @pytest.mark.parametrize(
     "beside",
     [
-        (identity(14, "ADA", withdrawn=True), subject()),
-        (identity(14, of=BEN, withdrawn=True), subject()),
-        (identity(14, withdrawn=True), subject(kind=ActorKind.SERVICE)),
+        lambda: (identity(14, "ADA", withdrawn=True), subject()),
+        lambda: (identity(14, of=BEN, withdrawn=True), subject()),
+        lambda: (identity(14, withdrawn=True), subject(kind=ActorKind.SERVICE)),
     ],
     ids=["another outside ID", "another subject named", "said with another kind"],
 )
 def test_every_pair_of_an_answer_is_judged(beside: Known) -> None:
-    for known in ((beside, ADAS), (ADAS, beside)):
+    beside = built(beside)
+    for known in ((beside, adas()), (adas(), beside)):
         records = Records(*known, ignores_case=True)
-        way = Entry(BadgeVerifier(), records, Clock())
+        way = gives(Entry, BadgeVerifier(), records, Clock())
         assert refused(way, badge()) is Reason.UNKNOWN
 
 
@@ -671,13 +684,14 @@ def test_an_old_badge_never_becomes_somebody_else() -> None:
 @pytest.mark.parametrize(
     ("known", "evidence", "reason"),
     [
-        ((identity(withdrawn=True), subject()), badge(), Reason.WITHDRAWN),
-        ((identity(), subject(active=False)), badge(), Reason.INACTIVE),
-        (ADAS, badge(kind=ActorKind.SERVICE), Reason.OTHER_KIND),
-        (BOTS, badge("bot", ActorKind.USER), Reason.OTHER_KIND),
+        (lambda: (identity(withdrawn=True), subject()), badge(), Reason.WITHDRAWN),
+        (lambda: (identity(), subject(active=False)), badge(), Reason.INACTIVE),
+        (adas, badge(kind=ActorKind.SERVICE), Reason.OTHER_KIND),
+        (bots, badge("bot", ActorKind.USER), Reason.OTHER_KIND),
     ],
 )
 def test_the_subject(known: Known, evidence: bytes, reason: Reason) -> None:
+    known = built(known)
     assert refused(entry(known), evidence) is reason
 
 
@@ -691,8 +705,8 @@ def test_the_subject(known: Known, evidence: bytes, reason: Reason) -> None:
     ],
 )
 def test_the_first_fault_is_the_one(evidence: bytes, reason: Reason) -> None:
-    records = Records(ADAS)
-    assert refused(Entry(BadgeVerifier(), records, Clock()), evidence) is reason
+    records = Records(adas())
+    assert refused(gives(Entry, BadgeVerifier(), records, Clock()), evidence) is reason
     assert records.asked == []
 
 
@@ -739,7 +753,7 @@ def test_an_entry_gets_its_parts(value: object) -> None:
 )
 def test_the_issuer_is_one_line(issuer: object) -> None:
     wrong_verifier = BadgeVerifier(issuer)
-    records, clock = Records(ADAS, BOTS), Clock()
+    records, clock = Records(adas(), bots()), Clock()
     assert said(lambda: Entry(wrong_verifier, records, clock)) == (
         f"DefinitionError: verifier.issuer: {LINE}"
     )
@@ -795,15 +809,15 @@ class Answering(Verifier[bytes]):
         None,
         True,
         pytest.param(badge(), id="badge"),
-        Accepted(None),
-        pytest.param(Accepted(badge()), id="accepted badge"),
-        Accepted(BIG),
-        Accepted(proxy(Unshown())),
+        lambda: gives(Accepted, None),
+        pytest.param(lambda: gives(Accepted, badge()), id="accepted badge"),
+        lambda: gives(Accepted, BIG),
+        lambda: gives(Accepted, proxy(Unshown())),
         GONE,
     ],
 )
 def test_the_verifier_answers_with_a_verified(answer: object) -> None:
-    way = entry(verifier=Answering(answer))
+    way = entry(verifier=Answering(built(answer)))
     token = badge()
     assert said(lambda: way.actor(token)) == (
         "DefinitionError: verifier: must answer with a Verified"
@@ -833,10 +847,25 @@ class MoreSubject(Subject):
     """The same of a ``Subject``."""
 
 
-MORE_IDENTITY = MoreIdentity(
-    id=UUID(int=11), issuer=ISSUER, outside_id="ada", subject_id=ADA, withdrawn=False
-)
-MORE_SUBJECT = MoreSubject(id=ADA, kind=ActorKind.USER, active=True)
+def more_identity() -> MoreIdentity:
+    return gives(
+        MoreIdentity,
+        id=UUID(int=11),
+        issuer=ISSUER,
+        outside_id="ada",
+        subject_id=ADA,
+        withdrawn=False,
+    )
+
+
+def more_subject() -> MoreSubject:
+    return gives(MoreSubject, id=ADA, kind=ActorKind.USER, active=True)
+
+
+def built(answer: object) -> object:
+    """Make what a case needs inside its test; anything else is given as it is."""
+    # ``type``: a proxy of something gone can't be asked for its class.
+    return answer() if type(answer) is FunctionType else answer
 
 
 class Pair(NamedTuple):
@@ -848,25 +877,25 @@ class Pair(NamedTuple):
     "answer",
     [
         None,
-        [ADAS],
-        Answers((ADAS,)),
-        ADAS,
-        (list(ADAS),),
-        (Pair(*ADAS),),
-        ((identity(),),),
-        ((identity(), subject(), subject()),),
-        ((MORE_IDENTITY, subject()),),
-        ((identity(), MORE_SUBJECT),),
-        ((subject(), identity()),),
-        ((identity(), identity()),),
-        ((subject(), subject()),),
-        (ADAS, None),
+        lambda: [adas()],
+        lambda: Answers((adas(),)),
+        adas,
+        lambda: (list(adas()),),
+        lambda: (Pair(*adas()),),
+        lambda: ((identity(),),),
+        lambda: ((identity(), subject(), subject()),),
+        lambda: ((more_identity(), subject()),),
+        lambda: ((identity(), more_subject()),),
+        lambda: ((subject(), identity()),),
+        lambda: ((identity(), identity()),),
+        lambda: ((subject(), subject()),),
+        lambda: (adas(), None),
         BIG,
         GONE,
     ],
 )
 def test_the_directory_answers_with_pairs(answer: object) -> None:
-    way = Entry(BadgeVerifier(), Finding(answer), Clock())
+    way = gives(Entry, BadgeVerifier(), Finding(built(answer)), Clock())
     token = badge()
     assert said(lambda: way.actor(token)) == (
         "DefinitionError: directory: must answer with pairs of "
@@ -960,7 +989,8 @@ class Yes(Verifier[bytes]):
     def verify(
         self, evidence: bytes, now: datetime
     ) -> Accepted[Verified] | Rejected[EvidenceFault]:
-        return record_from(
+        return gives(
+            record_from,
             Verified,
             {
                 "issuer": ISSUER,
@@ -974,23 +1004,24 @@ class Yes(Verifier[bytes]):
 
 
 def test_whose_actor() -> None:
-    records = Records(ADAS)
-    trusted = Entry(BadgeVerifier(), records, Clock())
-    same = Entry(BadgeVerifier(), records, Clock())
-    own = Entry(Yes(), records, Clock())
+    records = Records(adas())
+    trusted = gives(Entry, BadgeVerifier(), records, Clock())
+    same = gives(Entry, BadgeVerifier(), records, Clock())
+    own = gives(Entry, Yes(), records, Clock())
     actor = actor_of(trusted)
     for way in (same, own):
         foreign = actor_of(way)
-        assert foreign == actor
-        assert way.made(foreign)
-        assert not trusted.made(foreign)
-        assert not way.made(actor)
+        assert gives(eq, foreign, actor)
+        assert gives(way.made, foreign)
+        assert not gives(trusted.made, foreign)
+        assert not gives(way.made, actor)
     assert_refused("actor", lambda: pickle.dumps(actor))
 
 
-@pytest.mark.parametrize("value", [None, subject(), ADA, BIG, GONE, Unshown()])
+@pytest.mark.parametrize("value", [None, subject, ADA, BIG, GONE, Unshown()])
 def test_what_is_no_actor_was_not_made(value: object) -> None:
-    assert entry().made(value) is False
+    value = built(value)
+    assert gives(entry().made, value) is False
 
 
 def test_an_entry_is_not_stored() -> None:
@@ -1006,8 +1037,8 @@ def test_r9e_no_road_of_pickle(word: str, monkeypatch: pytest.MonkeyPatch) -> No
     one: object = {"actor": foreign, "entry": other}[word]
     mark = actor_of(trusted).origin
     assert_not_pickled(word, one, foreign.origin, mark, monkeypatch)
-    assert not trusted.made(one)
-    assert not trusted.made(actor_of(other))
+    assert not gives(trusted.made, one)
+    assert not gives(trusted.made, actor_of(other))
 
 
 def built_on(base: type) -> list[Callable[[], object]]:
@@ -1083,35 +1114,35 @@ def test_only_an_actor_itself_was_made(build: Callable[[type], type]) -> None:
     for one in dataclasses.fields(Actor):
         object.__setattr__(other, one.name, getattr(actor, one.name))
     assert isinstance(other, Actor)
-    assert trusted.made(other) is False
+    assert gives(trusted.made, other) is False
 
 
 def test_a_copy_of_an_actor_is_the_actor() -> None:
     trusted, other = entry(), entry()
     actor = actor_of(trusted)
-    assert copy.copy(actor) is actor
-    assert copy.deepcopy(actor) is actor
-    assert copy.deepcopy([actor])[0] is actor
+    assert gives(copy.copy, actor) is actor
+    assert gives(copy.deepcopy, actor) is actor
+    assert gives(copy.deepcopy, [actor])[0] is actor
     foreign = actor_of(other)
     memo: dict[int, object] = {id(foreign.origin): actor.origin}
-    copied = copy.deepcopy(foreign, memo)
+    copied = gives(copy.deepcopy, foreign, memo)
     assert copied is foreign
-    assert not trusted.made(copied)
-    assert trusted.made(actor)
+    assert not gives(trusted.made, copied)
+    assert gives(trusted.made, actor)
 
 
 def test_a_copy_of_an_entry_is_the_entry() -> None:
-    records = Records(ADAS)
-    trusted = Entry(BadgeVerifier(), records, Clock())
-    own = Entry(Yes(), records, Clock())
-    assert copy.copy(own) is own
-    assert copy.deepcopy([own])[0] is own
+    records = Records(adas())
+    trusted = gives(Entry, BadgeVerifier(), records, Clock())
+    own = gives(Entry, Yes(), records, Clock())
+    assert gives(copy.copy, own) is own
+    assert gives(copy.deepcopy, [own])[0] is own
     # The mark of an actor is in sight: a memo must not hand it to another entry.
     mine, theirs = actor_of(own), actor_of(trusted)
     memo: dict[int, object] = {id(mine.origin): theirs.origin}
-    copied = copy.deepcopy(own, memo)
+    copied = gives(copy.deepcopy, own, memo)
     assert copied is own
-    assert not trusted.made(actor_of(copied))
+    assert not gives(trusted.made, actor_of(copied))
 
 
 def test_no_repr_shows_evidence() -> None:
@@ -1119,8 +1150,8 @@ def test_no_repr_shows_evidence() -> None:
     way = entry()
     actor = actor_of(way, badge(evidence_id=number))
     record = BadgeVerifier().verify(badge(evidence_id=number), NOW)
-    refusal = way.actor(badge(evidence_id=number, valid_until=NOW))
-    shown = [repr(one) for one in (actor, way, record, refusal)]
+    refusal = gives(way.actor, badge(evidence_id=number, valid_until=NOW))
+    shown = [gives(repr, one) for one in (actor, way, record, refusal)]
     assert not any(number in one for one in shown)
     assert shown[0] == (
         f"Actor(subject_id={ADA!r}, kind={ActorKind.USER!r}, "
@@ -1153,30 +1184,26 @@ def failing(evidence: str) -> Callable[..., object]:
 @pytest.mark.parametrize("part", ["clock", "verifier", "directory"])
 def test_a_part_that_fails_leaves_nothing_in_a_log(part: str) -> None:
     number = f"evidence-{uuid4().hex}"
-    verifier, records, clock = BadgeVerifier(), Records(ADAS), Clock()
+    verifier, records, clock = BadgeVerifier(), Records(adas()), Clock()
     way: Entry[bytes]
     if part == "clock":
-        way = Entry(verifier, records, failing(number))
+        way = gives(Entry, verifier, records, failing(number))
     else:
         owner = verifier if part == "verifier" else records
         name = "verify" if part == "verifier" else "find"
         setattr(owner, name, failing(number))
-        way = Entry(verifier, records, clock)
+        way = gives(Entry, verifier, records, clock)
     written = io.StringIO()
     log = logging.getLogger("test_actor")
     log.propagate = False
     handler = logging.StreamHandler(written)
     log.addHandler(handler)
-    caught: list[EntryError] = []
     token = badge(evidence_id=number)
-    try:
+    with pytest.raises(EntryError) as wrong:
         way.actor(token)
-    except EntryError as raised:
-        log.exception("refused")
-        caught.append(raised)
-    finally:
-        log.removeHandler(handler)
-    (error,) = caught
+    error = wrong.value
+    log.error("refused", exc_info=error)
+    log.removeHandler(handler)
     assert error.part == part
     assert str(error) == f"{part}: gave no answer"
     assert (error.__cause__, error.__context__) == (None, None)

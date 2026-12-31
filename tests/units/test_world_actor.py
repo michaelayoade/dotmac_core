@@ -143,14 +143,15 @@ def stored_pair(
     one, kind, active = subject
     assert position >= 0
     return (
-        Identity(
+        gives(
+            Identity,
             id=id_,
             issuer=anew(issuer),
             outside_id=anew(outside),
             subject_id=anew_id(named),
             withdrawn=withdrawn,
         ),
-        Subject(id=anew_id(one), kind=kind, active=active),
+        gives(Subject, id=anew_id(one), kind=kind, active=active),
     )
 
 
@@ -352,14 +353,24 @@ SAID = tuple(
     for name, session in ENDS
     for outside in (name, *(near(name) for near in NEAR.values()))
 )
-PROVED = {
-    (outside, name, kind, issuer, session): verified(
-        name, kind, issuer, session, outside
-    )
-    for name, session, outside in SAID
-    for kind in KINDS
-    for issuer in (ISSUER, SECOND, STRANGER, *(near(ISSUER) for near in NEAR.values()))
-}
+
+
+@cache
+def proved() -> dict[tuple[str, str, ActorKind, str, int], Accepted[Verified]]:
+    """Make every finding once, inside the test that asks."""
+    return {
+        (outside, name, kind, issuer, session): verified(
+            name, kind, issuer, session, outside
+        )
+        for name, session, outside in SAID
+        for kind in KINDS
+        for issuer in (
+            ISSUER,
+            SECOND,
+            STRANGER,
+            *(near(ISSUER) for near in NEAR.values()),
+        )
+    }
 
 
 class Host(Verifier[str], Directory):
@@ -417,7 +428,7 @@ class Host(Verifier[str], Directory):
         elif self.case.verifier in NEAR:
             issuer = NEAR[self.case.verifier](issuer)
         outside = outside_of(self.case._replace(name=evidence))
-        return PROVED[outside, evidence, self.case.proved, issuer, self.case.session]
+        return proved()[outside, evidence, self.case.proved, issuer, self.case.session]
 
     @override
     def find(self, issuer: str, outside_id: str) -> tuple[Known, ...]:
@@ -782,14 +793,16 @@ def equality() -> None:
         {"valid_until": NOW + 2 * TICK},
     )
     told_apart(*((gives(NotSignedIn, one), gives(NotSignedIn, one)) for one in Reason))
-    told_apart((gives(Forged), gives(Forged)), (IssuedInFuture(), IssuedInFuture()))
+    told_apart(
+        (gives(Forged), gives(Forged)), (gives(IssuedInFuture), gives(IssuedInFuture))
+    )
     actor_equality()
     host = Tiny()
     clock = partial(datetime.replace, NOW)
     entry, other = gives(Entry, host, host, clock), gives(Entry, host, host, clock)
     told_apart((entry, entry), (other, other))
     # An exception is not a thing that ``gives`` hands on.
-    failed, again = EntryError("clock"), EntryError("clock")
+    failed, again = gives(lambda: (EntryError("clock"), EntryError("clock")))
     told_apart((failed, failed), (again, again))
 
 

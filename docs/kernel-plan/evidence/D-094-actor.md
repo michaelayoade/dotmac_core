@@ -1017,3 +1017,12 @@ Planted one at a time, on 3.12.15 and 3.13.16, noticed by an `AssertionError`: t
 findings for this module and `context.py` (18 of 18), the 90 sentence faults with the four of the blind
 sample (88 on 3.12, 90 on 3.13: two use `copy.replace`), 32 raise and 83 loosened lines. The cause
 review's list has none for these rows. Time: under 0.25 s with `context.py`'s crossing.
+
+## Right uses inside `gives` (DEC-031)
+
+The unit tests of this row and of `context.py` ask every call of the core inside `gives` (or `said`,
+`pytest.raises`), and build nothing of the core at module level or in a parameter list. Attribute reads
+and some operators are not yet all held. Compared file by file with the commit before: no `assert`,
+`said`, `raises`, `told_apart` or `assert_fixed` fewer, and the same number of tests run. Ten faults that
+break a right use (a field renamed, a right value refused, a check removed) are each noticed by
+assertion with no other failure, on 3.12 and 3.13; neither module has a default to take away.

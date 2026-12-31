@@ -14,6 +14,8 @@ from types import MappingProxyType
 from typing import Final, override
 from uuid import UUID
 
+from fixed import gives
+
 from dotmac_core.actor import (
     Actor,
     ActorKind,
@@ -99,7 +101,8 @@ class Says(Verifier[str]):
     def verify(
         self, evidence: str, now: datetime
     ) -> Accepted[Verified] | Rejected[EvidenceFault]:
-        verified = Verified(
+        verified = gives(
+            Verified,
             issuer="badges",
             outside_id=evidence,
             kind=PEOPLE[evidence][1],
@@ -107,7 +110,7 @@ class Says(Verifier[str]):
             valid_from=NOW,
             valid_until=LATER,
         )
-        return Accepted(verified)
+        return gives(Accepted, verified)
 
 
 @dataclass(frozen=True)
@@ -121,8 +124,9 @@ class Stored(Directory):
         self, issuer: str, outside_id: str
     ) -> tuple[tuple[Identity, Subject], ...]:
         subject_id, kind = PEOPLE[outside_id]
-        subject = Subject(id=subject_id, kind=kind, active=True)
-        current = Identity(
+        subject = gives(Subject, id=subject_id, kind=kind, active=True)
+        current = gives(
+            Identity,
             id=UUID(int=200),
             issuer=issuer,
             outside_id=outside_id,
@@ -130,7 +134,7 @@ class Stored(Directory):
             withdrawn=False,
         )
         earlier = [
-            replace(current, id=UUID(int=201 + number), withdrawn=True)
+            gives(replace, current, id=UUID(int=201 + number), withdrawn=True)
             for number in range(self.withdrawn)
         ]
         return tuple((one, subject) for one in (*earlier, current))
@@ -138,11 +142,11 @@ class Stored(Directory):
 
 def entry(withdrawn: int = 0) -> Entry[str]:
     """Give an entry; with ``withdrawn`` 1 to 3, beside as many (K11a lines 95-104)."""
-    return Entry(Says(), Stored(withdrawn), clock)
+    return gives(Entry, Says(), Stored(withdrawn), clock)
 
 
 def signed_in(desk: Entry[str], name: str) -> Actor:
-    answer = desk.actor(name)
+    answer = gives(desk.actor, name)
     assert isinstance(answer, Accepted), answer
     return answer.value
 
@@ -159,10 +163,11 @@ def actors() -> Mapping[str, tuple[Actor, Actor]]:
 
 def delegation(tenant: UUID = A) -> Delegation:
     """Give what Bob lets the robot do in one tenant (K11b lines 82-87)."""
-    line = Line(
-        doctype="sample.node", action="read", reach=Reach.OWN, fields=frozenset()
+    line = gives(
+        Line, doctype="sample.node", action="read", reach=Reach.OWN, fields=frozenset()
     )
-    return Delegation(
+    return gives(
+        Delegation,
         id=UUID(int=300),
         giver_id=BOB,
         service_id=ROBOT,
@@ -178,18 +183,20 @@ class Delegated(Delegations):
 
     @override
     def find(self, delegation_id: UUID) -> Given | None:
-        return delegation(), Subject(id=BOB, kind=ActorKind.USER, active=True)
+        return delegation(), gives(Subject, id=BOB, kind=ActorKind.USER, active=True)
 
 
 def contexts() -> tuple[Gate, Mapping[str, Context]]:
     """Give a person's context, and the robot's own and delegated one (K11b l. 82)."""
     desk = entry()
-    gate = Gate((desk,), Delegated(), clock)
+    gate = gives(Gate, (desk,), Delegated(), clock)
     ada, robot = signed_in(desk, "ada"), signed_in(desk, "robot")
     answers = {
-        "person": gate.own(ada, UUID(int=400)),
-        "service for itself": gate.own(robot, UUID(int=400)),
-        "service for a person": gate.delegated(robot, UUID(int=400), delegation().id),
+        "person": gives(gate.own, ada, UUID(int=400)),
+        "service for itself": gives(gate.own, robot, UUID(int=400)),
+        "service for a person": gives(
+            gate.delegated, robot, UUID(int=400), delegation().id
+        ),
     }
     made = {}
     for name, answer in answers.items():

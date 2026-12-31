@@ -8,6 +8,7 @@ import pickle
 from collections.abc import Callable
 
 import pytest
+from fixed import gives
 
 PROTOCOLS = range(pickle.HIGHEST_PROTOCOL + 1)
 
@@ -85,7 +86,8 @@ def assert_not_pickled(
 ) -> None:
     """``carried`` is the mark of ``one``, ``trusted`` the one wanted on it."""
     for protocol in PROTOCOLS:
-        for held in (one, [one], (one,), {"a": one}, {one}, Holding(one)):
+        hashed = gives(lambda: {one})
+        for held in (one, [one], (one,), {"a": one}, hashed, Holding(one)):
             assert_refused(word, lambda p=protocol, h=held: pickle.dumps(h, p))
         for pickler in (
             lambda file, p: Out(file, p, carried),
@@ -101,9 +103,9 @@ def assert_not_pickled(
     assert_refused(word, lambda: one.__setstate__(state))
     kind = type(one)
     assert_refused(word, lambda: kind.__setstate__(one, state))
-    assert copy.copy(one) is one
-    assert copy.deepcopy(one) is one
-    assert copy.deepcopy([one])[0] is one
+    assert gives(copy.copy, one) is one
+    assert gives(copy.deepcopy, one) is one
+    assert gives(copy.deepcopy, [one])[0] is one
 
 
 def _assert_no_state(

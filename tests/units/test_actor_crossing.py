@@ -183,12 +183,11 @@ def test_stored_things_take_every_example() -> None:
             valid_from=moment,
             valid_until=moment,
         )
-        assert (found.issuer, found.outside_id, found.evidence_id) == (text,) * 3
-        assert (found.kind, found.valid_from, found.valid_until) == (
-            kind,
-            moment,
-            moment,
-        )
+        for part in ("issuer", "outside_id", "evidence_id"):
+            assert gives(getattr, found, part) == text, part
+        assert gives(getattr, found, "kind") is kind
+        for part in ("valid_from", "valid_until"):
+            assert gives(getattr, found, part) == moment, part
         count += 1
     assert count == 24 + 72 + 121 + 110
 
@@ -453,7 +452,7 @@ def test_a_namesake_is_not_taken_for_the_class() -> None:
     for answered in (
         namesake(Accepted),
         namesake(Rejected),
-        Accepted(namesake(Verified)),
+        gives(Accepted, namesake(Verified)),
     ):
         host.says = answered
         assert said(desk.actor, "badge") == (
