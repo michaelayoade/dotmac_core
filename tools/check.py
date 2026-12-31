@@ -2,11 +2,14 @@
 
 from __future__ import annotations
 
+import json
 import subprocess
 import sys
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from typing import TYPE_CHECKING, Final
+
+from origin import origin
 
 if TYPE_CHECKING:
     from collections.abc import Sequence
@@ -99,9 +102,15 @@ def main(argv: Sequence[str] = ()) -> int:
     Named checks run alone, for work in progress: that is not the gate.
     ``--without-faults`` is for CI, which runs the faults in shards of their own.
     """
-    names = chosen(list(argv))
+    args, listed = list(argv), ""
+    match args:
+        case ["--without-faults", "--passed", path] if not path.startswith("-"):
+            args, listed = args[:1], path
+    names = chosen(args)
     if names is None:
-        print("usage: check.py [--without-faults | NAME...]; nothing ran")
+        print(
+            "usage: check.py [--without-faults [--passed FILE] | NAME...]; nothing ran"
+        )
         print(f"checks: {' '.join(CHECKS)}")
         return 2
     with ThreadPoolExecutor() as pool:
@@ -111,7 +120,10 @@ def main(argv: Sequence[str] = ()) -> int:
         print(f"{'pass' if passed else 'FAIL'}  {name:15}{last if passed else ''}")
         if not passed:
             print(said)
-    if argv and list(argv) != ["--without-faults"]:
+    if listed:
+        said = origin() | {"passed": [name for name, passed, _ in results if passed]}
+        Path(listed).write_text(json.dumps(said), "utf-8")
+    if args:
         print(f"not the gate: only {' '.join(names)} ran")
     return not all(passed for _, passed, _ in results)
 

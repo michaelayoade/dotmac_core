@@ -1,8 +1,8 @@
-"""The check of one Python: every job passed, and the shards tried the full list.
+"""The gate of one Python: it passes on proof, and refuses what it can't tell.
 
-``gate.py <shards> <folder>`` reads what the shards say they tried and compares it
-with the list made here again, for the Python that runs. ``NEEDS`` holds the
-results of the jobs, as GitHub gives them.
+``gate.py <shards> <folder>`` wants every job passed, every check of ``check.py``
+but the faults listed as passed, and the shards' lists to be the full list made
+here again. Each list says which run made it. ``NEEDS`` holds the job results.
 """
 
 from __future__ import annotations
@@ -13,16 +13,27 @@ import sys
 from pathlib import Path
 from typing import Final
 
+import check
 import faults
+from origin import VERSION, origin
 
 #: The jobs that have to have passed.
 JOBS: Final = ("static", "faults")
-VERSION: Final = f"{sys.version_info[0]}.{sys.version_info[1]}"
+#: What the static job has to have passed.
+STATIC: Final = sorted(set(check.CHECKS) - {"faults"})
+#: What a list may fail with when it is not what it should be.
+UNREADABLE: Final = (OSError, ValueError, KeyError, TypeError, AttributeError)
 
 
-def name(part: int) -> str:
-    """Name the list of one shard."""
-    return f"tried-{VERSION}-{part}.jsonl"
+def name(part: object) -> str:
+    """Name the artifact of one shard, or of the ``checks``."""
+    return f"tried-{VERSION}-{part}"
+
+
+def where(folder: Path, part: object) -> Path:
+    """Give the one file of an artifact, which has a folder of its own."""
+    suffix = "json" if part == "checks" else "jsonl"
+    return folder / name(part) / f"{name(part)}.{suffix}"
 
 
 def job_problems(needs: dict[str, dict[str, object]]) -> list[str]:
@@ -34,34 +45,87 @@ def job_problems(needs: dict[str, dict[str, object]]) -> list[str]:
     ]
 
 
+def _same_run(said: dict[str, object], own: dict[str, str]) -> bool:
+    """Say whether this run made it, in this attempt or an earlier one."""
+    attempt = said.get("attempt")
+    return (
+        all(said.get(key) == own[key] for key in ("python", "revision", "run"))
+        and isinstance(attempt, str)
+        and attempt.isdecimal()
+        and 1 <= int(attempt) <= int(own["attempt"])
+    )
+
+
+def _layout_problems(folder: Path, shards: int) -> list[str]:
+    """Want exactly one folder for each list, with its one file."""
+    files = {where(folder, part) for part in (*range(1, shards + 1), "checks")}
+    found = set(folder.rglob("*"))
+    problems = [f"no list: {one.name}" for one in sorted(files - found)]
+    wanted = files | {one.parent for one in files}
+    return problems + [f"not expected: {one.name}" for one in sorted(found - wanted)]
+
+
+def _check_problems(folder: Path, own: dict[str, str]) -> list[str]:
+    try:
+        said = json.loads(where(folder, "checks").read_text("utf-8"))
+        passed = said["passed"]
+        if not _same_run(said, own):
+            return ["checks: of another run or Python"]
+        if type(passed) is not list or sorted(passed) != STATIC:
+            return [f"checks: passed {passed}, wanted {STATIC}"]
+    except UNREADABLE as error:
+        return [f"checks: unreadable {type(error).__name__}"]
+    return []
+
+
+def _row_problems(
+    row: dict[str, object],
+    shard: tuple[int, int],
+    full: list[tuple[str, str, str]],
+    own: dict[str, str],
+) -> tuple[int | None, list[str]]:
+    """Give the place in the full list that a row proves, and what is wrong."""
+    part, shards = shard
+    numbers = [row[key] for key in ("index", "of", "part", "parts")]
+    if any(type(number) is not int for number in numbers):
+        return None, [f"not a whole number: {numbers}"]
+    at, of, its, parts = numbers
+    problems = []
+    if (its, parts) != shard or at % shards != part - 1:
+        problems.append(f"not of this part: {at}")
+    said = (row["file"], row["fault"], row["code"])
+    if not 0 <= at < len(full) or (full[at], len(full)) != (said, of):
+        problems.append(f"not of this list: {row['fault']}")
+    if not _same_run(row, own):
+        problems.append(f"of another run or Python: {at}")
+    if row["outcome"] != faults.NOTICED:
+        problems.append(f"{row['outcome']}: {row['file']} {row['fault']}")
+    return at, problems
+
+
 def list_problems(folder: Path, shards: int) -> list[str]:
-    """Say where the lists differ from the full list, each fault tried once."""
+    """Say what the lists of this run don't prove."""
+    own = origin()
+    if not (all(own.values()) and own["attempt"].isdecimal()):
+        return [f"can't tell which run this is: {own}"]
     full = [
         (path.name, said, faults.code(wrong)) for path, said, wrong in faults.every()
     ]
-    expected = {name(part) for part in range(1, shards + 1)}
-    found = {path.name for path in folder.glob("*")}
-    problems = [f"no list: {one}" for one in sorted(expected - found)]
-    problems += [f"a list too many: {one}" for one in sorted(found - expected)]
+    problems = _layout_problems(folder, shards) + _check_problems(folder, own)
     tried: list[int] = []
-    for one in sorted(expected & found):
+    for part in range(1, shards + 1):
+        one = name(part)
         try:
-            text = (folder / one).read_text("utf-8")
+            text = where(folder, part).read_text("utf-8")
             rows = [json.loads(line) for line in text.splitlines()]
             if not rows:
                 problems.append(f"empty: {one}")
             for row in rows:
-                at = row["index"]
-                said = (row["file"], row["fault"], row["code"])
-                if not 0 <= at < len(full) or (full[at], len(full)) != (
-                    said,
-                    row["of"],
-                ):
-                    problems.append(f"not of this list: {one} {row['fault']}")
-                if row["outcome"] != faults.NOTICED:
-                    problems.append(f"{row['outcome']}: {one} {row['fault']}")
-                tried.append(at)
-        except (ValueError, KeyError, TypeError) as error:
+                at, wrong = _row_problems(row, (part, shards), full, own)
+                problems += [f"{one}: {said}" for said in wrong]
+                if at is not None:
+                    tried.append(at)
+        except UNREADABLE as error:
             problems.append(f"unreadable: {one} {type(error).__name__}")
     if not full or sorted(tried) != list(range(len(full))):
         problems.append(
@@ -80,7 +144,8 @@ def main(shards: str, folder: str) -> int:
         print(f"gate: refused for Python {VERSION}, {len(problems)} problems")
         return 1
     total = len(faults.every())
-    print(f"gate: Python {VERSION}, each of {total} faults tried once and noticed")
+    print(f"gate: Python {VERSION}, {len(STATIC)} checks passed, and each of")
+    print(f"{total} faults was tried once and noticed")
     return 0
 
 

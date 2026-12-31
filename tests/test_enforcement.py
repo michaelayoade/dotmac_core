@@ -5,6 +5,7 @@ import contextlib
 import json
 import re
 import runpy
+import shutil
 import subprocess
 import sys
 from collections.abc import Callable
@@ -793,7 +794,7 @@ def test_values():
 
 
 def _shard(path: Path, part: int, of: int) -> int:
-    path.parent.mkdir(exist_ok=True)
+    path.parent.mkdir(parents=True, exist_ok=True)
     return faults.run([str(path), "--shard", f"{part}/{of}"])
 
 
@@ -801,14 +802,33 @@ def _rows(path: Path) -> list[dict[str, object]]:
     return [json.loads(line) for line in path.read_text("utf-8").splitlines()]
 
 
+#: What GitHub tells the jobs of one run.
+RUN = {"GITHUB_SHA": "a" * 40, "GITHUB_RUN_ID": "7", "GITHUB_RUN_ATTEMPT": "1"}
+
+
+def _in_a_run(monkeypatch: pytest.MonkeyPatch) -> None:
+    for key, value in RUN.items():
+        monkeypatch.setenv(key, value)
+
+
+def _checked(folder: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Write the list of the checks that passed, as the static job does."""
+    _recorded(monkeypatch)
+    path = gate.where(folder, "checks")
+    path.parent.mkdir(parents=True, exist_ok=True)
+    assert not check.main(["--without-faults", "--passed", str(path)])
+
+
 def _made_up_shards(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, of: int = 2
 ) -> Path:
     path = _made_up(tmp_path, monkeypatch, (NOTICES,))
     path.write_text(SEVERAL, "utf-8")
+    _in_a_run(monkeypatch)
     folder = tmp_path / "tried"
     for part in range(1, of + 1):
-        assert _shard(folder / gate.name(part), part, of) == 0
+        assert _shard(gate.where(folder, part), part, of) == 0
+    _checked(folder, monkeypatch)
     return folder
 
 
@@ -817,7 +837,7 @@ def test_the_shards_together_try_every_fault_once(
 ) -> None:
     folder = _made_up_shards(tmp_path, monkeypatch, of=3)
     total = len(faults.every())
-    at = [[row["index"] for row in _rows(folder / gate.name(k))] for k in (1, 2, 3)]
+    at = [[row["index"] for row in _rows(gate.where(folder, k))] for k in (1, 2, 3)]
     assert at == [list(range(k, total, 3)) for k in range(3)]
     assert gate.list_problems(folder, 3) == []
 
@@ -872,25 +892,32 @@ def test_a_wrong_shard_is_refused_before_anything_runs(
 
 
 def _drop_shard(folder: Path) -> None:
-    (folder / gate.name(2)).unlink()
+    shutil.rmtree(gate.where(folder, 2).parent)
 
 
 def _run_twice(folder: Path) -> None:
-    (folder / gate.name(2)).write_bytes((folder / gate.name(1)).read_bytes())
+    gate.where(folder, 2).write_bytes(gate.where(folder, 1).read_bytes())
+
+
+def _swapped(folder: Path) -> None:
+    one, two = gate.where(folder, 1), gate.where(folder, 2)
+    first, second = one.read_bytes(), two.read_bytes()
+    one.write_bytes(second)
+    two.write_bytes(first)
 
 
 def _add_a_row_again(folder: Path) -> None:
-    path = folder / gate.name(1)
+    path = gate.where(folder, 1)
     text = path.read_text("utf-8")
     path.write_text(text + text.splitlines(keepends=True)[0], "utf-8")
 
 
 def _empty_shard(folder: Path) -> None:
-    (folder / gate.name(2)).write_text("", "utf-8")
+    gate.where(folder, 2).write_text("", "utf-8")
 
 
 def _one_row_short(folder: Path) -> None:
-    path = folder / gate.name(2)
+    path = gate.where(folder, 2)
     path.write_text(
         "".join(path.read_text("utf-8").splitlines(keepends=True)[1:]), "utf-8"
     )
@@ -898,7 +925,7 @@ def _one_row_short(folder: Path) -> None:
 
 def _change(key: str, value: object) -> Callable[[Path], None]:
     def done(folder: Path) -> None:
-        path = folder / gate.name(1)
+        path = gate.where(folder, 1)
         rows = _rows(path)
         rows[0][key] = value
         path.write_text("".join(f"{json.dumps(row)}\n" for row in rows), "utf-8")
@@ -906,12 +933,42 @@ def _change(key: str, value: object) -> Callable[[Path], None]:
     return done
 
 
+def _without(key: str) -> Callable[[Path], None]:
+    def done(folder: Path) -> None:
+        path = gate.where(folder, 1)
+        rows = _rows(path)
+        del rows[0][key]
+        path.write_text("".join(f"{json.dumps(row)}\n" for row in rows), "utf-8")
+
+    return done
+
+
 def _one_shard_more(folder: Path) -> None:
-    (folder / gate.name(3)).write_bytes((folder / gate.name(1)).read_bytes())
+    path = gate.where(folder, 3)
+    path.parent.mkdir()
+    path.write_bytes(gate.where(folder, 1).read_bytes())
+
+
+def _a_file_more(folder: Path) -> None:
+    (gate.where(folder, 1).parent / "other").write_text("", "utf-8")
+
+
+def _merged_into_one_folder(folder: Path) -> None:
+    for path in [*folder.glob("*/*")]:
+        path.rename(folder / path.name)
+        path.parent.rmdir()
 
 
 def _not_json(folder: Path) -> None:
-    (folder / gate.name(1)).write_text("{", "utf-8")
+    gate.where(folder, 1).write_text("{", "utf-8")
+
+
+def _not_a_row(folder: Path) -> None:
+    gate.where(folder, 1).write_text("[]\n", "utf-8")
+
+
+def _nothing_at_all(folder: Path) -> None:
+    shutil.rmtree(folder)
 
 
 @pytest.mark.parametrize(
@@ -919,6 +976,7 @@ def _not_json(folder: Path) -> None:
     [
         _drop_shard,
         _run_twice,
+        _swapped,
         _add_a_row_again,
         _empty_shard,
         _one_row_short,
@@ -926,9 +984,30 @@ def _not_json(folder: Path) -> None:
         _change("code", "another"),
         _change("fault", "another"),
         _change("of", 1),
+        _change("of", 4.0),
         _change("index", 10_000),
+        _change("index", value=False),
+        _change("part", value=True),
+        _change("part", 2),
+        _change("parts", 3),
+        _change("python", "3.99"),
+        _change("revision", "b" * 40),
+        _change("run", "8"),
+        _change("attempt", "2"),
+        _change("attempt", "0"),
+        _change("attempt", "one"),
+        _change("attempt", 1),
+        _without("python"),
+        _without("revision"),
+        _without("run"),
+        _without("attempt"),
+        _without("part"),
         _one_shard_more,
+        _a_file_more,
+        _merged_into_one_folder,
         _not_json,
+        _not_a_row,
+        _nothing_at_all,
     ],
 )
 def test_the_gate_refuses_an_incomplete_list(
@@ -936,6 +1015,69 @@ def test_the_gate_refuses_an_incomplete_list(
 ) -> None:
     folder = _made_up_shards(tmp_path, monkeypatch)
     spoil(folder)
+    assert gate.list_problems(folder, 2)
+
+
+def _no_list_of_checks(folder: Path) -> None:
+    shutil.rmtree(gate.where(folder, "checks").parent)
+
+
+def _say(key: str, value: object) -> Callable[[Path], None]:
+    def done(folder: Path) -> None:
+        path = gate.where(folder, "checks")
+        said = json.loads(path.read_text("utf-8")) | {key: value}
+        path.write_text(json.dumps(said), "utf-8")
+
+    return done
+
+
+def _said_nothing(folder: Path) -> None:
+    gate.where(folder, "checks").write_text("[]", "utf-8")
+
+
+RAN = sorted(set(check.CHECKS) - {"faults"})
+
+
+@pytest.mark.parametrize(
+    "spoil",
+    [
+        _no_list_of_checks,
+        _say("passed", RAN[1:]),
+        _say("passed", [*RAN, "faults"]),
+        _say("passed", [*RAN, RAN[0]]),
+        _say("passed", []),
+        _say("passed", None),
+        _say("python", "3.99"),
+        _say("revision", "b" * 40),
+        _say("run", "8"),
+        _say("attempt", "2"),
+        _say("attempt", ""),
+        _said_nothing,
+    ],
+)
+def test_the_gate_refuses_without_every_check_of_its_version(
+    spoil: Callable[[Path], None], tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    folder = _made_up_shards(tmp_path, monkeypatch)
+    assert gate.list_problems(folder, 2) == []
+    spoil(folder)
+    assert gate.list_problems(folder, 2)
+
+
+def test_a_list_of_an_earlier_attempt_is_accepted(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    folder = _made_up_shards(tmp_path, monkeypatch)
+    monkeypatch.setenv("GITHUB_RUN_ATTEMPT", "3")
+    assert gate.list_problems(folder, 2) == []
+
+
+@pytest.mark.parametrize("key", RUN)
+def test_a_gate_that_cannot_tell_its_own_run_refuses(
+    key: str, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    folder = _made_up_shards(tmp_path, monkeypatch)
+    monkeypatch.delenv(key)
     assert gate.list_problems(folder, 2)
 
 
@@ -998,7 +1140,7 @@ def test_a_list_of_another_version_is_refused(
 ) -> None:
     folder = _made_up_shards(tmp_path, monkeypatch)
     other = gate.name(1).replace(gate.VERSION, "3.99")
-    (folder / gate.name(1)).rename(folder / other)
+    gate.where(folder, 1).parent.rename(folder / other)
     assert gate.list_problems(folder, 2)
 
 
@@ -1032,12 +1174,13 @@ def test_a_stopped_shard_shows_how_far_it_came_and_is_refused(
         return real(where, faulty, base)
 
     monkeypatch.setattr(faults, "outcome", stops)
-    folder.mkdir()
-    for part in (1, 2):
-        argv = [str(folder / gate.name(part)), "--shard", f"{part}/2"]
+    paths = [gate.where(folder, 1), gate.where(folder, 2)]
+    for part, listed in enumerate(paths, 1):
+        listed.parent.mkdir(parents=True)
+        argv = [str(listed), "--shard", f"{part}/2"]
         with contextlib.suppress(OSError):
             faults.run(argv)
-    kept = [row for one in folder.iterdir() for row in _rows(one)]
+    kept = [row for one in paths for row in _rows(one)]
     assert len(kept) == len(faults.every()) - 1
     assert gate.list_problems(folder, 2)
 
@@ -1130,7 +1273,79 @@ def test_the_check_refuses_an_unknown_name_and_runs_nothing(
 
 def test_the_workflow_never_names_a_check() -> None:
     used = re.findall(r"tools/check\.py(.*)", WORKFLOW)
-    assert used == [" --without-faults"]
+    assert used == [" --without-faults --passed tried-${{ matrix.python }}-checks.json"]
+
+
+def test_no_version_and_no_step_can_be_left_out_unnoticed() -> None:
+    for word in ("exclude:", "include:", "continue-on-error", "defaults:", "shell:"):
+        assert word not in WORKFLOW
+    # The two uploads and the two jobs that judge run whatever happened before.
+    conditions = re.findall(r"^ *(?:- )?if: (.*)$", WORKFLOW, re.MULTILINE)
+    assert conditions == ["always()"] * 4
+    matrices = re.findall(r"python: (\[.*)$", WORKFLOW, re.MULTILINE)
+    assert matrices == ['["3.12", "3.13"]'] * 3
+    # Every command, so that none is dropped, replaced or made to pass anyway.
+    matrix = "${{ matrix.python }}"
+    python = "uv run --no-sync python"
+    setup = ["pip install uv==0.12.23", f"uv sync --locked --python {matrix}"]
+    shard = "${{ matrix.shard }}"
+    assert re.findall(r"run: (.*)$", WORKFLOW, re.MULTILINE) == [
+        *setup,
+        f"{python} tools/check.py --without-faults --passed tried-{matrix}-checks.json",
+        *setup,
+        f"{python} tools/faults.py tried-{matrix}-{shard}.jsonl --shard {shard}/9",
+        *setup,
+        f'{python} tools/gate.py 9 "$RUNNER_TEMP/tried"',
+        'test "$RESULT" = success',
+    ]
+    assert "merge-multiple" not in WORKFLOW
+    assert "name: tried-${{ matrix.python }}-checks\n" in _job("static")
+
+
+@pytest.mark.parametrize("argv", [["--without-faults"], ["lint"]])
+def test_a_run_that_leaves_checks_out_says_so(
+    argv: list[str],
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    _recorded(monkeypatch)
+    assert not check.main(argv)
+    assert "not the gate" in capsys.readouterr().out
+
+
+def test_only_the_checks_that_passed_are_listed(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _in_a_run(monkeypatch)
+    monkeypatch.setattr(check, "run", lambda name: (name, name != "lint", "said"))
+    listed = tmp_path / "passed"
+    assert check.main(["--without-faults", "--passed", str(listed)]) == 1
+    said = json.loads(listed.read_text("utf-8"))
+    assert said == {
+        "python": gate.VERSION,
+        "revision": "a" * 40,
+        "run": "7",
+        "attempt": "1",
+        "passed": [name for name in check.CHECKS if name not in ("lint", "faults")],
+    }
+
+
+@pytest.mark.parametrize(
+    "argv",
+    [
+        ["--passed", "out"],
+        ["lint", "--passed", "out"],
+        ["--without-faults", "--passed"],
+        ["--without-faults", "--passed", "--without-faults"],
+        ["--without-faults", "--passed", "out", "lint"],
+    ],
+)
+def test_a_list_of_checks_comes_only_from_the_whole_static_run(
+    argv: list[str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    ran = _recorded(monkeypatch)
+    assert check.main(argv) == 2
+    assert ran == []
 
 
 def test_the_two_runs_of_mypy_have_a_cache_each() -> None:

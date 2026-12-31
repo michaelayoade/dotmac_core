@@ -38,6 +38,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Final
 
 import pytest
+from origin import origin
 
 if TYPE_CHECKING:
     from collections.abc import Iterable, Iterator
@@ -454,12 +455,16 @@ def workers(parts: int) -> int:
     return cores if parts > 1 else max(2, cores // 2)
 
 
-def _line(full: list[tuple[Path, str, str]], at: int, what: Seen, parts: int) -> str:
+def _line(
+    full: list[tuple[Path, str, str]], at: int, what: Seen, shard: tuple[int, int]
+) -> str:
     """Give one row of the record; a shard's row says which of the full list."""
     path, said, faulty = full[at]
     row = {"file": path.name, "fault": said, **asdict(what)}
+    part, parts = shard
     if parts > 1:
         row |= {"index": at, "of": len(full), "code": code(faulty)}
+        row |= {"part": part, "parts": parts} | origin()
     return f"{json.dumps(row)}\n"
 
 
@@ -486,7 +491,7 @@ def main(record: str = "", part: int = 1, parts: int = 1) -> int:
         what = outcome(full[at][0], full[at][2], base)
         if listed:
             with lock, listed.open("a", encoding="utf-8") as kept:
-                kept.write(_line(full, at, what, parts))
+                kept.write(_line(full, at, what, (part, parts)))
         return what
 
     with ThreadPoolExecutor(max_workers=workers(parts)) as pool:
@@ -497,7 +502,8 @@ def main(record: str = "", part: int = 1, parts: int = 1) -> int:
             print(f"{what.outcome}: {path.name} {said} {what.test} {what.at}")
     if record:
         lines = (
-            _line(full, at, what, parts) for at, what in zip(places, seen, strict=True)
+            _line(full, at, what, (part, parts))
+            for at, what in zip(places, seen, strict=True)
         )
         Path(record).write_text("".join(lines), "utf-8")
     counts = Counter(what.outcome for what in seen)
