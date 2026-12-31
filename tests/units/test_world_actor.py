@@ -7,8 +7,9 @@ expected answer is plain things only; the program's answer is taken apart into t
 
 from collections.abc import Callable, Iterable
 from datetime import UTC, datetime, timedelta
+from functools import cache, partial
 from itertools import combinations, permutations, product
-from typing import NamedTuple, override
+from typing import Any, NamedTuple, override
 from unicodedata import normalize
 from uuid import UUID
 
@@ -19,9 +20,11 @@ from dotmac_core.actor import (
     ActorKind,
     Directory,
     Entry,
+    EntryError,
     EvidenceFault,
     Forged,
     Identity,
+    IssuedInFuture,
     Known,
     NotSignedIn,
     Reason,
@@ -65,7 +68,11 @@ NEAR: dict[str, Callable[[str], str]] = {
     "slash": lambda text: f"{text}/",
     "composed": lambda text: normalize("NFD", text),
     "capitals": str.upper,
+    "front": lambda text: f"x{text}",
+    "blank first": lambda text: f" {text}",
 }
+#: Two IDs can differ only at their end, or only at their start.
+HIGH = 2**120
 
 #: What can be wrong with one pair of an answer, each with and without withdrawal.
 FLAWS = ("", "issuer", "outside", "named", "second", "said", "kind")
@@ -104,6 +111,7 @@ class Case(NamedTuple):
     broken: int = 0  # where the one stands that is no pair
     same: tuple[int, ...] = ()  # which pairs list one identity ID
     session: int = 1
+    apart: str = "low"  # or "high": where the identity IDs of the pairs differ
 
 
 def subject_of(item: Item, who: Who, name: str) -> tuple[int, bool, ActorKind]:
@@ -111,6 +119,8 @@ def subject_of(item: Item, who: Who, name: str) -> tuple[int, bool, ActorKind]:
     number = NUMBERS[name]
     if item.flaw == "second":
         return (number + 10, who.active, who.kind)
+    if item.flaw == "second high":
+        return (number + HIGH, who.active, who.kind)
     if item.flaw == "said":
         return (number, not who.active, who.kind)
     if item.flaw == "kind":
@@ -118,31 +128,63 @@ def subject_of(item: Item, who: Who, name: str) -> tuple[int, bool, ActorKind]:
     return (number, who.active, who.kind)
 
 
-def identity_id(name: str, position: int) -> UUID:
-    return UUID(int=100 * NUMBERS[name] + position)
+def identity_id(name: str, position: int, apart: str = "low") -> UUID:
+    return UUID(int=100 * NUMBERS[name] + position * (HIGH if apart == "high" else 1))
+
+
+@cache
+def stored_pair(
+    position: int,
+    identity: tuple[UUID, str, str, UUID, bool],
+    subject: tuple[UUID, ActorKind, bool],
+) -> Known:
+    """One pair as storage holds it: an object of its own for each place."""
+    id_, issuer, outside, named, withdrawn = identity
+    one, kind, active = subject
+    assert position >= 0
+    return (
+        Identity(
+            id=id_,
+            issuer=anew(issuer),
+            outside_id=anew(outside),
+            subject_id=anew_id(named),
+            withdrawn=withdrawn,
+        ),
+        Subject(id=anew_id(one), kind=kind, active=active),
+    )
+
+
+def anew_id(one: UUID) -> UUID:
+    return UUID(int=one.int)
 
 
 def answer_of(case: Case) -> tuple[Known, ...]:
     pairs: list[Known] = []
     for position, item in enumerate(case.known):
         number, active, kind = subject_of(item, case.who, case.name)
-        named = number + 20 if item.flaw == "named" else number
         part, _, near = item.flaw.partition(" ")
-        issuer, outside = anew(case.at), anew(case.name)
+        named = number
+        if part == "named":
+            named = number + (HIGH if near == "high" else 20)
+        issuer, outside = case.at, case.name
         if part == "issuer":
             issuer = NEAR[near](case.at) if near else STRANGER
         if part == "outside":
             outside = NEAR[near or "capitals"](case.name)
+        if part == "split":
+            # Glued together they are the same: split at another place.
+            glued = case.at + case.name
+            at = len(case.at) + (1 if near == "later" else -1)
+            issuer, outside = glued[:at], glued[at:]
         listed = case.same[0] if position in case.same else position
-        identity = Identity(
-            id=identity_id(case.name, listed),
-            issuer=issuer,
-            outside_id=outside,
-            subject_id=UUID(int=named),
-            withdrawn=item.withdrawn,
+        identity = (
+            identity_id(case.name, listed, case.apart),
+            issuer,
+            outside,
+            UUID(int=named),
+            item.withdrawn,
         )
-        subject = Subject(id=UUID(int=number), kind=kind, active=active)
-        pairs.append((identity, subject))
+        pairs.append(stored_pair(position, identity, (UUID(int=number), kind, active)))
     return tuple(pairs)
 
 
@@ -209,6 +251,7 @@ def session_of(name: str, session: int) -> str:
     return f"session {session} of {name}"
 
 
+@cache
 def expected(case: Case) -> tuple[object, list[object]]:
     """The answer, and what the host is asked, in order: from the paper."""
     asked: list[object] = ["clock"]
@@ -258,7 +301,8 @@ def of_the_evidence(case: Case) -> object:
 def judged(case: Case) -> object:
     # The pairs speak of the name, not of one that looks like it.
     wrong_pair = outside_of(case) != case.name or any(
-        i.flaw.partition(" ")[0] in ("issuer", "outside", "named") for i in case.known
+        i.flaw.partition(" ")[0] in ("issuer", "outside", "named", "split")
+        for i in case.known
     )
     subjects = {subject_of(item, case.who, case.name) for item in case.known}
     if wrong_pair or case.same or len(subjects) != 1:
@@ -277,7 +321,7 @@ def judged(case: Case) -> object:
         "Actor",
         typed(UUID(int=number)),
         "USER" if kind is USER else "SERVICE",
-        typed(identity_id(case.name, live[0])),
+        typed(identity_id(case.name, live[0], case.apart)),
         typed(session_of(case.name, case.session)),
         moment(ENDS[case.name, case.session]),
     )
@@ -342,7 +386,7 @@ class Host(Verifier[str], Directory):
 
     def set(self, case: Case) -> None:
         self.case = case
-        key = (case.known, case.who, case.name, case.at, case.same)
+        key = (case.known, case.who, case.name, case.at, case.same, case.apart)
         if key not in self.answers:
             self.answers[key] = answer_of(case)
         self.stored = self.answers[key]
@@ -512,6 +556,20 @@ def near_cases() -> Iterable[Case]:
         yield Case(known=known, verifier=f"outside {near}")
 
 
+def alike_cases() -> Iterable[Case]:
+    """Texts split at another place, and IDs that differ at one end only."""
+    flaws = ("split later", "split earlier", "named high", "second high")
+    for flaw, gone, length in product(flaws, (False, True), (1, 2, 3)):
+        bad = Item(flaw, gone)
+        for at in range(length):
+            for others in product((GOOD, GONE), repeat=length - 1):
+                yield Case(known=(*others[:at], bad, *others[at:]))
+    for known in product((GOOD, GONE), repeat=2):
+        yield Case(known=known, apart="high")
+    for known in product((GOOD, GONE), repeat=3):
+        yield Case(known=known, apart="high")
+
+
 def four_cases() -> Iterable[Case]:
     """Four pairs, the last one anything: and four with no pair at the end."""
     for first, last in product(product((GOOD, GONE), repeat=3), ITEMS):
@@ -609,6 +667,252 @@ def side_by_side(compare: Callable[[Door, Case], None]) -> None:
             assert gives(one.entry.made, actor) is False
 
 
+class Tiny(Verifier[str], Directory):
+    """A host that says what it was given, for actors one part apart."""
+
+    def __init__(self, **other: object) -> None:
+        parts: dict[str, object] = {
+            "subject": UUID(int=1),
+            "kind": USER,
+            "identity": UUID(int=11),
+            "session": "session",
+            "until": ENDS[ADA_NAME, 1],
+        }
+        self.parts = {**parts, **other}
+
+    @property
+    @override
+    def issuer(self) -> str:
+        return ISSUER
+
+    @override
+    def verify(
+        self, evidence: str, now: datetime
+    ) -> Accepted[Verified] | Rejected[EvidenceFault]:
+        return record_from(
+            Verified,
+            {
+                "issuer": ISSUER,
+                "outside_id": evidence,
+                "kind": self.parts["kind"],
+                "evidence_id": self.parts["session"],
+                "valid_from": STARTS[ADA_NAME],
+                "valid_until": self.parts["until"],
+            },
+        )
+
+    @override
+    def find(self, issuer: str, outside_id: str) -> tuple[Known, ...]:
+        subject: Any = self.parts["subject"]
+        kind: Any = self.parts["kind"]
+        number: Any = self.parts["identity"]
+        identity = Identity(
+            id=number,
+            issuer=issuer,
+            outside_id=outside_id,
+            subject_id=subject,
+            withdrawn=False,
+        )
+        return ((identity, Subject(id=subject, kind=kind, active=True)),)
+
+
+def signed_in(host: Tiny) -> tuple[Entry[str], Actor]:
+    entry: Entry[str] = gives(Entry, host, host, partial(datetime.replace, NOW))
+    answer = gives(entry.actor, ADA_NAME)
+    assert isinstance(answer, Accepted), answer
+    return entry, answer.value
+
+
+def compared(one: object, other: object) -> tuple[object, ...]:
+    """Everything that equality says of two, each way round."""
+    entries = len({one, other})
+    return (one == other, other == one, one != other, entries)
+
+
+EQUAL = (True, True, False, 1)
+DIFFERENT = (False, False, True, 2)
+
+
+def one_part_apart(
+    make: Callable[..., object], base: dict[str, object], other: dict[str, object]
+) -> list[object]:
+    """Equal when every part is; different when exactly one is."""
+    one = gives(make, **base)
+    twin = gives(make, **base)
+    wrong: list[object] = []
+    if compared(one, twin) != EQUAL or hash(one) != hash(twin):
+        wrong.append((make, "a twin"))
+    for part, value in other.items():
+        changed = gives(make, **{**base, part: value})
+        if compared(one, changed) != DIFFERENT:
+            wrong.append((make, part))
+    return wrong
+
+
+def twins(number: int) -> tuple[UUID, UUID]:
+    """One ID that differs from this at its end, and one at its start."""
+    return (UUID(int=number + 1), UUID(int=number + HIGH))
+
+
+def equality() -> list[object]:
+    wrong: list[object] = []
+    for end, start in (twins(1),):
+        wrong += one_part_apart(
+            Subject,
+            {"id": UUID(int=1), "kind": USER, "active": True},
+            {"id": end, "kind": SERVICE, "active": False},
+        )
+        wrong += one_part_apart(
+            Subject, {"id": UUID(int=1), "kind": USER, "active": True}, {"id": start}
+        )
+    identity: dict[str, object] = {
+        "id": UUID(int=11),
+        "issuer": ISSUER,
+        "outside_id": ADA_NAME,
+        "subject_id": UUID(int=1),
+        "withdrawn": False,
+    }
+    for name, near in product(("issuer", "outside_id"), NEAR.values()):
+        text: Any = identity[name]
+        wrong += one_part_apart(Identity, identity, {name: near(text)})
+    for at in (0, 1):
+        wrong += one_part_apart(
+            Identity,
+            identity,
+            {"id": twins(11)[at], "subject_id": twins(1)[at], "withdrawn": True},
+        )
+    claims: dict[str, object] = {
+        "issuer": ISSUER,
+        "outside_id": ADA_NAME,
+        "kind": USER,
+        "evidence_id": "session",
+        "valid_from": NOW,
+        "valid_until": NOW + TICK,
+    }
+    wrong += one_part_apart(
+        Verified,
+        claims,
+        {
+            "issuer": SECOND,
+            "outside_id": f"{ADA_NAME}2",
+            "kind": SERVICE,
+            "evidence_id": "session2",
+            "valid_from": NOW - TICK,
+            "valid_until": NOW + 2 * TICK,
+        },
+    )
+    for one, other in product(Reason, repeat=2):
+        same = EQUAL if one is other else DIFFERENT
+        if compared(gives(NotSignedIn, one), gives(NotSignedIn, other)) != same:
+            wrong.append((NotSignedIn, one, other))
+    for one_class, other_class in product((Forged, IssuedInFuture), repeat=2):
+        same = EQUAL if one_class is other_class else DIFFERENT
+        if compared(gives(one_class), gives(other_class)) != same:
+            wrong.append((one_class, other_class))
+    wrong += actor_equality()
+    host = Tiny()
+    clock = partial(datetime.replace, NOW)
+    entry, other = gives(Entry, host, host, clock), gives(Entry, host, host, clock)
+    if compared(entry, other) != DIFFERENT or compared(entry, entry) != EQUAL:
+        wrong.append(Entry)
+    # An exception is not a thing that ``gives`` hands on.
+    failed, again = EntryError("clock"), EntryError("clock")
+    if compared(failed, again) != DIFFERENT or compared(failed, failed) != EQUAL:
+        wrong.append(EntryError)
+    return wrong
+
+
+def actor_equality() -> list[object]:
+    wrong: list[object] = []
+    _, actor = signed_in(Tiny())
+    entry, twin = signed_in(Tiny())
+    # Two entries: the mark differs, and it isn't compared. ``made`` tells.
+    if compared(actor, twin) != EQUAL or hash(actor) != hash(twin):
+        wrong.append((Actor, "a twin"))
+    if gives(entry.made, actor) is not False or gives(entry.made, twin) is not True:
+        wrong.append((Actor, "made"))
+    other: dict[str, tuple[object, ...]] = {
+        "subject": twins(1),
+        "kind": (SERVICE,),
+        "identity": twins(11),
+        "session": ("session2", "xsession"),
+        "until": (ENDS[ADA_NAME, 1] + TICK,),
+    }
+    for part, values in other.items():
+        for value in values:
+            _, changed = signed_in(Tiny(**{part: value}))
+            if compared(actor, changed) != DIFFERENT:
+                wrong.append((Actor, part))
+    return wrong
+
+
+def refusals() -> list[object]:
+    """A refused call: twice, then after a good one, twice again."""
+    wrong: list[object] = []
+    # Every state of the host that signs nobody in.
+    good = Case()
+    for case in states():
+        if expected(case)[0] == expected(good)[0]:
+            continue
+        door = Door()
+        for one in (case, case, good, case, case):
+            right, asked = expected(one)
+            if door.signs_in(one, right) != (right, asked):
+                wrong.append((case, one))
+    host = Tiny()
+    entry, actor = signed_in(host)
+    _, foreign = signed_in(Tiny())
+    clock = partial(datetime.replace, NOW)
+    subject: dict[str, object] = {"id": UUID(int=1), "kind": USER, "active": True}
+    identity: dict[str, object] = {
+        "id": UUID(int=11),
+        "issuer": ISSUER,
+        "outside_id": ADA_NAME,
+        "subject_id": UUID(int=1),
+        "withdrawn": False,
+    }
+    nothing: Any = None
+    refused: list[tuple[Callable[[], object], str]] = [
+        (partial(Entry, nothing, host, clock), "verifier: must be a Verifier"),
+        (partial(Entry, host, nothing, clock), "directory: must be a Directory"),
+        (partial(Entry, host, host, nothing), "clock: must be a function"),
+        (partial(Actor, nothing), "actor: must be made by Entry.actor"),
+    ]
+    refused += [
+        (partial(Subject, **{**subject, part: nothing}), f"subject.{part}: {rule}")
+        for part, rule in (
+            ("id", "must be a UUID"),
+            ("kind", "must be an ActorKind"),
+            ("active", "must be a bool"),
+        )
+    ]
+    line = "must be one line of at most 512 characters"
+    refused += [
+        (partial(Identity, **{**identity, part: nothing}), f"identity.{part}: {rule}")
+        for part, rule in (
+            ("id", "must be a UUID"),
+            ("issuer", line),
+            ("outside_id", line),
+            ("subject_id", "must be a UUID"),
+            ("withdrawn", "must be a bool"),
+        )
+    ]
+    for call, rule in refused:
+        right = f"DefinitionError: {rule}"
+        seen = [said(call), said(call)]
+        gives(Entry, host, host, clock)
+        gives(Subject, **subject)
+        gives(Identity, **identity)
+        seen += [said(call), said(call)]
+        if seen != [right] * 4:
+            wrong.append((call, seen))
+    # ``made`` says no, says no again, and says no after it said yes.
+    answers = [gives(entry.made, one) for one in (foreign, foreign, actor, foreign)]
+    if answers != [False, False, True, False]:
+        wrong.append(("made", answers))
+    return wrong
+
+
 def test_every_sign_in_of_the_small_world() -> None:
     wrong: list[object] = []
     count = 0
@@ -628,6 +932,7 @@ def test_every_sign_in_of_the_small_world() -> None:
         *broken_cases(),
         *twice_cases(),
         *near_cases(),
+        *alike_cases(),
         *four_cases(),
     ):
         compare(door, case)
@@ -638,5 +943,7 @@ def test_every_sign_in_of_the_small_world() -> None:
         compare(entry, first)
         compare(entry, second)
     side_by_side(compare)
+    wrong += equality()
+    wrong += refusals()
     assert wrong[:3] == []
-    assert count == 13834
+    assert count == 14190

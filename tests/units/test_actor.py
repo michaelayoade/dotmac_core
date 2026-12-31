@@ -20,7 +20,7 @@ from weakref import proxy
 from zoneinfo import ZoneInfo
 
 import pytest
-from fixed import assert_fixed
+from fixed import assert_fixed, said
 from pickled import assert_not_pickled, assert_refused
 
 from dotmac_core.actor import (
@@ -264,12 +264,6 @@ def refused(way: Entry[bytes], evidence: bytes | None) -> Reason:
     (fault,) = answer.errors
     assert type(fault) is NotSignedIn
     return fault.reason
-
-
-def said(make: Callable[[], object]) -> str:
-    with pytest.raises(DefinitionError) as wrong:
-        make()
-    return str(wrong.value)
 
 
 def test_the_two_kinds() -> None:
@@ -723,17 +717,19 @@ def test_an_entry_gets_its_parts(value: object) -> None:
     make = BadgeVerifier, Records, Clock
     second = make[1]()
     third = make[2]()
-    assert said(lambda: Entry(value, second, third)) == ("verifier: must be a Verifier")
+    assert said(lambda: Entry(value, second, third)) == (
+        "DefinitionError: verifier: must be a Verifier"
+    )
     first = make[0]()
     third = make[2]()
     assert said(lambda: Entry(first, value, third)) == (
-        "directory: must be a Directory"
+        "DefinitionError: directory: must be a Directory"
     )
     if not callable(value):
         first = make[0]()
         second = make[1]()
         assert said(lambda: Entry(first, second, value)) == (
-            "clock: must be a function"
+            "DefinitionError: clock: must be a function"
         )
 
 
@@ -745,7 +741,7 @@ def test_the_issuer_is_one_line(issuer: object) -> None:
     wrong_verifier = BadgeVerifier(issuer)
     records, clock = Records(ADAS, BOTS), Clock()
     assert said(lambda: Entry(wrong_verifier, records, clock)) == (
-        f"verifier.issuer: {LINE}"
+        f"DefinitionError: verifier.issuer: {LINE}"
     )
 
 
@@ -773,7 +769,7 @@ def test_the_clock_gives_utc(now: object) -> None:
     way = entry(clock=Clock(now))
     for evidence in (badge(), None):
         assert said(lambda evidence=evidence: way.actor(evidence)) == (
-            "clock: must give a datetime in UTC"
+            "DefinitionError: clock: must give a datetime in UTC"
         )
 
 
@@ -809,7 +805,9 @@ class Answering(Verifier[bytes]):
 def test_the_verifier_answers_with_a_verified(answer: object) -> None:
     way = entry(verifier=Answering(answer))
     token = badge()
-    assert said(lambda: way.actor(token)) == ("verifier: must answer with a Verified")
+    assert said(lambda: way.actor(token)) == (
+        "DefinitionError: verifier: must answer with a Verified"
+    )
 
 
 class Finding(Directory):
@@ -871,7 +869,8 @@ def test_the_directory_answers_with_pairs(answer: object) -> None:
     way = Entry(BadgeVerifier(), Finding(answer), Clock())
     token = badge()
     assert said(lambda: way.actor(token)) == (
-        "directory: must answer with pairs of an Identity and a Subject"
+        "DefinitionError: directory: must answer with pairs of "
+        "an Identity and a Subject"
     )
 
 
@@ -879,12 +878,12 @@ def test_the_directory_answers_with_pairs(answer: object) -> None:
 def test_an_id_is_a_uuid(wrong: object) -> None:
     good = {"id": ADA, "kind": ActorKind.USER, "active": True}
     assert said(lambda: Subject(**{**good, "id": wrong})) == (
-        "subject.id: must be a UUID"
+        "DefinitionError: subject.id: must be a UUID"
     )
     fields = dataclasses.asdict(identity())
     for name in ("id", "subject_id"):
         assert said(lambda name=name: Identity(**{**fields, name: wrong})) == (
-            f"identity.{name}: must be a UUID"
+            f"DefinitionError: identity.{name}: must be a UUID"
         )
 
 
@@ -893,7 +892,7 @@ def test_the_texts_of_an_identity(wrong: object) -> None:
     fields = dataclasses.asdict(identity())
     for name in ("issuer", "outside_id"):
         assert said(lambda name=name: Identity(**{**fields, name: wrong})) == (
-            f"identity.{name}: {LINE}"
+            f"DefinitionError: identity.{name}: {LINE}"
         )
 
 
@@ -905,18 +904,18 @@ def test_texts_of_the_longest_length() -> None:
 @pytest.mark.parametrize("wrong", ["user", None, BIG, Reason.MISSING])
 def test_the_kind_of_a_subject(wrong: object) -> None:
     assert said(lambda: Subject(id=ADA, kind=wrong, active=True)) == (
-        "subject.kind: must be an ActorKind"
+        "DefinitionError: subject.kind: must be an ActorKind"
     )
 
 
 @pytest.mark.parametrize("wrong", ["false", 0, 1, None])
 def test_yes_or_no_is_a_bool(wrong: object) -> None:
     assert said(lambda: Subject(id=ADA, kind=ActorKind.USER, active=wrong)) == (
-        "subject.active: must be a bool"
+        "DefinitionError: subject.active: must be a bool"
     )
     fields = dataclasses.asdict(identity())
     assert said(lambda: Identity(**{**fields, "withdrawn": wrong})) == (
-        "identity.withdrawn: must be a bool"
+        "DefinitionError: identity.withdrawn: must be a bool"
     )
 
 
@@ -925,7 +924,7 @@ def test_yes_or_no_is_a_bool(wrong: object) -> None:
     [lambda: Actor("x"), lambda: Actor(None), lambda: Actor(BIG)],
 )
 def test_an_actor_is_not_made_by_its_class(make: Callable[[], object]) -> None:
-    assert said(make) == "actor: must be made by Entry.actor"
+    assert said(make) == "DefinitionError: actor: must be made by Entry.actor"
 
 
 def replacers() -> list[Callable[..., object]]:
@@ -1022,7 +1021,7 @@ def built_on(base: type) -> list[Callable[[], object]]:
 @pytest.mark.parametrize(("base", "name"), [(Entry, "entry"), (Actor, "actor")])
 def test_nothing_is_built_on_them(base: type, name: str) -> None:
     for make in built_on(base):
-        assert said(make) == f"{name}: must not be built on"
+        assert said(make) == f"DefinitionError: {name}: must not be built on"
 
 
 class Beside:
@@ -1070,7 +1069,7 @@ def test_only_an_entry_itself_makes_or_knows_actors(
         lambda: Entry.made(own, actor),
     ]
     for call in calls:
-        assert said(call) == "entry: must be an Entry"
+        assert said(call) == "DefinitionError: entry: must be an Entry"
     assert (clock.reads, verifier.asked, records.asked) == (0, [], [])
 
 

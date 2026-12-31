@@ -21,7 +21,7 @@ from uuid import UUID, uuid4
 from weakref import proxy
 
 import pytest
-from fixed import assert_fixed
+from fixed import assert_fixed, said
 from pickled import assert_not_pickled, assert_refused
 
 from dotmac_core import actor as actor_module
@@ -54,7 +54,7 @@ from dotmac_core.context import (
     NotDelegated,
     Reach,
 )
-from dotmac_core.fields import Accepted, DefinitionError, Rejected
+from dotmac_core.fields import Accepted, Rejected
 from dotmac_core.record import record_from
 
 NOW = datetime(2026, 12, 30, 12, 0, tzinfo=UTC)
@@ -246,12 +246,6 @@ def refusal(why: DelegationReason) -> Rejected[NotDelegated]:
     return Rejected((NotDelegated(why),))
 
 
-def said(make: Callable[[], object]) -> str:
-    with pytest.raises(DefinitionError) as wrong:
-        make()
-    return str(wrong.value)
-
-
 def test_the_words_of_reach_and_of_the_reasons() -> None:
     assert [(one.name, one.value) for one in Reach] == [("OWN", "own"), ("ALL", "all")]
     assert [one.name for one in DelegationReason] == [
@@ -417,7 +411,10 @@ def test_r1_no_actor_of_this_gate(make: Callable[[Desk], object]) -> None:
         lambda: desk.gate.own(actor, FLOW),
         lambda: desk.gate.delegated(actor, FLOW, same_id),
     ):
-        assert said(call) == "actor: must be made by an entry of this gate"
+        assert (
+            said(call)
+            == "DefinitionError: actor: must be made by an entry of this gate"
+        )
     assert desk.clock.reads == 0
 
 
@@ -540,14 +537,14 @@ def test_r3_nothing_is_asked_before_its_turn() -> None:
     foreign = Desk().actor()
     bad = "not an ID"
     assert said(lambda: desk.gate.delegated(foreign, bad, bad)) == (
-        "actor: must be made by an entry of this gate"
+        "DefinitionError: actor: must be made by an entry of this gate"
     )
     actor = desk.actor()
     assert said(lambda: desk.gate.delegated(actor, bad, bad)) == (
-        "correlation_id: must be a UUID"
+        "DefinitionError: correlation_id: must be a UUID"
     )
     assert said(lambda: desk.gate.delegated(actor, FLOW, bad)) == (
-        "delegation_id: must be a UUID"
+        "DefinitionError: delegation_id: must be a UUID"
     )
     assert store.asked == []
     assert desk.clock.reads == 1
@@ -580,9 +577,15 @@ def test_r3_actor_then_ids_then_clock(
         maker = Desk() if whose == "foreign" else desk
         maker.verifier.until = until
         actor = maker.actor("bot")
-        assert said(partial(desk.gate.delegated, actor, flow, key)) == rules[text]
+        assert (
+            said(partial(desk.gate.delegated, actor, flow, key))
+            == f"DefinitionError: {rules[text]}"
+        )
         if text != "delegation_id":
-            assert said(partial(desk.gate.own, actor, flow)) == rules[text]
+            assert (
+                said(partial(desk.gate.own, actor, flow))
+                == f"DefinitionError: {rules[text]}"
+            )
         store = desk.store
         assert isinstance(store, Store)
         assert (desk.clock.reads, store.asked) == (0, [])
@@ -705,7 +708,7 @@ def test_r7_no_class_is_built_on_them(base: type, name: str) -> None:
         lambda: dataclasses.make_dataclass("Other", [], bases=(base,), frozen=True),
         lambda: types.new_class("Other", (base,), {"more": 1}),
     ):
-        assert said(make) == f"{name}: must not be built on"
+        assert said(make) == f"DefinitionError: {name}: must not be built on"
 
 
 @pytest.mark.parametrize("build", BUILDS)
@@ -744,7 +747,7 @@ def test_r7_a_gate_built_beside_does_nothing(
         lambda: own.delegated(another, None, None),
     ]
     for call in calls:
-        assert said(call) == "gate: must be a Gate"
+        assert said(call) == "DefinitionError: gate: must be a Gate"
     assert (clock.reads, store.asked) == (0, [])
 
 
@@ -803,7 +806,7 @@ def test_r8_a_gate_gets_its_entries(make: Callable[[object], object]) -> None:
     store = Store()
     clock = Clock()
     assert said(lambda: Gate(entries, store, clock)) == (
-        "entries: must be a tuple of Entry, not empty"
+        "DefinitionError: entries: must be a tuple of Entry, not empty"
     )
 
 
@@ -815,12 +818,12 @@ def test_r8_a_gate_gets_delegations_and_a_clock(value: object) -> None:
     desk = Desk()
     clock = Clock()
     assert said(lambda: Gate((desk.entry,), value, clock)) == (
-        "delegations: must be a Delegations"
+        "DefinitionError: delegations: must be a Delegations"
     )
     if not callable(value):
         store = Store()
         assert said(lambda: Gate((desk.entry,), store, value)) == (
-            "clock: must be a function"
+            "DefinitionError: clock: must be a function"
         )
 
 
@@ -842,7 +845,7 @@ def test_r8_the_clock_gives_utc(now: object) -> None:
         lambda: desk.gate.own(actor, FLOW),
         lambda: desk.gate.delegated(actor, FLOW, same_id),
     ):
-        assert said(call) == "clock: must give a datetime in UTC"
+        assert said(call) == "DefinitionError: clock: must give a datetime in UTC"
     store = desk.store
     assert isinstance(store, Store)
     assert store.asked == []
@@ -883,7 +886,8 @@ def test_r8_storage_answers_with_a_pair(answer: object) -> None:
     actor = desk.actor("bot")
     same_id = anew(SAME)
     assert said(lambda: desk.gate.delegated(actor, FLOW, same_id)) == (
-        "delegations: must answer with a Delegation and the Subject of its giver"
+        "DefinitionError: delegations: must answer with "
+        "a Delegation and the Subject of its giver"
     )
 
 
@@ -898,7 +902,8 @@ def test_r8_an_answer_of_a_built_delegation_is_refused() -> None:
     actor = desk.actor("bot")
     same_id = anew(SAME)
     assert said(lambda: desk.gate.delegated(actor, FLOW, same_id)) == (
-        "delegations: must answer with a Delegation and the Subject of its giver"
+        "DefinitionError: delegations: must answer with "
+        "a Delegation and the Subject of its giver"
     )
 
 
@@ -917,13 +922,13 @@ def test_r8_the_ids_of_a_question(wrong: object) -> None:
     desk = Desk()
     actor = desk.actor("bot")
     assert said(lambda: desk.gate.own(actor, wrong)) == (
-        "correlation_id: must be a UUID"
+        "DefinitionError: correlation_id: must be a UUID"
     )
     assert said(lambda: desk.gate.delegated(actor, wrong, SAME)) == (
-        "correlation_id: must be a UUID"
+        "DefinitionError: correlation_id: must be a UUID"
     )
     assert said(lambda: desk.gate.delegated(actor, FLOW, wrong)) == (
-        "delegation_id: must be a UUID"
+        "DefinitionError: delegation_id: must be a UUID"
     )
 
 
@@ -931,7 +936,9 @@ def test_r8_the_ids_of_a_question(wrong: object) -> None:
 @pytest.mark.parametrize("name", ["id", "giver_id", "service_id", "tenant_id"])
 def test_r8_the_ids_of_a_delegation(name: str, wrong: object) -> None:
     parts = delegation_parts(**{name: wrong})
-    assert said(lambda: Delegation(**parts)) == (f"delegation.{name}: must be a UUID")
+    assert said(lambda: Delegation(**parts)) == (
+        f"DefinitionError: delegation.{name}: must be a UUID"
+    )
 
 
 @pytest.mark.parametrize(
@@ -974,7 +981,7 @@ def test_r8_the_ids_of_a_delegation(name: str, wrong: object) -> None:
 )
 def test_r8_a_line(name: str, wrong: object, rule: str) -> None:
     parts = line_parts(**{name: wrong})
-    assert said(lambda: Line(**parts)) == f"line.{name}: {rule}"
+    assert said(lambda: Line(**parts)) == f"DefinitionError: line.{name}: {rule}"
 
 
 @pytest.mark.parametrize("name", ["doctype", "action", "reach", "fields"])
@@ -987,7 +994,7 @@ def test_r8_a_line_given_something_gone(name: str) -> None:
     }
     gone = proxy(Name())
     parts = line_parts(**{name: gone})
-    assert said(lambda: Line(**parts)) == f"line.{name}: {rules[name]}"
+    assert said(lambda: Line(**parts)) == f"DefinitionError: line.{name}: {rules[name]}"
 
 
 def test_r8_an_action_may_need_no_field() -> None:
@@ -1011,7 +1018,7 @@ def test_r8_an_action_may_need_no_field() -> None:
 def test_r8_a_delegation_has_lines(lines: object) -> None:
     parts = delegation_parts(lines=lines)
     assert said(lambda: Delegation(**parts)) == (
-        "delegation.lines: must be a tuple of Line, not empty"
+        "DefinitionError: delegation.lines: must be a tuple of Line, not empty"
     )
 
 
@@ -1021,14 +1028,16 @@ def test_r8_a_delegation_has_lines(lines: object) -> None:
 def test_r8_the_end_of_a_delegation(end: object) -> None:
     parts = delegation_parts(valid_until=end)
     assert said(lambda: Delegation(**parts)) == (
-        "delegation.valid_until: must be a datetime in UTC"
+        "DefinitionError: delegation.valid_until: must be a datetime in UTC"
     )
 
 
 @pytest.mark.parametrize("wrong", ["false", 0, 1, None])
 def test_r8_its_withdrawal(wrong: object) -> None:
     parts = delegation_parts(withdrawn=wrong)
-    assert said(lambda: Delegation(**parts)) == ("delegation.withdrawn: must be a bool")
+    assert said(lambda: Delegation(**parts)) == (
+        "DefinitionError: delegation.withdrawn: must be a bool"
+    )
 
 
 @pytest.mark.parametrize(
@@ -1036,7 +1045,7 @@ def test_r8_its_withdrawal(wrong: object) -> None:
     [lambda: Context("x"), lambda: Context(None), lambda: Context(HUGE)],
 )
 def test_r8_a_context_is_made_by_a_gate(make: Callable[[], object]) -> None:
-    assert said(make) == "context: must be made by a Gate"
+    assert said(make) == "DefinitionError: context: must be made by a Gate"
 
 
 @pytest.mark.parametrize(
@@ -1180,5 +1189,5 @@ def test_what_only_claims_to_be_delegations_is_refused() -> None:
     plain = Plain()
     clock = Clock()
     assert said(lambda: Gate((desk.entry,), plain, clock)) == (
-        "delegations: must be a Delegations"
+        "DefinitionError: delegations: must be a Delegations"
     )

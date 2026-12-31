@@ -7,6 +7,7 @@ An expected answer is plain things only; the program's answer is taken apart.
 
 from collections.abc import Callable, Iterable
 from datetime import UTC, datetime, timedelta
+from functools import partial
 from itertools import permutations, product
 from typing import Any, NamedTuple, override
 from uuid import UUID
@@ -738,6 +739,208 @@ def overlap_cases(world: World) -> None:
             assert gives(other.gate.made, context) is False
 
 
+#: Two IDs can differ only at their end, or only at their start.
+HIGH = 2**120
+
+
+def twins(one: UUID) -> tuple[UUID, UUID]:
+    return (UUID(int=one.int + 64), UUID(int=one.int + HIGH))
+
+
+def twin_cases(world: World) -> None:
+    """Each ID of a right answer replaced by one that differs at one end."""
+    side = world.side()
+    right = STORED[FIRST]
+    call = Call(0, "bot", FIRST)
+    for part, value in (
+        ("id", right.id),
+        ("giver_id", right.giver_id),
+        ("service_id", right.service_id),
+        ("subject", right.subject),
+    ):
+        for twin in twins(value):
+            one = right._replace(**{part: twin})
+            world.compare(side, call, Said(stored={FIRST: one}))
+    for twin in twins(FIRST):
+        # Asked for one that only looks like the stored one.
+        world.compare(side, Call(0, "bot", twin), Said(stored=STORED))
+
+
+def compared(one: object, other: object) -> tuple[object, ...]:
+    """Everything that equality says of two, each way round."""
+    entries = len({one, other})
+    return (one == other, other == one, one != other, entries)
+
+
+EQUAL = (True, True, False, 1)
+DIFFERENT = (False, False, True, 2)
+
+
+def one_part_apart(
+    make: Callable[..., object], base: dict[str, object], other: dict[str, object]
+) -> list[object]:
+    """Equal when every part is; different when exactly one is."""
+    one = gives(make, **base)
+    twin = gives(make, **base)
+    wrong: list[object] = []
+    if compared(one, twin) != EQUAL or hash(one) != hash(twin):
+        wrong.append((make, "a twin"))
+    for part, value in other.items():
+        changed = gives(make, **{**base, part: value})
+        if compared(one, changed) != DIFFERENT:
+            wrong.append((make, part, value))
+    return wrong
+
+
+def line_values() -> dict[str, object]:
+    return {
+        "doctype": "crm.node",
+        "action": "change",
+        "reach": Reach.OWN,
+        "fields": frozenset({"name"}),
+    }
+
+
+def delegation_values() -> dict[str, object]:
+    return {
+        "id": FIRST,
+        "giver_id": ADA,
+        "service_id": BOT,
+        "tenant_id": TENANT,
+        "lines": LINES[:2],
+        "valid_until": END,
+        "withdrawn": False,
+    }
+
+
+def line_equality() -> list[object]:
+    wrong: list[object] = []
+    lines = line_values()
+    # Names and keys that begin or end alike.
+    for doctype in ("crmplus.node", "xcrm.node", "crm.nodes", "crm.xnode", "cr.node"):
+        wrong += one_part_apart(Line, lines, {"doctype": doctype})
+    for action in ("changed", "xchange", "chang"):
+        wrong += one_part_apart(Line, lines, {"action": action})
+    for fields in ({"names"}, {"xname"}, {"nam"}, {"name", "size"}, set()):
+        wrong += one_part_apart(Line, lines, {"fields": frozenset(fields)})
+    wrong += one_part_apart(Line, lines, {"reach": Reach.ALL})
+    return wrong
+
+
+def equality(world: World) -> None:
+    """Every class of the row, two that differ in exactly one part."""
+    wrong = world.wrong
+    wrong += line_equality()
+    stored = delegation_values()
+    for part in ("id", "giver_id", "service_id", "tenant_id"):
+        value: Any = stored[part]
+        for twin in twins(value):
+            wrong += one_part_apart(Delegation, stored, {part: twin})
+    for given in (LINES[:1], LINES[:3], LINES[1::-1], (LINES[0], LINES[2])):
+        wrong += one_part_apart(Delegation, stored, {"lines": given})
+    wrong += one_part_apart(
+        Delegation, stored, {"valid_until": END + TICK, "withdrawn": True}
+    )
+    for one, other in product(DelegationReason, repeat=2):
+        same = EQUAL if one is other else DIFFERENT
+        if compared(gives(NotDelegated, one), gives(NotDelegated, other)) != same:
+            wrong.append((NotDelegated, one, other))
+    # A context and a gate are equal only to themselves.
+    side, again = world.side(), world.side()
+    actor = world.doors[0].actors["ada"]
+    contexts = [gives(side.gate.own, actor, FLOWS[0]) for _ in range(2)]
+    one, twin = (answer.value for answer in contexts if type(answer) is Accepted)
+    for first, second in ((one, twin), (side.gate, again.gate)):
+        if compared(first, second) != DIFFERENT or compared(first, first) != EQUAL:
+            wrong.append(("only itself", first))
+
+
+def refusals(world: World) -> None:
+    """A refused call: twice, then after a good one, twice again."""
+    good = Said(stored=STORED)
+    for call in (Call(0, "bot", FIRST), Call(0, "ada")):
+        for told in states():
+            side = world.side()
+            right = expected(call, told, trusted=True)[0]
+            if right == expected(call, good, trusted=True)[0]:
+                continue
+            for then in (told, told, good, told, told):
+                world.compare(side, call, then)
+    side = world.side()
+    gate = side.gate
+    actor, foreign = world.doors[0].actors["bot"], world.doors[4].actors["bot"]
+    context = gives(gate.own, actor, FLOWS[0])
+    assert isinstance(context, Accepted)
+    host = Host()
+    entries = (world.doors[0].entry,)
+    nothing: Any = None
+    lines, stored = line_values(), delegation_values()
+    refused: list[tuple[Callable[[], object], str]] = [
+        (
+            partial(gate.own, foreign, FLOWS[0]),
+            "actor: must be made by an entry of this gate",
+        ),
+        (
+            partial(gate.delegated, foreign, FLOWS[0], FIRST),
+            "actor: must be made by an entry of this gate",
+        ),
+        (partial(gate.own, actor, nothing), "correlation_id: must be a UUID"),
+        (
+            partial(gate.delegated, actor, nothing, FIRST),
+            "correlation_id: must be a UUID",
+        ),
+        (
+            partial(gate.delegated, actor, FLOWS[0], nothing),
+            "delegation_id: must be a UUID",
+        ),
+        (partial(Gate, nothing, host, host.clock), ENTRIES_RULE),
+        (
+            partial(Gate, entries, nothing, host.clock),
+            "delegations: must be a Delegations",
+        ),
+        (partial(Gate, entries, host, nothing), "clock: must be a function"),
+        (partial(Context, nothing), "context: must be made by a Gate"),
+    ]
+    refused += [
+        (partial(Line, **{**lines, part: nothing}), f"line.{part}: {rule}")
+        for part, rule in (
+            ("doctype", "must be the key of a DocType"),
+            ("action", "must be a name"),
+            ("reach", "must be a Reach"),
+            ("fields", "must be a frozenset of names"),
+        )
+    ]
+    refused += [
+        (partial(Delegation, **{**stored, part: nothing}), f"delegation.{part}: {rule}")
+        for part, rule in (
+            ("id", "must be a UUID"),
+            ("giver_id", "must be a UUID"),
+            ("service_id", "must be a UUID"),
+            ("tenant_id", "must be a UUID"),
+            ("lines", "must be a tuple of Line, not empty"),
+            ("valid_until", "must be a datetime in UTC"),
+            ("withdrawn", "must be a bool"),
+        )
+    ]
+    for ask, rule in refused:
+        world.count += 1
+        right = f"DefinitionError: {rule}"
+        seen = [said(ask), said(ask)]
+        gives(gate.own, actor, FLOWS[0])
+        gives(Gate, entries, host, host.clock)
+        gives(Line, **lines)
+        gives(Delegation, **stored)
+        seen += [said(ask), said(ask)]
+        if seen != [right] * 4:
+            world.wrong.append((ask, seen))
+    # ``made`` says no, says no again, and says no after it said yes.
+    other = world.side().gate
+    one = context.value
+    answers = [gives(gate_.made, one) for gate_ in (other, other, gate, other)]
+    if answers != [False, False, True, False]:
+        world.wrong.append(("made", answers))
+
+
 def two_gate_cases(world: World) -> None:
     """Two gates of the same entries, each with its own storage and clock."""
     one, other = world.side(), world.side()
@@ -763,5 +966,8 @@ def test_every_context_of_the_small_world() -> None:
     two_call_cases(world)
     overlap_cases(world)
     two_gate_cases(world)
+    twin_cases(world)
+    equality(world)
+    refusals(world)
     assert world.wrong[:3] == []
-    assert world.count == 25531
+    assert world.count == 25636
