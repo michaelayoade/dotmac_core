@@ -832,12 +832,72 @@ def test_the_check_leaves_out_only_the_faults_when_asked(
     assert sorted(ran) == sorted(set(check.CHECKS) - left_out)
 
 
-@pytest.mark.parametrize("argv", [["--without-fault"], ["faults"], ["-h"]])
-def test_the_check_refuses_an_unknown_option(
-    argv: list[str], monkeypatch: pytest.MonkeyPatch
+def _recorded(monkeypatch: pytest.MonkeyPatch) -> list[str]:
+    ran: list[str] = []
+
+    def passed(name: str) -> tuple[str, bool, str]:
+        ran.append(name)
+        return name, True, ""
+
+    monkeypatch.setattr(check, "run", passed)
+    return ran
+
+
+@pytest.mark.parametrize(
+    "names", [["mypy"], ["lint", "format"], ["faults"], ["tests", "tests"]]
+)
+def test_named_checks_run_alone_and_are_not_the_gate(
+    names: list[str],
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
 ) -> None:
-    monkeypatch.setattr(check, "run", lambda name: (name, True, ""))
+    ran = _recorded(monkeypatch)
+    assert not check.main(names)
+    assert sorted(ran) == sorted(set(names))
+    assert "not the gate" in capsys.readouterr().out
+
+
+def test_a_named_check_that_fails_still_fails(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(check, "run", lambda name: (name, False, "broken"))
+    assert check.main(["lint"]) == 1
+
+
+def test_a_run_without_names_does_not_say_it_is_partial(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    _recorded(monkeypatch)
+    assert not check.main([])
+    assert "not the gate" not in capsys.readouterr().out
+
+
+@pytest.mark.parametrize(
+    "argv",
+    [
+        ["--without-fault"],
+        ["-h"],
+        ["nope"],
+        ["mypy", "nope"],
+        ["--without-faults", "mypy"],
+        [""],
+    ],
+)
+def test_the_check_refuses_an_unknown_name_and_runs_nothing(
+    argv: list[str],
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    ran = _recorded(monkeypatch)
     assert check.main(argv) == 2
+    assert ran == []
+    said = capsys.readouterr().out
+    assert all(name in said for name in check.CHECKS)
+
+
+def test_the_workflow_never_names_a_check() -> None:
+    used = re.findall(r"tools/check\.py(.*)", WORKFLOW)
+    assert used == [" --without-faults"]
 
 
 def test_the_two_runs_of_mypy_have_a_cache_each() -> None:

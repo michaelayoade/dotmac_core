@@ -84,15 +84,26 @@ def run(name: str) -> tuple[str, bool, str]:
     return name, True, said
 
 
+def chosen(argv: list[str]) -> list[str] | None:
+    """Give the checks to run, or nothing if an argument is no check."""
+    if argv == ["--without-faults"]:
+        return [name for name in CHECKS if name != "faults"]
+    if any(name not in CHECKS for name in argv):
+        return None
+    return list(dict.fromkeys(argv)) or list(CHECKS)
+
+
 def main(argv: Sequence[str] = ()) -> int:
     """Run them all and show what failed.
 
+    Named checks run alone, for work in progress: that is not the gate.
     ``--without-faults`` is for CI, which runs the faults in shards of their own.
     """
-    if list(argv) not in ([], ["--without-faults"]):
-        print("usage: check.py [--without-faults]")
+    names = chosen(list(argv))
+    if names is None:
+        print("usage: check.py [--without-faults | NAME...]; nothing ran")
+        print(f"checks: {' '.join(CHECKS)}")
         return 2
-    names = [name for name in CHECKS if not (argv and name == "faults")]
     with ThreadPoolExecutor() as pool:
         results = list(pool.map(run, names))
     for name, passed, said in results:
@@ -100,6 +111,8 @@ def main(argv: Sequence[str] = ()) -> int:
         print(f"{'pass' if passed else 'FAIL'}  {name:15}{last if passed else ''}")
         if not passed:
             print(said)
+    if argv and list(argv) != ["--without-faults"]:
+        print(f"not the gate: only {' '.join(names)} ran")
     return not all(passed for _, passed, _ in results)
 
 
