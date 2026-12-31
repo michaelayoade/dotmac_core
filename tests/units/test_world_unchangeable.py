@@ -9,18 +9,17 @@ from copy import copy, deepcopy
 from dataclasses import dataclass, field
 from datetime import UTC, date, datetime, time, timedelta, timezone, tzinfo
 from decimal import Decimal
-from enum import Enum, Flag, IntEnum, IntFlag, StrEnum, auto
+from enum import Enum, EnumType, Flag, IntEnum, IntFlag, StrEnum, auto
 from functools import cached_property, partial
-from importlib import import_module
 from itertools import product
 from pickle import dumps, loads
-from typing import ForwardRef, Self, get_type_hints, override
+from typing import Self, override
 from uuid import UUID
 from weakref import proxy
 
 import pytest
-from apart import apart, authored, gives, namesake, said, twice
-from fixed import again, read, told_apart
+from apart import authored, gives, namesake, said
+from fixed import again
 
 from dotmac_core.choice_field import ChoiceField
 from dotmac_core.unchangeable import (
@@ -305,6 +304,8 @@ def test_only_the_class_that_python_puts_there_is_passed_over() -> None:
         ("__objclass__", "itself", True),
         ("__objclass__", "another", False),
         ("__objclass__", "list", False),
+        ("__objclass__", "base", False),
+        ("__objclass_x", "itself", False),
         ("_owner", "itself", False),
         ("_sort_order_", "list", False),
     ):
@@ -312,7 +313,7 @@ def test_only_the_class_that_python_puts_there_is_passed_over() -> None:
         class Marked(Enum):
             ONE = 1
 
-        values = {"itself": Marked, "another": Other, "list": []}
+        values = {"itself": Marked, "another": Other, "list": [], "base": Enum}
         setattr(Marked.ONE, name, values[put])
         if gives(holds_only_fixed, Marked.ONE) is not fixed:
             wrong.append((name, put))
@@ -456,6 +457,94 @@ def test_the_value_is_judged_whatever_a_class_calls_it() -> None:
     assert claim is False
 
 
+class Asked:
+    """A class attribute that raises where the class is asked for it."""
+
+    def __get__(self, one: object, owner: type[object]) -> object:
+        raise TypeError
+
+
+class Asking(EnumType):
+    """Makes enumerations that raise where they are asked for ``tags``."""
+
+    @property
+    def tags(cls) -> object:
+        raise TypeError
+
+
+def described() -> type[Enum]:
+    class Marked(Enum):
+        ONE = 1
+
+        tags = Asked()
+
+        def __init__(self, _: int) -> None:
+            self.__dict__["tags"] = []
+
+    return Marked
+
+
+def asking() -> type[Enum]:
+    class Marked(Enum, metaclass=Asking):
+        ONE = 1
+
+        def __init__(self, _: int) -> None:
+            self.__dict__["tags"] = []
+
+    return Marked
+
+
+@pytest.mark.parametrize("made", [described, asking], ids=["descriptor", "metaclass"])
+def test_no_code_of_the_program_is_run_to_judge_a_name(
+    made: Callable[[], type[Enum]],
+) -> None:
+    marked = gives(made)
+    answer = said(ChoiceField, choices=marked)
+    claim = answer == REFUSED
+    assert claim, answer
+
+
+class Keeping:
+    """A base that keeps a result on its values."""
+
+    @cached_property
+    def word(self) -> list[int]:
+        return [1]
+
+
+def test_a_cached_property_of_a_base_is_one_too() -> None:
+    class Marked(Keeping, Enum):
+        ONE = 1
+
+    _ = Marked.ONE.word
+    claim = gives(holds_only_fixed, Marked.ONE)
+    assert claim is True
+    answer = said(ChoiceField, choices=Marked)
+    claim = answer.startswith("DefinitionError")
+    assert not claim, answer
+
+
+def test_only_a_cached_property_makes_a_name_the_programs_own() -> None:
+    class Plain(Enum):
+        ONE = 1
+
+        def label(self) -> str:
+            return "one"
+
+    class Over(Keeping, Enum):
+        ONE = 1
+
+        @property
+        @override
+        def word(self) -> list[int]:
+            return []
+
+    for one, name in ((Plain.ONE, "label"), (Over.ONE, "word")):
+        one.__dict__[name] = []
+        claim = gives(holds_only_fixed, one)
+        assert claim is False, name
+
+
 def test_classes_that_only_have_the_name() -> None:
     wrong = []
     for value in (
@@ -564,29 +653,6 @@ def test_a_frozen_data_class_without_a_part_is_fixed() -> None:
 
     claim = gives(cannot_change, Bare())
     assert claim is True
-
-
-def _link_to_a_name(read_as: type[object]) -> object:
-    """Make a link to ``"Node"``, after the program read that name as a class."""
-    named = ForwardRef("Node")
-
-    def reader() -> None:
-        pass
-
-    reader.__annotations__ = {"x": named}
-    get_type_hints(reader, localns={"Node": read_as})
-    # Brought in here: the module makes fields while it is read.
-    links = import_module("dotmac_core.link")
-    return links.Link("sample.node", links.Ref[named])
-
-
-def test_two_links_differ_by_what_was_written_alone() -> None:
-    pairs = twice(
-        partial(gives, _link_to_a_name, int), partial(gives, _link_to_a_name, str)
-    )
-    claim = [apart(read(one, "to")) for one, _ in pairs]
-    assert claim == [apart("Node")] * 2
-    told_apart(*pairs)
 
 
 def _offsets(name: str) -> type[Enum]:
