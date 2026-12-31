@@ -1,5 +1,7 @@
 # Domain work queue
 
+Use the [engineering operating model](../engineering/README.md) for dispatch and handoff. Have a second reader derive a discriminating example before implementation. Domain rows are outside the Kernel pilot. Discovery can end with a reviewed gap or a decision to build nothing.
+
 [Master roadmap](../../ROADMAP.md) · [Current assignments](#the-next-four) · [Domain coverage](COVERAGE.md)
 
 The coordinator owns the queue, shared files and acceptance decisions. One row covers one decision at one phase. Use an independent domain workspace for delivery. Until one is assigned, return research as a reviewable brief and leave implementation unassigned. No phase depends on a K milestone. Integration into a module is a separate assignment with its own prerequisites.

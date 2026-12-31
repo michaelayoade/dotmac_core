@@ -1,0 +1,35 @@
+# Engineering reports and review cadence
+
+[Operating model](README.md) · [Pilot](PILOT.md) · [Management review](../assurance/README.md#management-review)
+
+**One report around 08:00 Africa/Lagos each day.** Include weekly planning on Monday and the previous month's management brief on the first calendar day. If both fall together, combine all three sections in one delivery. The weekly and monthly reviews are due even when development is quiet.
+
+## Read-only reporting procedure
+
+1. Read current instructions, [roadmap](../../ROADMAP.md), [Kernel queue](../kernel-plan/WORK.md), [domain queue](../domain-plan/WORK.md), [defects](../kernel-plan/DEFECTS.md), [pilot](PILOT.md) and applicable evidence. Use a scoped Knowledge search and retrieve relevant canonical records. Report access limitations without exposing credentials. Treat Knowledge as discovery. Cite the owning sources.
+2. Check local revision, status, recent history and active worktrees. Distinguish main, pending working changes, branch-only results and verified evidence. A prior accepted link in a Reopened row is historical. Count the current state in the last column. Check prerequisites and occupancy before naming eligible work. Reconcile the main register with active branches. If sources conflict, flag the conflict and leave the disputed verdict open.
+3. Use the last successful report as cutoff when available. Otherwise label the interval and use the preceding day, week or calendar month as appropriate. Always include currently unresolved material risks. State the observation time, evidence scope and any missing inputs. Deduplicate by work or defect ID. Link to precise files, headings or revisions. Skip unsupported estimates.
+4. Reports are advisory and read-only. Never edit queues, claim work, start tests, accept risks, open Issues, contact others or deploy through a reporting run. Send the summary privately to Michael. A human decision can lead to a recorded ADR or an owned Issue through the approved process.
+
+## Daily stand-up
+
+During active development, give the owner a short asynchronous update. Aim for six lines with source links. If idle with no change or new decision, suppress the routine update where supported. Report missing access as a limitation, never as inactivity.
+
+```text
+As of / comparison period / revisions
+Verified since last report / what remains provisional
+Active work and owners / next dependencies
+Blocked claims / new risks / rework and affected IDs
+Decision needed from Michael, consequence and recommendation
+Next eligible action / pilot slots filled and deviations
+```
+
+## Weekly planning and retrospective
+
+Combine with the daily brief. Review progress against priorities, upcoming eligible rows, occupancy, dependency conflicts and stalled work. Report corrections, escapes, repair-induced defects, review rounds, elapsed time, costs and incomplete pilot observations with denominators. Check the last prevention action against a comparable case. Recommend one improvement with an owner, evidence to collect and a review trigger. Propose priorities for the next week. Maintain the assigned scope until the owner changes it.
+
+## Monthly and milestone review
+
+Prepare a human review brief for the completed month, a programme milestone or a serious escape. Report quality trends, risks, security and AI use, user feedback, service readiness where applicable, action effectiveness, resources and unresolved exceptions. State what needs a decision and the consequence of deferral. For the pilot, show the entire sample and follow-up maturity. Use the same evidence when reviews coincide.
+
+Michael or the authorised human owner chairs and records decisions, accountable people, due dates and follow-up. A generated brief is preparation only. An actual serious issue goes to the coordinator immediately during active work, without waiting for a scheduled summary.

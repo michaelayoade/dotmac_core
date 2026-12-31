@@ -55,6 +55,8 @@ For a material risk, use the existing handoff to name the asset, actor or failur
 
 ## Management review
 
+Follow the [engineering report cadence](../engineering/REPORTS.md) and include [pilot observations](../engineering/PILOT.md) while the pilot is running. The coordinator prepares the evidence. The human owner chairs, decides and signs the management review.
+
 At each programme milestone and after a serious escape, the coordinator prepares a short review for the accountable owner. Use [defect definitions](../kernel-plan/DEFECTS.md), consistent time windows and explicit denominators. Compare escapes, repair-induced defects, first-review acceptance, invalidated checks, open security risks and overdue corrective actions against the previous period. Record missing data as unknown. Include feedback from consumers and results of prior actions.
 
 The owner records decisions on priorities, resources, training, process changes and the next effectiveness check. For a repeated failure, choose a change to the process and compare the next comparable sample. Track formal corrective action in Issues with a named owner, due date and closure verification. A local defect ID can link to the Issue. Commission a separate independent assessment before claiming management-system effectiveness.

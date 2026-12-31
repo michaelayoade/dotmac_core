@@ -41,6 +41,8 @@ Apply the [severity and review rules](../kernel-plan/DELIVERY.md#classify-findin
 
 ## Handoff record
 
+Use the [operating model](../engineering/README.md#when-to-involve-specialists) for public usability. Include the pre-code prediction and challenge reference. When qualifying a public change, record whether the independent consumer could complete the task, observe a misuse diagnostic and recover using public guidance.
+
 Keep a versioned evidence report and a defect register in the assigned domain workspace. Link both from the queue. Use this minimum record.
 
 ```text

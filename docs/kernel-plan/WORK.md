@@ -1,5 +1,7 @@
 # Atomic work queue
 
+At dispatch, apply the [operating model](../engineering/README.md) and check [pilot enrolment](../engineering/PILOT.md#enrolment). Before implementation link the independent QA prediction and discriminating case in the specification. Keep this queue authoritative for state.
+
 Use one row per assignment. `After` lists every immediate prerequisite. K05 is the accepted baseline. A row becomes eligible when all predecessors are accepted and its files are available. **Open** is unassigned. Record the other [states and evidence](DELIVERY.md) in the last column. A row's ID also identifies its test group. All rows inherit the [common gates](DELIVERY.md) and [fixture definitions](TESTS.md).
 
 A builder delivers the contract in the third column. The next two columns are minimum executable assertions for that contract. Start by making them fail for the intended reason. Add edge cases for each exposed branch. Public names are proposals. The row owns only the named behaviour.
