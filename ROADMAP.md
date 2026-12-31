@@ -93,7 +93,7 @@ The [executive delegate](docs/engineering/README.md#executive-delegate) uses the
 
 | ID | Principle | How to apply it |
 |---|---|---|
-| DP16 | Cost-conscious execution | Use the least expensive capable agent consistent with risk, independence and required review. |
+| DP16 | Cost-conscious execution | Use the least expensive capable agent for comparable outcomes. Include likely retries, integration and delays when comparing routes. Preserve required specialist review and spending limits. |
 | DP17 | Evidence reuse | Reuse evidence only for matching guarantees, inputs, artifacts and conditions. Retest affected boundaries and preserve mandatory integrated checks. |
 | DP18 | Proportional governance | Scale analysis and documentation to the risk. Use existing records and avoid duplicate reviews. |
 | DP19 | Bounded investigation | Define an exit condition and escalation point before research, debugging or another review round. A time limit never grants acceptance. |
@@ -111,6 +111,12 @@ The [executive delegate](docs/engineering/README.md#executive-delegate) uses the
 | DP26 | Decision traceability | Record material choices, options, evidence, authority, consequences and reconsideration triggers. |
 | DP27 | Selective escalation | Resolve routine issues from evidence. Escalate only when a specific constraint or reserved decision prevents progress. State why and continue independent work. |
 | DP28 | Institutional memory | Check prior decisions and lessons before dispatch. Reconsider settled choices when new evidence, changed scope or an authorised instruction warrants it. |
+
+### Delivery speed and risk
+
+**Choose the fastest route to a verified result within the approved objective and safeguards.** Use the [decision hierarchy](#decision-hierarchy) to judge trade-offs and optimise elapsed time among plans that meet the same higher-priority needs. Count time spent waiting, integrating, correcting and reviewing. Give ready, independent work the available capacity immediately. Reassign capacity as soon as a result arrives. Avoid waiting for a whole batch, a meeting or a staffing decision.
+
+Apply the [speed and risk decisions](docs/engineering/README.md#speed-and-risk-decisions). Work in parallel where inputs and ownership are clear. Prepare only independent parts where a dependency is unresolved. Sequence conflicting writes. Stop only the affected action when evidence or authority is missing. Never reduce the required proof to meet a date.
 
 ### Decision hierarchy
 
@@ -218,7 +224,7 @@ No product order is implied. Existing deployments and data stay untouched. A def
 
 ## Coordinator routine
 
-Use the [decision hierarchy](#decision-hierarchy) to resolve trade-offs and the [twelve questions](#twelve-decision-questions) for material decisions. Check [prior decisions](docs/engineering/DECISIONS.md) before opening a new investigation. The coordinator [manages staffing autonomously](docs/engineering/README.md#when-to-change-the-active-team) within the effective workspace and runtime limits. The project sets no numerical concurrency cap. No staffing approval from Michael is needed. If capacity is exhausted, resequence or queue work and resume at the next available slot.
+Use the [decision hierarchy](#decision-hierarchy) to resolve trade-offs and the [twelve questions](#twelve-decision-questions) for material decisions. Check [prior decisions](docs/engineering/DECISIONS.md) before opening a new investigation. Apply the [delivery speed and risk rules](#delivery-speed-and-risk) whenever a result arrives or work blocks. The coordinator [manages staffing autonomously](docs/engineering/README.md#when-to-change-the-active-team) within the effective workspace and runtime limits. The project sets no numerical concurrency cap. No staffing approval from Michael is needed. If capacity is exhausted, resequence or queue work and resume at the next available slot.
 
 The existing coordinator acts as [executive delegate](docs/engineering/README.md#executive-delegate) for delivery within approved scope. Use the [AI engineering operating model](docs/engineering/README.md) for role selection, independent QA before code and a public consumer check. Track the [next five new Kernel assignments](docs/engineering/PILOT.md) at dispatch. Use one [daily brief](docs/engineering/REPORTS.md) with weekly planning and monthly management review preparation. Escalate material risks when discovered.
 

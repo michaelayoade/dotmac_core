@@ -20,7 +20,7 @@ During active development, give the owner a short asynchronous update. Aim for s
 ```text
 As of / comparison period / revisions
 Verified since last report / what remains provisional
-Active work and owners / next dependencies
+Active work and owners / main bottleneck / what can run safely alongside it
 Blocked claims / new risks / rework and affected IDs
 Only if a reserved decision is blocked, give the specific constraint, consequence and recommendation
 Next eligible action / pilot slots filled and deviations
@@ -28,7 +28,7 @@ Next eligible action / pilot slots filled and deviations
 
 ## Weekly planning and retrospective
 
-Check [prior decisions](DECISIONS.md) for material changes in evidence. Apply the [staffing criteria](README.md#when-to-change-the-active-team) to recorded delays. Distinguish ready work waiting for an agent from work blocked by review, dependencies, approvals or shared infrastructure. Report staffing adjustments, observed outcomes and capacity constraints as information. Never request staffing approval. The delivery coordinator manages allocation during active work. This reporting run remains read-only.
+Check [prior decisions](DECISIONS.md) for material changes in evidence. Apply the [staffing criteria](README.md#when-to-change-the-active-team) to recorded delays. Distinguish ready work waiting for an agent from work blocked by review, dependencies, approvals or shared infrastructure. Use the [speed and risk decisions](README.md#speed-and-risk-decisions) to assess the previous allocation. Where measured, show time to verified completion, waiting time, rework, quality and cost together. Identify one avoidable wait and a safe way to remove it if the evidence supports one. Report staffing adjustments, observed outcomes and capacity constraints as information. Never request staffing approval. The delivery coordinator manages allocation during active work. This reporting run remains read-only.
 
 Combine with the daily brief. Review progress against priorities, upcoming eligible rows, occupancy, dependency conflicts and stalled work. Report corrections, escapes, repair-induced defects, review rounds, elapsed time, costs and incomplete pilot observations with denominators. Check the last prevention action against a comparable case. Recommend one improvement with an owner, evidence to collect and a review trigger. Propose priorities for the next week. Maintain the assigned scope until the owner changes it.
 

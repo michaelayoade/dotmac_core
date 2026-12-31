@@ -33,6 +33,8 @@ Do not weaken a check or self-accept. Stop at independent review.
 
 ### Parallel work
 
+Apply the [speed and risk decisions](../engineering/README.md#speed-and-risk-decisions). Parallelise independent preparation and compatible checks on pinned inputs. Do not let an unfinished branch, a draft prediction or an earlier acceptance clear a blocked prerequisite.
+
 - Follow the [master roadmap](../../ROADMAP.md) and select eligible rows from the [live queue](WORK.md). Check active branches and worktrees before allocating files, including rows still marked Open. Reconcile conflicting claims before a second writer starts. For access-sensitive rows include the [access contract](../K11.0-access.md) and its [required cases](../K11.0-notes-for-later-rows.md). After K19b, storage codecs and event definitions can progress while permission work completes.
 - Use [evidence-based staffing](../engineering/README.md#when-to-change-the-active-team) under one coordinator. Give writers disjoint files and separate worktrees when touching the same branch would overlap. Reserve one independent review slot when possible. A reader can prepare cases while a builder works. No concurrent mutations on the same branch, host, database or external resource.
 - Use a reader for evidence, a worker for bounded implementation, a planner for difficult architecture and a reviewer for independent acceptance. Keep simple edits with the coordinator. No agent may silently lower the required level of review.

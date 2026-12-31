@@ -30,6 +30,7 @@ Add these fields to the existing evidence report. Record actual observations, in
 Slot / ID / assignment and decision timestamps with zone / candidate / observation cutoff
 Peak active delegates or unknown / reason for staffing changes and observed effect / dispatch record
 Ready work delayed solely for a slot, with start and end or unknown / other blockers separately
+Main bottleneck / dispatch choice / review or test wait / rework / observed outcome
 Pre-code QA reference and time / prediction / changes from challenge / any deviation
 First candidate review result / corrective rounds / all candidate review rounds
 Confirmed defect IDs / escape IDs / repair-induced IDs / overlap / evidence references
@@ -44,6 +45,8 @@ Consumer task and recovery result / remaining risk / review owner and next check
 - **Experience** records whether the intended consumer completed the promised task from public guidance and recovered from misuse without reading implementation. Explain any exclusion for a purely internal change.
 
 ## Review and decision
+
+For [delivery speed](README.md#speed-and-risk-decisions), compare elapsed time to independent technical completion and verified outcomes per comparable period. Separate queue wait, review backlog, integration and test contention. Count overlapping waits once in total elapsed time. Keep estimates separate from measurements. Show incomplete work and remaining follow-up alongside results so fast failures or deferred checks cannot look like gains.
 
 At baseline, the register recorded 0 of 12 initially accepted rows without first-review correction, 26 escapes and 14 repair-induced defects among 72 confirmed defects. Those historical groups have different scope and observation periods. Use them for context only. Compare like work with matching observation windows where evidence allows. Prior cost and timing are unknown unless measured.
 
