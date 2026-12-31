@@ -1,6 +1,7 @@
 """The small world of K08a: owners of authors who don't know each other (DEC-023)."""
 
 import operator
+from dataclasses import fields
 from functools import partial
 from itertools import combinations, product
 from weakref import proxy
@@ -321,6 +322,29 @@ def looking_up() -> None:
             asked(*both[turn], every)
 
 
+def derived() -> None:
+    """The owners are all a registry holds; its DocTypes are read from them."""
+    kinds = doctypes([layout()])
+    owners = built(layout(), kinds)
+    registry = gives(Registry, owners)
+    assert [part.name for part in fields(Registry)] == ["owners"]
+    expected = [one for owner in registry.owners for one in owner.doctypes]
+    for _ in range(2):
+        held = registry.doctypes
+        assert type(held) is tuple
+        assert len(held) == len(expected)
+        assert all(map(operator.is_, held, expected))
+    # Python 3.12 refuses with a ``TypeError`` here (slots and a frozen class).
+    refusals = ("FrozenInstanceError", "TypeError", "AttributeError")
+    for call in (
+        partial(setattr, registry, "doctypes", ()),
+        partial(object.__setattr__, registry, "doctypes", ()),
+        partial(delattr, registry, "doctypes"),
+    ):
+        assert said(call).partition(":")[0] in refusals, said(call)
+    assert all(map(operator.is_, registry.doctypes, expected))
+
+
 def owners_and_registries() -> None:
     """What may not be an owner, or a tuple of owners, in every position."""
     kinds = doctypes([layout()])
@@ -531,6 +555,7 @@ def parts() -> None:
 def test_the_world_of_registries() -> None:
     judging()
     looking_up()
+    derived()
     owners_and_registries()
     two_wrong()
     extensions()

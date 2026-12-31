@@ -136,3 +136,20 @@ Planted alone on both versions; each noticed by an assertion of the world.
   `cannot_change` then says `False` for every registry, because a public field
   that isn't compared makes a data class count as changeable. The world now
   requires `True`, and notices that change.
+
+## `doctypes` is read from the owners, not stored
+
+It replaces the choice above to leave a stored field in the equality: `doctypes`
+is now a read-only property, and `owners` is the only part of a `Registry`.
+
+- Test impact: `test_first_use.py` expected the hash to be that of owners and
+  DocTypes; it now requires only that equal registries have equal hashes, since no
+  value of a hash is promised. The world requires one field, the same DocTypes in
+  every case, a registry that still counts as unchangeable and a `doctypes` that
+  can't be set or deleted. `repr` of a registry no longer names `doctypes`; its
+  owners still show theirs.
+- No reader needs it stored: `__getitem__` and `find` read the property, and
+  `description` doesn't read a registry. `graph.py` (K08b, on its own branch) only
+  reads `registry.doctypes`.
+- Python 3.12 refuses `registry.doctypes = ()` with a `TypeError`, not a
+  `FrozenInstanceError` (a fault of Python with slots and frozen data classes).

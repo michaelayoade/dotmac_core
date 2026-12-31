@@ -23,7 +23,8 @@ itself in it.
 
     class Registry:               # final, frozen, slots
         owners: tuple[Owner, ...]            # kept in the order of their names
-        doctypes: tuple[AnyDocType, ...]     # not given: derived
+        @property
+        def doctypes(self) -> tuple[AnyDocType, ...]: ...   # read from the owners, not stored
         def __getitem__[R: Record](self, record: type[R]) -> Defined[R]: ...
         def find(self, key: object) -> Accepted[AnyDocType] | Rejected[UnknownDocType]: ...
 
@@ -41,6 +42,8 @@ itself in it.
   `find` is for a key from outside, so an unknown one is an answer, never an exception.
 - The order in which owners and DocTypes are given changes nothing: not `doctypes`, nor
   equality, nor which message comes first (the lowest name, then the lowest key).
+- A fact that follows from others isn't stored a second time: `owners` is the only part of
+  a registry, so only it is compared and hashed.
 - An owner may have no DocTypes. Then it is known that it is there, which K08b needs.
 - There is no adding, removing or freezing. Another composition is another registry,
   and two of them can hold the same DocType, or another one under the same key.
