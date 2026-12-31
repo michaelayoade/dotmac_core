@@ -8,7 +8,7 @@ from itertools import permutations
 from typing import ClassVar, final, override
 
 import pytest
-from fixed import anew, assert_fixed
+from fixed import anew, assert_fixed, tried
 
 from dotmac_core.decimal_field import DecimalField
 from dotmac_core.declared import Declared, field
@@ -213,9 +213,9 @@ def test_repr_shows_names_and_keys_and_no_default() -> None:
 
 
 def refused(make: Callable[[], object]) -> str:
-    with pytest.raises(DefinitionError) as caught:
-        make()
-    return str(caught.value)
+    caught = tried(make)
+    assert isinstance(caught, DefinitionError)
+    return str(caught)
 
 
 def all_orders(*owners: tuple[str, tuple[DocType[Record], ...]]) -> set[str]:

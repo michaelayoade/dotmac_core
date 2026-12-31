@@ -1,403 +1,123 @@
-"""What the unit tests catch is one call with its arguments ready (DEC-017).
+"""What catches in the unit tests, and what stands in it (DEC-017).
 
-A failure in making an argument under a guard looks like the answer of the call,
-so the source is read. It is a reading check: what it can't follow, it may pass.
+Only two things catch: the helper of ``fixed.py``, which judges what it is handed
+when it is handed it, and ``pytest.raises`` in a ``with``. Under that stands one
+step with ready arguments, calling a name from outside the tests. This reads the
+source against mistakes of an author, not against somebody who hides a catch.
 """
 
 from __future__ import annotations
 
 import ast
-from typing import TYPE_CHECKING, Final
+import builtins
+from typing import Final
 
-if TYPE_CHECKING:
-    from collections.abc import Iterator, Sequence
+import ready
 
-NOT_READY: Final = "what is caught must be one call with its arguments ready"
+NOT_READY: Final = "only the helper and ``pytest.raises`` on one ready call catch"
+CATCHES: Final = ("raises", "suppress")
+#: The files of the tests, which a name under ``pytest.raises`` can't come from.
+OWN: Final = ("test_", "fixed", "pickled", "outside", "ready")
 
-type Function = ast.FunctionDef | ast.AsyncFunctionDef
-type Scope = Function | ast.Module
 
-
-def _parts(node: ast.expr) -> list[ast.expr | None] | None:
-    """Give what a ready expression is made of, or ``None`` if it isn't ready."""
+def _raises(node: ast.AST) -> bool:
     match node:
-        case ast.Name() | ast.Constant():
-            found: list[ast.expr | None] | None = []
-        case ast.Attribute(value=one) | ast.Starred(value=one):
-            found = [one]
-        case ast.UnaryOp(op=ast.USub(), operand=one):
-            found = [one]
-        case ast.Tuple(elts=many) | ast.List(elts=many) | ast.Set(elts=many):
-            found = [*many]
-        case ast.Dict(keys=keys, values=values):
-            found = [*keys, *values]
-        case ast.Lambda(args=arguments):
-            found = [*arguments.defaults, *arguments.kw_defaults]
+        case ast.With(items=items):
+            return any(
+                isinstance(one.context_expr, ast.Call)
+                and ast.unparse(one.context_expr.func) == "pytest.raises"
+                for one in items
+            )
         case _:
-            found = None
-    return found
+            return False
 
 
-def _ready(node: ast.expr | None) -> bool:
-    """Say whether working this out runs nothing that could raise for a test."""
-    if node is None:
-        return True
-    parts = _parts(node)
-    return parts is not None and all(map(_ready, parts))
-
-
-def _operation(node: ast.expr) -> bool:
-    """Say whether this is one call, or one step like it, on what is ready."""
+def _other_catch(node: ast.AST, blocks: set[ast.expr]) -> bool:
+    """Say whether this could catch, or make a fixture, in a way not allowed."""
     match node:
-        case ast.Call(func=function, args=args, keywords=keywords):
-            parts = (function, *args, *(one.value for one in keywords))
-            return all(map(_ready, parts))
-        case ast.Subscript(value=owner, slice=key):
-            return _ready(owner) and _ready(key)
-        case ast.Compare(left=left, comparators=[right]):
-            return _ready(left) and _ready(right)
-        case ast.BinOp(left=left, right=right):
-            return _ready(left) and _ready(right)
-        case _:
-            return _ready(node)
-
-
-def _target(node: ast.expr) -> bool:
-    match node:
-        case ast.Name():
+        case ast.Attribute(attr=name) | ast.Name(id=name) if name in CATCHES:
+            return node not in blocks
+        case ast.Attribute(attr=name):
+            return name == "getfixturevalue" or name.startswith("assertRaises")
+        case ast.ImportFrom(module="pytest" | "contextlib", names=names):
+            return any(one.name in CATCHES for one in names)
+        case ast.FunctionDef(name="__exit__"):
             return True
-        case ast.Tuple(elts=many):
-            return all(map(_target, many))
-        case ast.Attribute(value=owner):
-            return _ready(owner)
-        case ast.Subscript(value=owner, slice=key):
-            return _ready(owner) and _ready(key)
-        case _:
-            return False
-
-
-def _heads(node: ast.ClassDef) -> bool:
-    """Say whether what a class statement is given is ready.
-
-    The statement is the one call. What its body says is what it declares:
-    ``field(...)`` counts only there, so it can't be made before.
-    """
-    heads = (*node.bases, *(one.value for one in node.keywords))
-    return all(map(_ready, heads)) and all(map(_operation, node.decorator_list))
-
-
-def _bodies(node: ast.AST) -> Iterator[int]:
-    """Give the lines where a class body calls a name with more than is ready."""
-    kinds = (one for one in ast.walk(node) if isinstance(one, ast.ClassDef))
-    for part in (
-        part for kind in kinds for line in kind.body for part in ast.walk(line)
-    ):
-        if isinstance(part, ast.Call) and isinstance(part.func, ast.Name):
-            yield from () if _operation(part) else (part.lineno,)
-
-
-def _one_step(line: ast.stmt) -> bool:
-    match line:
-        case ast.Expr(value=value) | ast.Return(value=ast.expr() as value):
-            return _operation(value)
-        case ast.Assign(targets=targets, value=value):
-            return all(map(_target, targets)) and _operation(value)
-        case ast.Delete(targets=targets):
-            return all(map(_target, targets))
-        case ast.ClassDef():
-            return _heads(line)
-        case ast.Pass():
-            return True
-        case _:
-            return False
-
-
-def _bookkeeping(line: ast.stmt) -> bool:
-    """Say whether this stands beside class statements without running a thing."""
-    match line:
-        case ast.Assign(targets=targets, value=value):
-            said = all(map(_target, targets)) and _ready(value)
-        case ast.AnnAssign(target=target, value=value):
-            said = _target(target) and _ready(value)
-        case ast.Return(value=value):
-            said = _ready(value)
-        case ast.For(iter=many, body=body, orelse=[]):
-            said = _ready(many) and all(map(_bookkeeping, body))
-        case ast.Expr(value=ast.Constant()):
-            said = True
-        case _:
-            said = _one_step(line)
-    return said
-
-
-def _one_call(function: ast.FunctionDef) -> bool:
-    """Say whether a function that runs under a guard is one call or declaration."""
-    if any(isinstance(node, ast.ClassDef) for node in ast.walk(function)):
-        return all(map(_bookkeeping, function.body))
-    steps = [
-        line
-        for line in function.body
-        if not (isinstance(line, ast.Expr) and isinstance(line.value, ast.Constant))
-        and not (isinstance(line, ast.Return) and _ready(line.value))
-    ]
-    return len(steps) <= 1 and all(map(_one_step, steps))
-
-
-def _is_raises(node: ast.expr) -> bool:
-    match node:
-        case ast.Call(func=ast.Attribute(attr=name) | ast.Name(id=name)):
-            return name in ("raises", "suppress")
-        case _:
-            return False
-
-
-def _guarded(node: ast.AST) -> list[ast.stmt]:
-    match node:
-        case ast.With(items=items, body=body) if any(
-            _is_raises(one.context_expr) for one in items
+        case (
+            ast.Try(handlers=handlers, finalbody=lines)
+            | ast.TryStar(handlers=handlers, finalbody=lines)
         ):
-            return body
-        case ast.Try(body=body, handlers=[_, *_]):
-            return body
+            leaving = (ast.Return, ast.Break, ast.Continue)
+            walked = (one for line in lines for one in ast.walk(line))
+            return bool(handlers) or any(isinstance(one, leaving) for one in walked)
         case _:
-            return []
+            return False
 
 
-def _called(line: ast.stmt) -> Iterator[ast.expr]:
-    match line:
+def _outside(tree: ast.Module) -> set[str]:
+    """Give the names that this file takes from outside the tests, or Python's."""
+    imported = {
+        (one.asname or one.name).partition(".")[0]
+        for node in ast.walk(tree)
+        if isinstance(node, ast.Import)
+        or (isinstance(node, ast.ImportFrom) and not str(node.module).startswith(OWN))
+        for one in node.names
+    }
+    # A name that the file also gives to something of its own can't be told.
+    own = {
+        node.arg if isinstance(node, ast.arg) else node.id
+        for node in ast.walk(tree)
+        if isinstance(node, ast.arg)
+        or (isinstance(node, ast.Name) and isinstance(node.ctx, ast.Store))
+    }
+    return (imported | set(dir(builtins))) - own
+
+
+def _stands(body: list[ast.stmt], tree: ast.Module) -> bool:
+    """Say whether this can stand under ``pytest.raises``."""
+    if len(body) != 1 or not ready.step(body[0]):
+        return False
+    match body[0]:
+        case ast.ClassDef():
+            return ready.declares(body[0], tree)
         case (
             ast.Expr(value=ast.Call(func=function))
-            | ast.Return(value=ast.Call(func=function))
             | ast.Assign(value=ast.Call(func=function))
         ):
-            yield function
+            root: ast.expr = function
+            while isinstance(root, ast.Attribute):
+                root = root.value
+            return isinstance(root, ast.Name) and root.id in _outside(tree)
         case _:
-            pass
+            return True
 
 
-def _parameters(function: Function) -> list[str]:
-    arguments = function.args
-    return [one.arg for one in (*arguments.posonlyargs, *arguments.args)]
-
-
-class _Unit:
-    """One file of the unit tests."""
-
-    def __init__(self, tree: ast.Module) -> None:
-        self.tree = tree
-        self.parents = {
-            child: node
-            for node in ast.walk(tree)
-            for child in ast.iter_child_nodes(node)
-        }
-        self.functions = {
-            node.name: node
-            for node in ast.walk(tree)
-            if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef))
-        }
-
-    def scopes(self, node: ast.AST) -> Iterator[Scope]:
-        while node in self.parents:
-            node = self.parents[node]
-            if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.Module)):
-                yield node
-
-    def bound(self, name: str, at: ast.AST) -> list[ast.AST]:
-        """Give what the name can stand for where it is used."""
-        for scope in self.scopes(at):
-            found = list(self._bindings(name, scope))
-            if found:
-                return found
-        return []
-
-    def _bindings(self, name: str, scope: Scope) -> Iterator[ast.AST]:
-        if not isinstance(scope, ast.Module) and name in _parameters(scope):
-            yield from _from_table(name, scope)
-        for node in ast.walk(scope):
-            if node is not scope:
-                yield from _bound_by(name, node)
-
-
-def _from_table(name: str, function: Function) -> Iterator[ast.AST]:
-    """Give the tables that hand this parameter its values."""
-    for mark in function.decorator_list:
-        match mark:
-            case ast.Call(args=[names, values, *_]) if name in ast.unparse(names):
-                yield values
-            case _:
-                pass
-    yield ast.Constant(None)
-
-
-def _names(name: str, node: ast.AST) -> bool:
-    return any(isinstance(one, ast.Name) and one.id == name for one in ast.walk(node))
-
-
-def _bound_by(name: str, node: ast.AST) -> Iterator[ast.AST]:
-    """Give what this statement makes the name stand for."""
-    match node:
-        case ast.FunctionDef(name=own) if own == name:
-            yield node
-        case ast.Assign(targets=targets, value=value):
-            if any(_names(name, one) for one in targets):
-                yield value
-        case ast.AnnAssign(target=target, value=ast.expr() as value):
-            if _names(name, target):
-                yield value
-        case (
-            ast.For(target=target, iter=many)
-            | ast.comprehension(target=target, iter=many)
+def _refused(tree: ast.Module) -> set[int]:
+    blocks = {
+        item.context_expr.func
+        for node in ast.walk(tree)
+        if isinstance(node, ast.With) and _raises(node)
+        for item in node.items
+        if isinstance(item.context_expr, ast.Call)
+    }
+    lines: set[int] = set()
+    for node in ast.walk(tree):
+        if _other_catch(node, blocks):
+            lines.add(getattr(node, "lineno", 0))
+        if (
+            isinstance(node, ast.With)
+            and _raises(node)
+            and not _stands(node.body, tree)
         ):
-            if _names(name, target):
-                yield many
-        case _:
-            pass
-
-
-def _helpers(units: Sequence[_Unit]) -> dict[str, set[str | int]]:
-    """Find the functions that run an argument of theirs where it is caught."""
-    found: dict[str, set[str | int]] = {}
-    grew = True
-    while grew:
-        grew = False
-        for unit in units:
-            for name, function in unit.functions.items():
-                run = [
-                    one
-                    for node in ast.walk(function)
-                    for line in _guarded(node)
-                    for one in _called(line)
-                ]
-                run += [
-                    handed
-                    for node in ast.walk(function)
-                    if isinstance(node, ast.Call)
-                    for handed in _handed(node, found)
-                ]
-                names = {one.id for one in run if isinstance(one, ast.Name)}
-                for place, parameter in enumerate(_parameters(function)):
-                    if parameter in names and place not in found.get(name, set()):
-                        found.setdefault(name, set()).update((place, parameter))
-                        grew = True
-    return found
-
-
-def _handed(call: ast.Call, helpers: dict[str, set[str | int]]) -> Iterator[ast.expr]:
-    """Give what a call hands a helper to run, by position or by name."""
-    run = helpers.get(call.func.id if isinstance(call.func, ast.Name) else "", set())
-    for place, one in enumerate(call.args):
-        if place in run or (run and isinstance(one, ast.Starred)):
-            yield one
-    for said in call.keywords:
-        if run and (said.arg is None or said.arg in run):
-            yield said.value
-
-
-class _Check:
-    def __init__(self, unit: _Unit, helpers: dict[str, set[str | int]]) -> None:
-        self.unit = unit
-        self.helpers = helpers
-        self.seen: set[ast.AST] = set()
-        self.read: set[ast.AST] = set()
-        self.wrong: set[int] = set()
-
-    def run(self) -> set[int]:
-        items = {
-            one.context_expr
-            for node in ast.walk(self.unit.tree)
-            if isinstance(node, ast.With)
-            for one in node.items
-        }
-        for node in ast.walk(self.unit.tree):
-            self._block(node)
-            match node:
-                case ast.Call():
-                    for handed in _handed(node, self.helpers):
-                        self.supplier(handed)
-                    if _is_raises(node) and node not in items:
-                        self.wrong.add(node.lineno)
-                case ast.Attribute(attr="getfixturevalue"):
-                    self.wrong.add(node.lineno)
-                case ast.ImportFrom(module="pytest" | "contextlib", names=names):
-                    if any(one.name in ("raises", "suppress") for one in names):
-                        self.wrong.add(node.lineno)
-                case _:
-                    pass
-        return self.wrong
-
-    def _block(self, node: ast.AST) -> None:
-        body = _guarded(node)
-        if not body:
-            return
-        if len(body) != 1 or not _one_step(body[0]):
-            self.wrong.add(body[0].lineno)
-        for line in body:
-            self.wrong.update(_bodies(line))
-            for one in _called(line):
-                self.supplier(one)
-
-    def supplier(self, node: ast.AST) -> None:
-        """Judge what can be run when this is called under a guard."""
-        if node in self.seen:
-            return
-        self.seen.add(node)
-        match node:
-            case ast.Lambda(body=body):
-                if not _operation(body):
-                    self.wrong.add(node.lineno)
-                if isinstance(body, ast.Call):
-                    self.supplier(body.func)
-            case ast.FunctionDef():
-                if not _one_call(node):
-                    self.wrong.add(node.lineno)
-                self.wrong.update(_bodies(node))
-            case ast.Name(id=name):
-                for one in self.unit.bound(name, node):
-                    self.values(one)
-            case ast.Subscript(value=owner):
-                self.supplier(owner)
-            case _:
-                pass
-
-    def values(self, node: ast.AST) -> None:
-        """Judge every function that stands in a value the test built."""
-        match node:
-            case ast.Lambda() | ast.FunctionDef() | ast.Name():
-                self.supplier(node)
-            case ast.Call():
-                self._made_by(node)
-            case _:
-                for child in ast.iter_child_nodes(node):
-                    self.values(child)
-
-    def _made_by(self, call: ast.Call) -> None:
-        """Judge the functions that a call of a value hands on or gives."""
-        for one in call.args:
-            if not isinstance(one, ast.Name):
-                self.values(one)
-        if not isinstance(call.func, ast.Name):
-            return
-        if call.func.id == "partial" and call.args:
-            self.supplier(call.args[0])
-        made = self.unit.functions.get(call.func.id)
-        if made is not None:
-            self._held(made)
-
-    def _held(self, function: ast.AST) -> None:
-        if function in self.read:
-            return
-        self.read.add(function)
-        for node in ast.walk(function):
-            if isinstance(node, ast.Return) and node.value is not None:
-                self.values(node.value)
+            lines.add(node.body[0].lineno)
+    return lines
 
 
 def problems(files: dict[str, str]) -> list[str]:
-    """Say where the unit tests could catch more than the one call."""
-    units = {name: _Unit(ast.parse(text)) for name, text in sorted(files.items())}
-    helpers = _helpers(list(units.values()))
+    """Say where the unit tests catch otherwise. ``fixed.py`` is the helper."""
     return [
         f"{name}:{line}: {NOT_READY}"
-        for name, unit in units.items()
-        for line in sorted(_Check(unit, helpers).run())
+        for name, text in sorted(files.items())
+        if name != "fixed.py"
+        for line in sorted(_refused(ast.parse(text)))
     ]

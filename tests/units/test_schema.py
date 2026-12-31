@@ -13,7 +13,7 @@ from typing import override
 from uuid import UUID
 
 import pytest
-from fixed import anew, assert_fixed
+from fixed import anew, assert_fixed, tried
 
 from dotmac_core import schema
 from dotmac_core.boolean_field import BooleanField
@@ -449,9 +449,9 @@ STANDS = "must stand directly on Record"
 def test_a_wrong_definition_is_refused(
     define: Callable[[], None], message: str
 ) -> None:
-    with pytest.raises(DefinitionError) as refused:
-        define()
-    assert str(refused.value) == message
+    refused = tried(define)
+    assert isinstance(refused, DefinitionError)
+    assert str(refused) == message
 
 
 def test_the_written_type_may_be_text() -> None:
@@ -811,9 +811,9 @@ def test_the_written_types_are_exactly_a_dictionary() -> None:
             __annotations__ = WORDS
             name = field(SHORT_TEXT)
 
-    with pytest.raises(DefinitionError) as wrong:
-        make()
-    assert wrong.value.setting == "name"
+    wrong = tried(make)
+    assert isinstance(wrong, DefinitionError)
+    assert wrong.setting == "name"
 
 
 def test_a_source_is_found_by_an_equal_text() -> None:

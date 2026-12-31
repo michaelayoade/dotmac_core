@@ -898,7 +898,8 @@ class _Method:
         return abs(made)
 
     def __call__(self) -> int:
-        return self.run()
+        made = len(())
+        return abs(made)
 
 
 class _Constructed:
@@ -924,7 +925,7 @@ class _AfterConstructionError(RuntimeError):
         _Method(),
         _Constructed,
         _AfterConstructionError,
-        functools.wraps(_two_steps)(functools.partial(_one_step)),
+        functools.wraps(_two_steps)(lambda: len(())),
     ],
     ids=[
         "a lambda",
@@ -998,7 +999,7 @@ IMPORTS = "import pytest\nfrom dotmac_core.declared import field\n"
         "with pytest.raises(E):\n    class A:\n        x: int = field(Nullable(P))\n",
         "with pytest.raises(E):\n    class A:\n        x: int = declare(Link(g))\n",
         (
-            "def two():\n    a = g()\n    return a\n"
+            "def two():\n    a = g()\n    b = h(a)\n    return b\n"
             "with pytest.raises(E):\n    class A:\n        x: int = two()\n"
         ),
         "with pytest.raises(E):\n    class A:\n        x = o.make()\n",

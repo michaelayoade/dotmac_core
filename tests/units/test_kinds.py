@@ -1,5 +1,6 @@
 """The kinds that data may choose in one application."""
 
+import re
 from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
 from configparser import ConfigParser
@@ -13,7 +14,7 @@ from typing import override
 from weakref import WeakKeyDictionary
 
 import pytest
-from fixed import anew, assert_fixed
+from fixed import anew, assert_fixed, tried
 from outside import Point, PointField
 
 from dotmac_core.boolean_field import BooleanField
@@ -288,9 +289,9 @@ def test_f10_a_code_is_a_name(code: object, message: str) -> None:
         lambda: ReadyKind(code, point_field),
         lambda: KindWithSettings(code, PointSettings, make_point),
     ):
-        with pytest.raises(DefinitionError) as refused:
-            make()
-        assert str(refused.value) == message
+        refused = tried(make)
+        assert isinstance(refused, DefinitionError)
+        assert str(refused) == message
 
 
 def test_a_kind_that_breaks_the_rules_is_refused() -> None:
@@ -300,8 +301,9 @@ def test_a_kind_that_breaks_the_rules_is_refused() -> None:
     with pytest.raises(DefinitionError, match=r"^Record: "):
         KindWithSettings("map.point", Record, make_point)
     wrong = KindWithSettings("map.point", PointSettings, lambda _: Point(1, 2))
-    with pytest.raises(DefinitionError, match=r"^map.point: must be a field$"):
-        wrong.build({}, null=False)
+    raised = tried(wrong.build, {}, null=False)
+    assert isinstance(raised, DefinitionError)
+    assert re.search(r"^map.point: must be a field$", str(raised))
 
 
 @dataclass(frozen=True)
@@ -367,8 +369,9 @@ def test_a_kind_does_not_take_null_by_itself() -> None:
     with pytest.raises(DefinitionError, match=f"^map.n: {NULL}$"):
         ReadyKind("map.n", inside)
     late = KindWithSettings("map.n", PointSettings, lambda _: inside)
-    with pytest.raises(DefinitionError, match=f"^map.n: {NULL}$"):
-        late.build({}, null=True)
+    raised = tried(late.build, {}, null=True)
+    assert isinstance(raised, DefinitionError)
+    assert re.search(f"^map.n: {NULL}$", str(raised))
 
 
 @pytest.mark.parametrize("record", [int, None, "PointSettings", PointField()], ids=repr)

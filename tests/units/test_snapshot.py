@@ -8,7 +8,7 @@ from uuid import UUID
 from weakref import proxy
 
 import pytest
-from fixed import anew, assert_fixed
+from fixed import anew, assert_fixed, tried
 
 from dotmac_core.decimal_field import DecimalField
 from dotmac_core.declared import Declared, field
@@ -168,9 +168,9 @@ def test_what_can_not_be_shown_is_refused_too(
     make: Callable[[Node], object], said: str
 ) -> None:
     node = Node(name="a")
-    with pytest.raises(DefinitionError) as refused:
-        make(node)
-    assert str(refused.value) == said
+    refused = tried(make, node)
+    assert isinstance(refused, DefinitionError)
+    assert str(refused) == said
 
 
 def test_equal_records_with_other_ids_are_two_records() -> None:
@@ -240,9 +240,9 @@ def test_what_is_no_doctype_is_refused(given: object) -> None:
         lambda: ONE.expect(given),
         lambda: ONE.at(given, 1, node),
     ):
-        with pytest.raises(DefinitionError) as refused:
-            make()
-        assert str(refused.value) == "doctype: must be a DocType"
+        refused = tried(make)
+        assert isinstance(refused, DefinitionError)
+        assert str(refused) == "doctype: must be a DocType"
 
 
 @pytest.mark.parametrize(
@@ -264,17 +264,17 @@ def test_a_wrong_id_in_data_gets_an_answer(identity: object) -> None:
 @pytest.mark.parametrize("version", [0, -1, True, 1.0, "1", None])
 def test_a_wrong_version_is_refused(version: object) -> None:
     node_made = Node(name="a")
-    with pytest.raises(DefinitionError) as refused:
-        ONE.at(NODE, version, node_made)
-    assert str(refused.value) == "sample.node: must have a version from 1"
+    refused = tried(ONE.at, NODE, version, node_made)
+    assert isinstance(refused, DefinitionError)
+    assert str(refused) == "sample.node: must have a version from 1"
 
 
 def test_there_is_no_version_after_the_highest() -> None:
     last = ONE.at(NODE, HIGHEST, Node(name="a"))
     node_made = Node(name="b")
-    with pytest.raises(DefinitionError) as refused:
-        last.next(node_made)
-    assert str(refused.value) == "sample.node: must have a version from 1"
+    refused = tried(last.next, node_made)
+    assert isinstance(refused, DefinitionError)
+    assert str(refused) == "sample.node: must have a version from 1"
 
 
 @pytest.mark.parametrize(
@@ -288,9 +288,9 @@ def test_what_is_no_record_of_it_is_refused(record: object) -> None:
         lambda: ONE.at(NODE, 1, record),
         lambda: first.next(record),
     ):
-        with pytest.raises(DefinitionError) as refused:
-            make()
-        assert str(refused.value) == "sample.node: must have a record of this DocType"
+        refused = tried(make)
+        assert isinstance(refused, DefinitionError)
+        assert str(refused) == "sample.node: must have a record of this DocType"
 
 
 @pytest.mark.parametrize(
@@ -309,9 +309,9 @@ def test_a_record_of_another_schema_is_refused(
     answer = record_from(Node, {"name": "a", **given}, made_with)
     assert isinstance(answer, Accepted)
     ref = Ref(full, SEVEN)
-    with pytest.raises(DefinitionError) as refused:
-        ref.at(full, 1, answer.value)
-    assert str(refused.value) == "sample.node: must have a record of this DocType"
+    refused = tried(ref.at, full, 1, answer.value)
+    assert isinstance(refused, DefinitionError)
+    assert str(refused) == "sample.node: must have a record of this DocType"
 
 
 def test_a_reference_to_another_doctype_is_refused() -> None:
@@ -321,18 +321,18 @@ def test_a_reference_to_another_doctype_is_refused() -> None:
         lambda: other.expect(NODE),
         lambda: other.at(NODE, 1, node_made),
     ):
-        with pytest.raises(DefinitionError) as refused:
-            make()
-        assert str(refused.value) == "sample.tag: must be a reference to sample.node"
+        refused = tried(make)
+        assert isinstance(refused, DefinitionError)
+        assert str(refused) == "sample.tag: must be a reference to sample.node"
 
 
 @pytest.mark.parametrize("name", ["id", "version", "tenant"])
 def test_data_says_nothing_about_what_stands_beside(name: str) -> None:
     answer = record_from(Node, {"name": "a", name: 2})
     assert answer == Rejected((UnknownField(name),))
-    with pytest.raises(RecordError) as refused:
-        Node(**{"name": "a", name: 2})
-    assert refused.value.errors == (UnknownField(name),)
+    refused = tried(Node, **{"name": "a", name: 2})
+    assert isinstance(refused, RecordError)
+    assert refused.errors == (UnknownField(name),)
 
 
 class Owner:
@@ -342,9 +342,9 @@ class Owner:
 def test_a_reference_to_something_gone_is_refused() -> None:
     gone = proxy(Owner())
     ref = Ref(NODE, UUID(int=1))
-    with pytest.raises(DefinitionError) as refused:
-        ref.at(NODE, 1, gone)
-    assert str(refused.value) == "sample.node: must have a record of this DocType"
+    refused = tried(ref.at, NODE, 1, gone)
+    assert isinstance(refused, DefinitionError)
+    assert str(refused) == "sample.node: must have a record of this DocType"
     with pytest.raises(DefinitionError, match="must be an owner and a name"):
         define(gone, 1, Node)
 

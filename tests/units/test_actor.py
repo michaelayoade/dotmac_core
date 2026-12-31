@@ -20,7 +20,7 @@ from weakref import proxy
 from zoneinfo import ZoneInfo
 
 import pytest
-from fixed import assert_fixed
+from fixed import assert_fixed, badge_read, tried
 from pickled import assert_not_pickled, assert_refused
 
 from dotmac_core.actor import (
@@ -147,7 +147,7 @@ class BadgeVerifier(Verifier[bytes]):
             return moment.replace(tzinfo=None)
         return moment.astimezone(self.hands_on)
 
-    def _read(self, text: bytes) -> tuple[dict[str, object], datetime]:
+    def read_badge(self, text: bytes) -> tuple[dict[str, object], datetime]:
         """Give the claims and the moment of issue, as the text says them."""
         said = json.loads(text.decode("utf-8"), object_pairs_hook=once)
         if type(said) is not dict:
@@ -169,11 +169,10 @@ class BadgeVerifier(Verifier[bytes]):
         ):
             return Rejected((Forged(),))
         # Whatever reading the text raises, it is no badge.
-        given = evidence[SEAL:]
-        try:
-            said, issued = self._read(given)
-        except (ValueError, RecursionError, OverflowError):
+        read = badge_read(self, evidence[SEAL:])
+        if read is None:
             return Rejected((Forged(),))
+        said, issued = read
         answer = record_from(Verified, said)
         if isinstance(answer, Rejected):
             return answer
@@ -267,9 +266,9 @@ def refused(way: Entry[bytes], evidence: bytes | None) -> Reason:
 
 
 def said(make: Callable[[], object]) -> str:
-    with pytest.raises(DefinitionError) as wrong:
-        make()
-    return str(wrong.value)
+    wrong = tried(make)
+    assert isinstance(wrong, DefinitionError)
+    return str(wrong)
 
 
 def test_the_two_kinds() -> None:
@@ -928,8 +927,8 @@ def replacers() -> list[Callable[..., object]]:
 )
 def test_nothing_else_fits(make: Callable[[Actor], object]) -> None:
     actor = actor_of(entry())
-    with pytest.raises(TypeError):
-        make(actor)
+    raised = tried(make, actor)
+    assert isinstance(raised, TypeError)
 
 
 class Yes(Verifier[bytes]):
@@ -1151,16 +1150,13 @@ def test_a_part_that_fails_leaves_nothing_in_a_log(part: str) -> None:
     log.propagate = False
     handler = logging.StreamHandler(written)
     log.addHandler(handler)
-    caught: list[EntryError] = []
     token = badge(evidence_id=number)
     try:
-        way.actor(token)
-    except EntryError as raised:
-        log.exception("refused")
-        caught.append(raised)
+        error = tried(way.actor, token)
+        assert isinstance(error, EntryError)
+        log.error("refused", exc_info=error)
     finally:
         log.removeHandler(handler)
-    (error,) = caught
     assert error.part == part
     assert str(error) == f"{part}: gave no answer"
     assert (error.__cause__, error.__context__) == (None, None)
@@ -1178,7 +1174,7 @@ def test_what_is_not_an_ordinary_failure_goes_on() -> None:
     stopped = entry(clock=stop)
     token = badge()
     with pytest.raises(KeyboardInterrupt):
-        stopped.actor(token)
+        Entry.actor(stopped, token)
 
 
 def test_what_only_claims_to_be_a_verifier_or_a_directory_is_refused() -> None:

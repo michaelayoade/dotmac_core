@@ -4,6 +4,7 @@ Something can be gone between the brackets when the type is made, or go later.
 Every entrance that reads a written type is tried with each position.
 """
 
+import re
 import typing
 import weakref
 from collections.abc import Callable
@@ -13,6 +14,7 @@ from types import GenericAlias
 from typing import Annotated, override
 
 import pytest
+from fixed import tried
 
 from dotmac_core.conformance import problems
 from dotmac_core.declared import Declared, field
@@ -96,9 +98,9 @@ def kind_of(written: object, value_type: type[object]) -> FieldType[object, Abse
 
 
 def refused(entrance: Callable[[], object]) -> str:
-    with pytest.raises(DefinitionError) as error:
-        entrance()
-    return str(error.value)
+    error = tried(entrance)
+    assert isinstance(error, DefinitionError)
+    return str(error)
 
 
 def record(kind: FieldType[object, Absence]) -> None:
@@ -106,9 +108,17 @@ def record(kind: FieldType[object, Absence]) -> None:
         x: Declared[int] = field(kind)
 
 
-def record_with_null(kind: FieldType[object, Absence]) -> None:
+def record_with_null(nullable: Nullable[int, object]) -> None:
     class Row(Record):
-        x: Declared[int | None] = field(Nullable(kind))
+        x: Declared[int | None] = field(nullable)
+
+
+def with_null(kind: FieldType[object, Absence]) -> Callable[[], object]:
+    """Give the call to ask: the class statement, if the kind can take null."""
+    nullable = tried(Nullable, kind)
+    if isinstance(nullable, Exception):
+        return partial(Nullable, kind)
+    return partial(record_with_null, nullable)
 
 
 type Entrance = Callable[[FieldType[object, Absence]], Callable[[], object]]
@@ -117,7 +127,7 @@ type Entrance = Callable[[FieldType[object, Absence]], Callable[[], object]]
 ENTRANCES: dict[str, tuple[Entrance, str]] = {
     "Member": (lambda kind: partial(Member, "x", kind), "x"),
     "Record": (lambda kind: partial(record, kind), "x"),
-    "Record with null": (lambda kind: partial(record_with_null, kind), "field"),
+    "Record with null": (with_null, "field"),
     "check_kind": (lambda kind: partial(check_kind, "x", kind), "x"),
     "ReadyKind": (lambda kind: partial(ReadyKind, "a.b", kind), "a.b"),
     "KindWithSettings": (
@@ -160,8 +170,9 @@ def test_problems_says_so(shape: str, when: str) -> None:
 def test_a_value_is_not_read_as_such_a_type(shape: str, when: str) -> None:
     written, value_type = made(shape, when)
     values = Values((Value("x", value_type(), True),))  # noqa: FBT003
-    with pytest.raises(TypeError, match="doesn't say what is inside"):
-        values.read("x", written)
+    raised = tried(values.read, "x", written)
+    assert isinstance(raised, TypeError)
+    assert re.search("doesn't say what is inside", str(raised))
 
 
 #: What a kind may say between ``FieldType[...]``, null beside it too.

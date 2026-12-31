@@ -81,9 +81,9 @@ def test_f02_the_same_faults_directly_and_in_a_record(
     direct = PointField().validate(given.get("origin", MISSING))
     assert direct == Rejected(errors)
     assert record_from(Sample, given) == Rejected((Refused("origin", errors),))
-    with pytest.raises(RecordError) as refused:
-        Sample(**given)
-    assert refused.value.errors == (Refused("origin", errors),)
+    refused = tried(Sample, **given)
+    assert isinstance(refused, RecordError)
+    assert refused.errors == (Refused("origin", errors),)
 
 
 def test_f03_null_and_default_work_as_for_every_kind() -> None:

@@ -11,7 +11,7 @@ from enum import Enum, Flag
 from typing import ClassVar, final, override
 
 import pytest
-from fixed import anew, assert_fixed
+from fixed import anew, assert_fixed, tried
 
 from dotmac_core.choice_field import ChoiceField
 from dotmac_core.declared import Declaration, Declared, field
@@ -346,9 +346,9 @@ def test_a_new_record_has_the_start_and_nobody_said_it() -> None:
 
 
 def refused(make: Callable[[], object]) -> str:
-    with pytest.raises(DefinitionError) as caught:
-        make()
-    return str(caught.value)
+    caught = tried(make)
+    assert isinstance(caught, DefinitionError)
+    return str(caught)
 
 
 class Thing:

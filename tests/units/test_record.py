@@ -1,5 +1,6 @@
 """Records: made of accepted values only, typed, and never changed."""
 
+import re
 from collections.abc import Callable
 from copy import copy, deepcopy
 from dataclasses import dataclass
@@ -9,6 +10,7 @@ from pickle import dumps, loads
 from uuid import UUID
 
 import pytest
+from fixed import tried
 
 from dotmac_core.boolean_field import BooleanField
 from dotmac_core.declared import Declared, field
@@ -106,17 +108,15 @@ def test_both_ways_refuse_the_same_with_everything_wrong(
 ) -> None:
     assert record_from(Example, given) == Rejected(errors)
     assert schema_of(Example).validate(given) == Rejected(errors)
-    with pytest.raises(RecordError) as refused:
-        Example(**given)
-    assert refused.value.errors == errors
+    refused = tried(Example, **given)
+    assert isinstance(refused, RecordError)
+    assert refused.errors == errors
 
 
 def test_the_message_names_the_faults_but_no_value() -> None:
-    with pytest.raises(RecordError) as refused:
-        Example(name="secret text", extra="secret")
-    assert str(refused.value) == (
-        "Example: name TooLong, note IsMissing, extra UnknownField"
-    )
+    refused = tried(Example, name="secret text", extra="secret")
+    assert isinstance(refused, RecordError)
+    assert str(refused) == ("Example: name TooLong, note IsMissing, extra UnknownField")
 
 
 def test_both_ways_make_the_same_record() -> None:
@@ -183,8 +183,9 @@ def test_a_declaration_reads_only_its_own_kind_of_record() -> None:
         name: Declared[int] = field(IntegerField())
 
     other = Other(name=1)
-    with pytest.raises(AttributeError, match=r"^only a record holds values$"):
-        Example.name.__get__(other, Other)
+    raised = tried(Example.name.__get__, other, Other)
+    assert isinstance(raised, AttributeError)
+    assert re.search(r"^only a record holds values$", str(raised))
 
 
 # Fields from elsewhere.
