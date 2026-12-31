@@ -1,16 +1,62 @@
 """Which record it is, and how often it was changed: what stands beside a record."""
 
+import typing
 from dataclasses import dataclass
-from typing import Final, TypeGuard, final, override
+from typing import Final, Protocol, TypeGuard, final, override
 from uuid import UUID
 
 from dotmac_core.doctype import DocType, check_doctype
-from dotmac_core.fields import DefinitionError, Rejected, written_anew
+from dotmac_core.fields import DefinitionError, Rejected
 from dotmac_core.integer_field import IntegerField
 from dotmac_core.record import values_of
 from dotmac_core.same import is_same
 from dotmac_core.schema import Member, Record, Schema
 from dotmac_core.uuid_field import UuidField
+
+
+class _Reader(Protocol):
+    def __call__(self, holder: object, name: str, /) -> object:
+        """Give what is held under a name."""
+
+
+class _Call(Protocol):
+    def __call__(self, *given: object) -> object:
+        """Answer what was given."""
+
+
+def _is_call(value: object) -> TypeGuard[_Call]:
+    return callable(value)
+
+
+# ``getattr`` with a result that has no ``Any`` in it.
+_held: Final[_Reader] = getattr
+
+
+def _called(holder: object, name: str, *given: object) -> object:
+    """Call what is held: the class of ``list[int]``, and ``ForwardRef``."""
+    call = _held(holder, name)
+    return call(*given) if _is_call(call) else None
+
+
+def _forward(name: str) -> object:
+    return _called(typing, "ForwardRef", name)
+
+
+def _is_several(item: object) -> TypeGuard[tuple[object, ...]]:
+    return type(item) is tuple
+
+
+def _as_written(part: object) -> object:
+    """Give one part as ``typing`` would, but no text of a class of its own."""
+    forward = type(part) is type(_forward("x"))
+    name = _held(part, "__forward_arg__") if forward else part
+    if issubclass(type(name), str) and type(name) is not str:
+        setting, rule = "Ref", "must be written with a record class or its name"
+        raise DefinitionError(setting, rule)
+    if part is None:
+        return type(None)
+    return _forward(part) if type(part) is str else part
+
 
 ID: Final[Member] = Member("id", UuidField())
 _VERSION: Final = Member("version", IntegerField(minimum=1))
@@ -27,8 +73,12 @@ class Ref[R: Record]:
     id: UUID
 
     def __class_getitem__(cls, item: object) -> object:
-        """Make ``Ref[...]`` anew: what one writer wrote reaches no other."""
-        return written_anew(cls, item)
+        """Make ``Ref[...]`` anew, past the cache that ``typing`` keeps.
+
+        That cache finds by equality, and would give one writer what another wrote.
+        """
+        parts = item if _is_several(item) else (item,)
+        return _called(list[int], "__class__", cls, tuple(map(_as_written, parts)))
 
     def __init__(self, doctype: DocType[R], identity: UUID) -> None:
         """Refer to a record of this kind."""

@@ -755,8 +755,11 @@ def test_each_writing_is_made_anew() -> None:
         (lambda: ("Node",), lambda: (ForwardRef("Node"),)),
         (lambda: None, lambda: (type(None),)),
         (lambda: the().Node, lambda: (the().Node,)),
+        # Each part is read, and what is no tuple is one part.
+        (lambda: ("Node", None), lambda: (ForwardRef("Node"), type(None))),
+        (lambda: ["Node"], lambda: (["Node"],)),
     ],
-    ids=["a name", "a name with a comma", "none", "a class"],
+    ids=["a name", "a name with a comma", "none", "a class", "two parts", "a list"],
 )
 def test_what_stands_between_the_brackets_is_read_as_before(
     make: Callable[[], object], parts: Callable[[], object]
@@ -791,3 +794,10 @@ def test_a_ref_is_what_it_was_to_those_who_read_types() -> None:
     assert alike is True
     made = gives(wanted, the().NODE, SEVEN)
     assert made == the().ONE
+
+
+def test_a_name_made_by_hand_is_looked_into() -> None:
+    later = gives(ForwardRef, Sly("ByHandHere"))
+    answer = said(getitem, Ref, later)
+    words = "DefinitionError: Ref: must be written with a record class or its name"
+    assert answer == words
