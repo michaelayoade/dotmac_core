@@ -42,6 +42,8 @@ Both jobs in [run 52906980099](https://github.com/michaelayoade/dotmac_core/acti
 
 The combined candidate uses the partitioned workflow from `c9a03d2`. Keep its ten-minute static jobs, ten fault shards per interpreter with their 25-minute safety stop, and both final required check names. The old 60-minute timeout applied to the sequential workflow. Recheck the workflow against the approved fixture after every integration, including clean Git merges. A branch measurement cannot clear a PR.
 
+For each planted fault `tools/faults.py` first runs the unit tests up to the first failure. That quick run starts with the test files that import the faulty module, those with its name first, found by reading their imports. All other tests follow in the usual order. A fault that the quick run doesn't see as noticed or unnoticed still gets the second, full run.
+
 Recheck effective rules, the source app, the candidate's checks and any bypass before claiming protection or changing the workflow. These read-only commands use the existing GitHub CLI identity.
 
 ```sh
