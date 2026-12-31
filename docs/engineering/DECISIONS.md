@@ -343,6 +343,18 @@ Authority: DEC-008, DEC-012, DP23. The owner is told of the changes to K11.0 and
 
 Authority: DEC-008, DEC-012. Principles: CP05, DP13, DP33, DP39. Reconsider if two releases in turn find nothing.
 
+**DEC-039 · 31 December 2026 · How the stop of K11b ends (D-102).** Authority: the owner was told what the miss is and which question was coming, whether the evidence is enough or a further sample is wanted, and answered "resolve this with master doc".
+
+*What the master says.* DP13: nothing is weakened, so a known way in that no test notices keeps the row unaccepted. DP19: an exit condition stands before another round, and time never grants acceptance. DP18 and DP33: no second proof of the same thing. DEC-035 allows no further sample and stops the row for its miss of access; it doesn't say how that stop ends. [DELIVERY.md](../kernel-plan/DELIVERY.md) asks, after three rounds, for a decision on the specification instead of the same review again.
+
+*Decided.* No further sample. The stop ends, without a new question to the owner, when all of this holds on one version, on both Pythons: (1) the miss, and every known mistake that lets somebody in, gives a right or shows another tenant's data, is noticed by an assertion of the row's own tests; (2) each line of "What it must never do" has its test (DEC-034), which is the decision on the specification; (3) the access reviewer, who built none of it, confirms (1) and (2) there; (4) K11a is accepted, and the hosted run is green. If one is missing, K11b stays stopped. If (3) finds one more way in that passes, it is repaired and (3) is done again for it. The same holds for K12a, if it is stopped in the same way.
+
+*Why no sample.* K11a missed 0 of 50, and the access reviewer then found 28 mistakes of access in the two rows that passed. A search by somebody who knows what must never happen finds what a sample doesn't. The figure of K11b's measure stays 1 of 50.
+
+*Given up, and said at acceptance:* it isn't proven that the tests would notice every future mistake; the promises of the host and a withdrawal after sign-in (K16b) aren't covered by this row.
+
+Principles: CP02, DP13, DP18, DP19, DP33. Reconsider if a way in turns up in an accepted access row.
+
 ## Recording a material choice
 
 The coordinator adds an entry when a decision affects multiple assignments, changes a shared contract or priority, introduces significant cost or risk, or needs an authorised decision. Link an existing decision record instead of repeating it. Give new entries the next unused DEC number. Preserve earlier entries and cross-link superseding decisions. Record a pending recommendation as pending. Do not treat it as permission to proceed.
