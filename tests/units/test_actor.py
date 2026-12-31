@@ -169,8 +169,9 @@ class BadgeVerifier(Verifier[bytes]):
         ):
             return Rejected((Forged(),))
         # Whatever reading the text raises, it is no badge.
+        given = evidence[SEAL:]
         try:
-            said, issued = self._read(evidence[SEAL:])
+            said, issued = self._read(given)
         except (ValueError, RecursionError, OverflowError):
             return Rejected((Forged(),))
         answer = record_from(Verified, said)
@@ -703,14 +704,18 @@ def test_the_order_in_the_directory() -> None:
 )
 def test_an_entry_gets_its_parts(value: object) -> None:
     make = BadgeVerifier, Records, Clock
-    assert said(lambda: Entry(value, make[1](), make[2]())) == (
-        "verifier: must be a Verifier"
-    )
-    assert said(lambda: Entry(make[0](), value, make[2]())) == (
+    second = make[1]()
+    third = make[2]()
+    assert said(lambda: Entry(value, second, third)) == ("verifier: must be a Verifier")
+    first = make[0]()
+    third = make[2]()
+    assert said(lambda: Entry(first, value, third)) == (
         "directory: must be a Directory"
     )
     if not callable(value):
-        assert said(lambda: Entry(make[0](), make[1](), value)) == (
+        first = make[0]()
+        second = make[1]()
+        assert said(lambda: Entry(first, second, value)) == (
             "clock: must be a function"
         )
 
@@ -720,7 +725,9 @@ def test_an_entry_gets_its_parts(value: object) -> None:
     ["", " ", "a\nb", "x" * 513, b"x", None, BIG, Unshown(), GONE],
 )
 def test_the_issuer_is_one_line(issuer: object) -> None:
-    assert said(lambda: entry(verifier=BadgeVerifier(issuer))) == (
+    wrong_verifier = BadgeVerifier(issuer)
+    records, clock = Records(ADAS, BOTS), Clock()
+    assert said(lambda: Entry(wrong_verifier, records, clock)) == (
         f"verifier.issuer: {LINE}"
     )
 
@@ -784,7 +791,8 @@ class Answering(Verifier[bytes]):
 )
 def test_the_verifier_answers_with_a_verified(answer: object) -> None:
     way = entry(verifier=Answering(answer))
-    assert said(lambda: way.actor(badge())) == ("verifier: must answer with a Verified")
+    token = badge()
+    assert said(lambda: way.actor(token)) == ("verifier: must answer with a Verified")
 
 
 class Finding(Directory):
@@ -844,7 +852,8 @@ class Pair(NamedTuple):
 )
 def test_the_directory_answers_with_pairs(answer: object) -> None:
     way = Entry(BadgeVerifier(), Finding(answer), Clock())
-    assert said(lambda: way.actor(badge())) == (
+    token = badge()
+    assert said(lambda: way.actor(token)) == (
         "directory: must answer with pairs of an Identity and a Subject"
     )
 
@@ -970,7 +979,8 @@ def test_what_is_no_actor_was_not_made(value: object) -> None:
 
 def test_an_entry_is_not_stored() -> None:
     trusted = entry()
-    assert_refused("entry", lambda: pickle.dumps((trusted, actor_of(trusted))))
+    stored = actor_of(trusted)
+    assert_refused("entry", lambda: pickle.dumps((trusted, stored)))
 
 
 @pytest.mark.parametrize("word", ["actor", "entry"])
@@ -1033,11 +1043,13 @@ def test_only_an_entry_itself_makes_or_knows_actors(
     clock, verifier = Clock(), BadgeVerifier()
     other = build(Entry)
     own = other(ISSUER, verifier, records, clock, actor.origin)
+    token = badge()
+    other_token = badge()
     calls: list[Callable[[], object]] = [
-        lambda: own.actor(badge()),
+        lambda: own.actor(token),
         lambda: own.actor(None),
         lambda: own.made(actor),
-        lambda: Entry.actor(own, badge()),
+        lambda: Entry.actor(own, other_token),
         lambda: Entry.made(own, actor),
     ]
     for call in calls:
@@ -1140,8 +1152,9 @@ def test_a_part_that_fails_leaves_nothing_in_a_log(part: str) -> None:
     handler = logging.StreamHandler(written)
     log.addHandler(handler)
     caught: list[EntryError] = []
+    token = badge(evidence_id=number)
     try:
-        way.actor(badge(evidence_id=number))
+        way.actor(token)
     except EntryError as raised:
         log.exception("refused")
         caught.append(raised)
@@ -1162,8 +1175,10 @@ def test_what_is_not_an_ordinary_failure_goes_on() -> None:
     def stop() -> datetime:
         raise KeyboardInterrupt
 
+    stopped = entry(clock=stop)
+    token = badge()
     with pytest.raises(KeyboardInterrupt):
-        entry(clock=stop).actor(badge())
+        stopped.actor(token)
 
 
 def test_what_only_claims_to_be_a_verifier_or_a_directory_is_refused() -> None:
@@ -1187,7 +1202,13 @@ def test_what_only_claims_to_be_a_verifier_or_a_directory_is_refused() -> None:
     # Python now remembers the answer about them for ``Plain`` too.
     assert issubclass(OfVerifier, Verifier)
     assert issubclass(OfDirectory, Directory)
+    plain = Plain()
+    records = Records()
+    clock = Clock()
     with pytest.raises(DefinitionError):
-        Entry(Plain(), Records(), Clock())
+        Entry(plain, records, clock)
+    wrong_verifier = BadgeVerifier()
+    plain = Plain()
+    clock = Clock()
     with pytest.raises(DefinitionError):
-        Entry(BadgeVerifier(), Plain(), Clock())
+        Entry(wrong_verifier, plain, clock)

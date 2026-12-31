@@ -9,7 +9,7 @@ It grows one accepted unit at a time.
 
 | Unit | What | State |
 |---|---|---|
-| K00 | Engineering enforcement | accepted locally; enforcement by GitHub waits for the repository there |
+| K00 | Engineering enforcement | accepted locally. [Core main protection](docs/engineering/GIT.md#core-enforcement-and-transition) is configured. Hosted qualification remains open under [D-029](docs/kernel-plan/DEFECTS.md) |
 | K01.1 | [Text field](docs/K01.1-text-field.md) | accepted |
 | K01.2 | [Integer field](docs/K01.2-integer-field.md) | accepted |
 | K01.3 | [Decimal field](docs/K01.3-decimal-field.md) | accepted |
@@ -49,4 +49,4 @@ switch inside a field can't be typed without a suppression. May be null
 
 ## Licence
 
-No licence is granted for now: see [LICENSE](LICENSE). Contributions from outside are not accepted for now.
+[MIT](LICENSE). Contributions from outside are not accepted for now.

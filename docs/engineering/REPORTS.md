@@ -28,11 +28,15 @@ Next eligible action / pilot slots filled and deviations
 
 ## Weekly planning and retrospective
 
+Use the [master targets](../../ROADMAP.md#readiness-and-verification-stages) as diagnostics. Show A/B/C elapsed times, queue and review waits, time to first failure and time to verified acceptance. Separate timeouts, cancellations and missing proof. Record needless repeats, evidence reused and provisional work reconciled or discarded. Report first-review successes over decided rows with pending counts and measured escapes. Investigate delay and rework together. Never relax proof to meet a time or percentage target.
+
 Check [prior decisions](DECISIONS.md) for material changes in evidence. Apply the [staffing criteria](README.md#when-to-change-the-active-team) to recorded delays. Distinguish ready work waiting for an agent from work blocked by review, dependencies, approvals or shared infrastructure. Use the [speed and risk decisions](README.md#speed-and-risk-decisions) to assess the previous allocation. Where measured, show time to verified completion, waiting time, rework, quality and cost together. Identify one avoidable wait and a safe way to remove it if the evidence supports one. Report staffing adjustments, observed outcomes and capacity constraints as information. Never request staffing approval. The delivery coordinator manages allocation during active work. This reporting run remains read-only.
 
 Combine with the daily brief. Review progress against priorities, upcoming eligible rows, occupancy, dependency conflicts and stalled work. Report first-review acceptance, corrections, escapes, repair-induced defects, review rounds, elapsed time, review wait and incomplete pilot observations with denominators. Where attributable cost is available, include failed attempts and report total measured cost per independently accepted component in the same cohort. Show unknown for missing costs or no acceptances. Review [implementation gaps](README.md#learning-from-implementation-gaps) by finding ID. Show affected claims, repairs, recurring causes, outstanding prevention actions with owner and next check, and observed effectiveness on comparable cases. Keep absent observations pending. Recommend one improvement with an owner, evidence to collect and a review trigger. Propose priorities for the next week. Maintain the assigned scope until the owner changes it.
 
 Review [knowledge and continuous learning](KNOWLEDGE.md#verify-learning) in this same brief. Link the lessons applied and the observed outcomes on comparable assignments. Flag recurrences, disputed or superseded guidance, failed lookups and pending updates for the delivery coordinator. Give the owning source, next check and owner. Keep missing measurements unknown and unobserved effectiveness pending.
+
+For [Git and CI/CD](GIT.md), compare blocked PRs, stale review evidence, required checks, failed or cancelled runs and time spent waiting. Report observed protection drift separately from build failures. Link the exact candidate and run. Missing access leaves enforcement unverified.
 
 ## Monthly and milestone review
 

@@ -283,8 +283,9 @@ def test_f10_a_wrong_set_is_refused(kinds: object, message: str) -> None:
     ],
 )
 def test_f10_a_code_is_a_name(code: object, message: str) -> None:
+    point_field = PointField()
     for make in (
-        lambda: ReadyKind(code, PointField()),
+        lambda: ReadyKind(code, point_field),
         lambda: KindWithSettings(code, PointSettings, make_point),
     ):
         with pytest.raises(DefinitionError) as refused:
@@ -293,8 +294,9 @@ def test_f10_a_code_is_a_name(code: object, message: str) -> None:
 
 
 def test_a_kind_that_breaks_the_rules_is_refused() -> None:
+    point = Point(1, 2)
     with pytest.raises(DefinitionError, match=r"^map.home: must be a field$"):
-        ReadyKind("map.home", Point(1, 2))
+        ReadyKind("map.home", point)
     with pytest.raises(DefinitionError, match=r"^Record: "):
         KindWithSettings("map.point", Record, make_point)
     wrong = KindWithSettings("map.point", PointSettings, lambda _: Point(1, 2))
@@ -471,8 +473,9 @@ def test_settings_are_exactly_a_dictionary_of_texts(
 
 
 def test_the_kinds_are_exactly_a_tuple() -> None:
+    several = Several(BUILT_IN)
     with pytest.raises(DefinitionError) as wrong:
-        Kinds(Several(BUILT_IN))
+        Kinds(several)
     assert str(wrong.value) == "kinds: must be a tuple of kinds"
 
 

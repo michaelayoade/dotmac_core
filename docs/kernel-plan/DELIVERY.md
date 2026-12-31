@@ -9,10 +9,10 @@ Select the applicable [P1 checks](../assurance/README.md) at assignment. Include
 The coordinator owns [WORK.md](WORK.md), shared integration files and the final decision record. The builder owns one row's implementation, tests and specification. An independent reviewer reads the exact candidate and challenges its guarantees. No builder accepts their own work.
 
 1. Read the repository [ledger](../../README.md), [trust boundary](../TRUST.md), [architecture](ARCHITECTURE.md), assigned row, predecessor evidence and [cases](TESTS.md). Follow the applicable workspace instructions, including scoped knowledge search. Check the current branch, revision and uncommitted changes. Preserve other agents' work.
-2. Choose an Open row whose prerequisites have been accepted. Mark it Assigned with owner, revision and file boundaries. Resolve overlapping ownership before implementation. One owner integrates shared changes such as the check runner, import list, manifest and public API.
+2. Check the [master readiness conditions](../../ROADMAP.md#readiness-and-verification-stages) and choose an unclaimed Open row. Record owner, reviewer, base revision, file boundaries and readiness. Normally require accepted predecessors. For provisional work, pin the reviewed contracts and predecessor candidates, list unresolved proof, isolation, expected rework and reconciliation trigger. Mark it Assigned before starting. The coordinator integrates shared changes.
 3. Write a short unit specification. Include a consumer example, exact type signatures, invariants, typed faults, negative cases, dependencies, exclusions, compatibility and test impact. For policy or schema changes record migration and recovery. Review any new authority boundary before implementation.
 4. Before code, use the [independent QA step](../engineering/README.md#dispatch-and-handoff). Record the reviewer, time, predicted outcome and a case that would detect a plausible wrong implementation. Resolve any disagreement and link the case in the specification. Add the tests. Capture the failing command, test ID and intended assertion on the pre-change code. An environmental error or unrelated collection failure is not red evidence. Where behaviour exists, cite a passing regression case and add a negative control that detects its removal.
-5. Build the smallest change. Follow the three stages below. An independent reviewer verifies the failures and probes a fresh boundary case. Classify each finding, reproduce confirmed defects with regression tests and refresh affected evidence after repair.
+5. Build the smallest change. Follow the four stages below. An independent reviewer verifies the failures and probes a fresh boundary case. Classify each finding, reproduce confirmed defects with regression tests and refresh affected evidence after repair.
 6. Attach the evidence below. The coordinator records the outcome and updates the ledger only when the last row of a unit has passed. Do not automatically publish code, trigger paid infrastructure, migrate products or begin a later unit outside the assignment.
 
 ### Ready-to-send assignment
@@ -42,11 +42,14 @@ Apply the [speed and risk decisions](../engineering/README.md#speed-and-risk-dec
 
 ## When to run checks
 
+Apply the [master targets and timer definitions](../../ROADMAP.md#readiness-and-verification-stages). Launch B and C together where inputs permit. These stages replace the earlier three-stage labels for new handoffs. Earlier references to component acceptance retain their original full evidence requirements.
+
 | Stage | What the agent runs | Exit decision |
 |---|---|---|
 | A · Development | Run the failing example first, then affected unit tests, both type checkers on changed contracts, and the relevant architecture and declaration checks. Expand to affected consumers when shared code changes. | A deliberate red test is valid evidence. Coverage and fault detection may grow during iteration. Independent work can continue. |
-| B · Component acceptance | Run all applicable G1–G6 checks on the exact candidate, including the full package check, supported Python versions, negative fixtures, regression tests and independent review. | Require 100% statement and branch coverage, 100% of deliberate faults detected, all compulsory criteria met and zero unresolved blocking findings. Record evidence before accepting the row. |
-| C · Integrated qualification | At a package or subsystem handoff and at K19e, run the full integrated regression and fault suites plus the applicable composition, installation, isolation, recovery, concurrency and performance cases. | Verify the combined behaviour independently. A component result alone cannot qualify the assembled Kernel. |
+| B · Integration | Check the exact proposed combination and base, affected consumer regressions, static checks, dependency compatibility and check integrity. Start independent review. | No unresolved integration blocker. A fast pass alone cannot clear a required hosted check or mark an assignment accepted. |
+| C · Qualification | Run all applicable G1–G6 checks, the full package suite, supported interpreters, negative fixtures, fault tests, installed consumers and independent review. At subsystem handoff and K19e include the applicable composition, database, isolation, recovery, concurrency and performance cases. | Require 100% statement and branch coverage, 100% detection of meaningful deliberate faults, all mandatory evidence, accepted prerequisites and zero unresolved blocking findings. A component result cannot qualify the whole system. |
+| D · Release | Only when authorised, verify protected hosted results, identified artifacts, dependency and licence evidence, provenance, operational readiness, support and tested recovery. | Independent approval of the identified release. Deployment remains a separate decision. |
 
 Keep architecture, business independence, declared dependencies only, strict typing, tenant and permission safeguards in force throughout. Never disable a check, lower a threshold, remove a negative example or suppress a failure to make a stage pass. A full qualification run is unnecessary after each edit. Reuse an identical qualifying run across stages when it covers the required cases and matches the revision, dependencies, environment and artifacts.
 
@@ -66,6 +69,21 @@ First identify the affected requirement and the smallest example that demonstrat
 **Severity determines urgency. The agreed contract determines acceptance.** Even a small violation of a compulsory requirement or trust categories 1–3 blocks affected acceptance until repaired. Only an explicit owner-approved change can alter a compulsory requirement; on 30 December 2026 the owner left such questions about the core to this plan and the independent reviewer together. Record that decision and update the specification, tests and affected evidence together. A workaround or a lower severity cannot waive it.
 
 Distinguish a product failure from a test, tool or environment failure. A collection error, unavailable server or timeout leaves the check unverified. Restore the check and rerun it. A type checker limitation needs a minimal reproduction and evidence from each checker. If both must refuse the example, one refusal plus a runtime check cannot satisfy that rule. A proposed enhancement without a violated requirement belongs in the backlog. Not every imaginable edge of Python is a requirement.
+
+### Decide what to hold
+
+Classify the cause separately from severity. Record the owner, affected guarantee and consumers, evidence that remains valid, next check and condition for resuming. When the cause is unknown, hold every claim relying on the uncertain result until the impact is bounded.
+
+| Cause | Containment and next action |
+|---|---|
+| Implementation defect | Hold the affected behaviour and consumers. The builder reproduces it, repairs it and requests an independent regression check. |
+| Contract ambiguity or change | Pause work that assumes the disputed behaviour. The coordinator and reviewer settle the example, update the contract and reconcile provisional work against the new revision. |
+| Test or verification defect | Identify every result that depended on the faulty check. Reopen affected guarantees. Prove the repaired check with valid, deliberately wrong and unavailable inputs before repeating the invalidated checks. |
+| Infrastructure or scheduling failure | Keep the missing result open. Restore the runner or capacity and retry only the missing work when the remaining evidence still matches and the gate supports it. |
+| Inconsistent results | Preserve each outcome and its inputs. Hold the affected proof, isolate the cause and demonstrate reliable behaviour with an independent check. A successful retry alone cannot clear a failure. |
+| Evidence or coordination mismatch | Quarantine the disputed evidence or overlapping change. Establish ownership, reconcile the base and inputs and repeat affected checks. Never transfer an approval to a different candidate. |
+
+For a shared failure, trace transitive consumers with [configuration control](../assurance/CONFIGURATION.md). Review the prevention measure at the next comparable handoff. Preserve independent results and continue work outside the affected scope.
 
 ## Review rounds
 
@@ -106,7 +124,7 @@ Replace the focused test path with the row's tests. The last command is the exis
 - Register new pure modules and their minimal allowed imports in [tools/architecture.py](../../tools/architecture.py). Preserve the empty runtime dependency list, `py.typed` and clean installation. Do not relax type, import or coverage settings to admit the adapter.
 - The existing runner covers the pure wheel. Before accepting a new provider or adapter, add a named consumer or adapter job, including its own strict types, dependency controls, full branch coverage and fault detection. An absent, skipped or empty required suite fails. List the expected test IDs and verify collection.
 - PG cases run on the dedicated test server in isolated test databases with synthetic rows, fresh migrations and a restricted runtime role. Record the server job ID, revision and isolation result. Never save credentials in the report. If unavailable, mark those rows Blocked and continue eligible pure work.
-- Reuse results only for the exact tested revision and matching dependency lock, interpreter, configuration and artifacts. During iteration use focused tests. A changed public contract reopens affected consumers, a changed gate reopens its protected evidence, and a migration change reopens upgrade and restore. Track transitive effects along the queue. The integrated candidate always gets a full run.
+- Reuse results only for the exact tested revision and matching dependency lock, interpreter, configuration and artifacts. During iteration use focused tests. A changed public contract reopens affected consumers, a changed gate reopens its protected evidence, and a migration change reopens upgrade and restore. Track transitive effects along the queue. Require full coverage of the integrated candidate. Reuse an existing qualifying run only with an exact evidence match. Repeat affected cases and required independent reproduction.
 - Mutation counts change as the code changes. Acceptance is all generated, meaningful faults detected, with the test generator itself protected. Missing tests, missing rules or a lower count need explanation. Do not use line counts or passing examples as a proxy for delivered behaviour.
 
 **G2, made precise on 30 December 2026** (K06b; by the plan and the independent reviewer, as the owner asked): Both type checkers must reject a wrong record when its incompatibility is known from the types supplied to the core. If the caller has already lost that distinction, for example through a mixed dictionary, the core must still reject the wrong record at runtime with `DefinitionError`.
@@ -129,6 +147,8 @@ For [pilot rows](../engineering/PILOT.md#measurement-at-handoff), include the me
 
 ```text
 Work ID and scope
+Readiness / reviewed contracts and inputs / provisional boundary and holds / reconciliation owner and trigger
+Stages and run IDs / elapsed, queue and review waits / evidence matched or rerun and why
 Base revision / integrated candidate / wheel hashes where relevant
 Owner / independent reviewer / decision date
 Owned files / changed contracts / affected consumers

@@ -167,8 +167,9 @@ def test_it_never_changes() -> None:
     assert copy.deepcopy(LINK) == LINK
     with pytest.raises(TypeError):
         replace(LINK, target="sample.twin")
+    written = Ref[Text]
     with pytest.raises(TypeError):
-        replace(LINK, written=Ref[Text])
+        replace(LINK, written=written)
 
 
 @pytest.mark.parametrize(
@@ -495,24 +496,29 @@ def test_a_keyword_between_quotes_is_no_class(name: str) -> None:
     assert said == "sample.node: must be written as Ref[...]"
 
 
+OPTIONAL_NODE_LINK = Nullable(Link("sample.node", Ref[Node]))
+NODE_LINK = Link("sample.node", Ref[Node])
+QUOTED_LINK = Link("sample.node", Ref["Node"])
+
+
 def required_and_null() -> None:
     class Wrong(Record):
-        node: Declared[Ref[Node]] = field(Nullable(Link("sample.node", Ref[Node])))
+        node: Declared[Ref[Node]] = field(OPTIONAL_NODE_LINK)
 
 
 def another_class() -> None:
     class Wrong(Record):
-        node: Declared[Ref[Text]] = field(Link("sample.node", Ref[Node]))
+        node: Declared[Ref[Text]] = field(NODE_LINK)
 
 
 def quotes_outside() -> None:
     class Wrong(Record):
-        node: Declared[Ref["Node"]] = field(Link("sample.node", Ref[Node]))
+        node: Declared[Ref["Node"]] = field(NODE_LINK)
 
 
 def quotes_inside() -> None:
     class Wrong(Record):
-        node: Declared[Ref[Node]] = field(Link("sample.node", Ref["Node"]))
+        node: Declared[Ref[Node]] = field(QUOTED_LINK)
 
 
 @pytest.mark.parametrize(
@@ -537,8 +543,9 @@ def test_a_declaration_says_the_same_ref(declare: Callable[[], None]) -> None:
 )
 def test_what_is_no_member_is_refused(make: Callable[[], object]) -> None:
     for ask in (link_of, may_be_null):
+        member = make()
         with pytest.raises(DefinitionError) as wrong:
-            ask(make())
+            ask(member)
         assert str(wrong.value) == "member: must be a Member"
 
 

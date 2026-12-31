@@ -1,6 +1,6 @@
 # AI engineering operating model
 
-[Roadmap](../../ROADMAP.md) · [Quality and security](../assurance/README.md) · [Five-assignment pilot](PILOT.md) · [Knowledge and learning](KNOWLEDGE.md) · [Reporting](REPORTS.md)
+[Roadmap](../../ROADMAP.md) · [Quality and security](../assurance/README.md) · [Five-assignment pilot](PILOT.md) · [Git and CI/CD](GIT.md) · [Knowledge and learning](KNOWLEDGE.md) · [Reporting](REPORTS.md)
 
 Use the current work item, specification, tests, register and evidence report. The coordinator records decisions where they already belong. A short change can fit on one page. Keep all existing technical gates, review requirements and human authorities.
 
@@ -52,7 +52,7 @@ The coordinator chooses staffing at dispatch and reconsiders it when work finish
 |---|---|---|
 | Add a delegate | A ready task has a distinct output, a named owner and a clear stopping point. It can progress safely now. It shortens a material wait, provides a required independent check or addresses a specific risk worth the cost. | A reader derives boundary cases while the builder prepares the environment. The independent prediction still precedes implementation. |
 | Add another independent stream | Prerequisites are met, files and resources are disjoint, integration ownership is clear and the coordinator can review both handoffs. Check expected time saved against handoff and merge effort. | A domain investigation proceeds while the Kernel reviewer verifies a repair. |
-| Hold or queue | There is no separate deliverable, a prerequisite is missing, the team needs the same writer or test server, or a new assignment would crowd out required review. | Two migrations need the same database. Serialise the runs. A second agent cannot remove that wait. |
+| Hold or queue | There is no separate deliverable, a prerequisite for the proposed activity is missing, the team needs the same writer or test server, or a new assignment would crowd out required review. | Two migrations need the same database. Serialise the runs. A second agent cannot remove that wait. |
 | Release or reassign | The result is delivered, the task is waiting on another party, or work overlaps. Preserve the evidence, next action and owner before releasing the slot. | A researcher awaiting licensed access records the gap and yields capacity. |
 
 **When all slots are occupied.** Do not ask Michael for a slot. Prioritise independent review and work that unblocks others. Save a handoff and release a blocked delegate when safe. Otherwise queue the highest-priority ready work and dispatch it when a slot becomes available. Recheck the live queue and ownership first. Never duplicate a writer or skip a required review to free capacity.
@@ -99,6 +99,8 @@ For material choices, put one line in the existing handoff covering the bottlene
 
 ## Dispatch and handoff
 
+Apply the [master readiness and verification stages](../../ROADMAP.md#readiness-and-verification-stages) to each activity. Keep unaccepted rows visible. Record any provisional assignment before implementation and revisit it whenever inputs change. A provisional start counts at first assignment for the Kernel pilot. Assign independent work during long checks.
+
 Apply the [P1 knowledge workflow](KNOWLEDGE.md) in the existing brief. Verify the scope, current source and limits of relevant lessons before dispatch. Correct stale premises before handing off work. Builders and reviewers identify reusable findings. The coordinator maintains durable references and follows up on the next comparable case. Reports remain read-only.
 
 Use the [master principles](../../ROADMAP.md#principles-of-composability) and [configuration checks](../assurance/CONFIGURATION.md). Include the applicable principle IDs and one discriminating scenario in the existing brief. Reject a customer-specific constant hidden in a reusable operation.
@@ -141,6 +143,7 @@ Finding ID / missed check and cause / related claims / prevention and owner / ve
 Copy into the existing record and reuse its links. The coordinator supplies the assignment, decision basis and risk. QA records its prediction before implementation. The builder and reviewer supply the results.
 
 ```text
+Readiness / permitted activity / pinned inputs and review / upstream holds / reconciliation owner and trigger
 ID / consumer and outcome / exclusions / predecessor evidence / owner and reviewer / base and files
 Applicable DP and CP IDs / material decision reference if needed / invariant versus customer choice / counterexample
 Applicable Knowledge references and limits / source and P1 IDs / risk and harm / acceptance condition / escalation owner / pilot slot if applicable
