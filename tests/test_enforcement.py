@@ -1,5 +1,6 @@
 """The checks themselves: each wrong example must be refused, for its reason."""
 
+import ast
 import json
 import re
 import runpy
@@ -540,3 +541,78 @@ def test_a_skip_of_the_baseline_is_not_the_faults(
     )
     seen = faults.outcome(path, WRONG, frozenset(baseline.unverified))
     assert seen.outcome == "not noticed"
+
+
+#: A test that gives the helper one call, with its argument ready.
+ONE_CALL = """
+from fixed import tried
+
+def argument():
+    import thing
+
+    if thing.limit() != 1:
+        raise RuntimeError("unrelated")
+    return ()
+
+def test_one_call():
+    assert tried(len, argument()) == 0
+"""
+ITS_OWN_CALL = """
+from fixed import tried
+
+def test_one_call():
+    import thing
+
+    assert tried(thing.limit) == 1
+"""
+PROGRAM_RAISES = MODULE.replace("return LIMIT", "raise RuntimeError(LIMIT)")
+
+
+@pytest.mark.parametrize(
+    ("suite", "fault", "expected"),
+    [
+        (ONE_CALL, MODULE, "not noticed"),
+        (ONE_CALL, WRONG, "raised"),
+        (ITS_OWN_CALL, PROGRAM_RAISES, "noticed"),
+    ],
+    ids=["no fault", "a failure beside the call", "a failure of the call"],
+)
+def test_only_the_one_call_is_judged_by_the_helper(
+    suite: str,
+    fault: str,
+    expected: str,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    helper = (faults.ROOT / "tests" / "units" / "fixed.py").read_text("utf-8")
+    path = _made_up(tmp_path, monkeypatch, (suite,))
+    (tmp_path / "tests" / "units" / "fixed.py").write_text(helper, "utf-8")
+    assert _said(faults.outcome(path, fault)) == expected
+
+
+def test_a_first_use_case_hands_its_helper_one_ready_call() -> None:
+    # A lambda or a function of the test would be judged with all it works out.
+    source = faults.ROOT / "tests" / "units" / "test_first_use.py"
+    tree = ast.parse(source.read_text("utf-8"))
+    functions = [one for one in ast.walk(tree) if isinstance(one, ast.FunctionDef)]
+    only_declare = (ast.ClassDef, ast.Return, ast.Delete)
+    declarations = {
+        one.name
+        for one in functions
+        if one.name.startswith("declare_")
+        and all(isinstance(line, only_declare) for line in one.body)
+    }
+    own = {one.name for one in functions} - declarations
+    handed = [
+        one.args[0]
+        for one in ast.walk(tree)
+        if isinstance(one, ast.Call)
+        and isinstance(one.func, ast.Name)
+        and one.func.id in ("tried", "said", "gives")
+    ]
+    assert handed
+    assert [
+        one.lineno
+        for one in handed
+        if isinstance(one, ast.Lambda) or (isinstance(one, ast.Name) and one.id in own)
+    ] == []
