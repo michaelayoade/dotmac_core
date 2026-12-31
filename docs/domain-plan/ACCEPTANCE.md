@@ -6,6 +6,8 @@ Select applicable [P1 quality and security checks](../assurance/README.md) befor
 
 ## T · Prove the tests can reject a mistake
 
+Verify the [declared jurisdiction](BRIEF.md#domain-and-jurisdiction) at the boundary that selects policy. Hold the transaction fixed and change only the applicable jurisdiction or effective date. Check the correct policy identity on both sides of a change, even if the numbers coincide. For example, a request scoped to the UK with only a Nigerian federal policy available must produce no tax decision. Refuse missing, ambiguous, mismatched or unsupported scope without applying a fallback. Include a deliberate fallback to the wrong rule and prove the test detects it. Keep jurisdiction-independent operations free of unnecessary geographic inputs.
+
 1. Before implementation, map the approved provisions and named policies to observable outcomes and typed refusals. Derive fresh tests from primary sources and hand calculations. Include an independently derived boundary case beyond the published examples. Keep earlier application code, tests, fixtures and outputs out of the exercise.
 2. Record the command, test ID, expected failure and actual assertion on the baseline or minimal typed stub. If behaviour already exists, demonstrate a passing baseline and a deliberate wrong variant caught by the intended assertion. An import error, crash, missing tool, timeout or empty collection proves nothing.
 3. Reproduce applicable published test vectors faithfully and cite the edition and clause. Distinguish informative examples from mandatory requirements. Where no vectors exist, derive cases independently from each applicable provision. Test policy options separately and verify that changing policy preserves all shared invariants. An unexplained conflict with a governing requirement blocks acceptance.
@@ -50,7 +52,8 @@ ID / phase / approved brief revision / decision authority / reviewer
 P1 IDs / risks and exclusions / evidence references / status and next trigger
 Source and candidate revisions / lock and wheel hashes / supported versions
 Source, edition and clause or approved policy ID -> rule -> case -> test -> result
-Claimed scope, effective dates, justified exclusions and independent verification
+Domain / rule scope / jurisdiction and authority where applicable / governing event and effective period
+Comparisons, justified exclusions, unresolved applicability and independent verification
 Red command and intended failure / green commands and actual results
 Strict checker diagnostics / boundary controls / isolated consumer results
 Collected tests / statements and branches / mutations by outcome and exclusions

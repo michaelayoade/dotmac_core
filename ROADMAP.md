@@ -83,6 +83,8 @@ K17a can run after K11b and K06b. K18a can run after K19b. Use only the dedicate
 
 ## P3 · Domain delivery
 
+State the [domain and jurisdiction](docs/domain-plan/BRIEF.md#domain-and-jurisdiction) of each rule at discovery and carry that scope through qualification. Distinguish reusable operations, local rules and comparisons. The discovery index in `dotmac_domain/README.md` records the scope of each investigation.
+
 Run discovery → specification → tests → implementation → qualification independently for each [approved question](docs/domain-plan/WORK.md#the-next-four). Use the [coverage map](docs/domain-plan/COVERAGE.md) to find omissions and possible dependencies. A discovery may conclude that a rule belongs to a caller, an existing facility is sufficient or a required source is unavailable. Record the disposition. A blocked claim cannot count as a qualified component.
 
 ## P4 · Bring the foundations together
