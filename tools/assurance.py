@@ -17,39 +17,40 @@ SEPARATOR = "|---|---|---|---|---|---|"
 DEFECT_COLUMNS = 9
 BASE = "K05"
 END = "K19e"
-# The row that owns each module of src/dotmac_core: the row that introduced it
-# (git history, evidence). A helper that a later row moved out of older rows' code
-# belongs to the oldest of them. A function added later to a module isn't seen.
+# The row that owns each module: the row that introduced the file. An earlier row
+# only where the commit or defect beside the entry shows that the code was moved out
+# of that row, repairs it or was written for it too. An independent reader checks
+# every change of an entry.
 OWNERS = {
     "dotmac_core": BASE,
-    "boolean_field": BASE,
-    "choice_field": BASE,
-    "date_field": BASE,
-    "datetime_field": BASE,
-    "decimal_field": BASE,
-    "declared": BASE,
-    "fields": BASE,
-    "integer_field": BASE,
-    "nullable": BASE,
-    "record": BASE,
-    "same": BASE,  # added by the commit "K05: ...", used by record and schema
-    "schema": BASE,
-    "text_field": BASE,
-    "unchangeable": BASE,  # K05.1a moved it out of choice_field and schema
-    "uuid_field": BASE,
-    "values": BASE,
-    "conformance": "K05.1c",
-    "kinds": "K05.1c",
-    "doctype": "K06a",
-    "snapshot": "K06b",
-    "description": "K06c",
-    "link": "K07a",
-    "registry": "K08a",
-    "_asking": "K11a",  # K11b moved it out of actor
-    "_unpicklable": "K11a",  # written for K11a and K11b
-    "actor": "K11a",
-    "context": "K11b",
-    "lifecycle": "K15a",
+    "dotmac_core.boolean_field": BASE,
+    "dotmac_core.choice_field": BASE,
+    "dotmac_core.date_field": BASE,
+    "dotmac_core.datetime_field": BASE,
+    "dotmac_core.decimal_field": BASE,
+    "dotmac_core.declared": BASE,
+    "dotmac_core.fields": BASE,
+    "dotmac_core.integer_field": BASE,
+    "dotmac_core.nullable": BASE,
+    "dotmac_core.record": BASE,
+    "dotmac_core.same": BASE,  # 1756a78, D-010: repair of K05
+    "dotmac_core.schema": BASE,
+    "dotmac_core.text_field": BASE,
+    "dotmac_core.unchangeable": BASE,  # 9d680c8: out of choice_field and schema
+    "dotmac_core.uuid_field": BASE,
+    "dotmac_core.values": BASE,
+    "dotmac_core.conformance": "K05.1c",
+    "dotmac_core.kinds": "K05.1c",
+    "dotmac_core.doctype": "K06a",
+    "dotmac_core.snapshot": "K06b",
+    "dotmac_core.description": "K06c",
+    "dotmac_core.link": "K07a",
+    "dotmac_core.registry": "K08a",
+    "dotmac_core._asking": "K11a",  # c1a040c: out of actor
+    "dotmac_core._unpicklable": "K11a",  # 1258613, D-060: for K11a and K11b
+    "dotmac_core.actor": "K11a",
+    "dotmac_core.context": "K11b",
+    "dotmac_core.lifecycle": "K15a",
 }
 
 
@@ -244,13 +245,16 @@ def check_imports(
     source = root / "src"
     modules: dict[str, Path] = {}
     for path in sorted((source / "dotmac_core").rglob("*.py")):
-        parts = path.relative_to(source).with_suffix("").parts
-        name = ".".join(parts).removesuffix(".__init__")
-        modules[name] = path
+        require(
+            condition=path.parent == source / "dotmac_core",
+            message=f"{path.relative_to(source)}: subpackages aren't supported yet",
+        )
+        stem = "" if path.stem == "__init__" else f".{path.stem}"
+        modules[f"dotmac_core{stem}"] = path
     require(condition=bool(modules), message="no modules in src/dotmac_core")
     owners: dict[str, str] = {}
     for name in modules:
-        owner = OWNERS.get(name.removeprefix("dotmac_core."))
+        owner = OWNERS.get(name)
         require(condition=owner is not None, message=f"{name}: no owner in OWNERS")
         require(
             condition=owner == BASE or owner in rows,
@@ -258,9 +262,8 @@ def check_imports(
         )
         owners[name] = str(owner)
     for name, path in modules.items():
-        package = list(path.parent.relative_to(source).parts)
         row = owners[name]
-        for target in imported(path, package, set(modules)):
+        for target in imported(path, ["dotmac_core"], set(modules)):
             require(condition=target in owners, message=f"{name}: no module {target}")
             needed = owners[target]
             short = [one.removeprefix("dotmac_core.") for one in (name, target)]

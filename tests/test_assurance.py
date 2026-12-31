@@ -193,11 +193,15 @@ def test_acknowledge_a_valid_defect_hold(tmp_path: Path) -> None:
 def make_modules(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, code: str, *, owner: str
 ) -> Path:
-    """Give K06a the module ``low`` and ``owner`` the module ``high``."""
+    """Give ``owner`` the module ``low`` and K06a the module ``high``."""
     workspace = make_workspace(tmp_path)
     (workspace / "src/dotmac_core/low.py").write_text("")
     (workspace / "src/dotmac_core/high.py").write_text(code)
-    owners = {"dotmac_core": "K05", "low": owner, "high": "K06a"}
+    owners = {
+        "dotmac_core": "K05",
+        "dotmac_core.low": owner,
+        "dotmac_core.high": "K06a",
+    }
     monkeypatch.setattr(assurance, "OWNERS", owners)
     return workspace
 
@@ -236,7 +240,7 @@ def test_an_import_over_a_transitive_edge(
 ) -> None:
     workspace = make_modules(tmp_path, monkeypatch, "", owner="K06a")
     (workspace / "src/dotmac_core/end.py").write_text("from . import high")
-    monkeypatch.setitem(assurance.OWNERS, "end", "K19e")
+    monkeypatch.setitem(assurance.OWNERS, "dotmac_core.end", "K19e")
     assert "Accepted 1" in assurance.report(workspace)
 
 
@@ -246,9 +250,9 @@ def test_a_module_needs_a_known_owner(
 ) -> None:
     workspace = make_modules(tmp_path, monkeypatch, "", owner="K06a")
     if owner is None:
-        monkeypatch.delitem(assurance.OWNERS, "low")
+        monkeypatch.delitem(assurance.OWNERS, "dotmac_core.low")
     else:
-        monkeypatch.setitem(assurance.OWNERS, "low", owner)
+        monkeypatch.setitem(assurance.OWNERS, "dotmac_core.low", owner)
     with pytest.raises(ValueError, match=fault):
         assurance.report(workspace)
 
@@ -266,3 +270,19 @@ def test_live_queue_without_k06b_before_k11a() -> None:
     rows["K11a"] = replace(rows["K11a"], after=after)
     with pytest.raises(ValueError, match="K11a does not come after K06b"):
         assurance.check_imports(assurance.ROOT, rows, assurance.ancestors(rows))
+
+
+@pytest.mark.parametrize(
+    ("added", "fault"),
+    [
+        ("sub/z.py", "subpackages aren't supported"),
+        ("dotmac_core.py", "dotmac_core.dotmac_core: no owner"),
+    ],
+)
+def test_a_module_that_could_hide(tmp_path: Path, added: str, fault: str) -> None:
+    workspace = make_workspace(tmp_path)
+    path = workspace / "src/dotmac_core" / added
+    path.parent.mkdir(exist_ok=True)
+    path.write_text("")
+    with pytest.raises(ValueError, match=fault):
+        assurance.report(workspace)
