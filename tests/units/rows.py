@@ -6,8 +6,12 @@ A row's table (``row_*.py``) gives ``MODULE``, ``MEMBERS``, ``HOW``, ``world`` a
 
 import inspect
 from collections.abc import Callable
+from dataclasses import dataclass
+from typing import override
 
-from fixed import namesake, said
+from fixed import gives, namesake, said
+
+from dotmac_core.fields import Accepted, FieldType, absence
 
 #: A parameter as ``HOW`` writes it: ``name`` by place or by name, ``/name`` by place
 #: only, ``*name`` by name only; ``=`` after it, if it may be left out.
@@ -100,3 +104,37 @@ def like_tuple(good: object, bad: dict[str, object]) -> dict[str, object]:
 def answered(call: Callable[..., object], **given: object) -> str:
     """What a call says where a fault is raised; ``made`` if none is."""
     return said(call, **given)
+
+
+ASKED: list[str] = []
+
+
+@dataclass(frozen=True, repr=False)
+class Listening(FieldType[int, object]):
+    """A kind from outside that notes each question it is asked."""
+
+    @property
+    @override
+    def value_type(self) -> type[int]:
+        ASKED.append("value_type")
+        return int
+
+    @override
+    def validate(self, value: object) -> object:
+        ASKED.append("validate")
+        return Accepted(value) if type(value) is int else absence(value)
+
+    @override
+    def __repr__(self) -> str:
+        ASKED.append("repr")
+        return "Listening()"
+
+
+def heard(calls: dict[str, Callable[[], object]]) -> dict[str, list[str]]:
+    """What each operation asks of the kind."""
+    questions = {}
+    for name, call in calls.items():
+        ASKED.clear()
+        gives(call)
+        questions[name] = list(ASKED)
+    return questions

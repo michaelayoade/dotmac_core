@@ -1,9 +1,11 @@
 """K08a Registry: the public calls, written by hand from docs/K08a-registry.md."""
 
+from functools import partial
+from operator import eq, getitem
 from types import SimpleNamespace
 
 from fixed import gives
-from rows import answered, like_object, like_text, like_tuple
+from rows import Listening, answered, like_object, like_text, like_tuple
 
 from dotmac_core.declared import Declared, field
 from dotmac_core.doctype import define
@@ -168,3 +170,36 @@ def near(w: SimpleNamespace) -> dict[tuple[str, str], tuple]:
             },
         ),
     }
+
+
+def silent() -> tuple[dict[str, object], dict[str, list[str]]]:
+    """Each operation on a registry whose one kind listens, and what it may ask.
+
+    The paper: nothing is asked of a kind, and ``repr`` shows no schema.
+    """
+    word = gives(Listening)
+
+    def listened() -> type[Record]:
+        class Heard(Record):
+            count: Declared[int] = field(word, default=1)
+
+        return Heard
+
+    record = gives(listened)
+    doctype = gives(define, "sample.heard", 1, record).doctype
+    owner = gives(Owner, "sample", (doctype,))
+    registry = gives(Registry, (owner,))
+    same = gives(Registry, (gives(Owner, "sample", (doctype,)),))
+    calls = {
+        "Owner": partial(Owner, "sample", (doctype,)),
+        "Registry": partial(Registry, (owner,)),
+        "registry[]": partial(getitem, registry, record),
+        "find": partial(registry.find, "sample.heard"),
+        "find unknown": partial(registry.find, "sample.other"),
+        "doctypes": partial(getattr, registry, "doctypes"),
+        "equal": partial(eq, registry, same),
+        "hash": partial(hash, registry),
+        "repr owner": partial(repr, owner),
+        "repr registry": partial(repr, registry),
+    }
+    return calls, {name: [] for name in calls}

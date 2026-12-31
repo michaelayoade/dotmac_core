@@ -6,7 +6,7 @@ from types import ModuleType
 import pytest
 import row_k08a
 from fixed import gives
-from rows import how, public
+from rows import heard, how, public
 
 #: A row adds its table here.
 ROWS = (row_k08a,)
@@ -54,3 +54,9 @@ def test_what_looks_like_it(row: ModuleType) -> None:
             if answer != expected[label]:
                 passed.append((name, part, label, answer))
     assert not passed, passed
+
+
+@pytest.mark.parametrize("row", ROWS)
+def test_whom_each_operation_asks(row: ModuleType) -> None:
+    calls, expected = row.silent()
+    assert heard(calls) == expected
