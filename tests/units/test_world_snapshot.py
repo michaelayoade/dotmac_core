@@ -1,5 +1,6 @@
 """The small world of K06b: several records side by side (DEC-023)."""
 
+import importlib
 import operator
 from collections.abc import Callable
 from copy import deepcopy
@@ -9,9 +10,9 @@ from functools import cache, partial
 from itertools import cycle, permutations, product
 from operator import eq, getitem
 from types import SimpleNamespace
+from typing import TYPE_CHECKING
 from uuid import UUID, SafeUUID
 
-import lets_in
 from fixed import again, gives, namesake, read, said, told_apart
 
 from dotmac_core.boolean_field import BooleanField
@@ -27,6 +28,20 @@ from dotmac_core.schema import Member, Record, Schema, schema_of
 from dotmac_core.snapshot import BESIDE, ID, Ref, Snapshot
 from dotmac_core.text_field import TextField
 from dotmac_core.uuid_field import UuidField
+
+
+class Listed:
+    """The shared list, loaded inside the test: loading it uses the program."""
+
+    def __getattr__(self, name: str) -> object:
+        """Give a name of the list; that it can't be loaded is a failed claim."""
+        return getattr(gives(importlib.import_module, "lets_in"), name)
+
+
+if TYPE_CHECKING:
+    import lets_in
+else:
+    lets_in = Listed()
 
 IDS = (UUID(int=0), UUID(int=1), UUID(int=2**128 - 1))
 VERSIONS = (1, 2, HIGHEST)
