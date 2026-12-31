@@ -68,7 +68,7 @@ At `8e5eeb3`, K17a's handoff required K12a for code but the queue's `After` colu
 
 **DEC-015 · 31 December 2026 · No licence for now.** Michael chose to grant no licence and to be named as the owner of the rights: [LICENSE](../../LICENSE). Contributions from outside aren't accepted for now. Reason: a licence can be granted later and can't be taken back for a published version (DP22), and nobody has asked for one (DP07). Before any licence a qualified person confirms who owns the code, and how far copyright reaches for code that agents wrote. Recommended then: Apache 2.0. Reconsider when a customer, partner or product needs to use Core.
 
-**DEC-017 · 31 December 2026 · What counts as noticing a fault (D-073, D-078).** The third independent review of `9186c52` rejected the repair with reproduced cases, so the coordinator decides the design (DP03, DP07, DP13). (DEC-016 is taken by an open pull request.)
+**DEC-017 · 31 December 2026 · What counts as noticing a fault (D-073, D-078).** (Point 1 and the additions about the source check are replaced by DEC-022.) The third independent review of `9186c52` rejected the repair with reproduced cases, so the coordinator decides the design (DP03, DP07, DP13). (DEC-016 is taken by an open pull request.)
 
 1. A guarded call is one call with its arguments ready, in every unit test, not in one file. A guarded call is what is handed to a helper that catches, or what stands in `pytest.raises`. One check of the source enforces it, without a list of exceptions. It also refuses `getfixturevalue`, because a fixture could then fail inside a test.
 2. A run is evidence only if it is whole: the exit code of the process is the one in its own report, at least one test was collected, and it ended with "all passed" or "tests failed".
@@ -147,6 +147,17 @@ The search for more of the kind looked at twelve places (K08b's paper, `111fddb`
 For K09a: the revision of a DocType doesn't say which added fields it has (X30), so a codec isn't chosen by key and revision alone.
 
 **The rule behind D-084, D-085 and X6.** For everything that a module may name, demand or claim, the paper of a row says what happens when two strangers do it. The early reader tries two authors on every such place. Owner: the coordinator, in each brief. Next case: the design of K19b. Pending.
+
+**DEC-022 · 31 December 2026 · What a machine proves about a noticed fault, and what a reviewer does.** Replaces point 1 of DEC-017, the first point of its first addition and its whole second addition. Points 2 to 5, whole runs and the hosted gate stay. Five forms of "one call with its arguments ready" were rejected by five independent reviews, and the last one weakened about 50 tests (D-087). An independent architect compared four options without knowing the coordinator's preference, and tried them on Core.
+
+1. A fault is noticed when a test that passed without it fails by an assertion of the tests, in its call phase, in a whole run. The test, the file, the line and the text are kept.
+2. Each module is also written back without a fault, by the same road and in the same pool as the faults. Unless every such control is "not noticed", the run is no evidence (D-088).
+3. No helper of the tests gives back an exception as an answer. `gives` returns what a call gave and fails if it raised; `said` tells what was raised from what was returned.
+4. The machine doesn't prove that the assertion states the rule that was meant. An independent reviewer reads the 89 of D-073 one by one, each credited line whose text is a caught exception or a traceback, and every changed test. A test that compares the text of the source earns nothing.
+
+**What this gives up, plainly:** nobody enforces any more that a guarded call has its arguments ready. A fault that breaks an argument may be credited under another rule's name. The suite is then truly red because of that fault, since the program is the only difference with the run without it; but it may be the wrong test that says so. D-078 is narrowed by this, not solved. G4 (every deliberate fault detected) and the closure cases 1 to 4 of [REVIEW.md](../assurance/REVIEW.md) stay as they are written; "intended" in case 2 rests on the reviewer. **Never claimed:** that every rule has an assertion of its own, or that a test that fails now and then can't earn credit. Both Python versions have to notice each fault.
+
+Why this isn't a lower bar for G4 (DP13): the withdrawn rule was the coordinator's own addition of the same day, it never proved what was meant, and keeping it cost protection that was there. Declined: a sixth form of the rule; and no helper at all, since some faults only make a right call raise, and would then never be noticed by an assertion. Reconsider if a control fails, or if a reviewer finds a credited fault that no test would catch.
 
 ## Recording a material choice
 
