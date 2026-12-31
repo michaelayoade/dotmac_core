@@ -17,6 +17,8 @@ These cumulative internal qualification targets implement the [master roadmap](.
 
 Durable effects precede CRUD because mandatory effect wiring precedes reads and writes. Core 0.6 seeds its worker demonstration through a synthetic qualification harness, exposing no internal commands. For 0.5 and 0.6, absent a supported public consumer boundary, keep the target unqualified and reconsider combining it with the next set. Never bypass internal interfaces or widen APIs to pass.
 
+Each target is proved by its own tests: its new modules' generated faults are judged once by the test files that import nothing beyond the target ([DEC-038](../engineering/DECISIONS.md)).
+
 ## Qualify Core 0.1 first
 
 The [Core 0.1 definition](../releases/0.1.md) owns the exact boundary and seven mandatory qualification criteria. Build one `dotmac-core` 0.1.0 wheel containing only the package root and its 18 listed modules, metadata, typing marker and licence. Provide the required start page as the metadata long description, with no additional wheel file beyond the section 4 allow-list. The existing all-module 0.0.1 wheel and [outside runner](../../tools/outside.py) provide baseline evidence only. Shipping later unqualified modules with a warning cannot satisfy 0.1.

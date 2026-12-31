@@ -335,6 +335,14 @@ Authority: DEC-008, DEC-012, DP23. The owner is told of the changes to K11.0 and
 
 *(d) withdrawn the same day, before it was built.* The design's author showed that it shuts out rightful people for good: a mistyped margin or a jump of the clock writes a moment far ahead, and as an identity never changes, the withdrawn one would keep that moment against every later one of its pair, in recovery too. Only the live identity's moment is compared, as the design first said. Against a reader that lags behind stand the duty of K12c, which must refuse one, and the second judgement inside the transaction (C36, K14a, K16b, K16c). (d) would have caught only one form of such a lag: an identity that is missing from the answer can't be seen by any comparison. Principles: CP02, CP06, DP13.
 
+**DEC-038 · 31 December 2026 · A release is proved by its own tests (D-109).** A delivery set goes out without the later rows, so its promises have to be held by tests that need nothing beyond it.
+
+*Decided.* (1) A test file imports modules of one release and those before it; a test that needs a later row stands in a file of that row. (2) Before a row counts for its release, the generated faults of the release's new modules are judged once by the test files of that release alone, beside the hosted run, which judges by all. What passes gets a test or a stated reason. (3) It is done once for each release candidate, not for each change, and is no new sample. For 0.1 it is done: 1,046 planted, 11 passed, all closed.
+
+*Trade-off.* About an hour of computing for each release, against promises that only later tests hold. Making it a gate of every change was declined: it would cost each change what one release needs (DP29, DP33).
+
+Authority: DEC-008, DEC-012. Principles: CP05, DP13, DP33, DP39. Reconsider if two releases in turn find nothing.
+
 ## Recording a material choice
 
 The coordinator adds an entry when a decision affects multiple assignments, changes a shared contract or priority, introduces significant cost or risk, or needs an authorised decision. Link an existing decision record instead of repeating it. Give new entries the next unused DEC number. Preserve earlier entries and cross-link superseding decisions. Record a pending recommendation as pending. Do not treat it as permission to proceed.
