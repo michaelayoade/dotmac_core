@@ -116,3 +116,11 @@ result. The tests named are those that failed by an assertion. All 22 were notic
 Replayed after its cases were added, on both versions, each noticed by an assertion:
 ownership, doubled keys, doubled owners and both orders without regard to case; owner
 names compared by identity.
+
+## Two parts wrong at once, and values that are only equal
+
+Planted alone on both versions; each noticed by an assertion of the world.
+
+| At | Fault |
+|---|---|
+| `registry.py:40` | the DocTypes read before the owner's name is judged |

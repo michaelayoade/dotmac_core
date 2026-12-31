@@ -110,3 +110,11 @@ result. The tests named are those that failed by an assertion. All 15 were notic
 Replayed after its cases were added, on both versions, each noticed by an assertion:
 a target without regard to case; quoted names by the beginning; an equal target put into
 the reference handed in.
+
+## Two parts wrong at once, and values that are only equal
+
+Planted alone on both versions; each noticed by an assertion of the world.
+
+| At | Fault |
+|---|---|
+| `link.py:126` | the rule named before the target is judged |

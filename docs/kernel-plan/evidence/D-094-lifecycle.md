@@ -130,3 +130,19 @@ result. The tests named are those that failed by an assertion. All 29 were notic
 Replayed after its cases were added, on both versions, each noticed by an assertion:
 needs and codes without regard to case; needs up to the underscore; needs compared as
 sets.
+
+## Two parts wrong at once, and values that are only equal
+
+Planted alone on both versions; each noticed by an assertion of the world.
+
+| At | Fault |
+|---|---|
+| `lifecycle.py:179` | the state looked up before the DocType |
+| `lifecycle.py:180` | the moves judged before the start |
+| `lifecycle.py:146` | states compared with `==` |
+| `lifecycle.py:146` | only the end before compared with `==` |
+| `lifecycle.py:146` | only the end after compared with `==` |
+| `lifecycle.py:146` | the ends looked for with `in` |
+| `lifecycle.py:182` | the start only equal to the default |
+| `lifecycle.py:202` | `now` looked for with `in` |
+| `lifecycle.py:211` | a move from a state that is only equal |

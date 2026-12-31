@@ -109,3 +109,14 @@ Replayed after its cases were added, on both versions, each noticed by an assert
 schemas kept by identity before they are checked; a target, and a kept `Ref[...]`, without
 regard to case; versions modulo 2**32; only one step below `str` refused; an empty or a
 dotted subclass text let through.
+
+## Two parts wrong at once, and values that are only equal
+
+Planted alone on both versions; each noticed by an assertion of the world.
+
+| At | Fault |
+|---|---|
+| `snapshot.py:54` | the version judged before `expect` |
+| `snapshot.py:54` | the record judged before `expect` |
+| `snapshot.py:38` | the ID judged before the DocType |
+| `snapshot.py:54` | `at` asks for the DocType only if the key differs |
