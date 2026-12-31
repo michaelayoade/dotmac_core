@@ -295,7 +295,9 @@ def ask[T, F](kind: Field[T, F], value: object) -> Accepted[T] | Rejected[F] | N
 
 
 def _is_tuple_of_faults(errors: object) -> bool:
-    return issubclass(type(errors), tuple)
+    # A refusal has a fault. ``()`` is asked what is in it: a subclass of ``tuple``
+    # can't answer for itself.
+    return issubclass(type(errors), tuple) and ().__ne__(errors) is True
 
 
 def judge[T, F](

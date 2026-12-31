@@ -192,6 +192,14 @@ def _told(none: NoAnswer) -> str:
     return f"raised {none.raised}" if none.raised else "gave no answer"
 
 
+def _unheard[T, F](answer: Accepted[T] | Rejected[F] | NoAnswer) -> str:
+    """Say how an answer about something broken is none; empty if it is one."""
+    if isinstance(answer, NoAnswer):
+        return _told(answer)
+    bare = isinstance(answer, Rejected) and not answer.errors
+    return "refused without a fault" if bare else ""
+
+
 def _good_problems[T, F](
     kind: FieldType[T, F], value: T, named: tuple[type[object], ...]
 ) -> Iterator[str]:
@@ -214,8 +222,8 @@ def _good_problems[T, F](
     if any(isinstance(one, Accepted) for one in answers):
         yield "accepted with something else inside"
     for one in answers:
-        if isinstance(one, NoAnswer):
-            yield f"{_told(one)} with something else inside"
+        if said := _unheard(one):
+            yield f"{said} with something else inside"
 
 
 def _needless(
