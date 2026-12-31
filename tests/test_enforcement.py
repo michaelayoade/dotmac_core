@@ -406,6 +406,82 @@ def test_once():
 WEAK = "def test_limit():\n    import thing\n\n    assert thing.limit()\n"
 
 
+#: Without a fault there is nothing that passed.
+NOTHING_HERE = "import pytest\n\npytest.skip('nothing', allow_module_level=True)\n"
+SKIPPED_TEST = """
+import pytest
+
+def test_elsewhere():
+    pytest.skip("not here")
+"""
+FLAKY = """
+from pathlib import Path
+
+def test_once():
+    seen = Path(__file__).with_name("seen")
+    if not seen.exists():
+        seen.write_text("")
+        raise ValueError
+"""
+ABORTS_AT_EXIT = """
+import atexit
+import os
+
+def test_passes():
+    atexit.register(os.abort)
+"""
+FAILS_AND_DIES = """
+import atexit
+import os
+
+def test_limit():
+    import thing
+
+    if thing.limit() != 1:
+        atexit.register(os.abort)
+    assert thing.limit() == 1
+"""
+PROGRAM_FAILS = MODULE.replace(
+    "return LIMIT", "import pytest\n\n    pytest.fail(str(LIMIT))"
+)
+UNITTEST = """
+import unittest
+
+def test_limit():
+    import thing
+
+    unittest.TestCase().assertEqual(thing.limit(), 1)
+"""
+ONLY_WITH_THE_FAULT = """
+import pytest
+
+def test_limit():
+    import thing
+
+    if thing.limit() == 1:
+        pytest.skip("not here")
+    assert thing.limit() == 1
+"""
+RAISES_THEN_PASSES = """
+from pathlib import Path
+
+def test_once():
+    import thing
+
+    seen = Path(__file__).with_name("seen")
+    if thing.limit() != 1 and not seen.exists():
+        seen.write_text("")
+        raise ValueError
+"""
+SILENT = """
+def test_limit():
+    import thing
+
+    if thing.limit() != 1:
+        raise AssertionError
+"""
+
+
 def _made_up(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, suite: tuple[str, ...]
 ) -> Path:
@@ -419,6 +495,10 @@ def _made_up(
     monkeypatch.setattr(faults, "ROOT", tmp_path)
     monkeypatch.setattr(faults, "SOURCE", source)
     return source / "thing.py"
+
+
+def _tried(path: Path, fault: str) -> faults.Seen:
+    return faults.outcome(path, fault, faults.baseline())
 
 
 def _said(seen: object) -> object:
@@ -490,18 +570,19 @@ def test_only_a_failed_assertion_of_a_test_counts(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     path = _made_up(tmp_path, monkeypatch, suite)
-    assert _said(faults.outcome(path, fault)) == expected
+    assert _said(_tried(path, fault)) == expected
 
 
 def test_what_is_noticed_names_its_test_and_assertion(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     path = _made_up(tmp_path, monkeypatch, (PASSES, FAILS))
-    seen = faults.outcome(path, WRONG)
-    assert (seen.test, seen.phase, seen.said) == (
+    seen = _tried(path, WRONG)
+    assert (seen.test, seen.phase, seen.said, seen.at) == (
         "tests/units/test_1.py::test_limit",
         "call",
         "assert 2 == 1",
+        "units/test_1.py:4",
     )
 
 
@@ -509,14 +590,31 @@ def test_a_run_that_takes_too_long_is_no_evidence(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     path = _made_up(tmp_path, monkeypatch, (SLOW,))
+    base = faults.baseline()
     monkeypatch.setattr(faults, "RUNS", ((("-qx",), 5),))
-    assert _said(faults.outcome(path, WRONG)) == "ran too long"
+    assert _said(faults.outcome(path, WRONG, base)) == "ran too long"
 
 
 @pytest.mark.parametrize(
     "suite",
-    [(), (STOPS.replace("== 1", "== 2"),), (FAILS.replace("== 1", "== 2"),)],
-    ids=["no tests", "a file that doesn't load", "a test that fails"],
+    [
+        (),
+        (STOPS.replace("== 1", "== 2"),),
+        (FAILS.replace("== 1", "== 2"),),
+        (NOTHING_HERE,),
+        (SKIPPED_TEST,),
+        (FLAKY,),
+        (ABORTS_AT_EXIT,),
+    ],
+    ids=[
+        "no tests",
+        "a file that doesn't load",
+        "a test that fails",
+        "a file skipped as a whole",
+        "no test passes",
+        "raises once, and would pass a second time",
+        "the process dies after its report",
+    ],
 )
 def test_without_a_passing_baseline_nothing_is_tried(
     suite: tuple[str, ...],
@@ -532,15 +630,75 @@ def test_without_a_passing_baseline_nothing_is_tried(
 def test_a_skip_of_the_baseline_is_not_the_faults(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    there = "import pytest\n\n\ndef test_elsewhere():\n    pytest.skip('not here')\n"
-    path = _made_up(tmp_path, monkeypatch, (there, PASSES))
-    baseline = faults.outcome(path, MODULE)
-    assert (baseline.outcome, baseline.unverified) == (
-        "unverified",
-        ("tests/units/test_0.py::test_elsewhere",),
+    path = _made_up(tmp_path, monkeypatch, (SKIPPED_TEST, PASSES))
+    base = faults.baseline()
+    assert (base.why, base.known) == (
+        "",
+        frozenset({"tests/units/test_0.py::test_elsewhere"}),
     )
-    seen = faults.outcome(path, WRONG, frozenset(baseline.unverified))
-    assert seen.outcome == "not noticed"
+    assert faults.outcome(path, WRONG, base).outcome == "not noticed"
+
+
+@pytest.mark.parametrize(
+    ("suite", "fault", "expected"),
+    [
+        ((FAILS_AND_DIES,), WRONG, "cut short"),
+        ((FAILS,), PROGRAM_FAILS, "raised"),
+        ((UNITTEST,), WRONG, "raised"),
+        ((ONLY_WITH_THE_FAULT,), WRONG, "unverified"),
+        ((RAISES_THEN_PASSES,), WRONG, "raised"),
+    ],
+    ids=[
+        "an assertion, then the process dies",
+        "the program calls pytest.fail",
+        "an assertion of unittest",
+        "a test that did not pass without the fault",
+        "a second run does not hide a failure",
+    ],
+)
+def test_only_a_whole_run_and_an_assertion_of_the_tests_count(
+    suite: tuple[str, ...],
+    fault: str,
+    expected: str,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    path = _made_up(tmp_path, monkeypatch, suite)
+    assert _said(_tried(path, fault)) == expected
+
+
+@pytest.mark.parametrize(
+    ("ended", "returned", "collected", "expected"),
+    [
+        (1, 1, 1, "noticed"),
+        (1, -6, 1, "cut short"),
+        (1, 0, 1, "cut short"),
+        (1, 1, 0, "no tests"),
+        (5, 5, 1, "no tests"),
+        (2, 2, 1, "cut short"),
+    ],
+)
+def test_an_assertion_counts_only_in_a_whole_run(
+    ended: int, returned: int, collected: int, expected: str
+) -> None:
+    failed = {
+        "phase": "call",
+        "test": "t",
+        "kind": "assertion",
+        "said": "",
+        "at": "a:1",
+    }
+    end = {"phase": "end", "ended": ended, "collected": collected}
+    base = faults.Baseline("", frozenset(), frozenset({"t"}))
+    assert faults.judged([failed, end], returned, base).outcome == expected
+
+
+def test_an_assertion_without_text_names_its_place(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    path = _made_up(tmp_path, monkeypatch, (SILENT,))
+    seen = _tried(path, WRONG)
+    assert (seen.outcome, seen.at) == ("noticed", "units/test_0.py:5")
 
 
 #: A test that gives the helper one call, with its argument ready.
@@ -587,7 +745,7 @@ def test_only_the_one_call_is_judged_by_the_helper(
     helper = (faults.ROOT / "tests" / "units" / "fixed.py").read_text("utf-8")
     path = _made_up(tmp_path, monkeypatch, (suite,))
     (tmp_path / "tests" / "units" / "fixed.py").write_text(helper, "utf-8")
-    assert _said(faults.outcome(path, fault)) == expected
+    assert _said(_tried(path, fault)) == expected
 
 
 def test_a_first_use_case_hands_its_helper_one_ready_call() -> None:
