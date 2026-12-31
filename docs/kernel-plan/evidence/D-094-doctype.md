@@ -115,4 +115,7 @@ Not noticed:
 |---|---|---|---|
 | `doctype.py:82` | An exact class asked with `isinstance`, so a subclass counts | `type(record) is not self.record` | No record class has a subclass: its own class refuses one. |
 
+Noticed now: `test_what_only_says_that_it_is_of_the_records_class_is_refused` fails with `isinstance` there, since a
+value that lies about its class passes it. `copy.replace` is asked in `test_doctype.py`.
+
 Outside the world: Forged classes and `copy.replace`.
