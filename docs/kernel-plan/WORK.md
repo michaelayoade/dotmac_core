@@ -66,7 +66,7 @@ The proposed adapter package has a separate installation and test environment. *
 | K17b | K17a, K16c | PG append-only audit writer and protected reader | Exactly one committed change entry per fixture mutation, readable only by an approved auditor | Audit insert failure rolls back the change. No runtime edit, delete or cross-tenant history | Open |
 | K18b | K18a, K16c | PG durable outbox | Successful command leaves pending event rows even with no worker. A second session sees them only after commit | Fault after staging, failed insert or retry cannot leave an orphan or duplicate | Open |
 | K18c | K18b | At-least-once publication and durable acknowledgement | Publish to a recording sink, crash before acknowledgement and retry with the same event ID. A valid acknowledgement survives restart | Wrong or expired claimant cannot acknowledge. An unavailable sink never discards committed events | Open |
-| K16d | K17b, K18b | Mandatory effect wiring | Trace one synthetic write through the entire transaction and fail it at each boundary | Any missing mandatory binding prevents activation. A transaction failure leaves all four stores unchanged | Open |
+| K16d | K17b, K18b | Mandatory effect wiring | Trace one synthetic write through the entire transaction and fail it at each boundary. The host's choice of entry, gate and place gate (K11a, K11b, K12a) is bound here | Any missing mandatory binding, one of these three included, prevents activation. A transaction failure leaves all four stores unchanged | Open |
 
 ## E · Deliver record operations
 
