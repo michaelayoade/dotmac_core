@@ -28,12 +28,16 @@ from dotmac_core.decimal_field import (
 from dotmac_core.declared import Declared, check_name, field, is_declared
 from dotmac_core.fields import (
     Accepted,
+    Caught,
     IsMissing,
     IsNull,
+    NoAnswer,
     Rejected,
     TooLarge,
     TooSmall,
     WrongType,
+    ask,
+    judge,
 )
 from dotmac_core.integer_field import IntegerField
 from dotmac_core.nullable import Nullable
@@ -65,6 +69,7 @@ from dotmac_core.text_field import (
 )
 from dotmac_core.unchangeable import (
     cannot_change,
+    carried,
     holds_only_fixed,
     makes_unchangeable,
 )
@@ -188,10 +193,11 @@ def unchangeable(w: SimpleNamespace) -> Right:
         "holds_only_fixed": plain(holds_only_fixed, choice=State.NEW),
         "cannot_change": plain(cannot_change, value=1),
         "makes_unchangeable": plain(makes_unchangeable, kind=type(w.number)),
+        "carried": plain(carried, value=(1,)),
     }
 
 
-def fields(_: SimpleNamespace) -> Right:
+def fields(w: SimpleNamespace) -> Right:
     return {
         "IsMissing": plain(IsMissing),
         "IsNull": plain(IsNull),
@@ -200,6 +206,10 @@ def fields(_: SimpleNamespace) -> Right:
         "TooLarge": plain(TooLarge, maximum=1),
         "Accepted": plain(Accepted, value=1),
         "Rejected": plain(Rejected, errors=()),
+        "NoAnswer": plain(NoAnswer, raised="ValueError"),
+        "Caught": plain(Caught, raised=""),
+        "ask": plain(ask, kind=w.number, value=1),
+        "judge": plain(judge, kind=w.number, value=1),
     }
 
 
@@ -370,11 +380,13 @@ ROWS = (
             "holds_only_fixed": set(),
             "cannot_change": set(),
             "makes_unchangeable": set(),
+            "carried": set(),
         },
         {
             "holds_only_fixed": "choice",
             "cannot_change": "value",
             "makes_unchangeable": "kind",
+            "carried": "value",
         },
         unchangeable,
     ),
@@ -414,6 +426,10 @@ ROWS = (
             "Ordered": set(),
             "check_order": set(),
             "outside": set(),
+            "NoAnswer": set(),
+            "Caught": {"raised"},
+            "ask": set(),
+            "judge": set(),
         },
         {
             "IsMissing": "",
@@ -423,6 +439,10 @@ ROWS = (
             "TooLarge": "maximum",
             "Accepted": "value",
             "Rejected": "errors",
+            "NoAnswer": "raised",
+            "Caught": "raised=",
+            "ask": "kind value",
+            "judge": "kind value",
         },
         fields,
     ),

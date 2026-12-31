@@ -1,7 +1,7 @@
 """The kinds of field that data may choose in one application."""
 
 from abc import abstractmethod
-from collections.abc import Callable, Mapping
+from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import date, datetime
 from decimal import Decimal
@@ -14,12 +14,14 @@ from dotmac_core.decimal_field import DecimalField
 from dotmac_core.declared import Declared, check_name, field
 from dotmac_core.fields import (
     Accepted,
+    Caught,
     DefinitionError,
     Field,
     FieldType,
     KeepsIdentity,
     Rejected,
     is_class,
+    judge,
     shown,
 )
 from dotmac_core.integer_field import HIGHEST, LOWEST, IntegerField
@@ -86,7 +88,7 @@ _OURS: Final[tuple[type[object], ...]] = (
 
 def _check_made(code: str, made: Field[object, object]) -> None:
     check_kind(code, made)
-    if isinstance(made.validate(None), Accepted):
+    if isinstance(judge(made, None), Accepted):
         raise DefinitionError(code, "null is chosen when the kind is used")
 
 
@@ -100,6 +102,29 @@ def _said(settings: object) -> dict[str, object] | None:
         return None
     said = {name: one for name, one in settings.items() if type(name) is str}
     return said if len(said) == len(settings) else None
+
+
+def _asked(settings: object, null: object) -> tuple[dict[str, object], bool] | Built:
+    """Give settings and null as every ``build`` takes them, or what is wrong."""
+    if type(null) is not bool:
+        return Rejected((WrongSetting("null", "must be true or false"),))
+    said = _said(settings)
+    if said is None:
+        return Rejected((WrongSetting("settings", "must be a dictionary of names"),))
+    return said, null
+
+
+def _made_by[S, T, F](
+    make: Callable[[S], FieldType[T, F]], settings: S
+) -> Accepted[FieldType[T, F]] | Rejected[KindFault]:
+    """Ask the factory of a kind; what it raises is an answer, not its text."""
+    with Caught():
+        try:
+            return Accepted(make(settings))
+        except DefinitionError as wrong:
+            return Rejected((WrongSetting(wrong.setting, wrong.rule),))
+    rule = "no field can be made of these settings"
+    return Rejected((WrongSetting("settings", rule),))
 
 
 def _is_nullable(kind: object) -> TypeGuard[Nullable[object, object]]:
@@ -133,7 +158,7 @@ class Kind(Protocol):
         """What data may say about it, if anything."""
 
     @abstractmethod
-    def build(self, given: Mapping[str, object], *, null: bool) -> Built:
+    def build(self, given: object, *, null: object) -> Built:
         """Make the field, or say everything that is wrong with the settings."""
 
 
@@ -155,11 +180,15 @@ class ReadyKind[T, F](KeepsIdentity):
         """None at all."""
         return None
 
-    def build(self, given: Mapping[str, object], *, null: bool) -> Built:
+    def build(self, given: object, *, null: object) -> Built:
         """Give the field; any setting is one too many."""
-        if given:
-            return Rejected(tuple(UnknownField(name) for name in given))
-        return _wrapped(self.ready, null=null)
+        asked = _asked(given, null)
+        if not isinstance(asked, tuple):
+            return asked
+        said, takes_null = asked
+        if said:
+            return Rejected(tuple(UnknownField(name) for name in said))
+        return _wrapped(self.ready, null=takes_null)
 
 
 @final
@@ -188,17 +217,21 @@ class KindWithSettings[R: Record, T, F](KeepsIdentity):
         """What data may say."""
         return schema_of(self.record)
 
-    def build(self, given: Mapping[str, object], *, null: bool) -> Built:
+    def build(self, given: object, *, null: object) -> Built:
         """Judge the settings by their schema, and then by the kind itself."""
-        answer = record_from(self.record, given)
+        asked = _asked(given, null)
+        if not isinstance(asked, tuple):
+            return asked
+        said, takes_null = asked
+        answer = record_from(self.record, said)
         if isinstance(answer, Rejected):
             return Rejected(answer.errors)
-        try:
-            made = self.make(answer.value)
-        except DefinitionError as wrong:
-            return Rejected((WrongSetting(wrong.setting, wrong.rule),))
+        built = _made_by(self.make, answer.value)
+        if isinstance(built, Rejected):
+            return built
+        made = built.value
         _check_made(self.code, made)
-        return _wrapped(made, null=null)
+        return _wrapped(made, null=takes_null)
 
 
 class _Text(Record):
@@ -297,16 +330,13 @@ class Kinds:
 
     def build(self, code: object, settings: object, *, null: object = False) -> Built:
         """Make the field that data asks for, or say everything that is wrong."""
-        if type(null) is not bool:
-            return Rejected((WrongSetting("null", "must be true or false"),))
-        said = _said(settings)
-        if said is None:
-            return Rejected(
-                (WrongSetting("settings", "must be a dictionary of names"),)
-            )
+        asked = _asked(settings, null)
+        if not isinstance(asked, tuple):
+            return asked
+        said, takes_null = asked
         if type(code) is not str:
             return Rejected((UnknownKind(""),))
         for one in self.kinds:
             if one.code == code:
-                return one.build(said, null=null)
+                return one.build(said, null=takes_null)
         return Rejected((UnknownKind(code),))

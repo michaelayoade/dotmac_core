@@ -6,7 +6,7 @@ from datetime import date
 from decimal import Decimal
 from functools import cache
 from operator import contains, eq
-from typing import Unpack, override
+from typing import Unpack, cast, override
 from uuid import UUID
 
 import pytest
@@ -20,6 +20,7 @@ from dotmac_core.fields import (
     Accepted,
     FieldType,
     IsMissing,
+    IsNull,
     Rejected,
     WrongType,
     absence,
@@ -685,3 +686,130 @@ def test_examples_are_needed() -> None:
     assert claim
     claim_2 = gives(eq, gives(IsMissing), gives(IsMissing))
     assert claim_2
+
+
+@dataclass(frozen=True)
+class Unsteady(FieldType[tuple[object, ...], object]):
+    """Takes a tuple of numbers; for what the label names, it does not answer."""
+
+    fails_for: str
+
+    @property
+    @override
+    def value_type(self) -> type[tuple[object, ...]]:
+        return tuple
+
+    @property
+    @override
+    def written_type(self) -> type[tuple[object, ...]]:
+        return tuple[object, ...]
+
+    @override
+    def validate(
+        self, value: object
+    ) -> Accepted[tuple[object, ...]] | Rejected[object]:
+        label = "good" if value == (1,) else "wrong" if value == (2,) else ""
+        label = label or ("null" if value is None else "")
+        label = label or ("foreign" if value == 0 and type(value) is int else "")
+        label = label or ("inside" if type(value) is tuple and value != () else "")
+        if label == self.fails_for:
+            msg = "secret text"
+            raise ValueError(msg)
+        if label == self.fails_for.removeprefix("silent "):
+            return cast("Rejected[object]", None)
+        if value is MISSING:
+            return Rejected((IsMissing(),))
+        if value is None:
+            return Rejected((IsNull(),))
+        if value == (1,):
+            return Accepted(cast("tuple[object, ...]", value))
+        return Rejected((WrongType(),))
+
+
+@pytest.mark.parametrize(
+    ("label", "line"),
+    [
+        ("good", "good value 1: {}"),
+        ("wrong", "wrong value 1: {}"),
+        ("null", "null: {}"),
+        ("foreign", "int: {}"),
+        ("inside", "good value 1: {} with something else inside"),
+    ],
+)
+def test_a_kind_that_does_not_answer_is_named(label: str, line: str) -> None:
+    for fails_for, told in (
+        (label, "raised ValueError"),
+        (f"silent {label}", "gave no answer"),
+    ):
+        kind = Unsteady(fails_for)
+        said = gives(problems, kind, good=((1,),), wrong=((2,),))
+        claim = gives(eq, said, (line.format(told),))
+        assert claim, said
+
+
+def test_faults_that_are_no_group_are_no_answer() -> None:
+    @dataclass(frozen=True)
+    class Counting(FieldType[int, object]):
+        """For a number above one it answers with a number as its faults."""
+
+        @property
+        @override
+        def value_type(self) -> type[int]:
+            return int
+
+        @override
+        def validate(self, value: object) -> Accepted[int] | Rejected[object]:
+            if value is MISSING:
+                return Rejected((IsMissing(),))
+            if value is None:
+                return Rejected((IsNull(),))
+            if type(value) is not int:
+                return Rejected((WrongType(),))
+            if value > 1:
+                return Rejected(cast("tuple[object]", 5))
+            return Accepted(value)
+
+    said = gives(problems, Counting(), good=(1,), wrong=(2,))
+    claim = gives(eq, said, ("wrong value 1: gave no answer",))
+    assert claim, said
+
+
+@dataclass(frozen=True)
+class Pair:
+    first: object = 1
+    second: object = 2
+
+
+@dataclass(frozen=True)
+class Choosy(FieldType[Pair, object]):
+    """Raises for something else in the one place it is told."""
+
+    place: str
+
+    @property
+    @override
+    def value_type(self) -> type[Pair]:
+        return Pair
+
+    @override
+    def validate(self, value: object) -> Accepted[Pair] | Rejected[object]:
+        if value is MISSING:
+            return Rejected((IsMissing(),))
+        if value is None:
+            return Rejected((IsNull(),))
+        if type(value) is not Pair:
+            return Rejected((WrongType(),))
+        if type(getattr(value, self.place)) is not int:
+            msg = "no number"
+            raise KeyError(msg)
+        if value != Pair():
+            return Rejected((WrongType(),))
+        return Accepted(value)
+
+
+@pytest.mark.parametrize("place", ["first", "second"])
+def test_a_kind_that_raises_for_one_place_is_named(place: str) -> None:
+    said = gives(problems, Choosy(place), good=(Pair(),), wrong=(Pair(3),))
+    line = "good value 1: raised KeyError with something else inside"
+    claim = gives(eq, said, (line,))
+    assert claim, said

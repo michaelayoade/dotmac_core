@@ -21,16 +21,16 @@ given. Line breaks and indentation are written as single spaces; keep those of t
 
 | At | Fault | Change |
 |---|---|---|
-| `values.py:94` | approval reused | `answer = kind.validate(value)` -> `answer = _SEEN.setdefault((id(kind), name, id(value)), kind.validate(value))`; inserted `_SEEN: dict = {}` |
-| `values.py:84` | subclass read as its base | `if value is None or type(value) is kind:` -> `if value is None or isinstance(value, kind):` |
-| `values.py:37` | only the first names found | `for item in self.items: if item.name == name:` -> `for item in self.items[:2]: if item.name == name:` |
-| `values.py:80` | frozenset read as a class | `if needs_brackets(kind):` -> `if needs_brackets(kind) and kind is not frozenset:` |
-| `values.py:95` | another class from a kind accepted | `if isinstance(answer, Accepted) and type(answer.value) is kind.value_type:` -> `if isinstance(answer, Accepted):` |
-| `values.py:95` | an integer comes back as a float | `if isinstance(answer, Accepted) and type(answer.value) is kind.value_type: return answer.value` -> `if isinstance(answer, Accepted) and type(answer.value) is kind.value_type: return float(answer.value) if type(answer.value) is int else answer.value` |
-| `values.py:24` | whether it was given not compared | `value: object given: bool` -> `value: object given: bool = dc_field(compare=False)`; inserted `from dataclasses import field as dc_field` |
-| `values.py:86` | a wrong class refused only once | `msg = f"{name} is not of type {named(kind)}" raise TypeError(msg)` -> `if (name) not in _SEEN: _SEEN.add(name) msg = f"{name} is not of type {named(kind)}" raise TypeError(msg)`; inserted `_SEEN: set = set()` |
-| `values.py:38` | a value is found by the beginning of its name | `if item.name == name:` -> `if item.name.startswith(name) and name:` |
-| `values.py:38` | a value found by the start of the asked name | `if item.name == name:` -> `if name.startswith(item.name):` |
+| `values.py:95` | approval reused | `answer = judge(kind, value)` -> `answer = _SEEN.setdefault((id(kind), name, id(value)), judge(kind, value))`; inserted `_SEEN: dict = {}` |
+| `values.py:85` | subclass read as its base | `if value is None or type(value) is kind:` -> `if value is None or isinstance(value, kind):` |
+| `values.py:38` | only the first names found | `for item in self.items: if item.name == name:` -> `for item in self.items[:2]: if item.name == name:` |
+| `values.py:81` | frozenset read as a class | `if needs_brackets(kind):` -> `if needs_brackets(kind) and kind is not frozenset:` |
+| `values.py:96` | another class from a kind accepted | `if isinstance(answer, Accepted) and type(answer.value) is kind.value_type:` -> `if isinstance(answer, Accepted):` |
+| `values.py:96` | an integer comes back as a float | `if isinstance(answer, Accepted) and type(answer.value) is kind.value_type: return answer.value` -> `if isinstance(answer, Accepted) and type(answer.value) is kind.value_type: return float(answer.value) if type(answer.value) is int else answer.value` |
+| `values.py:25` | whether it was given not compared | `value: object given: bool` -> `value: object given: bool = dc_field(compare=False)`; inserted `from dataclasses import field as dc_field` |
+| `values.py:87` | a wrong class refused only once | `msg = f"{name} is not of type {named(kind)}" raise TypeError(msg)` -> `if (name) not in _SEEN: _SEEN.add(name) msg = f"{name} is not of type {named(kind)}" raise TypeError(msg)`; inserted `_SEEN: set = set()` |
+| `values.py:39` | a value is found by the beginning of its name | `if item.name == name:` -> `if item.name.startswith(name) and name:` |
+| `values.py:39` | a value found by the start of the asked name | `if item.name == name:` -> `if name.startswith(item.name):` |
 
 ## Lines that compare or look up a text
 
@@ -38,8 +38,8 @@ Each was loosened so that names or keys that begin alike count as one.
 
 | Line | Loosened | A test that fails |
 |---|---|---|
-| `values.py:38` | a value is found by the beginning of its name | `test_names_that_begin_alike_and_refusals_made_again` |
-| `values.py:38` | a value found by the start of the asked name | `test_names_that_begin_alike_and_refusals_made_again` |
+| `values.py:39` | a value is found by the beginning of its name | `test_names_that_begin_alike_and_refusals_made_again` |
+| `values.py:39` | a value found by the start of the asked name | `test_names_that_begin_alike_and_refusals_made_again` |
 
 `read` and `read_by` look a name up through `of`.
 

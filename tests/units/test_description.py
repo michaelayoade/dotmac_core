@@ -6,6 +6,8 @@ from dataclasses import dataclass
 from datetime import UTC, date, datetime
 from decimal import Decimal
 from enum import Enum
+from functools import partial
+from operator import eq, ne
 from typing import ClassVar, final, override
 from uuid import UUID
 
@@ -448,3 +450,15 @@ def test_the_name_of_a_constraint_keeps_its_case() -> None:
     constraint = gives(Constraint, "Limit", 1)
     held = read(constraint, "name")
     assert held == "Limit"
+
+
+def test_a_name_is_kept_and_compared_exactly_as_it_is_written() -> None:
+    # The same accent written as one letter, and as a letter and a mark.
+    composed, parted = "caf\u00e9", "cafe\u0301"
+    members = (gives(Member, "count", gives(IntegerField)),)
+    for make in (partial(Schema, members=members), partial(Constraint, value=1)):
+        one, other = gives(make, name=composed), gives(make, name=parted)
+        claim = gives(eq, (read(one, "name"), read(other, "name")), (composed, parted))
+        assert claim
+        claim = gives(ne, one, other)
+        assert claim

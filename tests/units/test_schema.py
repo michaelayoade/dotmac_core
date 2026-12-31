@@ -1237,3 +1237,13 @@ def test_the_one_name_that_python_sets_may_be_an_equal_text(
     monkeypatch.setitem(sys.modules, spec.name, again)
     spec.loader.exec_module(again)
     assert vars(again.Record)["__dataclass_transform__"] == {}
+
+
+def test_a_name_that_is_no_text_is_not_judged_as_a_name() -> None:
+    Example = gives(example_class)  # noqa: N806
+    claim = gives(
+        eq,
+        gives(gives(schema_of, Example).validate, {1: "a"}),
+        gives(Rejected, (gives(WrongType),)),
+    )
+    assert claim

@@ -19,10 +19,10 @@ given. Line breaks and indentation are written as single spaces; keep those of t
 
 | At | Fault | Change |
 |---|---|---|
-| `unchangeable.py:203` | middle part not looked at | `waiting += inside return True def makes` -> `waiting += inside[:1] + inside[2:] return True def makes` |
-| `unchangeable.py:203` | last part not looked at | `waiting += inside return True def makes` -> `waiting += inside[:max(1, len(inside) - 1)] return True def makes` |
-| `unchangeable.py:194` | answer remembered by the value | `waiting = [value] # Kept with` -> `if id(value) in _SEEN: return _SEEN[id(value)] _SEEN[id(value)] = True waiting = [value] # Kept with`; inserted `_SEEN: dict = {}` |
-| `unchangeable.py:212` | only the first choice of a type | `return all(map(cannot_change, kind.__members__.values()))` -> `return all(map(cannot_change, list(kind.__members__.values())[:1]))` |
+| `unchangeable.py:222` | middle part not looked at | `waiting += inside return True def makes` -> `waiting += inside[:1] + inside[2:] return True def makes` |
+| `unchangeable.py:222` | last part not looked at | `waiting += inside return True def makes` -> `waiting += inside[:max(1, len(inside) - 1)] return True def makes` |
+| `unchangeable.py:213` | answer remembered by the value | `waiting = [value] # Kept with` -> `if id(value) in _SEEN: return _SEEN[id(value)] _SEEN[id(value)] = True waiting = [value] # Kept with`; inserted `_SEEN: dict = {}` |
+| `unchangeable.py:231` | only the first choice of a type | `return all(map(cannot_change, kind.__members__.values()))` -> `return all(map(cannot_change, list(kind.__members__.values())[:1]))` |
 | `unchangeable.py:134` | a name that begins with _value_ is the value | `if name == "_value_"` -> `if name.startswith("_value")` |
 | `unchangeable.py:135` | any name with _ is left out | `or not (name.startswith("_") or` -> `or not ("_" in name or` |
 
@@ -55,7 +55,7 @@ Not noticed:
 
 | Line | Kind | Code | Why |
 |---|---|---|---|
-| `unchangeable.py:199` | An equality or a lookup of values that ignores case | `id(one) in seen` | What was seen is held by `id` numbers. |
+| `unchangeable.py:218` | An equality or a lookup of values that ignores case | `id(one) in seen` | What was seen is held by `id` numbers. |
 | `unchangeable.py:96` | An exact class asked with `isinstance`, so a subclass counts | `type(value) is timezone` | Python refuses a subclass of `timezone`. |
 | `unchangeable.py:100` | An exact class asked with `isinstance`, so a subclass counts | `type(value.tzinfo) is timezone` | Python refuses a subclass of `timezone`. |
 

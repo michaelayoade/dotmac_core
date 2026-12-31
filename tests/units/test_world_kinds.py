@@ -800,8 +800,7 @@ def test_what_stands_on_each_side_of_each_condition_of_a_kind() -> None:
     failing = gives(
         Kinds, (gives(KindWithSettings, "map.f", gives(settings_record), _fails),)
     )
-    again(
-        "RuntimeError: the maker failed",
-        partial(failing.build, "map.f", {}),
-        good,
-    )
+    rule = "no field can be made of these settings"
+    for _ in "ab":
+        answer = gives(failing.build, "map.f", {})
+        assert apart(answer) == rejected((WrongSetting, apart("settings"), apart(rule)))
