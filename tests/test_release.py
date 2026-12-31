@@ -15,8 +15,9 @@ import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "tools"))
 
-import release
 from outside import WrongError
+
+import release
 
 INFO = "dotmac_core-0.1.0.dist-info"
 NAME = "dotmac_core-0.1.0-py3-none-any.whl"
@@ -149,7 +150,7 @@ def test_every_promised_name_is_there(installed: Path, tmp_path: Path) -> None:
 def test_a_promised_name_that_is_not_there_is_refused(
     good: Path, tmp_path: Path
 ) -> None:
-    change = replaced("dotmac_core/conformance.py", "def problems(", "def troubles(")
+    change = replaced("dotmac_core/conformance.py", "def problems[", "def troubles[")
     python = release.install(tmp_path, rewrite(good, tmp_path, change))
     with pytest.raises(WrongError, match=r"dotmac_core\.conformance.*problems"):
         release.names(python, tmp_path)

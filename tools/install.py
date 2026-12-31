@@ -40,7 +40,8 @@ print(f"installed alone, {len(names) + 1} modules load")
 
 def main(argv: Sequence[str] = ()) -> int:
     """Stop at the first step that fails."""
-    given, modules = list(argv[:1]), tuple(argv[1:]) or tuple(UNITS)
+    given = list(argv[:1])
+    modules: tuple[str, ...] = tuple(argv[1:]) or tuple(UNITS)
     with tempfile.TemporaryDirectory() as made:
         python = f"{made}/env/bin/python"
         wheels = f"{made}/dist"
@@ -50,7 +51,7 @@ def main(argv: Sequence[str] = ()) -> int:
         if given:  # the file as it is, not built again
             build.clear()
             offline = ("--no-index", str(Path(given[0]).resolve()))
-        steps = (
+        steps: tuple[tuple[str, ...], ...] = (
             *build,
             ("uv", "venv", "-q", "--python", sys.executable, f"{made}/env"),
             ("uv", "pip", "install", "-q", "--python", python, *offline),
