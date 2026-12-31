@@ -13,15 +13,15 @@ def tried[**P, T](
     """Give what one call gives, or what it raised: an assertion then says which.
 
     The call is given with its arguments ready, so that a failure in making them
-    is an exception of the test and no answer of the call. What is handed over is
-    judged first, outside the ``try``, with what its step names in the tests: see
-    ``ready.py``. Not judged: calls that the program's code makes back into them.
+    is an exception of the test and no answer of the call. What ran in the tests
+    until it raised is judged, outside the ``try``: see ``ready.py``.
     """
-    judge(call, args, dict(kwargs))
     try:
         return call(*args, **kwargs)
     except Exception as raised:  # noqa: BLE001
-        return raised
+        answer = raised
+    judge(answer)
+    return answer
 
 
 class BadgeReader[T](Protocol):
