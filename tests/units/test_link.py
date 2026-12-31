@@ -666,7 +666,7 @@ def test_a_link_says_the_ref_that_was_written_to_it() -> None:
 
         return Good
 
-    Good = gives(good)
+    Good = gives(good)  # noqa: N806 - a class
 
     class Meta(type):
         """Calls its class the same as ``Good``, so Python's memory mixes them."""
@@ -703,7 +703,7 @@ def test_only_a_link_keeps_a_spelling() -> None:
 
 def test_a_spelling_stays_and_is_not_shown() -> None:
     link = gives(Link, "sample.node", Ref[Record])
-    spelling = getattr(link, "_written")
+    spelling = getattr(link, "_written")  # noqa: B009 - it has no public name
     refuses(FrozenInstanceError, setattr, spelling, "alias", int)
     assert not hasattr(spelling, "__dict__")
     answer = gives(repr, link)
@@ -777,7 +777,7 @@ def test_another_way_of_writing_a_name_disturbs_no_innocent_one() -> None:
 
         return First
 
-    First = gives(first)
+    First = gives(first)  # noqa: N806 - a class
 
     innocent("PlainFirst")
     answer = said(getitem, Ref, Word("PlainFirst"))
@@ -796,7 +796,7 @@ def test_another_way_of_writing_a_name_disturbs_no_innocent_one() -> None:
 
         return Second
 
-    Second = gives(second)
+    Second = gives(second)  # noqa: N806 - a class
 
     found = [member.name for member in gives(schema_of, First).members]
     assert found == ["one", "two"]

@@ -721,9 +721,9 @@ def validating(made: list[tuple[str, int, object]]) -> None:
                         accepted(answer, ref)
                     else:
                         error = rejected(answer, WrongTarget)
-                        answer = read(error, "target")
-                        answer_2 = read(error, "target")
-                        assert (type(answer), answer_2) == (str, target)
+                        named = read(error, "target")
+                        again_named = read(error, "target")
+                        assert (type(named), again_named) == (str, target)
         absent(kinds, others, optional=optional)
 
 
