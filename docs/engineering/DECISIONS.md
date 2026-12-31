@@ -327,7 +327,7 @@ Principles: DP01, DP13, DP18, DP20, DP33, DP35, DP36, CP05. Reconsider when a re
 
 *Declined:* a setting for how long withdrawn links are kept. It would let a customer limit the rule that a link never goes to a second person (CP02), and nothing needs it yet (CP07). They are kept until the open question is answered: whether a print that can't be read back is enough for somebody who left. That is for a lawyer, and holds only this part of K12c.
 
-*Consequence.* K11a is repaired, tests first, with K11b's sentence; K12a and the later rows follow the design. A sign-in service that can state neither the moment of proof nor its longest session can't be connected.
+*Consequence.* The [design](../K11.0-withdrawal.md) holds the exact texts; K11.0 itself changes together with the program. K11a is repaired, tests first, with K11b's sentence; K12a and the later rows follow the design. A sign-in service that can state neither the moment of proof nor its longest session can't be connected.
 
 Authority: DEC-008, DEC-012, DP23. The owner is told of the changes to K11.0 and may reopen any of them. Principles: CP01, CP02, CP06, CP07, DP13. Reconsider if a real sign-in service can't meet it.
 
