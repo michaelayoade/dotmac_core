@@ -194,9 +194,7 @@ def namesakes() -> None:
     Namesake.__name__ = "Ref"
     # An alias of its own class that has the name of Python's.
     alias = type(Ref[gives(records).Node])
-    look_alike = type(alias.__name__, (alias,), {}, _root=True)(
-        Ref, gives(records).Node
-    )
+    look_alike = type(alias.__name__, (alias,), {})(Ref, (gives(records).Node,))
 
     class Later:
         __forward_arg__ = "Node"
@@ -206,13 +204,13 @@ def namesakes() -> None:
             pass
 
     Later.__name__ = type(ForwardRef("Node")).__name__
-    # Python keeps this form for the whole program: a name that no other test writes.
     text = type("str", (str,), {})("HandMadeInTheWorld")
+    answer = said(getitem, Ref, gives(ForwardRef, text))
+    assert answer == refusal("Ref", "must be written with a record class or its name")
     for written in (
         Namesake[gives(records).Node],
         look_alike,
         gives(getitem, Ref, Later()),
-        gives(getitem, Ref, ForwardRef(text)),
     ):
         again(words, partial(Link, "sample.node", written), good)
     rules = Enum("OnDelete", {"RESTRICT": "restrict"})
@@ -606,7 +604,8 @@ def links() -> list[tuple[str, int, object]]:
     made = []
     for key, form, rule in product(KEYS, range(3), ({}, {"on_delete": "said"})):
         how = dict.fromkeys(rule, OnDelete.RESTRICT)
-        link = gives(Link, key, forms()[form], **how)
+        given = forms()[form]
+        link = gives(Link, key, given, **how)
         assert type(link) is Link, (key, form)
         answer = gives(
             eq, (type(read(link, "target")), read(link, "target")), (str, key)
@@ -624,7 +623,7 @@ def links() -> list[tuple[str, int, object]]:
         answer = read(link, "on_delete")
         assert answer is OnDelete.RESTRICT, (key, form)
         answer = read(link, "written_type")
-        assert answer is forms()[form], (key, form)
+        assert answer is given, (key, form)
         answer = read(link, "value_type")
         assert answer is Ref, (key, form)
         made.append((key, form, link))

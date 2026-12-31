@@ -1,5 +1,6 @@
 """What every field shares: the answers to a value, and a wrong definition."""
 
+import typing
 from abc import ABC, abstractmethod
 from collections.abc import Callable
 from dataclasses import dataclass
@@ -125,8 +126,6 @@ def shown(name: object) -> str:
 
 # The same function, with a result that has to be looked at before it is used.
 _part_of: Final[Callable[[object, str, object], object]] = getattr
-#: A method that only Python declares, as something to call.
-method_of: Final[Callable[[object, str], Callable[[object], object]]] = getattr
 _CLASS: Final[type[object]] = type
 _types: Final[Callable[[object, str, tuple[()]], tuple[object, ...]]] = getattr
 
@@ -170,6 +169,36 @@ def in_brackets(written: object) -> tuple[object, ...]:
         return _between(written, "__args__") or ()
     except ReferenceError:  # it says no type
         return ()
+
+
+# The class of ``list[int]`` and ``ForwardRef``, to call with no ``Any`` in the result.
+_class_of: Final[
+    Callable[[object, str], Callable[[type[object], tuple[object, ...]], object]]
+] = getattr
+_named_in: Final[Callable[[object, str], Callable[[str], object]]] = getattr
+_alias: Final = _class_of(list[int], "__class__")
+_forward: Final = _named_in(typing, "ForwardRef")
+
+
+def written_anew(cls: type[object], item: object) -> object:
+    """Make what ``cls[item]`` says, past the cache that ``typing`` keeps.
+
+    That cache finds by equality, and would give one writer what another wrote.
+    """
+    parts = item if _is_exact_tuple(item) else (item,)
+    return _alias(cls, tuple(_as_written(cls.__name__, part) for part in parts))
+
+
+def _as_written(before: str, part: object) -> object:
+    """Give one part as ``typing`` would, but no text of a class of its own."""
+    forward = type(part) is type(_forward("x"))
+    name = _part_of(part, "__forward_arg__", None) if forward else part
+    if issubclass(type(name), str) and type(name) is not str:
+        rule = "must be written with a record class or its name"
+        raise DefinitionError(before, rule)
+    if part is None:
+        return type(None)
+    return _forward(part) if type(part) is str else part
 
 
 def _read_through(written: object) -> None:

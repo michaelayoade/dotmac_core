@@ -518,6 +518,9 @@ def equal_to_ref() -> Any:  # noqa: ANN401 - a class that only says it is Ref
         lambda: None,
         lambda: StandIn(Ref[gives(declared).Node]),
         lambda: equal_to_ref()[gives(declared).Node],
+        # The same, as an alias of the class that ``Ref[...]`` itself has.
+        lambda: gives(alias_of(), equal_to_ref(), (gives(declared).Node,)),
+        lambda: Ref[[gives(declared).Node]],
         lambda: Ref["Node "],
         lambda: Ref["Node\n"],
         lambda: Ref["(Node)"],
@@ -537,6 +540,8 @@ def equal_to_ref() -> Any:  # noqa: ANN401 - a class that only says it is Ref
         "none",
         "stand-in",
         "equal to Ref, but not it",
+        "equal to Ref, in its own kind of alias",
+        "a list in the brackets",
         "a space after",
         "a line after",
         "a name in round brackets",
@@ -759,9 +764,10 @@ class Word(str):
 
 def test_a_name_between_quotes_is_exactly_a_text() -> None:
     # What Python stands for a name can still be made by hand.
-    later = Ref[ForwardRef(Word("ByHand"))]
-    words = wrong_link("sample.node", later, OnDelete.RESTRICT)
-    assert words == "sample.node: must be written as Ref[...]"
+    made = gives(ForwardRef, Word("ByHand"))
+    words = "DefinitionError: Ref: must be written with a record class or its name"
+    answer = said(getitem, Ref, made)
+    assert answer == words
 
 
 def innocent(name: str) -> None:
@@ -780,22 +786,25 @@ def innocent(name: str) -> None:
     assert answer
 
 
-def test_the_forms_that_python_keeps_apart_refuse_only_the_later_writer() -> None:
-    """A known limit of D-095: nothing wrong is accepted."""
-    comma = gives(getitem, Ref, (Word("CommaName"),))
+def test_no_form_of_a_name_disturbs_a_later_writer() -> None:
+    """``Ref["X",]``, ``Ref[T]["X"]`` and a ``ForwardRef`` made by hand."""
+    words = "DefinitionError: Ref: must be written with a record class or its name"
     generic = gives(getitem, Ref, TypeVar("T"))
+    answer = said(getitem, Ref, (Word("CommaName"),))
+    assert answer == words
+    answer = said(getitem, Ref, gives(ForwardRef, Word("HandName")))
+    assert answer == words
+    # Python fills the variable in itself; the writer alone is refused.
     applied = gives(getitem, generic, Word("GenericName"))
+    answer = said(Link, "sample.node", applied)
+    assert answer == "DefinitionError: sample.node: must be written as Ref[...]"
     later = (
-        (comma, gives(getitem, Ref, ("CommaName",))),
-        (applied, gives(getitem, generic, "GenericName")),
+        ("CommaName", gives(getitem, Ref, ("CommaName",))),
+        ("GenericName", gives(getitem, generic, "GenericName")),
+        ("HandName", gives(getitem, Ref, gives(ForwardRef, "HandName"))),
     )
-    for first, second in later:
-        assert second is first
-        words = "DefinitionError: sample.node: must be written as Ref[...]"
-        answer = said(Link, "sample.node", second)
-        assert answer == words
-    for name in ("CommaName", "GenericName"):
-        link = gives(Link, "sample.node", gives(getitem, Ref, name))
+    for name, written in later:
+        link = gives(Link, "sample.node", written)
         answer = gives(eq, (type(read(link, "to")), read(link, "to")), (str, name))
         assert answer
 

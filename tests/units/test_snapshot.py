@@ -1,9 +1,10 @@
 """Which record it is, and how often it was changed."""
 
+import copy
+import pickle
 import re
 import subprocess
 import sys
-from collections import UserString
 from collections.abc import Callable
 from dataclasses import dataclass
 from decimal import Decimal
@@ -20,6 +21,7 @@ from typing import (
     final,
     get_args,
     get_origin,
+    get_type_hints,
     override,
 )
 from uuid import UUID
@@ -602,10 +604,14 @@ class Like:
 #: Two modules of one program, that know nothing of each other.
 TWO_WRITERS = """
 import sys
+import types
 from collections import UserString
 from operator import getitem
 
+from dotmac_core.declared import Declared, field
 from dotmac_core.link import Link
+from dotmac_core.nullable import Nullable
+from dotmac_core.schema import Record, schema_of
 from dotmac_core.snapshot import Ref
 
 
@@ -623,19 +629,46 @@ class Like:
 kind, name, first = sys.argv[1:]
 
 
+class Meta(type):
+    def __eq__(cls, other):
+        return other is cls or other == name
+
+    def __hash__(cls):
+        return hash(name)
+
+
+class ByStatement(metaclass=Meta):
+    pass
+
+
+ROADS = {
+    "UserString": lambda: UserString(name),
+    "Like": lambda: Like(name),
+    "MappingProxyType": lambda: types.MappingProxyType(name),
+    "new_class": lambda: types.new_class("Made", (), {"metaclass": Meta}),
+    "metaclass": lambda: ByStatement,
+}
+
+
 def stranger():
-    text = {"UserString": UserString, "Like": Like}[kind](name)
-    try:
-        getitem(Ref, text)
-        print("made")
-    except Exception as raised:
-        print(f"{type(raised).__name__}: {raised}")
+    written = getitem(Ref, ROADS[kind]())
+    Declared[written]
+    Declared[written | None]
+    print("made")
 
 
 def ours():
     for written in (name, "Unrelated"):
-        to = Link("sample.node", getitem(Ref, written)).to
-        print(type(to).__name__, to)
+        link = Link("sample.node", getitem(Ref, written))
+        print(type(link.to).__name__, link.to)
+
+        class Ours(Record):
+            one: Declared[getitem(Ref, written)] = field(link)
+            two: Declared[getitem(Ref, written) | None] = field(
+                Nullable(link), default=None
+            )
+
+        print(*[member.name for member in schema_of(Ours).members])
 
 
 for writer in (stranger, ours) if first == "stranger" else (ours, stranger):
@@ -645,7 +678,9 @@ for writer in (stranger, ours) if first == "stranger" else (ours, stranger):
 
 @pytest.mark.parametrize("first", ["stranger", "ours"])
 @pytest.mark.parametrize("name", ["x", "NewName"])
-@pytest.mark.parametrize("kind", ["UserString", "Like"])
+@pytest.mark.parametrize(
+    "kind", ["UserString", "Like", "MappingProxyType", "new_class", "metaclass"]
+)
 def test_what_equals_a_text_disturbs_nobody(kind: str, name: str, first: str) -> None:
     """A fresh interpreter for each: Python keeps what is written for good."""
     done = subprocess.run(  # noqa: S603
@@ -654,18 +689,9 @@ def test_what_equals_a_text_disturbs_nobody(kind: str, name: str, first: str) ->
         text=True,
         check=False,
     )
-    refused = "DefinitionError: Ref: must be written with a record class or its name"
-    ours = [f"str {name}", "str Unrelated"]
-    wanted = [refused, *ours] if first == "stranger" else [*ours, refused]
+    ours = [f"str {name}", "one two", "str Unrelated", "one two"]
+    wanted = ["made", *ours] if first == "stranger" else [*ours, "made"]
     assert (done.returncode, done.stdout.splitlines()) == (0, wanted), done.stderr
-
-
-@pytest.mark.parametrize("kind", [UserString, Like])
-def test_what_equals_a_text_is_refused(kind: Callable[[str], object]) -> None:
-    given = kind(f"Equal{type(kind).__name__}{kind.__name__}")
-    answer = said(getitem, Ref, given)
-    words = "DefinitionError: Ref: must be written with a record class or its name"
-    assert answer == words
 
 
 def compared_by_more() -> type:
@@ -711,3 +737,57 @@ def test_what_could_be_written_before_still_can(make: Callable[[], object]) -> N
     written = gives(getitem, Ref, given)
     origin = gives(get_origin, written)
     assert origin is Ref
+
+
+def test_each_writing_is_made_anew() -> None:
+    first, second = gives(getitem, Ref, "Node"), gives(getitem, Ref, "Node")
+    assert first is not second
+    same = gives(eq, first, second)
+    assert same is True
+    one, two = gives(hash, first), gives(hash, second)
+    assert one == two
+
+
+@pytest.mark.parametrize(
+    ("make", "parts"),
+    [
+        (lambda: "Node", lambda: (ForwardRef("Node"),)),
+        (lambda: ("Node",), lambda: (ForwardRef("Node"),)),
+        (lambda: None, lambda: (type(None),)),
+        (lambda: the().Node, lambda: (the().Node,)),
+    ],
+    ids=["a name", "a name with a comma", "none", "a class"],
+)
+def test_what_stands_between_the_brackets_is_read_as_before(
+    make: Callable[[], object], parts: Callable[[], object]
+) -> None:
+    written = gives(getitem, Ref, make())
+    found = gives(get_args, written)
+    wanted = parts()
+    assert found == wanted
+
+
+def test_a_ref_is_what_it_was_to_those_who_read_types() -> None:
+    later = gives(getitem, Ref, "Price")
+
+    class Read:
+        to: later
+        both: later | None
+
+    hints = gives(get_type_hints, Read, localns={"Price": the().Price})
+    wanted = gives(getitem, Ref, the().Price)
+    assert hints["to"] == wanted
+    assert hints["both"] == wanted | None
+    generic = gives(getitem, Ref, TypeVar("T"))
+    filled = gives(getitem, generic, the().Price)
+    same = gives(eq, filled, wanted)
+    assert same is True
+    for again_made in (copy.copy(wanted), copy.deepcopy(wanted)):
+        assert again_made == wanted
+    # A name between quotes holds compiled code and can't be pickled, as before.
+    written = gives(getitem, Ref, Record)
+    loaded = gives(pickle.loads, gives(pickle.dumps, written))
+    alike = gives(eq, loaded, written)
+    assert alike is True
+    made = gives(wanted, the().NODE, SEVEN)
+    assert made == the().ONE
