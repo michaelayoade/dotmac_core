@@ -8,4 +8,7 @@ noticed failed by an assertion.
 
 Planted here, 21: item skipped 5, combination 11, two authors 2, remembered 3. The row in all: 21 planted, 21 noticed (4 survivors and 17 more).
 
-Outside the world: Which of two broken rules is told first: `doctype.py:149`, a change of which of two errors comes first, passes. No paper names that order. Also forged classes and `copy.replace`.
+Which of two broken rules of one definition is told first isn't promised (CP07). So the
+review's change at `doctype.py:149`, which only swaps that order, is no fault.
+
+Outside the world: forged classes and `copy.replace`.

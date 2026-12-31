@@ -211,7 +211,6 @@ FAULTS = {
         f"{WRITTEN} Declared[str | None]",
     ),
 }
-PAIR = "Declared[tuple[int, int, int]{null}] = field({kind}(TripleField()){end}"
 for _place in range(3):
     for _null in (True, False):
         _parts = ["int", "int", "int"]

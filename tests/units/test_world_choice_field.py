@@ -1,6 +1,5 @@
 """Every small choice: each value of two lists, and a list that changes later."""
 
-from dataclasses import dataclass
 from enum import Enum
 from itertools import product
 
@@ -20,11 +19,6 @@ class Twin(Enum):
     A = "a"
     B = "b"
     C = "c"
-
-
-@dataclass
-class Holder:
-    pass
 
 
 def test_every_value_of_two_lists_and_a_list_that_grows() -> None:

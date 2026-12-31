@@ -28,7 +28,6 @@ FIELDS = {
     "two": (TextField(max_length=3), None),
     "three": (IntegerField(), 3),
 }
-GIVEN = {"one": 11, "two": "x", "three": 33}
 
 
 def authored(changed: str = "", place: int = 0) -> Schema:
@@ -145,8 +144,8 @@ def test_every_schema_that_is_not_that_of_the_record() -> None:
     wrong_ones = {
         "name": Schema("Base2", (a, b)),
         "first": Schema("Base", (Member("a", TextField(max_length=4)), b)),
-        "second": Schema("Base", (a, Member("b", IntegerField(), default=True and 2))),
-        "equal": Schema("Base", (a, Member("b", IntegerField(), default=1.0 and 1))),
+        "second": Schema("Base", (a, Member("b", IntegerField(), default=2))),
+        "equal": Schema("Base", (a, Member("b", IntegerField(), default=1))),
         "order": Schema("Base", (b, a)),
         "one": Schema("Base", (a,)),
         "more": Schema("Base", (a, b, Member("c", kind))),
@@ -160,11 +159,9 @@ def test_every_schema_that_is_not_that_of_the_record() -> None:
             expected += "extended"
         if answer != expected:
             wrong.append((label, answer))
-    for schema in (schema_of(Base), schema_of(Other)):
+    refusal = "DefinitionError: Other: must be the schema of Base, extended"
+    for schema, expected in ((schema_of(Base), "made"), (schema_of(Other), refusal)):
         answer = said(record_from, Base, {"a": "q"}, schema)
-        expected = "made" if schema is schema_of(Base) else answer
-        if schema is schema_of(Other):
-            expected = "DefinitionError: Other: must be the schema of Base, extended"
         if answer != expected:
             wrong.append(("other", answer))
     assert not wrong, wrong
