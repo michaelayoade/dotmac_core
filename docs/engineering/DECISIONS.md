@@ -164,7 +164,9 @@ Why this isn't a lower bar for G4 (DP13): the withdrawn rule was the coordinator
 1. The run without a fault is refused unless every collected test passed, each name once, with no skip, xfail or other unverified step. The separate account of skipped tests goes.
 2. Every run of the tool has one hash seed; the ordinary test run keeps a random one. "Not noticed" is said of exactly the same tests, by name.
 
-This is stricter than point 3 of DEC-017, which asked for one passed test and no failure. What stays with the reviewer: a program that decides the parameters of a test can change what a name stands for. The suite is then red because of that fault, but the name may mislead. Reconsider if a test must be skipped on one of the supported versions; it then belongs outside the unit tests of the fault run.
+This is stricter than point 3 of DEC-017, which asked for one passed test and no failure. What stays with the reviewer: a test file runs the program while it loads, so the program can decide what stands behind the name of a test, by its parameters or by which function gets the name. "A test that passed without the fault" means the test of that name. The suite is then red because of that fault, since nothing else differs, but the name may mislead.
+
+The review of `f099817` rejected it for the second of those two, with `test_rule = regular if thing.LIMIT == 1 else fallback`. Accepted: the text spoke of parameters only. Declined: a change of the tool. G4 asks that the fault is detected, and it is; what a test means isn't for the machine (point 4 above). In Core all 624 test functions stand under their own name at the top of their file, looked up on 31 December 2026, and the same holds on the branches of K07b and K12a; a reviewer refuses a test that chooses its function by the program. Reconsider if a test must be skipped on one of the supported versions; it then belongs outside the unit tests of the fault run.
 
 ## Recording a material choice
 
