@@ -91,3 +91,33 @@ def told_apart(*pairs: tuple[object, object], hashed: bool = True) -> None:
 def namesake(one: type[object]) -> object:
     """Give an object of another class with the same name, as two modules may have."""
     return type(one.__name__, (), {})()
+
+
+def refuses[**P](
+    kind: type[Exception] | tuple[type[Exception], ...],
+    call: Callable[P, object],
+    /,
+    *args: P.args,
+    **kwargs: P.kwargs,
+) -> Exception:
+    """Give the refusal of a call that the paper refuses with this kind of exception.
+
+    Any other exception, or none, is a failed claim: ``pytest.raises`` would let
+    another one through as a crash.
+    """
+    __tracebackhide__ = True
+    try:
+        call(*args, **kwargs)
+    except kind as raised:
+        return raised
+    except Exception as raised:
+        message = f"{type(raised).__name__}, not the refusal"
+        raise AssertionError(message) from raised
+    message = "made, not refused"
+    raise AssertionError(message)
+
+
+def read(one: object, name: str) -> object:
+    """Give a property of an object; that reading it raises is a failed claim."""
+    __tracebackhide__ = True
+    return gives(getattr, one, name)

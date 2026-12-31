@@ -12,6 +12,7 @@ from datetime import date
 from functools import partial
 from inspect import currentframe
 from itertools import product
+from operator import contains, eq, ne
 from types import FrameType
 from typing import ClassVar, final, override
 
@@ -19,7 +20,7 @@ import pytest
 from apart import apart, gives, several
 
 #: The two large worlds ask once; what a kind breaks is asked twice in the others.
-from fixed import again
+from fixed import again, read
 from fixed import gives as once
 
 from dotmac_core.boolean_field import BooleanField
@@ -123,7 +124,8 @@ def reckoned(goods: tuple[str, ...], wrongs: tuple[str, ...]) -> set[str]:
 
 
 def run(goods: tuple[str, ...], wrongs: tuple[str, ...]) -> tuple[str, ...]:
-    return problems(
+    return gives(
+        problems,
         Boxes(),
         good=tuple(GOOD[one] for one in goods),
         wrong=tuple(WRONG[one] for one in wrongs),
@@ -193,12 +195,12 @@ def test_every_thing_of_another_class_and_what_is_not_there() -> None:
         one = FOREIGN[which]
         name = "object" if one is object else type(one).__name__
         answer = gives(problems, Takes(which, how), good=(Box(1),), wrong=(Box(30),))
-        if answer != (f"{name}: WrongType is expected",):
+        if gives(ne, answer, (f"{name}: WrongType is expected",)):
             wrong.append((which, how, answer))
     for how, label in (("nothing", "nothing given"), ("null", "null")):
         fault = "IsMissing" if how == "nothing" else "IsNull"
         answer = gives(problems, Takes(0, how), good=(Box(1),), wrong=(Box(30),))
-        if answer != (f"{label}: {fault} is expected",):
+        if gives(ne, answer, (f"{label}: {fault} is expected",)):
             wrong.append((how, answer))
     assert not wrong, wrong[:3]
 
@@ -233,7 +235,7 @@ def test_a_value_of_its_own_class_is_not_called_foreign() -> None:
         ((), ("x",), {"no good value is shown"}),
         ((), (), {"no good value is shown", "no wrong value is shown"}),
     ):
-        answer = gives(problems, IntegerField(), good=goods, wrong=wrongs)
+        answer = gives(problems, gives(IntegerField), good=goods, wrong=wrongs)
         assert same(answer, lines), (goods, wrongs, answer)
 
 
@@ -328,13 +330,13 @@ def test_two_kinds_side_by_side_and_one_that_changes() -> None:
                 if lenient
                 else ()
             )
-            if answer != expected:
+            if gives(ne, answer, expected):
                 wrong.append((lenient, goods, answer))
     Host.lenient = False
     for name in ("a", "strict", "a", "strict"):
         answer = gives(problems, Boxes(name), good=(GOOD["also"],), wrong=(Box(30),))
         refused = ("good value 1: refused",) if name == "strict" else ()
-        if answer != refused:
+        if gives(ne, answer, refused):
             wrong.append((name, answer))
     assert not wrong, wrong
 
@@ -354,7 +356,8 @@ class Loose(FieldType[list[int], object]):
 
 def test_a_kind_that_no_record_takes_says_only_that() -> None:
     answer = gives(problems, Loose(), good=(), wrong=())
-    assert answer == ("value: must have values that can't change",)
+    claim = gives(eq, answer, ("value: must have values that can't change",))
+    assert claim
 
 
 @final
@@ -434,17 +437,19 @@ class Numbers(FieldType[int, WrongType]):
 
 def test_a_value_type_that_only_has_the_name_judges_int_as_foreign() -> None:
     answer = gives(problems, Numbers(), good=(), wrong=(None,))
-    assert "int: WrongType is expected" in answer, answer
+    claim = gives(contains, answer, "int: WrongType is expected")
+    assert claim, answer
 
 
 def test_an_example_of_nothing_is_shown() -> None:
     for good in (0, False, ""):
-        kind = BooleanField() if good is False else IntegerField()
-        kind = TextField(max_length=3) if good == "" else kind
+        kind = gives(BooleanField) if good is False else gives(IntegerField)
+        kind = gives(TextField, max_length=3) if good == "" else kind
         answer = gives(problems, kind, good=(good,), wrong=(None,))
-        assert "no good value is shown" not in answer, (good, answer)
+        claim = not gives(contains, answer, "no good value is shown")
+        assert claim, (good, answer)
     for wrong in (0, False, "", ()):
-        kind = DateField()
+        kind = gives(DateField)
         answer = gives(problems, kind, good=(date(2026, 1, 1),), wrong=(wrong,))
         assert apart(answer) == several(), (wrong, answer)
 
@@ -511,7 +516,8 @@ class Retold(FieldType[Box, object]):
 
 def test_a_value_that_python_calls_equal_is_changed() -> None:
     answer = gives(problems, Retold(), good=(Box(1),), wrong=(Box(30),))
-    assert "good value 1: changed" in answer, answer
+    claim = gives(contains, answer, "good value 1: changed")
+    assert claim, answer
 
 
 def test_a_part_that_calls_itself_equal_is_not_the_unknown_one() -> None:
@@ -538,7 +544,8 @@ class Takes1(FieldType[int, WrongType]):
 
 def test_a_subclass_of_the_value_type_is_foreign() -> None:
     answer = gives(problems, Takes1(), good=(), wrong=(None,))
-    assert "bool: WrongType is expected" in answer, answer
+    claim = gives(contains, answer, "bool: WrongType is expected")
+    assert claim, answer
 
 
 @final
@@ -583,12 +590,14 @@ class Forgives(FieldType[Box, object]):
 def test_every_place_is_broken_however_deep() -> None:
     flagged = "good value 1: accepted with something else inside"
     answer = gives(problems, Deep(), good=(Box((1,)),), wrong=(Box(30),))
-    assert flagged in answer, answer
+    claim = gives(contains, answer, flagged)
+    assert claim, answer
     for spared in (1, 2):
         kind = Forgives(spared)
         good = (Box(frozenset({1, 2})),)
         answer = gives(problems, kind, good=good, wrong=(Box(30),))
-        assert flagged in answer, (spared, answer)
+        claim = gives(contains, answer, flagged)
+        assert claim, (spared, answer)
 
 
 @dataclass(frozen=True)
@@ -658,7 +667,8 @@ def test_every_part_is_broken_the_empty_and_the_uncompared_too() -> None:
         (Whole(Box), Box((0,))),
     ):
         answer = gives(problems, kind, good=(good,), wrong=(None,))
-        assert answer == (FLAGGED,), (good, answer)
+        claim = gives(eq, answer, (FLAGGED,))
+        assert claim, (good, answer)
 
 
 def test_only_the_ordinary_refusals_of_a_class_are_taken() -> None:
@@ -723,7 +733,7 @@ def _itself() -> object:
     frame = currentframe()
     assert frame is not None
     assert frame.f_back is not None
-    return frame.f_back.f_locals["self"]
+    return read(frame.f_back, "f_locals")["self"]
 
 
 @dataclass(frozen=True)
@@ -741,7 +751,7 @@ def _in_a_tuple() -> object:
     frame = currentframe()
     assert frame is not None
     assert frame.f_back is not None
-    return (frame.f_back.f_locals["self"],)
+    return (read(frame.f_back, "f_locals")["self"],)
 
 
 @dataclass(frozen=True)
@@ -753,7 +763,7 @@ def _numbered() -> object:
     frame = currentframe()
     assert frame is not None
     assert frame.f_back is not None
-    return Numbered(3, frame.f_back.f_locals["self"])
+    return Numbered(3, read(frame.f_back, "f_locals")["self"])
 
 
 @dataclass(frozen=True)

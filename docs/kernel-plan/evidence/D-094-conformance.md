@@ -87,3 +87,12 @@ Outside the world: Values nested deeper than one part; sets as value types (`tes
 | honest kinds give nothing | every group of choices, every ID, the kinds | `test_every_group_of_choices_is_honest`, `test_every_id_is_a_good_one` |
 | how many examples | none, one, two, three good and wrong | `test_world_conformance.py`, every small set |
 | DocTypes, actors, contexts, tenants | - | cannot occur: no value of a kind is one of them (K05.1a) |
+
+## A further fault that no test notices (D-099)
+
+`openfaults`: 19 of 20 noticed. Survives, for somebody else to judge:
+
+| At | Change | Why it is taken to be equivalent |
+|---|---|---|
+| `conformance.py:169` | `for one in others if not isinstance(one, _Untried)` -> `for one in others` | the markers then reach `validate` as broken values. `_Untried` is a private class, so only a kind that accepts a value of another class than its own would accept one; a marker stands only beside the line that already says a place wasn't tried |
+

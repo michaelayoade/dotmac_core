@@ -112,3 +112,12 @@ Outside the world: The settings of each of our own kinds one at a time (`test_ki
 | a set of kinds | none, one, two, three; our own beside others | `test_none_one_two_and_three_kinds`, `test_our_own_beside_every_code_from_outside` |
 | what is no kind | gone reference, another class of the name | `test_what_is_no_kind_in_a_set` |
 | DocTypes, actors, contexts, tenants | - | cannot occur: `kinds` takes none of them |
+
+## The shared check of calls (D-094)
+
+The row's test files are in `test_calls_inside.py`; its tables of public calls are
+`row_k05_kinds.py` and `row_k05_conformance.py`. Three faults, each noticed by an
+assertion in every failing test: `Kinds.codes` raising (10 tests), an `__eq__` of
+`UnknownKind` raising (9), `TypeError` instead of the refusal of settings that are no
+record (6).
+

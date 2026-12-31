@@ -4,6 +4,7 @@ The expected lines follow the K05.1c paper, lines 37 to 52.
 """
 
 from dataclasses import dataclass, is_dataclass
+from operator import eq
 from typing import final, override
 
 import pytest
@@ -67,14 +68,16 @@ def test_every_value_as_a_good_one(name: str) -> None:
 def test_every_group_of_choices_is_honest(name: str) -> None:
     members = states()[name]
     others = states()[name]  # the same names, of another enumeration
-    kind = ChoiceField(choices=type(members[0]))
+    kind = gives(ChoiceField, choices=type(members[0]))
     wrong = (*others, "new", 0, None)
-    assert gives(problems, kind, good=members, wrong=wrong) == ()
+    claim = gives(eq, gives(problems, kind, good=members, wrong=wrong), ())
+    assert claim
 
 
 def test_every_id_is_a_good_one() -> None:
     good = tuple(IDS.values())
-    assert gives(problems, UuidField(), good=good, wrong=(1, "a")) == ()
+    claim = gives(eq, gives(problems, gives(UuidField), good=good, wrong=(1, "a")), ())
+    assert claim
 
 
 @final
@@ -152,4 +155,5 @@ class Careless(FieldType[str, object]):
 )
 def test_what_is_wrong_is_judged_by_both(how: str, line: str) -> None:
     answer = gives(problems, Careless(how), good=("a",), wrong=(7,))
-    assert answer == (f"wrong value 1: {line}",), answer
+    claim = gives(eq, answer, (f"wrong value 1: {line}",))
+    assert claim, answer

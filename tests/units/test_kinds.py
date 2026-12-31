@@ -8,12 +8,14 @@ from dataclasses import dataclass
 from datetime import UTC, date, datetime
 from decimal import Decimal
 from enum import Enum
+from functools import cache, partial
+from operator import eq, mul
 from types import MappingProxyType
 from typing import override
 from weakref import WeakKeyDictionary
 
 import pytest
-from fixed import anew, assert_fixed
+from fixed import anew, assert_fixed, gives, read, refuses
 from outside import Point, PointField
 
 from dotmac_core.boolean_field import BooleanField
@@ -59,20 +61,32 @@ class State(Enum):
     OPEN = "open"
 
 
-class PointSettings(Record):
-    highest: Declared[int] = field(IntegerField(minimum=0), default=9)
+@cache
+def point_settings() -> type[Record]:
+    class PointSettings(Record):
+        highest: Declared[int] = field(gives(IntegerField, minimum=0), default=9)
+
+    return PointSettings
 
 
-def make_point(settings: PointSettings) -> PointField:
+def make_point(settings: Record) -> PointField:
     return PointField(highest=settings.highest)
 
 
 def point() -> KindWithSettings:
-    return KindWithSettings("map.point", PointSettings, make_point)
+    return gives(KindWithSettings, "map.point", gives(point_settings), make_point)
 
 
-HOME = ReadyKind("map.home", PointField(highest=1))
-CHOICE = ReadyKind("sample.state", ChoiceField(choices=State))
+@cache
+def home() -> ReadyKind:
+    return gives(ReadyKind, "map.home", PointField(highest=1))
+
+
+@cache
+def choice() -> ReadyKind:
+    return gives(ReadyKind, "sample.state", gives(ChoiceField, choices=State))
+
+
 DAY = date(2026, 1, 1)
 MOMENT = datetime(2026, 1, 1, tzinfo=UTC)
 ONE = Decimal("1.5")
@@ -81,152 +95,250 @@ ONE = Decimal("1.5")
 @pytest.mark.parametrize(
     ("code", "settings", "made"),
     [
-        ("text", {"max_length": 5}, TextField(max_length=5)),
+        ("text", {"max_length": 5}, lambda: gives(TextField, max_length=5)),
         (
             "text",
             {"max_length": 5, "min_length": 2},
-            TextField(max_length=5, min_length=2),
+            lambda: gives(TextField, max_length=5, min_length=2),
         ),
-        ("integer", {}, IntegerField()),
-        ("integer", {"minimum": LOWEST, "maximum": HIGHEST}, IntegerField()),
-        ("integer", {"minimum": 1, "maximum": 2}, IntegerField(minimum=1, maximum=2)),
+        ("integer", {}, lambda: gives(IntegerField)),
+        (
+            "integer",
+            {"minimum": LOWEST, "maximum": HIGHEST},
+            lambda: gives(IntegerField),
+        ),
+        (
+            "integer",
+            {"minimum": 1, "maximum": 2},
+            lambda: gives(IntegerField, minimum=1, maximum=2),
+        ),
         (
             "decimal",
             {"max_digits": 5, "decimal_places": 2},
-            DecimalField(max_digits=5, decimal_places=2),
+            lambda: gives(DecimalField, max_digits=5, decimal_places=2),
         ),
         (
             "decimal",
             {"max_digits": 5, "decimal_places": 0, "minimum": Decimal(1)},
-            DecimalField(max_digits=5, decimal_places=0, minimum=Decimal(1)),
+            lambda: gives(
+                DecimalField, max_digits=5, decimal_places=0, minimum=Decimal(1)
+            ),
         ),
         (
             "decimal",
             {"max_digits": 5, "decimal_places": 1, "minimum": ONE, "maximum": ONE},
-            DecimalField(max_digits=5, decimal_places=1, minimum=ONE, maximum=ONE),
+            lambda: gives(
+                DecimalField, max_digits=5, decimal_places=1, minimum=ONE, maximum=ONE
+            ),
         ),
-        ("boolean", {}, BooleanField()),
-        ("uuid", {}, UuidField()),
-        ("date", {}, DateField()),
-        ("date", {"minimum": DAY, "maximum": DAY}, DateField(minimum=DAY, maximum=DAY)),
+        ("boolean", {}, lambda: gives(BooleanField)),
+        ("uuid", {}, lambda: gives(UuidField)),
+        ("date", {}, lambda: gives(DateField)),
+        (
+            "date",
+            {"minimum": DAY, "maximum": DAY},
+            lambda: gives(DateField, minimum=DAY, maximum=DAY),
+        ),
         (
             "datetime",
             {"minimum": MOMENT, "maximum": MOMENT},
-            DateTimeField(minimum=MOMENT, maximum=MOMENT),
+            lambda: gives(DateTimeField, minimum=MOMENT, maximum=MOMENT),
         ),
         ("map.home", {}, PointField(highest=1)),
         ("map.point", {}, PointField()),
         ("map.point", {"highest": 3}, PointField(highest=3)),
-        ("sample.state", {}, ChoiceField(choices=State)),
+        ("sample.state", {}, lambda: gives(ChoiceField, choices=State)),
     ],
 )
 def test_f10_data_chooses_a_kind_by_its_code(
     code: str, settings: dict[str, object], made: object
 ) -> None:
-    kinds = Kinds((*BUILT_IN, HOME, point(), CHOICE))
-    assert kinds.build(code, settings) == Accepted(made)
-    assert kinds.build(code, settings, null=True) == Accepted(Nullable(made))
+    made = gives(made) if callable(made) else made
+    kinds = gives(Kinds, (*BUILT_IN, home(), point(), choice()))
+    claim = gives(eq, gives(kinds.build, code, settings), gives(Accepted, made))
+    assert claim
+    claim_2 = gives(
+        eq,
+        gives(kinds.build, code, settings, null=True),
+        gives(Accepted, gives(Nullable, made)),
+    )
+    assert claim_2
 
 
 @pytest.mark.parametrize(
     ("code", "settings", "errors"),
     [
-        ("other", {}, (UnknownKind("other"),)),
-        ("sample.state", {}, (UnknownKind("sample.state"),)),
+        ("other", {}, lambda: (gives(UnknownKind, "other"),)),
+        ("sample.state", {}, lambda: (gives(UnknownKind, "sample.state"),)),
         ("dotmac_core.text_field.TextField", {}, None),
         (None, {}, "not text"),
         (["text"], {}, "not text"),
         (Text("text"), {}, "not text"),
-        ("text", None, (WrongSetting("settings", "must be a dictionary of names"),)),
-        ("boolean", None, (WrongSetting("settings", "must be a dictionary of names"),)),
+        (
+            "text",
+            None,
+            lambda: (gives(WrongSetting, "settings", "must be a dictionary of names"),),
+        ),
+        (
+            "boolean",
+            None,
+            lambda: (gives(WrongSetting, "settings", "must be a dictionary of names"),),
+        ),
         (
             "integer",
             {int: 1},
-            (WrongSetting("settings", "must be a dictionary of names"),),
+            lambda: (gives(WrongSetting, "settings", "must be a dictionary of names"),),
         ),
         (
             "map.home",
             {1: 1},
-            (WrongSetting("settings", "must be a dictionary of names"),),
+            lambda: (gives(WrongSetting, "settings", "must be a dictionary of names"),),
         ),
-        ("map.home", [1], (WrongSetting("settings", "must be a dictionary of names"),)),
-        ("text", {}, (Refused("max_length", (IsMissing(),)),)),
+        (
+            "map.home",
+            [1],
+            lambda: (gives(WrongSetting, "settings", "must be a dictionary of names"),),
+        ),
+        ("text", {}, lambda: (gives(Refused, "max_length", (gives(IsMissing),)),)),
         (
             "text",
             {"max_length": "5", "x": 1},
-            (Refused("max_length", (WrongType(),)), UnknownField("x")),
+            lambda: (
+                gives(Refused, "max_length", (gives(WrongType),)),
+                gives(UnknownField, "x"),
+            ),
         ),
-        ("text", {"max_length": None}, (Refused("max_length", (IsNull(),)),)),
-        ("text", {"max_length": True}, (Refused("max_length", (WrongType(),)),)),
+        (
+            "text",
+            {"max_length": None},
+            lambda: (gives(Refused, "max_length", (gives(IsNull),)),),
+        ),
+        (
+            "text",
+            {"max_length": True},
+            lambda: (gives(Refused, "max_length", (gives(WrongType),)),),
+        ),
         (
             "text",
             {"max_length": 0},
-            (WrongSetting("max_length", "must be 1 or more"),),
+            lambda: (gives(WrongSetting, "max_length", "must be 1 or more"),),
         ),
         (
             "text",
             {"max_length": 1, "min_length": 2},
-            (WrongSetting("max_length", "is below min_length"),),
+            lambda: (gives(WrongSetting, "max_length", "is below min_length"),),
         ),
-        ("boolean", {"a": 1, "b": 2}, (UnknownField("a"), UnknownField("b"))),
-        ("map.home", {"highest": 3}, (UnknownField("highest"),)),
+        (
+            "boolean",
+            {"a": 1, "b": 2},
+            lambda: (gives(UnknownField, "a"), gives(UnknownField, "b")),
+        ),
+        ("map.home", {"highest": 3}, lambda: (gives(UnknownField, "highest"),)),
     ],
 )
 def test_f10_a_wrong_choice_gets_a_typed_answer(
     code: object, settings: dict[str, object], errors: tuple[object, ...] | str | None
 ) -> None:
-    answer = Kinds((*BUILT_IN, HOME)).build(code, settings)
-    unknown = UnknownKind("" if errors == "not text" else code)
+    errors = gives(errors) if callable(errors) else errors
+    answer = gives(gives(Kinds, (*BUILT_IN, home())).build, code, settings)
+    unknown = gives(UnknownKind, "" if errors == "not text" else code)
     found = errors if isinstance(errors, tuple) else (unknown,)
-    assert answer == Rejected(found)
+    claim = gives(eq, answer, gives(Rejected, found))
+    assert claim
 
 
 @pytest.mark.parametrize("null", ["false", 1, None])
 def test_f10_null_is_said_with_yes_or_no(null: object) -> None:
-    answer = Kinds(BUILT_IN).build("boolean", {}, null=null)
-    assert answer == Rejected((WrongSetting("null", "must be true or false"),))
+    answer = gives(gives(Kinds, BUILT_IN).build, "boolean", {}, null=null)
+    claim = gives(
+        eq,
+        answer,
+        gives(Rejected, (gives(WrongSetting, "null", "must be true or false"),)),
+    )
+    assert claim
 
 
 def test_a_limit_of_a_decimal_may_have_500_digits_on_either_side() -> None:
     def errors(text: str) -> object:
         said = {"max_digits": 1000, "decimal_places": 500, "maximum": Decimal(text)}
-        answer = Kinds(BUILT_IN).build("decimal", said)
+        answer = gives(gives(Kinds, BUILT_IN).build, "decimal", said)
         return isinstance(answer, Accepted)
 
     assert errors("9" * 500 + "." + "9" * 500)
     said = {"max_digits": 1000, "decimal_places": 0, "maximum": Decimal("9" * 501)}
-    assert Kinds(BUILT_IN).build("decimal", said) == Rejected(
-        (Refused("maximum", (TooManyWholeDigits(maximum=500, actual=501),)),)
+    claim = gives(
+        eq,
+        gives(gives(Kinds, BUILT_IN).build, "decimal", said),
+        gives(
+            Rejected,
+            (
+                gives(
+                    Refused,
+                    "maximum",
+                    (gives(TooManyWholeDigits, maximum=500, actual=501),),
+                ),
+            ),
+        ),
     )
+    assert claim
     said = {"max_digits": 1000, "decimal_places": 501}
     small = Decimal("0." + "9" * 501)
-    assert Kinds(BUILT_IN).build("decimal", {**said, "maximum": small}) == Rejected(
-        (Refused("maximum", (TooManyPlaces(maximum=500, actual=501),)),)
+    claim_2 = gives(
+        eq,
+        gives(gives(Kinds, BUILT_IN).build, "decimal", {**said, "maximum": small}),
+        gives(
+            Rejected,
+            (
+                gives(
+                    Refused, "maximum", (gives(TooManyPlaces, maximum=500, actual=501),)
+                ),
+            ),
+        ),
     )
+    assert claim_2
 
 
 def test_f10_two_applications_know_nothing_of_each_other() -> None:
-    small = ReadyKind("map.point", PointField(highest=1))
-    first, second = Kinds((point(),)), Kinds((small, *BUILT_IN[:1]))
+    small = gives(ReadyKind, "map.point", PointField(highest=1))
+    first, second = gives(Kinds, (point(),)), gives(Kinds, (small, *BUILT_IN[:1]))
     with ThreadPoolExecutor() as pool:
         answers = list(
-            pool.map(lambda one: one.build("map.point", {}), [first, second] * 50)
+            pool.map(
+                lambda one: gives(one.build, "map.point", {}),
+                gives(mul, [first, second], 50),
+            )
         )
-    assert answers == [Accepted(PointField()), Accepted(PointField(highest=1))] * 50
+    claim = gives(
+        mul, [gives(Accepted, PointField()), gives(Accepted, PointField(highest=1))], 50
+    )
+    claim_6 = gives(eq, answers, claim)
+    assert claim_6
     with ThreadPoolExecutor() as pool:
-        both = [(first, "text"), (second, "text"), (first, "map.point")] * 50
+        both = gives(mul, [(first, "text"), (second, "text"), (first, "map.point")], 50)
         said = {"text": {"max_length": 1}, "map.point": {}}
-        answers = list(pool.map(lambda one: one[0].build(one[1], said[one[1]]), both))
-    unknown = Rejected((UnknownKind("text"),))
-    text = Accepted(TextField(max_length=1))
-    assert answers == [unknown, text, Accepted(PointField())] * 50
-    assert first.build("text", {"max_length": 1}) == Rejected((UnknownKind("text"),))
-    assert first.codes == ("map.point",)
-    assert second.codes == ("map.point", BUILT_IN[0].code)
+        answers = list(
+            pool.map(lambda one: gives(one[0].build, one[1], said[one[1]]), both)
+        )
+    unknown = gives(Rejected, (gives(UnknownKind, "text"),))
+    text = gives(Accepted, gives(TextField, max_length=1))
+    claim_2 = gives(mul, [unknown, text, gives(Accepted, PointField())], 50)
+    claim_7 = gives(eq, answers, claim_2)
+    assert claim_7
+    claim_3 = gives(
+        eq,
+        gives(first.build, "text", {"max_length": 1}),
+        gives(Rejected, (gives(UnknownKind, "text"),)),
+    )
+    assert claim_3
+    claim_4 = read(first, "codes")
+    assert claim_4 == ("map.point",)
+    claim_5 = read(second, "codes")
+    assert claim_5 == ("map.point", BUILT_IN[0].code)
 
 
 def test_our_own_kinds_have_these_codes() -> None:
-    assert Kinds(BUILT_IN).codes == (
+    claim = read(gives(Kinds, BUILT_IN), "codes")
+    assert claim == (
         "text",
         "integer",
         "decimal",
@@ -238,11 +350,11 @@ def test_our_own_kinds_have_these_codes() -> None:
 
 
 def test_a_set_of_kinds_cannot_change() -> None:
-    assert_fixed(Kinds(BUILT_IN))
-    assert_fixed(HOME)
+    assert_fixed(gives(Kinds, BUILT_IN))
+    assert_fixed(home())
     assert_fixed(point())
-    assert_fixed(UnknownKind("a"))
-    assert_fixed(WrongSetting("a", "b"))
+    assert_fixed(gives(UnknownKind, "a"))
+    assert_fixed(gives(WrongSetting, "a", "b"))
 
 
 OURS_ONLY = "only our own kinds have a code without a source"
@@ -252,19 +364,23 @@ NAMED = "must be ASCII letters, digits and _, starting with a letter"
 @pytest.mark.parametrize(
     ("kinds", "message"),
     [
-        ((HOME, HOME), "map.home: must be there once"),
+        (lambda: (home(), home()), "map.home: must be there once"),
         ((*BUILT_IN, BUILT_IN[0]), "text: must be there once"),
-        ((ReadyKind("text", PointField()),), f"text: {OURS_ONLY}"),
-        ((*BUILT_IN, ReadyKind("point", PointField())), f"point: {OURS_ONLY}"),
-        ([HOME], "kinds: must be a tuple of kinds"),
+        (lambda: (gives(ReadyKind, "text", PointField()),), f"text: {OURS_ONLY}"),
+        (
+            lambda: (*BUILT_IN, gives(ReadyKind, "point", PointField())),
+            f"point: {OURS_ONLY}",
+        ),
+        (lambda: [home()], "kinds: must be a tuple of kinds"),
         ((PointField(),), "kinds: must be a tuple of kinds"),
         (None, "kinds: must be a tuple of kinds"),
     ],
 )
 def test_f10_a_wrong_set_is_refused(kinds: object, message: str) -> None:
-    with pytest.raises(DefinitionError) as refused:
-        Kinds(kinds)
-    assert str(refused.value) == message
+    kinds = gives(kinds) if callable(kinds) else kinds
+    refused = refuses(DefinitionError, Kinds, kinds)
+    words = str(refused)
+    assert words == message
 
 
 @pytest.mark.parametrize(
@@ -285,39 +401,52 @@ def test_f10_a_wrong_set_is_refused(kinds: object, message: str) -> None:
 def test_f10_a_code_is_a_name(code: object, message: str) -> None:
     point_field = PointField()
     for make in (
-        lambda: ReadyKind(code, point_field),
-        lambda: KindWithSettings(code, PointSettings, make_point),
+        partial(ReadyKind, code, point_field),
+        partial(KindWithSettings, code, gives(point_settings), make_point),
     ):
-        with pytest.raises(DefinitionError) as refused:
-            make()
-        assert str(refused.value) == message
+        refused = refuses(DefinitionError, make)
+        words = str(refused)
+        assert words == message
 
 
 def test_a_kind_that_breaks_the_rules_is_refused() -> None:
     point = Point(1, 2)
-    with pytest.raises(DefinitionError, match=r"^map.home: must be a field$"):
-        ReadyKind("map.home", point)
-    with pytest.raises(DefinitionError, match=r"^Record: "):
-        KindWithSettings("map.point", Record, make_point)
-    wrong = KindWithSettings("map.point", PointSettings, lambda _: Point(1, 2))
-    with pytest.raises(DefinitionError, match=r"^map.point: must be a field$"):
-        wrong.build({}, null=False)
+    refused = refuses(DefinitionError, ReadyKind, "map.home", point)
+    words = str(refused)
+    assert words == "map.home: must be a field"
+    refused = refuses(
+        DefinitionError, KindWithSettings, "map.point", Record, make_point
+    )
+    words = str(refused)
+    assert words.startswith("Record: ")
+    wrong = gives(
+        KindWithSettings, "map.point", gives(point_settings), lambda _: Point(1, 2)
+    )
+    refused = refuses(DefinitionError, wrong.build, {}, null=False)
+    words = str(refused)
+    assert words == "map.point: must be a field"
 
 
 @dataclass(frozen=True)
 class Named(FieldType[str, Absence]):
     """Takes a class, and gives its name."""
 
+    @override
     @property
     def value_type(self) -> type[str]:
         return str
 
+    @override
     def validate(self, value: object) -> Accepted[str] | Rejected[Absence]:
         return Accepted(str(value)) if value else absence(value)
 
 
-class Converted(Record):
-    of: Declared[str | None] = field(Nullable(Named()), default=None)
+@cache
+def converted_record() -> type[Record]:
+    class Converted(Record):
+        of: Declared[str | None] = field(gives(Nullable, Named()), default=None)
+
+    return Converted
 
 
 def test_settings_come_in_a_plain_dictionary() -> None:
@@ -325,10 +454,16 @@ def test_settings_come_in_a_plain_dictionary() -> None:
     unread = ConfigParser()
     unread.read_dict({"a": {"unknown": "%(missing)s"}})
     for settings in (WeakKeyDictionary(), unread["a"], MappingProxyType({})):
-        answer = Kinds(BUILT_IN).build("integer", settings)
-        assert answer == Rejected(
-            (WrongSetting("settings", "must be a dictionary of names"),)
+        answer = gives(gives(Kinds, BUILT_IN).build, "integer", settings)
+        claim = gives(
+            eq,
+            answer,
+            gives(
+                Rejected,
+                (gives(WrongSetting, "settings", "must be a dictionary of names"),),
+            ),
         )
+        assert claim
 
 
 class Wrapped(FieldType[int, Absence]):
@@ -336,14 +471,16 @@ class Wrapped(FieldType[int, Absence]):
 
     __slots__ = ()
 
+    @override
     @property
     def value_type(self) -> type[int]:
         return int
 
     @property
     def basic(self) -> IntegerField:
-        return IntegerField()
+        return gives(IntegerField)
 
+    @override
     def validate(self, value: object) -> Accepted[int] | Rejected[Absence]:
         return Accepted(value) if type(value) is int else absence(value)
 
@@ -351,60 +488,82 @@ class Wrapped(FieldType[int, Absence]):
 WrappedField = dataclass(frozen=True)(Wrapped)
 
 
-class Hidden(Record):
-    of: Declared[int] = field(WrappedField(), default=1)
+@cache
+def hidden_record() -> type[Record]:
+    class Hidden(Record):
+        of: Declared[int] = field(WrappedField(), default=1)
+
+    return Hidden
 
 
-class Loose(Record):
-    of: Declared[Point] = field(PointField())
+@cache
+def loose_record() -> type[Record]:
+    class Loose(Record):
+        of: Declared[Point] = field(PointField())
+
+    return Loose
 
 
 NULL = "null is chosen when the kind is used"
 
 
 def test_a_kind_does_not_take_null_by_itself() -> None:
-    inside = Nullable(IntegerField())
-    with pytest.raises(DefinitionError, match=f"^map.n: {NULL}$"):
-        ReadyKind("map.n", inside)
-    late = KindWithSettings("map.n", PointSettings, lambda _: inside)
-    with pytest.raises(DefinitionError, match=f"^map.n: {NULL}$"):
-        late.build({}, null=True)
+    inside = gives(Nullable, gives(IntegerField))
+    refused = refuses(DefinitionError, ReadyKind, "map.n", inside)
+    words = str(refused)
+    assert words == f"map.n: {NULL}"
+    late = gives(KindWithSettings, "map.n", gives(point_settings), lambda _: inside)
+    refused = refuses(DefinitionError, late.build, {}, null=True)
+    words = str(refused)
+    assert words == f"map.n: {NULL}"
 
 
 @pytest.mark.parametrize("record", [int, None, "PointSettings", PointField()], ids=repr)
 def test_settings_are_a_record(record: object) -> None:
-    with pytest.raises(
-        DefinitionError, match=r"^map.point: must have a record of settings$"
-    ):
-        KindWithSettings("map.point", record, make_point)
+    refused = refuses(
+        DefinitionError, KindWithSettings, "map.point", record, make_point
+    )
+    words = str(refused)
+    assert words == "map.point: must have a record of settings"
 
 
 def test_settings_are_made_by_something_that_can_be_called() -> None:
-    with pytest.raises(
-        DefinitionError, match=r"^map.point: must be made by a function$"
-    ):
-        KindWithSettings("map.point", PointSettings, None)
+    refused = refuses(
+        DefinitionError, KindWithSettings, "map.point", gives(point_settings), None
+    )
+    words = str(refused)
+    assert words == "map.point: must be made by a function"
 
 
 def test_data_can_only_say_plain_things() -> None:
-    for record in (Loose, Converted, Hidden):
-        with pytest.raises(DefinitionError) as refused:
-            KindWithSettings("map.point", record, make_point)
-        assert str(refused.value) == "of: a setting must be of one of our own kinds"
+    for record in (gives(loose_record), gives(converted_record), gives(hidden_record)):
+        refused = refuses(
+            DefinitionError, KindWithSettings, "map.point", record, make_point
+        )
+        words = str(refused)
+        assert words == "of: a setting must be of one of our own kinds"
 
 
 def test_the_settings_of_a_kind_are_described() -> None:
-    assert HOME.settings is None
-    described = point().settings
+    claim = read(home(), "settings")
+    assert claim is None
+    described = read(point(), "settings")
     assert isinstance(described, Schema)
-    assert described.members == (Member("highest", IntegerField(minimum=0), default=9),)
+    claim_2 = gives(
+        eq,
+        described.members,
+        (gives(Member, "highest", gives(IntegerField, minimum=0), default=9),),
+    )
+    assert claim_2
 
 
 @pytest.mark.parametrize("duplicate", [copy, deepcopy])
 def test_a_copy_of_a_kind_of_ours_is_still_ours(
     duplicate: Callable[[object], object],
 ) -> None:
-    assert Kinds(tuple(map(duplicate, BUILT_IN))).codes == Kinds(BUILT_IN).codes
+    claim = read(gives(Kinds, tuple(map(duplicate, BUILT_IN))), "codes")
+    claim_2 = read(gives(Kinds, BUILT_IN), "codes")
+    assert claim == claim_2
 
 
 def test_a_setting_of_a_kind_that_claims_to_be_ours_is_refused() -> None:
@@ -418,19 +577,32 @@ def test_a_setting_of_a_kind_that_claims_to_be_ours_is_refused() -> None:
 
     @dataclass(frozen=True)
     class Claims(FieldType[str, Absence], metaclass=Meta):
+        @override
         @property
         def value_type(self) -> type[str]:
             return str
 
+        @override
         def validate(self, value: object) -> Accepted[str] | Rejected[Absence]:
             return absence(value)
 
-    class Settings(Record):
-        name: Declared[str] = field(Claims())
+    def declared_settings() -> type[Record]:
+        class Settings(Record):
+            name: Declared[str] = field(Claims())
 
-    with pytest.raises(DefinitionError) as refused:
-        KindWithSettings("sample.odd", Settings, lambda _: TextField(max_length=9))
-    assert str(refused.value) == "name: a setting must be of one of our own kinds"
+        return Settings
+
+    claims = gives(declared_settings)
+
+    refused = refuses(
+        DefinitionError,
+        KindWithSettings,
+        "sample.odd",
+        claims,
+        lambda _: gives(TextField, max_length=9),
+    )
+    words = str(refused)
+    assert words == "name: a setting must be of one of our own kinds"
 
 
 class Settings(dict[str, object]):
@@ -446,10 +618,14 @@ class MoreNullable(Nullable[str, TextFault]):
     pass
 
 
-class Optional(Record):
-    note: Declared[str | None] = field(
-        MoreNullable(TextField(max_length=9)), default=None
-    )
+@cache
+def optional_record() -> type[Record]:
+    class Optional(Record):
+        note: Declared[str | None] = field(
+            MoreNullable(gives(TextField, max_length=9)), default=None
+        )
+
+    return Optional
 
 
 @pytest.mark.parametrize(
@@ -457,11 +633,11 @@ class Optional(Record):
     [
         (
             Settings(max_length=5),
-            WrongSetting("settings", "must be a dictionary of names"),
+            lambda: gives(WrongSetting, "settings", "must be a dictionary of names"),
         ),
         (
             {Text("max_length"): 5},
-            WrongSetting("settings", "must be a dictionary of names"),
+            lambda: gives(WrongSetting, "settings", "must be a dictionary of names"),
         ),
     ],
     ids=["dictionary", "name"],
@@ -469,24 +645,39 @@ class Optional(Record):
 def test_settings_are_exactly_a_dictionary_of_texts(
     given: object, said: WrongSetting
 ) -> None:
-    assert Kinds(BUILT_IN).build("text", given) == Rejected((said,))
+    said = gives(said) if callable(said) else said
+    claim = gives(
+        eq, gives(gives(Kinds, BUILT_IN).build, "text", given), gives(Rejected, (said,))
+    )
+    assert claim
 
 
 def test_the_kinds_are_exactly_a_tuple() -> None:
     several = Several(BUILT_IN)
-    with pytest.raises(DefinitionError) as wrong:
-        Kinds(several)
-    assert str(wrong.value) == "kinds: must be a tuple of kinds"
+    refused = refuses(DefinitionError, Kinds, several)
+    words = str(refused)
+    assert words == "kinds: must be a tuple of kinds"
 
 
 def test_a_setting_of_a_class_built_on_nullable_is_not_ours() -> None:
-    with pytest.raises(DefinitionError) as wrong:
-        KindWithSettings("map.note", Optional, lambda _: TextField(max_length=1))
-    assert str(wrong.value) == "note: a setting must be of one of our own kinds"
+    refused = refuses(
+        DefinitionError,
+        KindWithSettings,
+        "map.note",
+        gives(optional_record),
+        lambda _: gives(TextField, max_length=1),
+    )
+    words = str(refused)
+    assert words == "note: a setting must be of one of our own kinds"
 
 
 def test_a_code_read_from_data_is_found() -> None:
-    assert Kinds(BUILT_IN).build(anew("boolean"), {}) == Accepted(BooleanField())
+    claim = gives(
+        eq,
+        gives(gives(Kinds, BUILT_IN).build, anew("boolean"), {}),
+        gives(Accepted, gives(BooleanField)),
+    )
+    assert claim
 
 
 @pytest.mark.parametrize(
@@ -505,8 +696,11 @@ def test_a_code_read_from_data_is_found() -> None:
 def test_the_lowest_and_the_highest_stay_apart(
     code: str, made: Callable[..., object], lowest: object, highest: object
 ) -> None:
-    answer = Kinds(BUILT_IN).build(code, {"minimum": lowest, "maximum": highest})
-    assert answer == Accepted(made(minimum=lowest, maximum=highest))
+    answer = gives(
+        gives(Kinds, BUILT_IN).build, code, {"minimum": lowest, "maximum": highest}
+    )
+    claim = gives(eq, answer, gives(Accepted, made(minimum=lowest, maximum=highest)))
+    assert claim
 
 
 def test_the_decimal_limits_stay_apart() -> None:
@@ -516,4 +710,9 @@ def test_the_decimal_limits_stay_apart() -> None:
         "minimum": Decimal("1.00"),
         "maximum": Decimal("2.00"),
     }
-    assert Kinds(BUILT_IN).build("decimal", said) == Accepted(DecimalField(**said))
+    claim = gives(
+        eq,
+        gives(gives(Kinds, BUILT_IN).build, "decimal", said),
+        gives(Accepted, gives(DecimalField, **said)),
+    )
+    assert claim

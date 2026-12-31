@@ -6,12 +6,13 @@ source; an unknown code, a wrong setting, or what the kind itself refuses.
 
 from dataclasses import dataclass
 from decimal import Decimal
-from functools import partial
+from functools import cache, partial
 from itertools import product
+from operator import getitem, ne
 from typing import ClassVar, final, override
 
 from apart import apart, authored, gives, namesake, said, several, twice
-from fixed import again, told_apart
+from fixed import again, read, told_apart
 
 from dotmac_core.boolean_field import BooleanField
 from dotmac_core.declared import Declared, field
@@ -66,11 +67,15 @@ class Host:
     null: ClassVar[bool] = False
 
 
-class Settings(Record):
-    highest: Declared[int] = field(IntegerField(), default=1)
+@cache
+def settings_record() -> type[Record]:
+    class Settings(Record):
+        highest: Declared[int] = field(gives(IntegerField), default=1)
+
+    return Settings
 
 
-def make(said_: Settings) -> FieldType[int, WrongType]:
+def make(said_: Record) -> FieldType[int, WrongType]:
     if Host.null:
         return Nullable(Upto(said_.highest))
     if said_.highest > Host.most:
@@ -80,13 +85,19 @@ def make(said_: Settings) -> FieldType[int, WrongType]:
 
 TEXT = BUILT_IN[0]
 BOOL = BUILT_IN[3]
-POOL: dict[str, Kind] = {
-    "a": ReadyKind("map.a", Upto(1)),
-    "a2": ReadyKind("map.a", Upto(2)),
-    "with a": KindWithSettings("map.a", Settings, make),
-    "b": KindWithSettings("map.b", Settings, make),
-    "other a": ReadyKind("alt.a", Upto(3)),
-}
+
+
+@cache
+def mixed_pool() -> dict[str, Kind]:
+    return {
+        "a": gives(ReadyKind, "map.a", Upto(1)),
+        "a2": gives(ReadyKind, "map.a", Upto(2)),
+        "with a": gives(KindWithSettings, "map.a", gives(settings_record), make),
+        "b": gives(KindWithSettings, "map.b", gives(settings_record), make),
+        "other a": gives(ReadyKind, "alt.a", Upto(3)),
+    }
+
+
 CODES = {"text": "text", "boolean": "boolean", "a": "map.a", "a2": "map.a"}
 CODES |= {"with a": "map.a", "b": "map.b", "other a": "alt.a"}
 SOURCE = "only our own kinds have a code without a source"
@@ -98,11 +109,11 @@ def look_at_kinds(built: object, kinds: tuple[object, ...], codes: object) -> bo
     if len(built.kinds) != len(kinds):
         return False
     held = all(one is kind for one, kind in zip(built.kinds, kinds, strict=True))
-    return held and apart(built.codes) == apart(codes)
+    return held and apart(read(built, "codes")) == apart(codes)
 
 
 def test_every_set_of_three_kinds() -> None:
-    pool: dict[str, object] = {"text": TEXT, "boolean": BOOL, **POOL}
+    pool: dict[str, object] = {"text": TEXT, "boolean": BOOL, **mixed_pool()}
     pool["none"] = "no kind"
     wrong = []
     for labels in product(pool, repeat=3):
@@ -124,11 +135,17 @@ def test_every_set_of_three_kinds() -> None:
 
 
 def test_a_set_of_five_has_all_five_codes() -> None:
-    kinds = (POOL["a"], TEXT, POOL["b"], BOOL, POOL["other a"])
+    kinds = (
+        gives(getitem, mixed_pool(), "a"),
+        TEXT,
+        gives(getitem, mixed_pool(), "b"),
+        BOOL,
+        gives(getitem, mixed_pool(), "other a"),
+    )
     built = gives(Kinds, kinds)
     codes = ("map.a", "text", "map.b", "boolean", "alt.a")
     assert look_at_kinds(built, kinds, codes)
-    assert look_at_kinds(
+    claim = look_at_kinds(
         gives(Kinds, BUILT_IN),
         BUILT_IN,
         (
@@ -141,13 +158,18 @@ def test_a_set_of_five_has_all_five_codes() -> None:
             "uuid",
         ),
     )
+    assert claim
 
 
 def test_a_code_without_a_source_from_outside_in_every_place() -> None:
     wrong = []
     for place, code in product(range(3), ("text", "boolean", "other")):
-        kinds: list[object] = [POOL["a"], POOL["b"], BUILT_IN[1]]
-        kinds[place] = ReadyKind(code, Upto(1))
+        kinds: list[object] = [
+            gives(getitem, mixed_pool(), "a"),
+            gives(getitem, mixed_pool(), "b"),
+            BUILT_IN[1],
+        ]
+        kinds[place] = gives(ReadyKind, code, Upto(1))
         answer = said(Kinds, tuple(kinds))
         if answer != f"DefinitionError: {code}: {SOURCE}":
             wrong.append((place, code, answer))
@@ -171,51 +193,67 @@ def test_every_code_and_every_bad_part_of_it() -> None:
         ready = Upto(1)
         answers = (
             said(ReadyKind, code, ready),
-            said(KindWithSettings, code, Settings, make),
+            said(KindWithSettings, code, gives(settings_record), make),
         )
         wrong += [(code, answer) for answer in answers if answer not in expected]
         if expected == ["made"]:
             one = gives(ReadyKind, code, ready)
-            two = gives(KindWithSettings, code, Settings, make)
+            two = gives(KindWithSettings, code, gives(settings_record), make)
             for kind in (one, two):
-                if apart(kind.code) != apart(code):
-                    wrong.append((code, kind.code))
-            if one.ready is not ready or two.record is not Settings:
+                if apart(read(kind, "code")) != apart(code):
+                    wrong.append((code, read(kind, "code")))
+            if one.ready is not ready or two.record is not gives(settings_record):
                 wrong.append((code, "what was made"))
             if two.make is not make:
                 wrong.append((code, "another maker"))
     assert not wrong, wrong[:3]
 
 
-class Odd(Record):
-    a: Declared[int] = field(IntegerField())
-    b: Declared[str] = field(TextField(max_length=3))
-    c: Declared[int] = field(IntegerField())
+@cache
+def odd() -> type[Record]:
+    class Odd(Record):
+        a: Declared[int] = field(gives(IntegerField))
+        b: Declared[str] = field(gives(TextField, max_length=3))
+        c: Declared[int] = field(gives(IntegerField))
+
+    return Odd
 
 
-class First(Record):
-    a: Declared[int] = field(Upto(1))
-    b: Declared[str] = field(TextField(max_length=3))
-    c: Declared[int] = field(IntegerField())
+@cache
+def first_record() -> type[Record]:
+    class First(Record):
+        a: Declared[int] = field(Upto(1))
+        b: Declared[str] = field(gives(TextField, max_length=3))
+        c: Declared[int] = field(gives(IntegerField))
+
+    return First
 
 
-class Middle(Record):
-    a: Declared[int] = field(IntegerField())
-    b: Declared[int] = field(Upto(1))
-    c: Declared[int] = field(IntegerField())
+@cache
+def middle() -> type[Record]:
+    class Middle(Record):
+        a: Declared[int] = field(gives(IntegerField))
+        b: Declared[int] = field(Upto(1))
+        c: Declared[int] = field(gives(IntegerField))
+
+    return Middle
 
 
-class Last(Record):
-    a: Declared[int] = field(IntegerField())
-    b: Declared[str] = field(TextField(max_length=3))
-    c: Declared[int] = field(Upto(1))
+@cache
+def last() -> type[Record]:
+    class Last(Record):
+        a: Declared[int] = field(gives(IntegerField))
+        b: Declared[str] = field(gives(TextField, max_length=3))
+        c: Declared[int] = field(Upto(1))
+
+    return Last
 
 
 def test_a_setting_of_another_kind_in_every_place() -> None:
     rule = "a setting must be of one of our own kinds"
     answers = [
         said(KindWithSettings, "map.p", record, make)
-        for record in (Odd, First, Middle, Last)
+        for record in (gives(odd), gives(first_record), gives(middle), gives(last))
     ]
     expected = ["made"]
     expected += [f"DefinitionError: {name}: {rule}" for name in "abc"]
@@ -261,8 +299,20 @@ def reckoned(said_: dict[str, object], most: int) -> object:
 
 
 def test_every_thing_said_to_every_set_with_a_changing_host() -> None:
-    first = Kinds((POOL["a"], POOL["b"], BOOL, TEXT, POOL["other a"]))
-    second = Kinds((TEXT, POOL["a2"], POOL["b"]))
+    first = gives(
+        Kinds,
+        (
+            gives(getitem, mixed_pool(), "a"),
+            gives(getitem, mixed_pool(), "b"),
+            BOOL,
+            TEXT,
+            gives(getitem, mixed_pool(), "other a"),
+        ),
+    )
+    second = gives(
+        Kinds,
+        (TEXT, gives(getitem, mixed_pool(), "a2"), gives(getitem, mixed_pool(), "b")),
+    )
     wrong = []
     for most in (9, 1, 9, 1, 9):
         Host.most = most
@@ -289,7 +339,7 @@ def test_every_thing_said_to_every_set_with_a_changing_host() -> None:
 
 
 def test_a_field_that_takes_null_is_refused_at_each_building() -> None:
-    kinds = Kinds((POOL["b"],))
+    kinds = gives(Kinds, (gives(getitem, mixed_pool(), "b"),))
     refusal = "DefinitionError: map.b: null is chosen when the kind is used"
     wrong = []
     for null in (False, True, False, True, True, False):
@@ -299,9 +349,8 @@ def test_a_field_that_takes_null_is_refused_at_each_building() -> None:
             wrong.append((null, answer))
     Host.null = False
     assert not wrong, wrong
-    assert said(ReadyKind, "map.n", Nullable(Upto(1))) == (
-        "DefinitionError: map.n: null is chosen when the kind is used"
-    )
+    claim = said(ReadyKind, "map.n", gives(Nullable, Upto(1)))
+    assert claim == ("DefinitionError: map.n: null is chosen when the kind is used")
 
 
 def setting(name: str, rule: str) -> object:
@@ -309,7 +358,7 @@ def setting(name: str, rule: str) -> object:
 
 
 def test_what_is_no_dictionary_or_no_name_or_no_answer_to_null() -> None:
-    kinds = Kinds(BUILT_IN)
+    kinds = gives(Kinds, BUILT_IN)
     wrong = []
     named = setting("settings", "must be a dictionary of names")
     for given in (None, [], {1: 1}, {"a": 1, 2: 2}, {1: 1, "a": 2}):
@@ -410,17 +459,21 @@ class TakesNull(FieldType[int, WrongType]):
 
 
 NULL_RULE = "null is chosen when the kind is used"
-WRONG_THINGS = (
-    (None, "must be a field"),
-    (1, "must be a field"),
-    ("text", "must be a field"),
-    (Upto, "must be a field"),
-    (Thawed(), "must be a field that can't change"),
-    (Listed(), "must have values that can't change"),
-    (Misread(), "must be written as its own type"),
-    (TakesNull(), NULL_RULE),
-    (Nullable(Upto(1)), NULL_RULE),
-)
+
+
+@cache
+def wrong_things() -> tuple[tuple[object, str], ...]:
+    return (
+        (None, "must be a field"),
+        (1, "must be a field"),
+        ("text", "must be a field"),
+        (Upto, "must be a field"),
+        (Thawed(), "must be a field that can't change"),
+        (Listed(), "must have values that can't change"),
+        (Misread(), "must be written as its own type"),
+        (TakesNull(), NULL_RULE),
+        (gives(Nullable, Upto(1)), NULL_RULE),
+    )
 
 
 class Gives:
@@ -429,15 +482,17 @@ class Gives:
     thing: ClassVar[object] = None
 
 
-def factory(_said: Settings) -> FieldType[int, WrongType]:
+def factory(_said: Record) -> FieldType[int, WrongType]:
     return Gives.thing
 
 
 def test_each_wrong_thing_from_a_factory_with_and_without_settings() -> None:
-    kinds = Kinds((KindWithSettings("map.f", Settings, factory),))
+    kinds = gives(
+        Kinds, (gives(KindWithSettings, "map.f", gives(settings_record), factory),)
+    )
     wrong = []
     for (thing, rule), given, null in product(
-        WRONG_THINGS, ({}, {"highest": 2}), (False, True)
+        wrong_things(), ({}, {"highest": 2}), (False, True)
     ):
         words = f"DefinitionError: map.f: {rule}"
         Gives.thing = Upto(1)
@@ -457,7 +512,8 @@ def test_each_wrong_thing_from_a_factory_with_and_without_settings() -> None:
 
 def test_kinds_and_their_faults_differ_in_one_part() -> None:
     told_apart(
-        *twice(
+        *gives(
+            twice,
             partial(ReadyKind, "map.a", Upto(1)),
             partial(ReadyKind, "map.ab", Upto(1)),
             partial(ReadyKind, "maps.a", Upto(1)),
@@ -465,25 +521,28 @@ def test_kinds_and_their_faults_differ_in_one_part() -> None:
         )
     )
     told_apart(
-        *twice(
-            partial(KindWithSettings, "map.a", Settings, make),
-            partial(KindWithSettings, "map.ab", Settings, make),
-            partial(KindWithSettings, "map.a", Odd, make),
-            partial(KindWithSettings, "map.a", Settings, factory),
+        *gives(
+            twice,
+            partial(KindWithSettings, "map.a", gives(settings_record), make),
+            partial(KindWithSettings, "map.ab", gives(settings_record), make),
+            partial(KindWithSettings, "map.a", gives(odd), make),
+            partial(KindWithSettings, "map.a", gives(settings_record), factory),
         )
     )
-    one, two = POOL["a"], POOL["b"]
+    one, two = gives(getitem, mixed_pool(), "a"), gives(getitem, mixed_pool(), "b")
     told_apart(
-        *twice(
+        *gives(
+            twice,
             partial(Kinds, (one, two)),
             partial(Kinds, (one,)),
             partial(Kinds, (two, one)),
-            partial(Kinds, (one, POOL["other a"])),
+            partial(Kinds, (one, gives(getitem, mixed_pool(), "other a"))),
         )
     )
-    told_apart(*twice(partial(UnknownKind, "a"), partial(UnknownKind, "ab")))
+    told_apart(*gives(twice, partial(UnknownKind, "a"), partial(UnknownKind, "ab")))
     told_apart(
-        *twice(
+        *gives(
+            twice,
             partial(WrongSetting, "a", "b"),
             partial(WrongSetting, "ab", "b"),
             partial(WrongSetting, "a", "bc"),
@@ -493,11 +552,11 @@ def test_kinds_and_their_faults_differ_in_one_part() -> None:
 
 def test_codes_that_begin_alike_and_refusals_made_again() -> None:
     codes = ("map.a", "map.ab", "maps.a", "map.a_", "mapa.a")
-    made_of = tuple(ReadyKind(code, Upto(at)) for at, code in enumerate(codes))
+    made_of = tuple(gives(ReadyKind, code, Upto(at)) for at, code in enumerate(codes))
     wrong = []
     for order in (made_of, made_of[::-1]):
         answer = said(Kinds, order)
-        if answer != "made":
+        if gives(ne, answer, "made"):
             wrong.append(("in this order", answer))
     kinds = gives(Kinds, made_of)
     for at, code in enumerate(codes):
@@ -507,16 +566,16 @@ def test_codes_that_begin_alike_and_refusals_made_again() -> None:
         answer = gives(kinds.build, code, {})
         if apart(answer) != rejected((UnknownKind, apart(code))):
             wrong.append((code, answer))
-    twice = (made_of[0], made_of[1], ReadyKind("map.a", Upto(5)))
+    twice = (made_of[0], made_of[1], gives(ReadyKind, "map.a", Upto(5)))
     again(
         "DefinitionError: map.a: must be there once",
         partial(Kinds, twice),
-        partial(Kinds, twice[:2]),
+        partial(Kinds, gives(getitem, twice, slice(2))),
     )
     ready = Upto(1)
     again(
         f"DefinitionError: text: {SOURCE}",
-        partial(Kinds, (ReadyKind("text", ready),)),
+        partial(Kinds, (gives(ReadyKind, "text", ready),)),
         partial(Kinds, (made_of[0],)),
     )
     named = "must be ASCII letters, digits and _, starting with a letter"
@@ -525,7 +584,7 @@ def test_codes_that_begin_alike_and_refusals_made_again() -> None:
         partial(ReadyKind, "map._a", ready),
         partial(ReadyKind, "map.a", ready),
     )
-    taken = Nullable(ready)
+    taken = gives(Nullable, ready)
     again(
         f"DefinitionError: map.n: {NULL_RULE}",
         partial(ReadyKind, "map.n", taken),
@@ -533,10 +592,10 @@ def test_codes_that_begin_alike_and_refusals_made_again() -> None:
     )
     again(
         "DefinitionError: a: a setting must be of one of our own kinds",
-        partial(KindWithSettings, "map.p", First, make),
-        partial(KindWithSettings, "map.p", Odd, make),
+        partial(KindWithSettings, "map.p", gives(first_record), make),
+        partial(KindWithSettings, "map.p", gives(odd), make),
     )
-    texts = Kinds(BUILT_IN)
+    texts = gives(Kinds, BUILT_IN)
     for _ in range(3):
         answer = gives(texts.build, "text", {"max_length": 0})
         if apart(answer) != setting("max_length", "must be 1 or more"):
@@ -545,7 +604,7 @@ def test_codes_that_begin_alike_and_refusals_made_again() -> None:
 
 
 def test_settings_and_codes_that_begin_alike() -> None:
-    texts = Kinds(BUILT_IN)
+    texts = gives(Kinds, BUILT_IN)
     wrong = []
     for name in ("max_lengths", "max_lengt", "min_lengths"):
         answer = gives(texts.build, "text", {"max_length": 3, name: 1})
@@ -557,34 +616,34 @@ def test_settings_and_codes_that_begin_alike() -> None:
         )
         again(
             words,
-            partial(Kinds, (ReadyKind(code, Upto(1)),)),
-            partial(Kinds, (ReadyKind("map.a", Upto(1)),)),
+            partial(Kinds, (gives(ReadyKind, code, Upto(1)),)),
+            partial(Kinds, (gives(ReadyKind, "map.a", Upto(1)),)),
         )
     assert not wrong, wrong[:3]
 
 
 def test_case_tells_codes_and_settings_apart() -> None:
-    one, two = ReadyKind("map.a", Upto(1)), ReadyKind("map.A", Upto(2))
+    one, two = gives(ReadyKind, "map.a", Upto(1)), gives(ReadyKind, "map.A", Upto(2))
     kinds = gives(Kinds, (one, two))
-    assert apart(gives(kinds.build, "map.A", {})) == (Accepted, upto(2))
+    claim = apart(gives(kinds.build, "map.A", {}))
+    assert claim == (Accepted, upto(2))
     for code in ("MAP.a", "Map.A"):
-        assert apart(gives(kinds.build, code, {})) == rejected(
-            (UnknownKind, apart(code))
-        )
-    texts = Kinds(BUILT_IN)
+        claim = apart(gives(kinds.build, code, {}))
+        assert claim == rejected((UnknownKind, apart(code)))
+    texts = gives(Kinds, BUILT_IN)
     for name in ("Max_length", "MAX_LENGTH"):
         answer = gives(texts.build, "text", {"max_length": 3, name: 1})
         assert apart(answer) == rejected((UnknownField, apart(name))), answer
     for code in ("Text", "TEXT"):
         again(
             f"DefinitionError: {code}: only our own kinds have a code without a source",
-            partial(Kinds, (ReadyKind(code, Upto(1)),)),
+            partial(Kinds, (gives(ReadyKind, code, Upto(1)),)),
             partial(Kinds, (one,)),
         )
 
 
 def test_every_zero_that_data_can_say() -> None:
-    texts = Kinds(BUILT_IN)
+    texts = gives(Kinds, BUILT_IN)
     for name in ("max_length", "min_length"):
         answer = gives(texts.build, "text", {"max_length": 3, name: 0})
         assert apart(answer) == setting(name, "must be 1 or more"), answer
@@ -601,7 +660,8 @@ def test_every_zero_that_data_can_say() -> None:
             given |= {"max_digits": 3, "decimal_places": 0}
         built = gives(texts.build, code, given)
         assert apart(built)[0] is Accepted, built
-        assert apart(gives(built.value.validate, fits)) == (Accepted, apart(fits))
+        claim = apart(gives(built.value.validate, fits))
+        assert claim == (Accepted, apart(fits))
         answer = gives(built.value.validate, breaks)
         assert apart(answer) == (Rejected, several(fault)), (code, said_, answer)
     for bad in (0, "", False, ()):
@@ -624,18 +684,26 @@ LookingInteger.__name__ = "IntegerField"
 
 
 def test_classes_that_only_have_the_name_of_a_kind() -> None:
-    class Settings_(Record):
-        a: Declared[int] = field(LookingInteger())
+    def declared_settings() -> type[Record]:
+        class Settings_(Record):
+            a: Declared[int] = field(LookingInteger())
+
+        return Settings_
+
+    named_alike = gives(declared_settings)
 
     again(
         "DefinitionError: a: a setting must be of one of our own kinds",
-        partial(KindWithSettings, "map.p", Settings_, make),
+        partial(KindWithSettings, "map.p", named_alike, make),
         partial(ReadyKind, "map.a", Upto(1)),
     )
-    for other in (ReadyKind("boolean", BooleanField()), ReadyKind("uuid", UuidField())):
+    for other in (
+        gives(ReadyKind, "boolean", gives(BooleanField)),
+        gives(ReadyKind, "uuid", gives(UuidField)),
+    ):
         rule = "only our own kinds have a code without a source"
         again(
-            f"DefinitionError: {other.code}: {rule}",
+            f"DefinitionError: {read(other, 'code')}: {rule}",
             partial(Kinds, (other,)),
             partial(Kinds, BUILT_IN),
         )
@@ -650,19 +718,19 @@ def test_classes_that_only_have_the_name_of_a_kind() -> None:
             words = "DefinitionError: map.p: must be made by a function"
             again(
                 words,
-                partial(KindWithSettings, "map.p", Settings, bad),
+                partial(KindWithSettings, "map.p", gives(settings_record), bad),
                 partial(ReadyKind, "map.a", Upto(1)),
             )
     words = "DefinitionError: map.p: must be made by a function"
     again(
         words,
-        partial(KindWithSettings, "map.p", Settings, None),
+        partial(KindWithSettings, "map.p", gives(settings_record), None),
         partial(ReadyKind, "map.a", Upto(1)),
     )
 
 
 def test_classes_that_only_look_like_python_in_data() -> None:
-    texts = Kinds(BUILT_IN)
+    texts = gives(Kinds, BUILT_IN)
     given = namesake(dict)({"max_length": 3})
     for bad in (given, {namesake(str)("max_length"): 3}):
         answer = gives(texts.build, "text", bad)
@@ -672,7 +740,7 @@ def test_classes_that_only_look_like_python_in_data() -> None:
         assert apart(answer) == setting("null", "must be true or false")
     answer = gives(texts.build, namesake(str)("boolean"), {})
     assert apart(answer) == rejected((UnknownKind, apart("")))
-    one = ReadyKind("map.a", Upto(1))
+    one = gives(ReadyKind, "map.a", Upto(1))
     good = partial(Kinds, (one,))
     again(
         "DefinitionError: kinds: must be a tuple of kinds",
@@ -686,12 +754,17 @@ def test_classes_that_only_look_like_python_in_data() -> None:
 
     Look.__name__ = "Nullable"
 
-    class Wrapping(Record):
-        a: Declared[int | None] = field(Look(IntegerField()))
+    def declared_wrapping() -> type[Record]:
+        class Wrapping(Record):
+            a: Declared[int | None] = field(Look(gives(IntegerField)))
+
+        return Wrapping
+
+    wrapped_alike = gives(declared_wrapping)
 
     again(
         "DefinitionError: a: a setting must be of one of our own kinds",
-        partial(KindWithSettings, "map.p", Wrapping, make),
+        partial(KindWithSettings, "map.p", wrapped_alike, make),
         partial(ReadyKind, "map.a", Upto(1)),
     )
 
@@ -705,13 +778,13 @@ def test_a_code_of_another_class_than_text() -> None:
     )
 
 
-def _fails(_said: Settings) -> FieldType[int, WrongType]:
+def _fails(_said: Record) -> FieldType[int, WrongType]:
     msg = "the maker failed"
     raise RuntimeError(msg)
 
 
 def test_what_stands_on_each_side_of_each_condition_of_a_kind() -> None:
-    one = ReadyKind("map.a", Upto(1))
+    one = gives(ReadyKind, "map.a", Upto(1))
     good = partial(Kinds, (one,))
     for bad in (0, "", None, ()):
         again(
@@ -724,7 +797,9 @@ def test_what_stands_on_each_side_of_each_condition_of_a_kind() -> None:
     words = "DefinitionError: map.p: must have a record of settings"
     for bad in (int, object, Upto):
         again(words, partial(KindWithSettings, "map.p", bad, make), good)
-    failing = gives(Kinds, (KindWithSettings("map.f", Settings, _fails),))
+    failing = gives(
+        Kinds, (gives(KindWithSettings, "map.f", gives(settings_record), _fails),)
+    )
     again(
         "RuntimeError: the maker failed",
         partial(failing.build, "map.f", {}),
