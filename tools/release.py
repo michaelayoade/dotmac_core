@@ -53,6 +53,8 @@ if TYPE_CHECKING:
 ROOT: Final = Path(__file__).resolve().parent.parent
 #: The locked tools alone; the project is neither built nor installed.
 GROUPS: Final = ("--only-group", "dev", "--only-group", "release")
+#: The signatures of the promised names, and the codes and settings of ``BUILT_IN``.
+SURFACE: Final = ROOT / "tools" / "surface.txt"
 WALKS: Final = ROOT / "tests" / "outside" / "walks"
 RESULT: Final = "RESULT"
 GIT: Final = shutil.which("git") or "git"
@@ -79,13 +81,22 @@ PROOFS: Final = sorted(
         "test_what_an_application_does_not_allow_does_not_exist",
     ]
 )
-#: Section 2 of the paper has six rows, and the page an example for each; defaults
-#: and null are shown by the first one. The headings are the page's own.
+#: The page's examples, one for each thing a user does: rows of section 2 may share
+#: one. The headings are the page's own.
 EXAMPLES_AT_LEAST: Final = 5
 #: What the consumer says: the rows of section 2, and each fault and refusal.
 WALKS_SHOW: Final = frozenset(
     f"shown {row}"
-    for row in ["records", "refusals", "defaults", "own-kind", "strangers", "from-data"]
+    for row in [
+        "records",
+        "refusals",
+        "defaults",
+        "own-kind",
+        "strangers",
+        "from-data",
+        "wrong-shapes",
+        "wrong-kinds",
+    ]
 ) | frozenset(
     f"fault {name}"
     for name in [
@@ -138,6 +149,7 @@ TOOL_TESTS: Final = (
     "test_a_step_that_is_missing_or_short_is_refused[names]",
     "test_a_step_that_is_missing_or_short_is_refused[pairs]",
     "test_a_step_that_is_missing_or_short_is_refused[points]",
+    "test_a_step_that_is_missing_or_short_is_refused[surface]",
     "test_a_step_that_is_missing_or_short_is_refused[walks]",
     "test_a_proof_that_says_nothing_is_refused[nothing]",
     "test_a_proof_that_says_nothing_is_refused[a word]",
@@ -172,6 +184,14 @@ TOOL_TESTS: Final = (
     "test_a_failure_that_was_seen_is_final",
     "test_a_note_on_an_entry_is_refused[comment]",
     "test_a_note_on_an_entry_is_refused[extra]",
+    "test_the_consumer_shows_every_row_of_the_paper",
+    "test_a_changed_promise_is_seen[a code]",
+    "test_a_changed_promise_is_seen[a default]",
+    "test_a_changed_promise_is_seen[a method]",
+    "test_a_changed_promise_is_seen[a parameter]",
+    "test_a_changed_promise_is_seen[a setting]",
+    "test_a_surface_that_differs_from_the_promise_is_refused",
+    "test_every_promised_name_stands_on_the_page",
 )
 #: What the one build is made with.
 BUILT_WITH: Final = {"python": "3.12.15", "uv": "0.12.23", "hatchling": "1.27.0"}
@@ -221,6 +241,7 @@ def must_show(examples: Sequence[str]) -> dict[str, list[str]]:
         "pairs": PROOFS,
         "examples": list(examples),
         "names": sorted(NAMES),
+        "surface": SURFACE.read_text("utf-8").splitlines(),
     }
 
 
@@ -248,6 +269,77 @@ for one in sys.argv[1:]:
         else:
             print(f"missing: {module}.{name}", file=sys.stderr)
             sys.exit(1)
+"""
+#: Runs in the empty environment: one line for each thing that a user's code or
+#: stored data can depend on. Annotations are left to the type checkers.
+SHAPE: Final = """
+import importlib, inspect, sys, types, typing
+
+def said(value):
+    return f"={value!r}" if type(value) in (int, str, bool, type(None)) else "=..."
+
+def takes(call):
+    out = []
+    for one in inspect.signature(call).parameters.values():
+        mark = {"KEYWORD_ONLY": "kw ", "VAR_POSITIONAL": "*", "VAR_KEYWORD": "**"}
+        rest = "" if one.default is one.empty else said(one.default)
+        out.append(f"{mark.get(one.kind.name, '')}{one.name}{rest}")
+    return f"({', '.join(out)})"
+
+def members(cls, where):
+    ours = [one for one in cls.__mro__ if one.__module__.startswith("dotmac_core")]
+    held = {}
+    for one in reversed(ours):
+        for name, value in vars(one).items():
+            if not name.startswith("_"):
+                held[name] = value
+        for name in getattr(one, "__annotations__", {}):
+            if not name.startswith("_"):
+                held.setdefault(name, None)
+    for name, value in held.items():
+        if isinstance(value, property):
+            yield f"{where}.{name} property"
+        elif inspect.isfunction(value):
+            yield f"{where}.{name}{takes(value)}"
+        else:
+            yield f"{where}.{name}"
+
+def shape(where, value):
+    alias = getattr(value, "__value__", None)
+    if alias is not None:
+        union = typing.get_origin(alias) in (typing.Union, types.UnionType)
+        parts = alias.__args__ if union else (alias,)
+        names = sorted(
+            str(one) if typing.get_args(one) and not union else one.__name__
+            for one in parts
+        )
+        yield f"{where} = {' | '.join(names)}"
+    elif isinstance(value, type):
+        protocol = getattr(value, "_is_protocol", False)
+        yield f"{where}{'' if protocol else takes(value.__init__)}"
+        yield from members(value, where)
+    elif inspect.isfunction(value):
+        yield f"{where}{takes(value)}"
+    else:
+        yield f"{where}: {type(value).__name__}"
+
+lines = []
+for one in sys.argv[1:]:
+    module, _, names = one.partition(":")
+    for name in names.split():
+        value = getattr(importlib.import_module(module), name)
+        where = f"{module.removeprefix('dotmac_core.')}.{name}"
+        lines += shape(where, value)
+for kind in importlib.import_module("dotmac_core.kinds").BUILT_IN:
+    settings = kind.settings
+    told = "none" if settings is None else ", ".join(
+        one.name + ("" if one.required else said(one.default))
+        + (" or null" if one.takes_null else "")
+        for one in settings.members
+    )
+    lines.append(f"built-in {kind.code}: {told}")
+print("python", "%d.%d.%d" % sys.version_info[:3])
+print("\\n".join(f"surface {line}" for line in sorted(lines)))
 """
 #: Runs the consumer, then says on which Python and whether its package was loaded.
 WALK: Final = """
@@ -431,6 +523,7 @@ def judge(wheel: Path, commit: str) -> list[str]:
     if held.get(licence, b"") != git("cat-file", "blob", f"{commit}:LICENSE"):
         wrong.append("the licence differs from LICENSE")
     page = git("cat-file", "blob", f"{commit}:release/README.md").decode()
+    wrong += [f"the page doesn't name {name}" for name in unnamed(page)]
     papers = {
         name: held.get(f"{INFO}/{name}", b"").decode()
         for name in ("METADATA", "WHEEL", "RECORD")
@@ -607,6 +700,23 @@ def no_links(folder: Path) -> None:
         raise WrongError(CONSUMER, f"a link among the consumer files: {links}")
 
 
+def surface(python: Path, work: Path) -> Seen:
+    """Give what the promised names look like, as installed."""
+    asked = [
+        f"dotmac_core.{module}:{said}" for module, said in PROMISED.items() if said
+    ]
+    said = run(python, "-I", "-c", SHAPE, *asked, cwd=work)[0]
+    found = [line.removeprefix("surface ") for line in _lines(said, "surface ")]
+    return Seen(_python(said), found)
+
+
+def unnamed(page: str) -> list[str]:
+    """Give the promised names that the page doesn't say."""
+    return [
+        name for name in NAMES if not re.search(rf"\b{name.rpartition('.')[2]}\b", page)
+    ]
+
+
 def consumer(python: Path, made: Path, source: Path = WALKS) -> Seen:
     """Line 4: the consumer of the release installs, runs and passes the checkers."""
     if not source.is_dir():
@@ -691,6 +801,9 @@ class _Proof:
     def names(self) -> None:
         self.seen["names"] = names(self.installed(), self.place / "names")
 
+    def surface(self) -> None:
+        self.seen["surface"] = surface(self.installed(), self.place)
+
 
 def observe(copy: Path, number: str) -> tuple[dict[str, Seen], list[str]]:
     """Lines 4 and 5 on the Python that runs this: what was seen, and what failed.
@@ -700,7 +813,14 @@ def observe(copy: Path, number: str) -> tuple[dict[str, Seen], list[str]]:
     failed: list[str] = []
     with tempfile.TemporaryDirectory() as made:
         work = _Proof(copy, number, Path(made).resolve())
-        steps = (work.walks, work.alone, work.others, work.examples, work.names)
+        steps = (
+            work.walks,
+            work.alone,
+            work.others,
+            work.examples,
+            work.names,
+            work.surface,
+        )
         for step in (*steps, work.installed):
             try:
                 step()

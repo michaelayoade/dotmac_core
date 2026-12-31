@@ -1,0 +1,199 @@
+boolean_field.BooleanFault = Absence
+boolean_field.BooleanField(self)
+boolean_field.BooleanField.accepts(self, value)
+boolean_field.BooleanField.basic property
+boolean_field.BooleanField.validate(self, value)
+boolean_field.BooleanField.value_type property
+boolean_field.BooleanField.written_type property
+built-in boolean: none
+built-in date: minimum=None or null, maximum=None or null
+built-in datetime: minimum=None or null, maximum=None or null
+built-in decimal: max_digits, decimal_places, minimum=None or null, maximum=None or null
+built-in integer: minimum=-9223372036854775808, maximum=9223372036854775807
+built-in text: max_length, min_length=1
+built-in uuid: none
+choice_field.ChoiceFault = Absence
+choice_field.ChoiceField(self, kw choices)
+choice_field.ChoiceField.accepts(self, value)
+choice_field.ChoiceField.basic property
+choice_field.ChoiceField.choices
+choice_field.ChoiceField.validate(self, value)
+choice_field.ChoiceField.value_type property
+choice_field.ChoiceField.written_type property
+conformance.problems(kind, kw good, kw wrong, kw not_made_again=...)
+date_field.DateFault = Absence | TooLarge | TooSmall
+date_field.DateField(self, kw minimum=None, kw maximum=None)
+date_field.DateField.accepts(self, value)
+date_field.DateField.basic property
+date_field.DateField.maximum
+date_field.DateField.minimum
+date_field.DateField.validate(self, value)
+date_field.DateField.value_type property
+date_field.DateField.written_type property
+datetime_field.DateTimeFault = Absence | NotUtc | TooLarge | TooSmall
+datetime_field.DateTimeField(self, kw minimum=None, kw maximum=None)
+datetime_field.DateTimeField.accepts(self, value)
+datetime_field.DateTimeField.basic property
+datetime_field.DateTimeField.maximum
+datetime_field.DateTimeField.minimum
+datetime_field.DateTimeField.validate(self, value)
+datetime_field.DateTimeField.value_type property
+datetime_field.DateTimeField.written_type property
+datetime_field.NotUtc(self)
+decimal_field.DecimalFault = Absence | DigitFault | TooLarge | TooSmall
+decimal_field.DecimalField(self, kw max_digits, kw decimal_places, kw minimum=None, kw maximum=None)
+decimal_field.DecimalField.accepts(self, value)
+decimal_field.DecimalField.basic property
+decimal_field.DecimalField.decimal_places
+decimal_field.DecimalField.max_digits
+decimal_field.DecimalField.maximum
+decimal_field.DecimalField.minimum
+decimal_field.DecimalField.validate(self, value)
+decimal_field.DecimalField.value_type property
+decimal_field.DecimalField.written_type property
+decimal_field.DigitFault = NotFinite | TooManyPlaces | TooManyWholeDigits
+decimal_field.NotFinite(self)
+decimal_field.TooManyPlaces(self, maximum, actual)
+decimal_field.TooManyPlaces.actual
+decimal_field.TooManyPlaces.maximum
+decimal_field.TooManyWholeDigits(self, maximum, actual)
+decimal_field.TooManyWholeDigits.actual
+decimal_field.TooManyWholeDigits.maximum
+declared.Declared = dotmac_core.declared.Declaration[T, T]
+declared.field(kind, kw default=...)
+declared.is_declared(value)
+fields.Absence = IsMissing | IsNull | WrongType
+fields.Accepted(self, value)
+fields.Accepted.value
+fields.DefinitionError(self, setting, rule)
+fields.Field
+fields.Field.basic property
+fields.Field.validate(self, value)
+fields.Field.value_type property
+fields.Field.written_type property
+fields.FieldType(self, *args, **kwargs)
+fields.FieldType.accepts(self, value)
+fields.FieldType.basic property
+fields.FieldType.validate(self, value)
+fields.FieldType.value_type property
+fields.FieldType.written_type property
+fields.IsMissing(self)
+fields.IsNull(self)
+fields.MISSING: Missing
+fields.Missing(self, *args, **kwds)
+fields.Missing.MISSING
+fields.Rejected(self, errors)
+fields.Rejected.errors
+fields.TooLarge(self, maximum)
+fields.TooLarge.maximum
+fields.TooSmall(self, minimum)
+fields.TooSmall.minimum
+fields.WrongType(self)
+fields.absence(value)
+integer_field.IntegerFault = Absence | TooLarge | TooSmall
+integer_field.IntegerField(self, kw minimum=-9223372036854775808, kw maximum=9223372036854775807)
+integer_field.IntegerField.accepts(self, value)
+integer_field.IntegerField.basic property
+integer_field.IntegerField.maximum
+integer_field.IntegerField.minimum
+integer_field.IntegerField.validate(self, value)
+integer_field.IntegerField.value_type property
+integer_field.IntegerField.written_type property
+kinds.BUILT_IN: tuple
+kinds.Built = Accepted | Rejected
+kinds.Kind
+kinds.Kind.build(self, given, kw null)
+kinds.Kind.code property
+kinds.Kind.settings property
+kinds.KindFault = SchemaFault | UnknownKind | WrongSetting
+kinds.KindWithSettings(self, code, record, make)
+kinds.KindWithSettings.build(self, given, kw null)
+kinds.KindWithSettings.code
+kinds.KindWithSettings.make
+kinds.KindWithSettings.record
+kinds.KindWithSettings.settings property
+kinds.Kinds(self, kinds)
+kinds.Kinds.build(self, code, settings, kw null=False)
+kinds.Kinds.codes property
+kinds.Kinds.kinds
+kinds.ReadyKind(self, code, ready)
+kinds.ReadyKind.build(self, given, kw null)
+kinds.ReadyKind.code
+kinds.ReadyKind.ready
+kinds.ReadyKind.settings property
+kinds.UnknownKind(self, code)
+kinds.UnknownKind.code
+kinds.WrongSetting(self, setting, rule)
+kinds.WrongSetting.rule
+kinds.WrongSetting.setting
+nullable.Nullable(self, field)
+nullable.Nullable.accepts(self, value)
+nullable.Nullable.basic property
+nullable.Nullable.field
+nullable.Nullable.validate(self, value)
+nullable.Nullable.value_type property
+nullable.Nullable.written_type property
+record.part_of(record, source, part)
+record.record_from(record, given, schema=None)
+record.values_of(record)
+schema.Member(self, name, field, kw default=..., kw source='')
+schema.Member.basic property
+schema.Member.default
+schema.Member.field
+schema.Member.key property
+schema.Member.name
+schema.Member.required property
+schema.Member.source
+schema.Member.takes_null property
+schema.Member.validate(self, value)
+schema.Member.value_type property
+schema.Member.written_type property
+schema.Record(self, **given)
+schema.RecordError(self, record, errors)
+schema.Refused(self, name, errors)
+schema.Refused.errors
+schema.Refused.name
+schema.Schema(self, name, members)
+schema.Schema.extended(self, source, more)
+schema.Schema.members
+schema.Schema.name
+schema.Schema.part(self, source)
+schema.Schema.validate(self, given)
+schema.SchemaFault = Refused | UnknownField | WrongType
+schema.UnknownField(self, name)
+schema.UnknownField.name
+schema.schema_of(record)
+text_field.ForbiddenCharacter(self, position)
+text_field.ForbiddenCharacter.position
+text_field.IsEmpty(self)
+text_field.TextFault = Absence | ForbiddenCharacter | IsEmpty | TooLong | TooShort
+text_field.TextField(self, kw max_length, kw min_length=1)
+text_field.TextField.accepts(self, value)
+text_field.TextField.basic property
+text_field.TextField.max_length
+text_field.TextField.min_length
+text_field.TextField.validate(self, value)
+text_field.TextField.value_type property
+text_field.TextField.written_type property
+text_field.TooLong(self, maximum, actual)
+text_field.TooLong.actual
+text_field.TooLong.maximum
+text_field.TooShort(self, minimum, actual)
+text_field.TooShort.actual
+text_field.TooShort.minimum
+uuid_field.UuidFault = Absence
+uuid_field.UuidField(self)
+uuid_field.UuidField.accepts(self, value)
+uuid_field.UuidField.basic property
+uuid_field.UuidField.validate(self, value)
+uuid_field.UuidField.value_type property
+uuid_field.UuidField.written_type property
+values.Value(self, name, value, given)
+values.Value.given
+values.Value.name
+values.Value.value
+values.Values(self, items)
+values.Values.items
+values.Values.of(self, name)
+values.Values.read(self, name, kind)
+values.Values.read_by(self, name, kind)
