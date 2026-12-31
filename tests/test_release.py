@@ -502,3 +502,72 @@ def test_a_note_on_an_entry_is_refused(good: Path, tmp_path: Path, part: str) ->
                 setattr(info, part, b"\x99\x99\x04\x00note")
             out.writestr(info, data)
     assert "a note on an entry" in release.judge(changed, "HEAD")
+
+
+def test_the_consumer_shows_every_row_of_the_paper() -> None:
+    paper = (release.ROOT / "docs" / "releases" / "0.1.md").read_text("utf-8")
+    table = paper.split("| It shows | With |\n|---|---|\n")[1].split("\n\n")[0]
+    shown = {one for one in release.WALKS_SHOW if one.startswith("shown ")}
+    assert len(shown) == len(table.splitlines())
+    assert {"shown wrong-shapes", "shown wrong-kinds"} <= shown
+
+
+#: A module, what is changed in it, and the line of the surface that then differs.
+CHANGED: dict[str, tuple[str, tuple[tuple[str, str], ...], str]] = {
+    "a default": (
+        "text_field",
+        (("    min_length: int = 1\n", "    min_length: int = 2\n"),),
+        "text_field.TextField(",
+    ),
+    "a parameter": (
+        "conformance",
+        (("    good: tuple[T, ...],\n", "    fine: tuple[T, ...],\n"),),
+        "conformance.problems(",
+    ),
+    "a code": (
+        "kinds",
+        (('ReadyKind("uuid"', 'ReadyKind("guid"'),),
+        "built-in uuid",
+    ),
+    "a setting": (
+        "kinds",
+        (
+            ("_Text(Record):\n    max_length", "_Text(Record):\n    most"),
+            ("said.max_length", "said.most"),
+        ),
+        "built-in text",
+    ),
+    "a method": ("values", (("def read(", "def fetch("),), "values.Values.read"),
+}
+
+
+@pytest.mark.parametrize("case", sorted(CHANGED))
+def test_a_changed_promise_is_seen(
+    good: Path, installed: Path, tmp_path: Path, case: str
+) -> None:
+    module, edits, line = CHANGED[case]
+    before = release.surface(installed, tmp_path).found
+    assert any(line in one for one in before)
+
+    def change(held: dict[str, bytes]) -> None:
+        for old, new in edits:
+            replaced(f"dotmac_core/{module}.py", old, new)(held)
+
+    python = release.install(tmp_path, rewrite(good, tmp_path, change))
+    after = release.surface(python, tmp_path).found
+    assert {one for one in before if line in one} - set(after)
+
+
+def test_a_surface_that_differs_from_the_promise_is_refused() -> None:
+    result = whole()
+    result["surface"] = {"python": "3.12.9", "found": []}
+    (one,) = release.lacking(said(result), "3.12", HEADINGS)
+    assert one.startswith("surface: missing [")
+
+
+def test_every_promised_name_stands_on_the_page() -> None:
+    page = (release.ROOT / "release" / "README.md").read_text("utf-8")
+    assert release.unnamed(page) == []
+    assert release.unnamed(page.replace("TooShort", "Short")) == [
+        "dotmac_core.text_field.TooShort"
+    ]
