@@ -50,3 +50,7 @@ The new samples: K07a 20 of 25 noticed, 5 passed; K08a 16 of 22, 6 passed, 3 tak
 over the limit of 4 in 25, so both rows stop (DEC-031, 4). The author of K07a's sample had seen a table of cases in the paper of K04, another row.
 Most of the misses add a rule that nobody asked for. Each author must also avoid all mistakes planted before, which makes every round harder.
 The cause and the measure are with two independent reviewers. No further sealed sample is opened until they have answered.
+
+**Nothing is taken out any more.** The coordinator had asked for near variants to be left out of a sample. One of three left out of K08a's passes, so that
+K08a missed 7 of 25. The four left out for K06b and K15a were planted afterwards on the version measured then: all noticed. With them K06b missed 3 of 25 and
+K15a 2 of 25, both below the limit. All earlier hand-made faults of K11a (38), K11b (38) and K06a (18) were replayed on their repaired tests: all noticed.
