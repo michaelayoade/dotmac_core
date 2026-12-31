@@ -6,7 +6,10 @@ import subprocess
 import sys
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
-from typing import Final
+from typing import TYPE_CHECKING, Final
+
+if TYPE_CHECKING:
+    from collections.abc import Sequence
 
 ROOT: Final = Path(__file__).resolve().parent.parent
 PYTHON: Final = (sys.executable, "-m")
@@ -15,6 +18,8 @@ ENFORCE: Final = (*PYTHON, "pytest", "-q", "tests/test_enforcement.py")
 VERSION: Final = f"{sys.version_info[0]}.{sys.version_info[1]}"
 MYPY: Final = (*PYTHON, "mypy", "--python-version", VERSION)
 PYRIGHT: Final = (*PYTHON, "pyright", "--pythonversion", VERSION)
+#: The two runs of mypy go side by side, so each has a cache of its own.
+REFUSE_MYPY: Final = (*MYPY, "--cache-dir", ".mypy_cache/refuse")
 TYPED: Final = (
     "tests/typing_accepted.py",
     "tests/typing_schema.py",
@@ -32,7 +37,7 @@ TYPED: Final = (
 CHECKS: Final[dict[str, tuple[tuple[str, ...], ...]]] = {
     "format": ((*PYTHON, "ruff", "format", "--check", "."),),
     "lint": ((*PYTHON, "ruff", "check", "."),),
-    "mypy": ((*MYPY, "src", *TYPED),),
+    "mypy": ((*MYPY, "--cache-dir", ".mypy_cache/check", "src", *TYPED),),
     "pyright": ((*PYRIGHT, "src", *TYPED),),
     "architecture": ((sys.executable, "tools/architecture.py"),),
     "declarations": (
@@ -79,10 +84,17 @@ def run(name: str) -> tuple[str, bool, str]:
     return name, True, said
 
 
-def main() -> int:
-    """Run them all and show what failed."""
+def main(argv: Sequence[str] = ()) -> int:
+    """Run them all and show what failed.
+
+    ``--without-faults`` is for CI, which runs the faults in shards of their own.
+    """
+    if list(argv) not in ([], ["--without-faults"]):
+        print("usage: check.py [--without-faults]")
+        return 2
+    names = [name for name in CHECKS if not (argv and name == "faults")]
     with ThreadPoolExecutor() as pool:
-        results = list(pool.map(run, CHECKS))
+        results = list(pool.map(run, names))
     for name, passed, said in results:
         last = said.strip().splitlines()[-1] if said.strip() else ""
         print(f"{'pass' if passed else 'FAIL'}  {name:15}{last if passed else ''}")
@@ -92,4 +104,4 @@ def main() -> int:
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    sys.exit(main(sys.argv[1:]))

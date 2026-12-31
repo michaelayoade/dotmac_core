@@ -6,6 +6,7 @@ import re
 import runpy
 import subprocess
 import sys
+from collections.abc import Callable
 from pathlib import Path
 
 import pytest
@@ -16,6 +17,7 @@ import architecture  # noqa: E402
 import check  # noqa: E402
 import declarations  # noqa: E402
 import faults  # noqa: E402
+import gate  # noqa: E402
 
 REFUSED = sorted((ROOT / "tests" / "refused").glob("*.py"))
 PROJECT = (ROOT / "pyproject.toml").read_text(encoding="utf-8")
@@ -71,7 +73,8 @@ def test_every_example_names_its_refusal() -> None:
 
 def test_mypy_refuses_exactly_these() -> None:
     said = map(
-        json.loads, _run(*check.MYPY, "--no-incremental", "-O", "json").splitlines()
+        json.loads,
+        _run(*check.REFUSE_MYPY, "--no-incremental", "-O", "json").splitlines(),
     )
     found = {(Path(d["file"]).name, d["line"], d["code"]) for d in said}
     assert _for_types(found) == _expected("mypy")
@@ -616,3 +619,231 @@ def test_a_first_use_case_hands_its_helper_one_ready_call() -> None:
         for one in handed
         if isinstance(one, ast.Lambda) or (isinstance(one, ast.Name) and one.id in own)
     ] == []
+
+
+#: A made-up module with several faults, and a test that notices each.
+SEVERAL = "LIMIT = 1\nOTHER = 2\n\n\ndef limit():\n    return LIMIT\n"
+NOTICES = """
+def test_values():
+    import thing
+
+    assert (thing.limit(), thing.OTHER) == (1, 2)
+"""
+
+
+def _shard(path: Path, part: int, of: int) -> int:
+    path.parent.mkdir(exist_ok=True)
+    return faults.run([str(path), "--shard", f"{part}/{of}"])
+
+
+def _rows(path: Path) -> list[dict[str, object]]:
+    return [json.loads(line) for line in path.read_text("utf-8").splitlines()]
+
+
+def _made_up_shards(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, of: int = 2
+) -> Path:
+    path = _made_up(tmp_path, monkeypatch, (NOTICES,))
+    path.write_text(SEVERAL, "utf-8")
+    folder = tmp_path / "tried"
+    for part in range(1, of + 1):
+        assert _shard(folder / gate.name(part), part, of) == 0
+    return folder
+
+
+def test_the_shards_together_try_every_fault_once(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    folder = _made_up_shards(tmp_path, monkeypatch, of=3)
+    total = len(faults.every())
+    at = [[row["at"] for row in _rows(folder / gate.name(k))] for k in (1, 2, 3)]
+    assert at == [list(range(k, total, 3)) for k in range(3)]
+    assert gate.list_problems(folder, 3) == []
+
+
+def test_without_the_option_the_record_is_as_before(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    path = _made_up(tmp_path, monkeypatch, (NOTICES,))
+    path.write_text(SEVERAL, "utf-8")
+    record = tmp_path / "record"
+    assert faults.run([str(record)]) == 0
+    rows = _rows(record)
+    assert len(rows) == len(faults.every())
+    assert set(rows[0]) == {
+        *("file", "fault", "outcome", "test", "phase", "said", "unverified")
+    }
+
+
+def test_a_shard_with_nothing_to_try_fails(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    path = _made_up(tmp_path, monkeypatch, (NOTICES,))
+    path.write_text(SEVERAL, "utf-8")
+    assert _shard(tmp_path / "none", 99, 99) == 1
+
+
+@pytest.mark.parametrize(
+    "argv",
+    [
+        ["out", "--shard", "0/4"],
+        ["out", "--shard", "5/4"],
+        ["out", "--shard", "1/0"],
+        ["out", "--shard", "-1/4"],
+        ["out", "--shard", "a/4"],
+        ["out", "--shard", "1"],
+        ["out", "--shard", "1/4/2"],
+        ["out", "--shard"],
+        ["out", "--shard=1/4"],
+        ["--shard", "1/4"],
+        ["out", "more", "--shard", "1/4"],
+    ],
+)
+def test_a_wrong_shard_is_refused_before_anything_runs(
+    argv: list[str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def forbidden(*_: object) -> int:
+        msg = "tried something"
+        raise AssertionError(msg)
+
+    monkeypatch.setattr(faults, "main", forbidden)
+    assert faults.run(argv) == 2
+
+
+def _drop_shard(folder: Path) -> None:
+    (folder / gate.name(2)).unlink()
+
+
+def _run_twice(folder: Path) -> None:
+    (folder / gate.name(2)).write_bytes((folder / gate.name(1)).read_bytes())
+
+
+def _add_a_row_again(folder: Path) -> None:
+    path = folder / gate.name(1)
+    text = path.read_text("utf-8")
+    path.write_text(text + text.splitlines(keepends=True)[0], "utf-8")
+
+
+def _empty_shard(folder: Path) -> None:
+    (folder / gate.name(2)).write_text("", "utf-8")
+
+
+def _one_row_short(folder: Path) -> None:
+    path = folder / gate.name(2)
+    path.write_text(
+        "".join(path.read_text("utf-8").splitlines(keepends=True)[1:]), "utf-8"
+    )
+
+
+def _change(key: str, value: object) -> Callable[[Path], None]:
+    def done(folder: Path) -> None:
+        path = folder / gate.name(1)
+        rows = _rows(path)
+        rows[0][key] = value
+        path.write_text("".join(f"{json.dumps(row)}\n" for row in rows), "utf-8")
+
+    return done
+
+
+def _one_shard_more(folder: Path) -> None:
+    (folder / gate.name(3)).write_bytes((folder / gate.name(1)).read_bytes())
+
+
+def _not_json(folder: Path) -> None:
+    (folder / gate.name(1)).write_text("{", "utf-8")
+
+
+@pytest.mark.parametrize(
+    "spoil",
+    [
+        _drop_shard,
+        _run_twice,
+        _add_a_row_again,
+        _empty_shard,
+        _one_row_short,
+        _change("outcome", "not noticed"),
+        _change("code", "another"),
+        _change("fault", "another"),
+        _change("of", 1),
+        _change("at", 10_000),
+        _one_shard_more,
+        _not_json,
+    ],
+)
+def test_the_gate_refuses_an_incomplete_list(
+    spoil: Callable[[Path], None], tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    folder = _made_up_shards(tmp_path, monkeypatch)
+    spoil(folder)
+    assert gate.list_problems(folder, 2)
+
+
+JOBS = {"checks": {"result": "success"}, "faults": {"result": "success"}}
+
+
+def test_the_gate_passes_only_when_every_job_passed() -> None:
+    assert gate.job_problems(JOBS) == []
+
+
+@pytest.mark.parametrize("job", JOBS)
+@pytest.mark.parametrize("result", ["failure", "cancelled", "skipped", "", None])
+def test_the_gate_refuses_a_job_that_did_not_pass(job: str, result: str | None) -> None:
+    assert gate.job_problems({**JOBS, job: {"result": result}})
+
+
+@pytest.mark.parametrize("job", JOBS)
+def test_the_gate_refuses_a_missing_job(job: str) -> None:
+    assert gate.job_problems({n: one for n, one in JOBS.items() if n != job})
+
+
+WORKFLOW = (ROOT / ".github" / "workflows" / "check.yml").read_text("utf-8")
+
+
+def test_the_workflow_runs_the_shards_that_the_gate_expects() -> None:
+    (listed,) = re.findall(r"shard: \[([\d, ]+)\]", WORKFLOW)
+    shards = [int(one) for one in listed.split(",")]
+    assert shards == list(range(1, len(shards) + 1))
+    assert f"--shard ${{{{ matrix.shard }}}}/{len(shards)}\n" in WORKFLOW
+    gates = re.findall(r"tools/gate\.py (\d+) ", WORKFLOW)
+    assert gates == [str(len(shards))] * 2
+    assert "needs: [checks, faults]\n    if: always()\n" in WORKFLOW
+
+
+def test_every_action_is_pinned_by_commit() -> None:
+    used = re.findall(r"uses: (\S+)", WORKFLOW)
+    assert used
+    assert all(re.fullmatch(r"actions/[\w-]+@[0-9a-f]{40}", one) for one in used)
+
+
+@pytest.mark.parametrize(
+    ("argv", "left_out"), [([], set()), (["--without-faults"], {"faults"})]
+)
+def test_the_check_leaves_out_only_the_faults_when_asked(
+    argv: list[str], left_out: set[str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    ran: list[str] = []
+
+    def passed(name: str) -> tuple[str, bool, str]:
+        ran.append(name)
+        return name, True, ""
+
+    monkeypatch.setattr(check, "run", passed)
+    assert not check.main(argv)
+    assert sorted(ran) == sorted(set(check.CHECKS) - left_out)
+
+
+@pytest.mark.parametrize("argv", [["--without-fault"], ["faults"], ["-h"]])
+def test_the_check_refuses_an_unknown_option(
+    argv: list[str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(check, "run", lambda name: (name, True, ""))
+    assert check.main(argv) == 2
+
+
+def test_the_two_runs_of_mypy_have_a_cache_each() -> None:
+    (checked,) = check.CHECKS["mypy"]
+    caches = [
+        command[command.index("--cache-dir") + 1]
+        for command in (checked, check.REFUSE_MYPY)
+    ]
+    assert caches[0] != caches[1]

@@ -20,9 +20,11 @@ from __future__ import annotations
 import ast
 import builtins
 import copy
+import hashlib
 import importlib
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -357,19 +359,38 @@ def outcome(path: Path, faulty: str, known: frozenset[str] = frozenset()) -> See
         return seen
 
 
-def main(record: str = "") -> int:
-    """Try every fault in every module; write each result to ``record``, if given."""
+def every() -> list[tuple[Path, str, str]]:
+    """Give the full list: each module, description and faulty text, in order."""
+    return [
+        (path, said, faulty)
+        for path in sorted(SOURCE.rglob("*.py"))
+        for said, faulty in faults(path.read_text(encoding="utf-8"))
+    ]
+
+
+def code(faulty: str) -> str:
+    """Name a faulty module, so that two lists can be compared."""
+    return hashlib.sha256(faulty.encode()).hexdigest()
+
+
+def main(record: str = "", part: int = 1, parts: int = 1) -> int:
+    """Try every fault in every module; write each result to ``record``, if given.
+
+    With ``parts`` over one, try only the faults of shard ``part``, and say in
+    each row which of the full list it was.
+    """
     clean = SOURCE / "dotmac_core" / "__init__.py"
     baseline = outcome(clean, clean.read_text(encoding="utf-8"))
     # Skips that are there without a fault are known; a forbidden pass isn't.
     if baseline.outcome not in (UNNOTICED, UNVERIFIED) or baseline.said:
         print(f"no passing baseline: {baseline.outcome} {baseline.test}")
         return 1
-    tried = [
-        (path, said, faulty)
-        for path in sorted(SOURCE.rglob("*.py"))
-        for said, faulty in faults(path.read_text(encoding="utf-8"))
-    ]
+    full = every()
+    places = range(part - 1, len(full), parts)
+    tried = [full[at] for at in places]
+    if not tried:
+        print("faults: nothing to try")
+        return 1
     known = frozenset(baseline.unverified)
     with ThreadPoolExecutor(max_workers=max(2, (os.cpu_count() or 4) // 2)) as pool:
         seen = list(pool.map(lambda one: outcome(one[0], one[2], known), tried))
@@ -379,8 +400,15 @@ def main(record: str = "") -> int:
             print(f"{what.outcome}: {path.name} {said} {what.test}")
     if record:
         lines = (
-            json.dumps({"file": path.name, "fault": said, **asdict(what)})
-            for (path, said, _), what in rows
+            json.dumps(
+                {"file": path.name, "fault": said, **asdict(what)}
+                | (
+                    {"at": at, "of": len(full), "code": code(faulty)}
+                    if parts > 1
+                    else {}
+                )
+            )
+            for at, ((path, said, faulty), what) in zip(places, rows, strict=True)
         )
         Path(record).write_text("".join(f"{line}\n" for line in lines), "utf-8")
     counts = Counter(what.outcome for what in seen)
@@ -389,5 +417,18 @@ def main(record: str = "") -> int:
     return counts[NOTICED] != len(seen)
 
 
+def run(argv: list[str]) -> int:
+    """Read ``[record]`` or ``record --shard k/n``; refuse any other shard."""
+    if not any(one.startswith("--shard") for one in argv):
+        return main(*argv[:1])
+    match argv:
+        case [record, "--shard", shard] if not record.startswith("-"):
+            found = re.fullmatch(r"([0-9]+)/([0-9]+)", shard)
+            if found and 1 <= int(found[1]) <= int(found[2]):
+                return main(record, int(found[1]), int(found[2]))
+    print("usage: faults.py [record] | faults.py record --shard k/n, 1 <= k <= n")
+    return 2
+
+
 if __name__ == "__main__":
-    sys.exit(main(*sys.argv[1:2]))
+    sys.exit(run(sys.argv[1:]))
