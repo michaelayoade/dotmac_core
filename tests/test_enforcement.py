@@ -962,6 +962,113 @@ def test_the_helper_calls_one_ready_call(call: Callable[[], object]) -> None:
     fixed.tried(call)
 
 
+def _leads_on() -> int:
+    return _two_steps()
+
+
+def _leads_twice() -> int:
+    return _leads_on()
+
+
+def _goes_round() -> int:
+    return _comes_back()
+
+
+def _comes_back() -> int:
+    return _goes_round()
+
+
+def _gone() -> int:
+    return len(())
+
+
+def _by_a_gone_name() -> int:
+    return _gone()
+
+
+del _gone  # so the name is nowhere when the test runs
+
+
+def _closed_over(helper: Callable[[], int]) -> Callable[[], int]:
+    return lambda: helper(*())
+
+
+class _Held:
+    def __init__(self, inner: Callable[[], object]) -> None:
+        self.inner = inner
+
+    def run(self) -> object:
+        return self.inner()
+
+
+_METHOD = _Method()
+_TWO = _Held(_two_steps)
+_ONE = _Held(_one_step)
+
+
+@pytest.mark.parametrize(
+    ("call", "given"),
+    [
+        (lambda: _two_steps(*()), ()),
+        (_closed_over(_two_steps), ()),
+        (lambda: _METHOD.run(*()), ()),
+        (lambda held=_TWO: held.inner(*()), ()),
+        (_TWO.run, ()),
+        (_leads_twice, ()),
+        (_goes_round, ()),
+        (_by_a_gone_name, ()),
+        (lambda make: make(*()), (_two_steps,)),
+        (lambda _value: _leads_on(*()), (1,)),
+        (lambda make: _closed_over(make), ()),
+    ],
+    ids=[
+        "by a global",
+        "by a closure",
+        "by an attribute",
+        "by a default",
+        "by itself",
+        "two levels deep",
+        "a circle",
+        "an unknown name",
+        "an argument",
+        "beside an argument",
+        "no argument given",
+    ],
+)
+def test_the_helper_refuses_what_a_step_leads_to(
+    call: Callable[..., object], given: tuple[object, ...]
+) -> None:
+    with pytest.raises(TypeError, match="not one ready call"):
+        fixed.tried(call, *given)
+
+
+@pytest.mark.parametrize(
+    ("call", "given"),
+    [
+        (lambda: _one_step(*()), ()),
+        (_closed_over(_one_step), ()),
+        (lambda held=_ONE: held.inner(*()), ()),
+        (_Held(_ONE.run).run, ()),
+        (lambda: len(()), ()),
+        (lambda make: make(*()), (_one_step,)),
+        (lambda _value: _one_step(*()), (1,)),
+    ],
+    ids=[
+        "by a global",
+        "by a closure",
+        "by an attribute",
+        "two of one method",
+        "Python's own name",
+        "an argument",
+        "beside an argument",
+    ],
+)
+def test_the_helper_follows_a_step_to_one_step(
+    call: Callable[..., object], given: tuple[object, ...]
+) -> None:
+    assert not isinstance(fixed.tried(call, *given), Exception)
+
+
 def test_the_unit_tests_catch_one_ready_call_only() -> None:
     units = faults.ROOT / "tests" / "units"
     files = {path.name: path.read_text("utf-8") for path in units.rglob("*.py")}
