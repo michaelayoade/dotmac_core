@@ -25,3 +25,47 @@ names in another alphabet, or that are soft keywords (K07a), and a kind that was
 
 **By rule 4 of DEC-027 the approach goes back to review,** since all four rows missed, and for want of the same examples and questions. The rows aren't repaired one by one
 meanwhile. The samples not yet planted stay closed, for the corrected approach. No row is accepted on these results.
+
+## The trial on K08a (DEC-030, 3)
+
+A new author wrote 40 mistakes for `registry.py`, sealed as `84b61cca…0128` before the builder named a head. They are planted on `eccda35`, the
+tests before the trial, and on those with it. The trial carries if at least half of what passed before is noticed. Fixed beforehand.
+
+Before the trial, on both versions: 30 of 40 noticed by an assertion, 5 only by a crash, 5 passed. None was taken out. "Half of what passed"
+is made precise now, before the new tests are known: at least 3 of the 5 that passed are noticed by an assertion, and at least 4 of the 5
+that only crashed.
+
+**Result: the trial failed.** On both versions 33 of 40 are noticed by an assertion, 3 only by a crash, 4 pass. Of the 5 that had passed 1 is
+noticed (3 were asked for), of the 5 that had only crashed 2 (4 were asked for). By kind of check: right uses as claims added 2, signatures 0,
+near misses 1, silence 0. No fault in the program was shown. What still passes: digits sorted as numbers, names sorted by their parts, a
+field called `id` refused, a class found by its name as text. What still only crashes: a property read outside a claim, and twice an object
+that is gone, given to the call.
+
+## New samples for K07a and K08a (DEC-031)
+
+Sealed before the repair of the known misses was named: K07a, 25 mistakes, `f3197ad6…a33b`; K08a, 25 mistakes, `48bb4d56…4eab`.
+
+**Result on the repaired tests, both versions the same.** All 90 known mistakes of the two rows are noticed by an assertion (K08a: 40 and 25; K07a: 25).
+The new samples: K07a 20 of 25 noticed, 5 passed; K08a 16 of 22, 6 passed, 3 taken out as near variants. No crash, and no fault shown in the program. Both are
+over the limit of 4 in 25, so both rows stop (DEC-031, 4). The author of K07a's sample had seen a table of cases in the paper of K04, another row.
+Most of the misses add a rule that nobody asked for. Each author must also avoid all mistakes planted before, which makes every round harder.
+The cause and the measure are with two independent reviewers. No further sealed sample is opened until they have answered.
+
+**Nothing is taken out any more.** The coordinator had asked for near variants to be left out of a sample. One of three left out of K08a's passes, so that
+K08a missed 7 of 25. The four left out for K06b and K15a were planted afterwards on the version measured then: all noticed. With them K06b missed 3 of 25 and
+K15a 2 of 25, both below the limit. All earlier hand-made faults of K11a (38), K11b (38) and K06a (18) were replayed on their repaired tests: all noticed.
+
+## All hand-made faults again, on the repaired tests
+
+Planted by the runner of the samples, not by the builders; nothing left out; the same on 3.12 and 3.13 unless said.
+
+| Row | Faults | Noticed by an assertion | Not |
+|---|---|---|---|
+| K06a (`84036f9`) | 18 | 18 | |
+| K06b (`86e8c15`, the last three on `542e99a`) | 103 | 102 | 1: which of two refusals comes first; the paper says that this isn't promised |
+| K07a (`542e99a`) | 68 | 68 | |
+| K08a (`542e99a`) | 153 | 153 on 3.12 | 1 on 3.13: with it the module can't be loaded at all, so there is no program to test |
+| K11a, K11b (`a7bceb9`) | 38 each | 38 each | |
+| K15a (`86e8c15`) | 99 | 97 | 2: judged by somebody else and the coordinator; what differs is the identity of a tuple, and a class after its module was loaded again; no paper promises either |
+
+One old fault of K08a no longer fits the source; a near one was planted in its place. These are known faults. They say nothing on what a new sample finds.

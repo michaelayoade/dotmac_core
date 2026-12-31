@@ -240,6 +240,49 @@ Decided. (1) The crossing isn't extended. What is built stays, since it is green
 
 Principles: DP13, DP33, DP38.
 
+**DEC-031 · 31 December 2026 · Every known fault is noticed; the blind sample measures (D-094, replaces "all of them must be noticed" in a fresh sample in DEC-023 (3), DEC-024 (3), DEC-025 (4) and DEC-027 (3), and settles what DEC-030 left pending).** Authority: the coordinator put the choice to the owner with its price; the owner answered "use master doc and decide".
+
+*What the master says.* [DELIVERY.md](../kernel-plan/DELIVERY.md) asks for 100% detection of meaningful deliberate faults, all generated ones detected, with the generator itself protected. DP13 forbids redefining success to meet a deadline or improve a metric. DP04 asks that what stays unknown is said. DP19 asks for an exit condition before another round. DP38 asks that ineffective controls are recorded and changed.
+
+*Why this isn't a lower bar for the sake of time.* The clean sample can't prove what it was meant to. Likely mistakes have no end, so that no finite set of tests notices them all. Drawing again until a sample is clean selects luck: five rows had a clean one and missed in the next. It would be refused with no deadline at all. What the master asks for stays whole.
+
+Decided, for every row of the Kernel. A row is accepted when, besides all other gates:
+1. **every fault that is known is noticed by an assertion:** all that the fault tool makes on `main`, all that its extension makes once it is qualified (DEC-029), and every fault ever planted by hand for the row, its samples included. One that changes nothing is left out only by the judgement of somebody else;
+2. **the two checks of DEC-030 (2) hold;**
+3. **one blind sample measured it,** 25 likely mistakes by somebody who knows neither tests nor lists. Every miss is repaired, with its like places in the row, and planted again. A crash counts as a miss. The figure stands in the evidence, whatever it is;
+4. **the sample stops the row** if it shows a fault in the program, or if 4 or more of 25 (16%) are missed. Then the cause is looked for, repaired, and a new sample measures it. The limit was set before any further sample was planted;
+5. **access is stricter:** in K11a, K11b, K12a and every later row that decides who may do or see what, no miss may let somebody in wrongly, give a right, or show another tenant's data. One such miss is repaired and asks for a new sample, until one has none.
+
+*What an acceptance no longer says:* that the tests notice every likely mistake. About one of ten subtle ones may pass them. Review, the integrated tests and the later rows are what is left against those.
+
+*The samples already planted* count as measured, by the same limit: K06b 3 of 23 and K15a 2 of 23 stay below it. K07a, 4 of 25, and K08a, 5 of 23, don't, and get a new one after the two checks. Samples of earlier versions don't count.
+
+Principles: DP04, DP13, DP19, DP25, DP38. Reconsider if a later row or a user meets a fault that tests of an accepted row should have noticed.
+
+**DEC-032 · 31 December 2026 · The extension of the fault tool measures while the tests run, and reads no types (D-094, replaces DEC-029, 1 to 3).** The third form, with the types of mypy, was refused too. Three reviews, one cause in all: the tool decides from the source, before anything runs, that a change can't matter, and is wrong somewhere (now 8 of the 14 comparisons with `None` that it passed over). And a change written into the source may evaluate something twice or meet a name that is taken.
+
+Decided, as an architectural decision after the third round. (1) Nothing is decided beforehand. Each comparison, membership, test of a class, condition and quantifier in the source is a place, counted by a plain walk of the tree. (2) At a place the tool puts a call of a small helper under a name that nothing else has. It gets the very values, each evaluated once and in the same order, and knows the right answer and that of each kind of fault. (3) One run of all tests with all helpers in place, each giving the right answer, notes at which places and for which kinds the two answers ever differed. (4) Where they differed, the fault is planted for real, alone, and judged by the runner of `main`. (5) Where they never differed, no test has an input that tells the two apart. That is listed by file, line and kind, and each entry gets a test, or the judgement of somebody else, against the paper, that no permitted input can tell them apart. So nothing is silent: places times kinds is the sum of planted, listed and not applicable by the form of the expression. (6) Equality with a field left out stays as it is by the real data class, with its two faults repaired. (7) Qualified as DEC-029 (4) says, then used as evidence for each row, and joined to the gate later.
+
+*The limit of this road (DP19).* If this form is refused for a cause of its design, there is no fifth. Then the extension is a finder and no condition of acceptance, and the coordinator puts that to the owner with its price.
+
+Principles: DP03, DP04, DP12, DP19, DP34. Declined: a third repair of the reading of types; planting everything without measuring, since hundreds of changes without effect would have to be judged by hand.
+
+**Outcome, 31 December 2026: refused, for its design.** An independent reviewer showed that two equal answers don't prove that nothing can tell them apart: what is left out may also have done something. There were faults of the building besides: a measured copy that behaves otherwise in rare cases, a call counted twice and credited, places dropped in silence. So the limit above holds. There is no fifth form. The three branches stay as finders: what they find is repaired, and nothing they leave out is claimed. Whether an acceptance may stand without the qualified extension of DEC-024 and DEC-029 is put to the owner. Until the owner answers, the requirement holds and no row is accepted against it. The tool on `main` and its gate are untouched by this.
+
+**DEC-033 · 31 December 2026 · Near misses and silence aren't rolled out; crashes are closed on every road (D-094, carries out DEC-030 (3) and DEC-031).** The trial on K08a missed the limits set beforehand ([figures](../kernel-plan/evidence/D-094-proof.md)).
+
+Decided. (1) Near misses and silence stay in K08a, where they are built and green, and go to no other row. (2) Right uses as claims and the table of signatures stay conditions for every row, as DEC-031 says. The table added nothing in this trial; it isn't dropped because of a bad result, since it closes one kind whole and is short. (3) The first check was too narrow, partly by the coordinator's own instruction, which allowed `pytest.raises`: another exception goes through that as a crash. A claim now also covers a property that is read, an operator, `[...]`, `hash` and `repr` of the core's objects, and a refusal is asked so that any other exception is a failed assertion. An answer is kept in a name before it is compared, so that showing a strange argument can't end the test. What the check of the syntax tree can't see is said there. (4) K08a isn't measured as good enough: 7 of 40 (17.5%) is over the limit of 16%. Its misses are repaired with their like places and planted again, and a new sample of 25 measures it. (5) No further kind of shared test is invented for these nine rows. What is left is the repair of each row's own known misses.
+
+Principles: DP04, DP13, DP19, DP21, DP38.
+
+**DEC-034 · 31 December 2026 · A list of forbidden effects per row, and an end to sampling; two conditions go to the owner (D-094).** K07a missed 5 of 25 and K08a 7 of 25 in new samples, after 90 of 90 known mistakes were noticed. Two reviewers judged the cause and the measure apart from each other ([figures](../kernel-plan/evidence/D-094-proof.md)). Both: the misses are real; the tests don't tell neighbouring meanings apart; with the ban on all earlier mistakes each round got harder (the same early tests of K08a missed 0 of 18 in the first round and 12 of 24 in the last); a sample of 25 with a limit of 16% proves little either way; repeating it selects luck.
+
+Decided by the coordinator, since it only adds. (1) All misses are repaired by their cause and replayed. (2) Each row gets a finite list in its paper of what it must never do, read, refuse or accept, written by somebody who doesn't know the misses, each line tested. K08a first; it goes to other rows if a sample of somebody else shows that it helps (DEC-030, 4). (3) No row is sampled again and again: after the next sample there is no further one, and a row over the limit goes to the owner with its figure. (4) For access every miss that lets in, gives a right or shows another tenant's data stops the row, whatever the figure, and the list is compulsory there.
+
+**For the owner, since each eases a condition after a bad result (DP13).** (a) The next sample is drawn without the ban on earlier mistakes: two new authors, 25 each, repeats shown apart, the same limit (8 of 50 stops). (b) The extended fault tool, refused four times, is a finder and no condition of acceptance (DEC-032). The tool on `main` stays mandatory at 100%. Until the owner answers, both conditions hold as they stand, and sealed samples stay closed.
+
+Principles: DP04, DP13, DP19, DP34, DP38. One reviewer would drop the limit and keep the sample as a finder; declined, as the wider weakening.
+
 ## Recording a material choice
 
 The coordinator adds an entry when a decision affects multiple assignments, changes a shared contract or priority, introduces significant cost or risk, or needs an authorised decision. Link an existing decision record instead of repeating it. Give new entries the next unused DEC number. Preserve earlier entries and cross-link superseding decisions. Record a pending recommendation as pending. Do not treat it as permission to proceed.
