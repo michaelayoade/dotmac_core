@@ -69,3 +69,20 @@ Planted by the runner of the samples, not by the builders; nothing left out; the
 | K15a (`86e8c15`) | 99 | 97 | 2: judged by somebody else and the coordinator; what differs is the identity of a tuple, and a class after its module was loaded again; no paper promises either |
 
 One old fault of K08a no longer fits the source; a near one was planted in its place. These are known faults. They say nothing on what a new sample finds.
+
+## The last measure (DEC-035)
+
+50 mistakes a row, 25 by an author of each of two models, from a copy of the source and papers without tests. Earlier mistakes may be repeated. 8 of 50 not
+noticed by an assertion stop a row; nothing is taken out. Sealed before planting:
+
+| Row | First author | Second author |
+|---|---|---|
+| K05.1b | `4f0fbd17…c8ce` | `1077695e…c16b` |
+| K05.1c | `2e53c60e…ff0f` | `78463ece…4172` |
+| K07a | `544d41ac…7843` | `cc237aa3…54a5` |
+| K08a | `163d3394…0f74` | `f978aa19…f555` |
+| K11a | `b348e33c…2c86` | `dbaa11f0…e7d2` |
+| K11b | `cc2a6c58…5f10` | `469e777e…239f` |
+
+The samples sealed earlier, opened as finders on the joined tests (`6ea75cb`), the same on both versions: K06a 20 of 25 noticed by its own tests, one more by another
+row's, 4 pass. K11a 23 of 25. K11b 24 of 25; its miss would let a host's error text reach the caller, and counts as one of access. All are repaired before the last measure.
