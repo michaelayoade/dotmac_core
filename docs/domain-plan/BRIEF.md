@@ -8,6 +8,23 @@ Copy once per coherent rule. Keep it short enough for a domain owner to challeng
 - In one sentence, which decision changes a real outcome? Who relies on it? Give a concrete failure and its consequences.
 - Define the vocabulary, units, relevant dates, actors and distinctions that matter. State what is outside the decision.
 
+### Domain and jurisdiction
+
+Put a short scope line under the discovery title and in the domain index at `dotmac_domain/README.md`. Give the business domain, decision and jurisdiction. If a paper mixes scopes, label each rule or group of rules separately. Carry the same scope reference into the specification, cases and handoff.
+
+| Scope | What to record |
+|---|---|
+| Jurisdiction-independent | Name the exact operation and assumptions. Identify any local choice left to the caller. This makes no claim of worldwide legal validity. |
+| Jurisdiction-specific | Give a stable jurisdiction code, country and applicable level or subdivision, issuing authority, subject, affected parties or transactions, applicability conditions, governing event and effective period. Link the provision and applicable policy version. For local evidence record the repository, revision, path and expected title or key. |
+| Comparison only | Name the other jurisdiction or framework and why it was examined. Keep it out of local requirements and expected results unless separately established as applicable. |
+| Unresolved | State the missing fact, source, date or authority and who can resolve it. Discovery may close with a gap. Block only the dependent claim. |
+
+A source's `legal_force_where` in the catalogue informs the inquiry. Explain why it applies to this decision. Separate the research date from the effective period. For overlapping regimes, identify each applicable rule and how conflicts are resolved, or leave that decision open. Never infer jurisdiction from currency, language, user location or a deployment default. Keep local policy selection outside generic calculations.
+
+### Invariants and settings
+
+Apply the [master principles](../../ROADMAP.md#principles-of-composability) and [customer settings boundary](SETTINGS.md). List the fixed invariant, supported choice, authorised setter, scope, validation, versioning and missing-value behaviour. Give two configurations that change the answer without changing code. If the operation is fully invariant, say why. Keep statutory examples out of generic inputs and defaults. Identify separately what would require a new algorithm.
+
 ## 2. Sources that govern
 
 Use the [order of authority](README.md#where-a-rule-comes-from). Link the primary text. Record jurisdiction, effective dates, amendments and adopted profile. Explain why the clause applies to this operation. Separate representation or interchange rules from business behaviour.

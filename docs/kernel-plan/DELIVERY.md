@@ -33,8 +33,10 @@ Do not weaken a check or self-accept. Stop at independent review.
 
 ### Parallel work
 
+Apply the [speed and risk decisions](../engineering/README.md#speed-and-risk-decisions). Parallelise independent preparation and compatible checks on pinned inputs. Do not let an unfinished branch, a draft prediction or an earlier acceptance clear a blocked prerequisite.
+
 - Follow the [master roadmap](../../ROADMAP.md) and select eligible rows from the [live queue](WORK.md). Check active branches and worktrees before allocating files, including rows still marked Open. Reconcile conflicting claims before a second writer starts. For access-sensitive rows include the [access contract](../K11.0-access.md) and its [required cases](../K11.0-notes-for-later-rows.md). After K19b, storage codecs and event definitions can progress while permission work completes.
-- Use up to three subagents and one coordinator where useful. Give writers disjoint files and separate worktrees when touching the same branch would overlap. Reserve one independent review slot when possible. A reader can prepare cases while a builder works. No concurrent mutations on the same branch, host, database or external resource.
+- Use [evidence-based staffing](../engineering/README.md#when-to-change-the-active-team) under one coordinator. Give writers disjoint files and separate worktrees when touching the same branch would overlap. Reserve one independent review slot when possible. A reader can prepare cases while a builder works. No concurrent mutations on the same branch, host, database or external resource.
 - Use a reader for evidence, a worker for bounded implementation, a planner for difficult architecture and a reviewer for independent acceptance. Keep simple edits with the coordinator. No agent may silently lower the required level of review.
 - Serialize shared integration changes and dedicated-server jobs. Use two sessions inside one controlled concurrency test. Never run a local Docker daemon. No live data, secrets or production infrastructure.
 
@@ -111,6 +113,8 @@ Replace the focused test path with the row's tests. The last command is the exis
 
 ## Tracking
 
+Follow [configuration and evidence control](../assurance/CONFIGURATION.md). Run the record check before dispatch and after queue changes. Retain the prior decision and name the affected rows when a shared check is in doubt.
+
 Use `Open → Assigned → Red → Review → Accepted`. Use `Blocked` with the unmet dependency and `Reopened` with the invalidated evidence. For a contract-only row use a failing design counterexample and an independently reviewed decision table. Only the coordinator changes the queue state. Link a report from every accepted row, for example `[Accepted](evidence/K05.1a.md)` once that file exists.
 
 Report progress as accepted rows out of all rows, open dependencies, blocked cases and next eligible IDs. Each row is counted once. This measures verification coverage, not effort or time remaining.
@@ -126,6 +130,7 @@ Work ID and scope
 Base revision / integrated candidate / wheel hashes where relevant
 Owner / independent reviewer / decision date
 Owned files / changed contracts / affected consumers
+Roadmap principle IDs / applicable invariant or customer choice / requirement → case → result
 P1 IDs / risks and exclusions / evidence references / status and next trigger
 Specification and case IDs / tests collected
 Pre-code QA reference, reviewer and prediction / changed assumptions and resolution

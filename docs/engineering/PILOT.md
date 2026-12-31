@@ -28,7 +28,9 @@ Add these fields to the existing evidence report. Record actual observations, in
 
 ```text
 Slot / ID / assignment and decision timestamps with zone / candidate / observation cutoff
-Peak active delegates or unknown / third delegate purpose if used / dispatch record
+Peak active delegates or unknown / reason for staffing changes and observed effect / dispatch record
+Ready work delayed solely for a slot, with start and end or unknown / other blockers separately
+Main bottleneck / dispatch choice / review or test wait / rework / observed outcome
 Pre-code QA reference and time / prediction / changes from challenge / any deviation
 First candidate review result / corrective rounds / all candidate review rounds
 Confirmed defect IDs / escape IDs / repair-induced IDs / overlap / evidence references
@@ -44,6 +46,8 @@ Consumer task and recovery result / remaining risk / review owner and next check
 
 ## Review and decision
 
+For [delivery speed](README.md#speed-and-risk-decisions), compare elapsed time to independent technical completion and verified outcomes per comparable period. Separate queue wait, review backlog, integration and test contention. Count overlapping waits once in total elapsed time. Keep estimates separate from measurements. Show incomplete work and remaining follow-up alongside results so fast failures or deferred checks cannot look like gains.
+
 At baseline, the register recorded 0 of 12 initially accepted rows without first-review correction, 26 escapes and 14 repair-induced defects among 72 confirmed defects. Those historical groups have different scope and observation periods. Use them for context only. Compare like work with matching observation windows where evidence allows. Prior cost and timing are unknown unless measured.
 
-Report progress at the weekly review. At five dispositions, show all slots, deviations, unresolved risks, missing data, review rounds, time and cost. Revisit when all applicable follow-up windows close. If stalled, review blockers without substituting rows. The owner decides whether to keep, adjust or stop the extra pilot practices. Favour an approach that reduces rework without weakening detection, increasing material escapes or imposing disproportionate measured cost. If comparison is inconclusive, state what remains unknown. Five observations cannot establish causation. Existing quality and security gates remain in force.
+Report progress at the weekly review. At five dispositions, show all slots, deviations, unresolved risks, missing data, review rounds, time and cost. Revisit when all applicable follow-up windows close. If stalled, review blockers without substituting rows. The coordinator keeps, adjusts or stops optional pilot practices based on the observed results and records the reason. Preserve required safeguards and refer only changes outside the existing mandate to the decision owner. Favour an approach that reduces rework without weakening detection, increasing material escapes or imposing disproportionate measured cost. If comparison is inconclusive, state what remains unknown. Five observations cannot establish causation. Existing quality and security gates remain in force.

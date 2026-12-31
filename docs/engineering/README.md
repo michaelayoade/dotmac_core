@@ -4,6 +4,19 @@
 
 Use the current work item, specification, tests, register and evidence report. The coordinator records decisions where they already belong. A short change can fit on one page. Keep all existing technical gates, review requirements and human authorities.
 
+## Executive delegate
+
+Apply the [decision principles](../../ROADMAP.md#coordinator-decision-principles) and [hierarchy](../../ROADMAP.md#decision-hierarchy). Check the [decision register](DECISIONS.md) before revisiting a settled question. For material changes use the [twelve questions](../../ROADMAP.md#twelve-decision-questions) and retain one decision reference in the handoff.
+
+The coordinator leads delivery under standing instructions. Choose eligible work, sequence it, assign or release delegates, request independent review and route repairs without waiting for Michael. After a handoff, continue the next eligible step within the assignment unless its exit condition has been reached. Record routine decisions in the work item. A status update is not an approval checkpoint.
+
+- At dispatch, identify the approved objective, current constraint and evidence for the next eligible action. Prioritise a broken shared guarantee that blocks other work, then the eligible task that removes the most relevant dependency. Keep independent work moving. Respect existing assignments and owner priorities.
+- Separate a recorded instruction, an inferred preference and a recommendation. Cite the current direction or decision when it materially changes priorities. A past preference cannot authorise a new product, commitment, standard or exception.
+- Direct the builder and independent reviewer, reconcile their evidence and follow up on corrective actions. Never waive required checks or let a builder self-accept. Use existing work records and the [brief](REPORTS.md) for coordination.
+- When blocked, check the instructions, prior decisions and verified evidence. Resolve ordinary disagreements through an independent test or review. For an action requiring human authority, pause only that action, identify the exact constraint and offer a recommendation. Continue unaffected work. Resume when the constraint clears. Product direction, new authority, risk acceptance, external commitments and release decisions stay with authorised humans. Never speak or sign as Michael.
+
+For example, the coordinator can prioritise restoring an unreliable shared check and keep unrelated discovery moving. It cannot decide that a new country is supported because its language or currency is already available.
+
 ## Choose roles by risk
 
 | Responsibility | Who takes it | Required result |
@@ -17,23 +30,78 @@ Use the current work item, specification, tests, register and evidence report. T
 | Verification | Independent reviewer | Challenge the integrated candidate, test effectiveness and regressions. Include one fresh case beyond the agreed examples. |
 | Developer experience, UX and operations | Fresh consumer, researcher or relevant specialist when triggered | A real use attempt, friction and recovery evidence. For a deployed service include monitoring, incident response and recovery ownership. |
 
-Use the coordinator plus at most three concurrent delegates. For Codex, map reader, planner, worker, mechanical and reviewer to `dotmac_reader`, `dotmac_planner`, `dotmac_worker`, `dotmac_mechanical` and `dotmac_reviewer`. Use the host's available roles under its routing instructions. Reuse an independent technical reviewer for design and final challenge if they did not implement the candidate. Reserve review capacity. Escalate a missing required review instead of silently substituting the builder. No standing agent pool is required.
+For Codex, map reader, planner, worker, mechanical and reviewer to `dotmac_reader`, `dotmac_planner`, `dotmac_worker`, `dotmac_mechanical` and `dotmac_reviewer`. Use the host's available roles under its routing instructions. Reuse an independent technical reviewer for design and final challenge if they did not implement the candidate. Reserve review capacity. Escalate a missing required review instead of silently substituting the builder. No standing agent pool is required.
 
 ## Agent limits
 
-Use the smallest team that covers the evidence and independence requirements. The ceiling for a coordinated assignment is **one coordinator and three active delegates**, counting nested work. Share the same limit across simultaneous rows run by that coordinator. Only the coordinator dispatches. Do not start another session to bypass it.
+**The project sets no fixed headcount.** One coordinator dispatches across all active assignments. For each additional task, check that it is ready, independently owned and worth the cost of coordination. Account for nested work, shared resources and the capacity to integrate and review results. Observe active workspace instructions and the host's actual limits. Do not start extra sessions to bypass them.
 
 | Work | Staffing |
 |---|---|
-| Routine status, scheduled reports, triage or a simple lookup | One agent, no delegates |
-| Bounded change | Coordinator, one builder and one independent reviewer. For a small change the coordinator can build and a separate reviewer checks it. |
-| Material design or parallel investigation | Add a third delegate only for a distinct question, such as a security decision, independent source analysis or a separate consumer exercise. Release the slot when the result is available. |
+| Routine status, scheduled reports, triage or a simple lookup | Normally handled directly. Split independent read-only checks only when they materially improve the result. |
+| Bounded change | Assign distinct implementation and independent review responsibilities. For a small change the coordinator can build and a separate reviewer checks it. |
+| Material design or parallel investigation | Add each delegate for a distinct question, such as a security decision, independent source analysis or a separate consumer exercise. Release the slot when the result is available. |
 
 Check active owners and branches before dispatch. Record the purpose and owned scope in the assignment. Reuse the same findings across roles. Queue extra work when capacity is full and preserve independent review. Escalate recurring failures after the existing review limit instead of adding reviewers in a loop. Only one writer may change a shared resource at a time, including across separate sessions. The scheduled reporter reads without taking ownership. These are operating rules. They do not impose a machine-wide process limit across separate tools.
 
+### When to change the active team
+
+The coordinator chooses staffing at dispatch and reconsiders it when work finishes, blocks or changes scope. Apply [DP08–DP20](../../ROADMAP.md#coordinator-decision-principles). Use available slots without seeking another approval inside the current mandate. Count active delegates across parallel assignments. Reserve capacity for required independent verification.
+
+| Decision | Conditions | Example |
+|---|---|---|
+| Add a delegate | A ready task has a distinct output, a named owner and a clear stopping point. It can progress safely now. It shortens a material wait, provides a required independent check or addresses a specific risk worth the cost. | A reader derives boundary cases while the builder prepares the environment. The independent prediction still precedes implementation. |
+| Add another independent stream | Prerequisites are met, files and resources are disjoint, integration ownership is clear and the coordinator can review both handoffs. Check expected time saved against handoff and merge effort. | A domain investigation proceeds while the Kernel reviewer verifies a repair. |
+| Hold or queue | There is no separate deliverable, a prerequisite is missing, the team needs the same writer or test server, or a new assignment would crowd out required review. | Two migrations need the same database. Serialise the runs. A second agent cannot remove that wait. |
+| Release or reassign | The result is delivered, the task is waiting on another party, or work overlaps. Preserve the evidence, next action and owner before releasing the slot. | A researcher awaiting licensed access records the gap and yields capacity. |
+
+**When all slots are occupied.** Do not ask Michael for a slot. Prioritise independent review and work that unblocks others. Save a handoff and release a blocked delegate when safe. Otherwise queue the highest-priority ready work and dispatch it when a slot becomes available. Recheck the live queue and ownership first. Never duplicate a writer or skip a required review to free capacity.
+
+**Adjust capacity without an approval round.** Start independent work immediately when the criteria above are met and capacity is available. There is no requirement to demonstrate a backlog first. For a material staffing experiment, record the expected improvement, comparison window and stop condition in the assignment. Compare time to verified completion, measured cost, rework and contention. Reduce staffing when the work overlaps, review stalls or the extra capacity fails to help. Where the evidence is unclear, use the smaller safe team. Report the result during normal review.
+
+**If capacity cannot increase**, keep the queue moving at the available limit. Record the constraint as information, without making it a pending owner decision. If the host or workspace limits later change, reassess the effective capacity automatically. Never modify permissions, buy capacity, bypass limits or create extra sessions to increase it.
+
+## Speed and risk decisions
+
+**Seek the shortest time to a verified outcome.** Use the [decision hierarchy](../../ROADMAP.md#decision-hierarchy) to establish what must hold. Compare ways of delivering that same outcome, including waiting time, handoffs, integration, review and likely rework. Do not wait for a scheduled report or for all agents in a batch to finish. Start the next independent task as soon as its inputs are ready.
+
+### Decide at each handoff
+
+1. **Find the bottleneck.** Check the live queue, branch owners, pending reviews, running checks and available resources. Identify the next evidence that would unblock the most important outcome. Prioritise the repair of a shared check or an outstanding review when it holds up multiple consumers.
+2. **Split by result.** Give each independent task one deliverable, owner, input revision, resource boundary and stopping point. Identify who integrates it. Start all useful, eligible tasks that fit the available capacity and preserve required review. Do small work directly when explaining and integrating it would take longer.
+3. **Choose the safest fast path below.** Where timing is uncertain, try a reversible split with an observable stopping point. No numerical estimate is required for obvious cases. For a material trade-off, compare expected completion times and record the assumption that would change the choice.
+4. **Reassess on each result, failure or capacity change.** Integrate verified work as it arrives, recheck inputs, release blocked capacity and immediately resume the next eligible task. Cancel redundant work safely. When nothing useful is eligible, record what will unblock it and stop launching work.
+
+| Situation | Act now | Risk and stop condition |
+|---|---|---|
+| Independent and ready | Parallelise isolated changes, source checks, consumer exercises and independent derivations. Run compatible checks together on the same immutable candidate with separate outputs. | If writers overlap, resources contend or reviews queue faster than they finish, stop adding builds. Reassign capacity to verification or the blocking dependency. |
+| A dependency is unsettled | Continue authorised work that survives either outcome, such as reading sources, challenging a proposed contract or preparing synthetic fixtures. Label assumptions and keep draft results separate. | If the pending choice changes the expected result, defer the dependent part. Never mark a row ready or start its implementation early. |
+| One shared resource or high-impact change | Give the mutation one owner. Parallelise independent read-only analysis, risk review and recovery preparation. Sequence writes, migrations and dedicated-server jobs. | Stop the affected mutation on a stale base, writer conflict, missing required prediction, invalid test evidence or an unproven recovery requirement. Reconcile before resuming. |
+| Required authority, input or safety condition is missing | Record the precise blocker and the next check. Route only genuinely reserved decisions to the appropriate human. Dispatch unrelated work. | Time pressure never authorises a bypass, extra spend, live-data access, self-review or a weaker acceptance standard. |
+
+### Avoid wasted work
+
+- **Duplicate runs.** Before launching a long check, compare candidate, lock, environment, interpreter, configuration, case IDs and purpose with running and completed jobs. Share matching evidence where permitted. Preserve independent reproduction where required. Run focused checks during edits and full qualification on the integrated candidate.
+- **Stale results.** Pin each handoff to its inputs. When a contract, policy or gate changes mid-run, identify affected cases. Keep unaffected evidence and discard superseded results from the current verdict. A passing branch cannot qualify a changed integration.
+- **Shared blind spots.** Give independent QA the agreed question and sources before showing the builder's expected answer. Resolve disagreement with a discriminating case. Additional copies of the same review do not establish independent evidence.
+- **Throughput loss.** When integration or test waits grow, investigate their cause before adding workers. Reduce overlapping work, finish pending reviews and compare elapsed time, escaped defects, rework and cost on comparable assignments. Keep an approach only while the quality guarantees hold.
+
+### Worked decisions
+
+| Scenario | Expected coordinator action |
+|---|---|
+| An independent source check takes 12 minutes and a consumer exercise takes 8. Both are ready and combining the results takes 2 extra minutes. | Run both now. Expected elapsed time is 14 minutes instead of 20. If both require exclusive access to the same resource, serialize that part. These are illustrative estimates. |
+| A fault runner has invalidated several results, as in [D-073](../assurance/REVIEW.md#d-073-closure-cases). | One owner repairs the runner. In parallel, a reviewer derives negative cases and a reader maps affected evidence. Reconcile once against the corrected candidate, then reuse the common result within its scope. Preserve independent verification and each affected decision. |
+| A shared audit contract might omit a real state transition, as in [D-077](../kernel-plan/DEFECTS.md). | Challenge the design with a concrete transition before code. Continue unrelated reviews. Keep dependent implementation parked until the corrected design and prerequisites are accepted. |
+| A reviewer becomes free while a long test is still running. | Review the pinned diff or another ready candidate immediately. Leave the test-dependent verdict pending. Reassess only what changed when the result arrives. |
+
+For material choices, put one line in the existing handoff covering the bottleneck, action, evidence or risk, owner and next trigger. Use the [pilot](PILOT.md#measurement-at-handoff) and [weekly review](REPORTS.md#weekly-planning-and-retrospective) to check the result. No separate meeting, queue or staffing approval is needed.
+
 ## Dispatch and handoff
 
-1. **Choose one outcome.** Check live [Kernel](../kernel-plan/WORK.md) or [domain](../domain-plan/WORK.md) status, predecessor evidence, active branches and file owners. The coordinator records the assignment, base revision, scope, exclusions, reviewer, relevant [P1 checks](../assurance/README.md) and next decision. Enrol eligible Kernel assignments in the pilot at dispatch. Include these instructions in handoffs to older worktrees.
+Use the [master principles](../../ROADMAP.md#principles-of-composability) and [configuration checks](../assurance/CONFIGURATION.md). Include the applicable principle IDs and one discriminating scenario in the existing brief. Reject a customer-specific constant hidden in a reusable operation.
+
+1. **Choose one outcome per assignment.** Check live [Kernel](../kernel-plan/WORK.md) or [domain](../domain-plan/WORK.md) status, predecessor evidence, active branches and file owners. The coordinator records the assignment, base revision, scope, exclusions, reviewer, relevant [P1 checks](../assurance/README.md) and next decision. Enrol eligible Kernel assignments in the pilot at dispatch. Include these instructions in handoffs to older worktrees.
 2. **Explain the risk.** State the consumer, harm if wrong, likelihood and consequence with reasons. Identify the source, scope and testable requirement. Separate authorised policy choices from standards. Use the [standards register](../assurance/STANDARDS.md) and retain its source restrictions. An unresolved source blocks only claims that need it. Use the contract’s strongest plausible failure to choose tests.
 3. **Challenge before code.** For each new or changed material guarantee, give QA the requirement and constraints without the proposed implementation or builder's expected outputs. QA derives a case, predicted outcome, forbidden effects and a plausible wrong implementation that would pass an easier test. Resolve disagreement using the source or decision owner. Record the case ID, reviewer and agreed outcome in the specification before building. If the design changes, challenge the changed expectation again.
 4. **Prove and implement.** The builder demonstrates the intended red result, implements and runs focused checks. When behaviour already exists, use an appropriate negative control. Contract-only work uses a reviewed decision table and counterexample. Routine editorial edits need a proportionate independent check of the changed claim or link. Do not invent code tests for them.
@@ -52,10 +120,11 @@ If implementation predates this procedure, record the stage actually reached and
 
 ## One assignment brief
 
-Copy into the existing record and reuse its links. The coordinator supplies the first two lines, QA supplies the third before implementation, then the builder and reviewer supply the results.
+Copy into the existing record and reuse its links. The coordinator supplies the assignment, decision basis and risk. QA records its prediction before implementation. The builder and reviewer supply the results.
 
 ```text
 ID / consumer and outcome / exclusions / predecessor evidence / owner and reviewer / base and files
+Applicable DP and CP IDs / material decision reference if needed / invariant versus customer choice / counterexample
 Source and P1 IDs / risk and harm / acceptance condition / escalation owner / pilot slot if applicable
 QA author and time / case / independent prediction / forbidden effects / discriminating wrong behaviour
 Red result / candidate and artifacts / checks and exact outcomes / public consumer attempt

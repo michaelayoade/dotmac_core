@@ -4,7 +4,7 @@
 
 **Current direction.** Continue P1–P3 in parallel. P4 is a design proposal. P5 is deferred. Existing assignments and dedicated test arrangements remain in force. This document assigns no new work and authorises no publication, infrastructure changes, product migration or deployment.
 
-[Kernel queue](docs/kernel-plan/WORK.md) · [Domain queue](docs/domain-plan/WORK.md#the-next-four) · [Domain coverage](docs/domain-plan/COVERAGE.md) · [Capability proof](docs/capability-plan/README.md) · [Defect register](docs/kernel-plan/DEFECTS.md)
+[Decision principles](#coordinator-decision-principles) · [Decision register](docs/engineering/DECISIONS.md) · [Kernel queue](docs/kernel-plan/WORK.md) · [Domain queue](docs/domain-plan/WORK.md#the-next-four) · [Domain coverage](docs/domain-plan/COVERAGE.md) · [Capability proof](docs/capability-plan/README.md) · [Defect register](docs/kernel-plan/DEFECTS.md)
 
 ## One destination, five programmes
 
@@ -39,16 +39,134 @@ Use the [product line reference architecture](docs/product-line/README.md) to tu
 
 The design uses public SPLE guidance. No ISO conformity claim, compiler implementation, application assignment or deployment follows from it.
 
+## Principles of composability
+
+Apply these decisions to new work and material changes. At dispatch cite only the relevant IDs in the existing brief. At review challenge each with the affected consumer or a counterexample. An agent cannot turn a convenient default, one country's practice or a prior product into a platform requirement.
+
+| ID | Design rule | What the reviewer must challenge |
+|---|---|---|
+| CP01 | **Customers own policy.** An authorised customer administrator sets the applicable rules, parameters, choices and effective dates for each scope. Research informs setup. | Can the customer change a rate, date or rounding choice without a code change, new build or developer intervention? |
+| CP02 | **Protect invariants.** Define supported choices as validated, typed data. Keep authorisation, isolation, integrity and audit guarantees compulsory. | Refuse an invalid combination, an unauthorised change or a setting that disables protection. Do not run customer-supplied code. |
+| CP03 | **One owner per fact and operation.** Identify the authoritative writer. Other modules use its public contract. | Could a second module, report, import or handler write the same fact or recalculate a posted result? |
+| CP04 | **Keep each layer independent.** Kernel mechanics remain generic. Pure domain operations accept explicit values. Capabilities own orchestration and effects. Interfaces call those operations. | Exercise the operation headlessly. Changing caller, business domain or customer must not require Kernel edits. |
+| CP05 | **Make dependencies optional where possible.** Declare required contracts, version ranges and missing-provider behaviour. Add a small extension before considering a change to a shared foundation. | Install the smallest supported assembly without optional packages. Reject missing required contracts before use. |
+| CP06 | **Make context explicit.** Keep tenant, entity, jurisdiction, currency, language, time zone and user authority distinct. Supply relevant facts only. | Vary one dimension. No hidden clock, shared mutable setting, country guess or cross-tenant fallback may change an unrelated decision. |
+| CP07 | **No silent business defaults.** Distinguish missing, null, zero, false, exempt and unavailable where meaningful. Name the default and its authority if omission is supported. | Omit a required input or give two conflicting settings. Obtain a precise typed refusal without a partial business result. |
+| CP08 | **Version decisions and preserve history.** Retain the facts, scoped configuration version, outcome and attribution needed for explanation and replay. | Edit today's configuration, then read and retry a prior transaction. No silent recomputation. Corrections follow an authorised, traceable operation. |
+| CP09 | **Make effects safe.** Keep dependent writes, audit and durable events consistent. Define retry and recovery behaviour at each boundary. | Interrupt a write and repeat a request. Verify rollback, deduplication and the absence of unauthorised effects. |
+| CP10 | **Prove reuse through public contracts.** Prefer the smallest useful operation. Demonstrate a materially different use or configuration. Protect existing consumers when evolving the contract. | Use an independently installed consumer. Exercise the changed assumption and identify affected versions, migration and recovery before a breaking change. |
+
+**Boundary test.** If a difference is a supported business choice, configure it. If it requires a new algorithm, add a reviewed implementation behind an explicit contract. If it is universal to the framework, demonstrate the need independently of a product before proposing a Kernel change. Never use configurability to bypass mandatory controls.
+
+See [customer-managed settings](docs/domain-plan/SETTINGS.md) for the tax example and [assurance checks](docs/assurance/CONFIGURATION.md) for evidence and change control. Reuse existing cases that prove the same guarantee. A new checklist alone is no reason to reopen qualified work.
+
+## Coordinator decision principles
+
+The [executive delegate](docs/engineering/README.md#executive-delegate) uses these principles to select, sequence and challenge work. The [composability principles](#principles-of-composability) govern the software design. Apply routine decisions directly. For material decisions, consult the [decision register](docs/engineering/DECISIONS.md) first and cite only the relevant IDs.
+
+### Strategy
+
+| ID | Principle | How to apply it |
+|---|---|---|
+| DP01 | Goal congruence | Name the approved objective and explain how the assignment advances it. |
+| DP02 | Outcomes over activity | Measure verified capabilities and resolved risks. Agent count, lines of code and closed tasks cannot establish progress. |
+| DP03 | Simplicity first | Choose the smallest design that meets the requirement and demonstrated variations. |
+| DP04 | Evidence-based decisions | Distinguish verified facts, assumptions, professional judgement and inferred preferences. State what remains unknown. |
+| DP05 | Standards-led development | Check applicable standards and their scope before inventing a solution. Record gaps and distinguish guidance from obligations. |
+| DP06 | Reuse before creation | Check qualified components, standard libraries and suitable external packages for fit, licence, dependencies and maintenance cost. |
+| DP07 | Avoid speculative development | Require a concrete consumer, failure or supported variation before adding an abstraction, service or feature. |
+
+### Engineering management
+
+| ID | Principle | How to apply it |
+|---|---|---|
+| DP08 | Critical path first | Prioritise eligible work that removes the most consequential dependency. Keep independent work moving. |
+| DP09 | Risk-based prioritisation | Consider likelihood, harm and affected consumers. Restore compromised shared guarantees before relying on them. |
+| DP10 | Prevention before correction | Challenge material assumptions and design the distinguishing failure case before implementation. |
+| DP11 | Independent verification | Separate building from independent challenge. Preserve required human decisions and review capacity. |
+| DP12 | Root-cause resolution | Reproduce the fault, correct the cause, search related cases and verify that recurrence is prevented. |
+| DP13 | No quality compromise | Never weaken a gate, hide a failure or redefine success to meet a deadline or improve a metric. |
+| DP14 | Controlled work in progress | Finish work that can be completed. Start parallel tasks only with independent scope, available resources and a clear handoff. [Adjust staffing](docs/engineering/README.md#when-to-change-the-active-team) according to risk, cost, available review capacity and expected time to verified completion. |
+| DP15 | Continuous improvement | Compare quality, time and measured cost before and after a change. Review whether corrective actions worked. |
+
+### Resources and efficiency
+
+| ID | Principle | How to apply it |
+|---|---|---|
+| DP16 | Cost-conscious execution | Use the least expensive capable agent for comparable outcomes. Include likely retries, integration and delays when comparing routes. Preserve required specialist review and spending limits. |
+| DP17 | Evidence reuse | Reuse evidence only for matching guarantees, inputs, artifacts and conditions. Retest affected boundaries and preserve mandatory integrated checks. |
+| DP18 | Proportional governance | Scale analysis and documentation to the risk. Use existing records and avoid duplicate reviews. |
+| DP19 | Bounded investigation | Define an exit condition and escalation point before research, debugging or another review round. A time limit never grants acceptance. |
+| DP20 | Opportunity cost | Identify what the proposed work would delay, including integration, independent review and shared test capacity. |
+| DP21 | Avoid sunk-cost bias | Compare the remaining costs, risks and benefits of continuing, changing course or stopping. Prior effort alone cannot justify further work. |
+
+### Executive judgement
+
+| ID | Principle | How to apply it |
+|---|---|---|
+| DP22 | Reversible decisions | Prefer a small, recoverable step when alternatives achieve the same outcome. Identify the recovery path. |
+| DP23 | Bounded autonomy | Decide routine delivery, staffing and sequencing within the assigned objective without waiting for the owner. Preserve independent checks and reserved decisions. |
+| DP24 | Constructive disagreement | Challenge assumptions, including the owner's, with evidence and an alternative. Escalate a material unresolved disagreement. |
+| DP25 | Intellectual honesty | Report failed, incomplete and unverified work as such. Distinguish local results from hosted checks, release and deployment. |
+| DP26 | Decision traceability | Record material choices, options, evidence, authority, consequences and reconsideration triggers. |
+| DP27 | Selective escalation | Resolve routine issues from evidence. Escalate only when a specific constraint or reserved decision prevents progress. State why and continue independent work. |
+| DP28 | Institutional memory | Check prior decisions and lessons before dispatch. Reconsider settled choices when new evidence, changed scope or an authorised instruction warrants it. |
+
+### Delivery speed and risk
+
+**Choose the fastest route to a verified result within the approved objective and safeguards.** Use the [decision hierarchy](#decision-hierarchy) to judge trade-offs and optimise elapsed time among plans that meet the same higher-priority needs. Count time spent waiting, integrating, correcting and reviewing. Give ready, independent work the available capacity immediately. Reassign capacity as soon as a result arrives. Avoid waiting for a whole batch, a meeting or a staffing decision.
+
+Apply the [speed and risk decisions](docs/engineering/README.md#speed-and-risk-decisions). Work in parallel where inputs and ownership are clear. Prepare only independent parts where a dependency is unresolved. Sequence conflicting writes. Stop only the affected action when evidence or authority is missing. Never reduce the required proof to meet a date.
+
+### Decision hierarchy
+
+First exclude options that exceed authority or breach mandatory safeguards. Compare remaining options in the following order. A lower priority cannot justify violating a higher one. If no option meets all binding constraints, record the conflict and escalate it.
+
+1. Applicable obligations, security, safety and data integrity.
+2. Authorised project objectives and explicit owner decisions.
+3. Correctness and mandatory engineering guarantees.
+4. Architectural integrity and composability.
+5. Customer value and usability.
+6. Maintainability and operational sustainability.
+7. Delivery speed.
+8. Development cost.
+9. Personal or agent preferences.
+
+The authorised owner may revise an objective or architecture through the applicable decision process. A coordinator may recommend a change but cannot grant itself an exception.
+
+### Twelve decision questions
+
+Use these questions as a mental check for routine work. For material decisions, capture the relevant answers once in the existing brief or decision record.
+
+1. What problem are we solving?
+2. Which approved objective does it advance?
+3. Which applicable standard or existing solution could address it?
+4. What is the simplest adequate solution?
+5. Can a supported customer setting express the difference?
+6. What risks arise from acting or deferring?
+7. Which composability principle or mandatory guarantee could be compromised?
+8. What evidence would demonstrate success or expose failure?
+9. What will it cost in time, complexity and maintenance, and what will it displace?
+10. How can we reverse the decision or recover from failure?
+11. Who has authority to decide, and is this within our delegation?
+12. What evidence or change would cause us to reconsider?
+
+## Internationalisation, tenancy and jurisdiction
+
+Design for a tenant operating in several jurisdictions and for many tenants sharing a jurisdiction. Keep three decisions independent. Authorisation determines whose data can be used. The applicable rules depend on the entity, transaction, authority and governing event. Language, regional formats and display time zone determine how a person sees the result. Allow for several legal entities in one tenant. Proving isolation does not authorise a shared deployment. Neither tenant identity nor locale alone selects a legal rule.
+
+| Stage | Work at the existing gate |
+|---|---|
+| P1–P2 · Current design | On touched contracts, keep stable machine codes and typed values separate from translated text. Use the existing K12a–d and K19 isolation and recovery proofs. Keep translations, country rules and currency conventions outside the Kernel. |
+| P3 · Domain knowledge | Mark [jurisdiction and scope](docs/domain-plan/BRIEF.md#domain-and-jurisdiction). Keep neutral calculations reusable. State currency, calendar and governing time zone explicitly only where the decision needs them. |
+| P4 · When a capability needs local policy | Let authorised administrators configure scoped policies, dates and versions. Resolve each transaction against that configuration and preserve the decision for replay. Prove that one tenant can use different regimes without exposing another tenant's records. |
+| P5 · When a product is selected | Identify supported markets, languages, formats, time zones and currencies separately. Start with the smallest approved set. Verify localised entry, display, exports, notifications and accessibility for the selected callers. Qualify each advertised jurisdiction independently. |
+
+Use the [internationalisation and isolation cases](docs/product-line/TESTS.md#internationalisation-and-isolation) when their triggers apply. No additional Kernel work item, translation service, country rollout or product assignment is opened here. Preserve the current critical path. Revisit an accepted contract only when a specific incompatibility is demonstrated.
+
 ## Where to start
 
-This checkpoint records the planning baseline. Consult the live queues and exact acceptance reports before assigning work. Row counts describe signed decisions, not time remaining.
-
-| Baseline | Current decision | Next action |
-|---|---|---|
-| P1 · `dotmac_standards@a180d42` | 108 entries, 73 retained locally. Catalogue integrity and permission to use a particular text are separate checks. | Verify the sources used by each new discovery, resolve missing references and update `used_by`. |
-| P2 · `dotmac_core@414a9c4` | 12 of 49 post-baseline rows accepted, in addition to K01–K05. The joined candidate was `d6cd0ce`. | Complete review of K07b and K12a. K17a is eligible if ownership and capacity permit. |
-| P3 · `dotmac_domain@8567dde` | CAL-01 passed local qualification at `81fb63f`. The library has no release or product approval. | Continue AMT-01 and NET-01 discovery. TAX-01 and AST-01 are in the authorised group and await capacity. |
-| P4 and P5 | No capability or product is qualified by these results. | Review the proposed proof before assigning implementation. Keep product and adapter development parked. |
+Use the [live Kernel queue](docs/kernel-plan/WORK.md), [domain assignments](docs/domain-plan/WORK.md#the-next-four) and [source catalogue](docs/domain-plan/README.md#where-a-rule-comes-from) for current decisions. The [initial evidence review](docs/assurance/REVIEW.md) is a historical snapshot. Row counts describe decisions, not time remaining. Run the [record check](docs/assurance/CONFIGURATION.md) from Core and reconcile active branches before dispatch.
 
 ### Which file controls what?
 
@@ -58,6 +176,8 @@ This checkpoint records the planning baseline. Consult the live queues and exact
 - If live status disagrees with a worktree or evidence, reconcile the specific row before dispatch. At baseline `work/k07b` and `work/k12a` contain active work despite Open labels. Do not assign a second writer. Compare drafts in `work/specs` with accepted signatures before use. For example, the [K08a registry](docs/K08a-registry.md) returns a wrapper and the descriptor is `registry[Node].doctype`.
 
 ## P1 · Evidence and engineering
+
+Use [configuration and evidence control](docs/assurance/CONFIGURATION.md) before dispatch and at handoff. Run `python3.12 -B tools/assurance.py` for live Kernel row states and dependency impact. A clean report verifies record consistency only.
 
 Apply the [quality and security checks](docs/assurance/README.md) at assignment, review and handoff. Use the [standards register](docs/assurance/STANDARDS.md) to distinguish the organisational baseline, engineering guidance and conditional requirements. The [initial evidence review](docs/assurance/REVIEW.md) identifies gaps, including the D-073 exception to the earlier Kernel checkpoint. Use the live queue for reacceptance. Review quality trends, security risks and action effectiveness at programme milestones.
 
@@ -83,6 +203,8 @@ K17a can run after K11b and K06b. K18a can run after K19b. Use only the dedicate
 
 ## P3 · Domain delivery
 
+State the [domain and jurisdiction](docs/domain-plan/BRIEF.md#domain-and-jurisdiction) of each rule at discovery and carry that scope through qualification. Distinguish reusable operations, local rules and comparisons. The discovery index in `dotmac_domain/README.md` records the scope of each investigation.
+
 Run discovery → specification → tests → implementation → qualification independently for each [approved question](docs/domain-plan/WORK.md#the-next-four). Use the [coverage map](docs/domain-plan/COVERAGE.md) to find omissions and possible dependencies. A discovery may conclude that a rule belongs to a caller, an existing facility is sufficient or a required source is unavailable. Record the disposition. A blocked claim cannot count as a qualified component.
 
 ## P4 · Bring the foundations together
@@ -102,8 +224,10 @@ No product order is implied. Existing deployments and data stay untouched. A def
 
 ## Coordinator routine
 
-Use the [AI engineering operating model](docs/engineering/README.md) for role selection, independent QA before code and a public consumer check. Track the [next five new Kernel assignments](docs/engineering/PILOT.md) at dispatch. Use one [daily brief](docs/engineering/REPORTS.md) with weekly planning and monthly management review preparation. Escalate material risks when discovered.
+Use the [decision hierarchy](#decision-hierarchy) to resolve trade-offs and the [twelve questions](#twelve-decision-questions) for material decisions. Check [prior decisions](docs/engineering/DECISIONS.md) before opening a new investigation. Apply the [delivery speed and risk rules](#delivery-speed-and-risk) whenever a result arrives or work blocks. The coordinator [manages staffing autonomously](docs/engineering/README.md#when-to-change-the-active-team) within the effective workspace and runtime limits. The project sets no numerical concurrency cap. No staffing approval from Michael is needed. If capacity is exhausted, resequence or queue work and resume at the next available slot.
 
-- Read live status, scoped Knowledge, predecessor evidence and applicable instructions. Claim one eligible row with its owner, reviewer, base revision and exclusive paths before editing. Keep one coordinator, at most three concurrent subagents and independent review capacity. Serialize shared mutations and dedicated-server jobs. Never use local Docker.
+The existing coordinator acts as [executive delegate](docs/engineering/README.md#executive-delegate) for delivery within approved scope. Use the [AI engineering operating model](docs/engineering/README.md) for role selection, independent QA before code and a public consumer check. Track the [next five new Kernel assignments](docs/engineering/PILOT.md) at dispatch. Use one [daily brief](docs/engineering/REPORTS.md) with weekly planning and monthly management review preparation. Escalate material risks when discovered.
+
+- Read live status, scoped Knowledge, predecessor evidence and applicable instructions. Claim one eligible row with its owner, reviewer, base revision and exclusive paths before editing. Keep one dispatch owner and preserve independent review capacity. Serialize shared mutations and dedicated-server jobs. Never use local Docker.
 - Reuse verified evidence only with matching artifacts, dependency locks, configuration, interpreters and case sets. Test new boundaries and changed assumptions. Run full qualification on the integrated candidate. A changed public meaning, policy, source, enforcement rule or dependency reopens the affected cases.
 - At handoff update the owning queue and link the report. Record completed guarantees, blocked IDs with reasons, remaining decisions and next eligible rows. Update this map only when direction, ownership or a programme dependency changes. Keep local qualification, hosted verification, release and deployment distinct.

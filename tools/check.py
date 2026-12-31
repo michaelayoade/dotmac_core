@@ -54,6 +54,10 @@ CHECKS: Final[dict[str, tuple[tuple[str, ...], ...]]] = {
     "refuse-mypy": ((*ENFORCE, "-k", "mypy_refuses"),),
     "refuse-pyright": ((*ENFORCE, "-k", "pyright_refuses"),),
     "refuse-rest": ((*ENFORCE, "-k", "not mypy_refuses and not pyright_refuses"),),
+    "assurance": (
+        (*PYTHON, "pytest", "-q", "tests/test_assurance.py"),
+        (sys.executable, "tools/assurance.py"),
+    ),
     "faults": ((sys.executable, "tools/faults.py"),),
     "tests": (
         (*PYTHON, "coverage", "run", "-m", "pytest", "-q", "tests/units"),

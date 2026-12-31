@@ -22,7 +22,7 @@ Standards drive the design. Code volume, similarity to history and number of pac
 
 ## Where a rule comes from
 
-Standards first, then the specification (the owner, 30 December 2026).
+Start by separating [customer-managed settings](SETTINGS.md) from the reusable operation. Investigate authoritative sources for the actual claim. Use local variations to discover configuration needs. Do not require a country-by-country legal survey to specify neutral arithmetic. The hierarchy below ranks sources for a jurisdiction-specific research claim. It does not supply operational defaults.
 
 | Priority | Source |
 |---|---|
@@ -31,7 +31,7 @@ Standards first, then the specification (the owner, 30 December 2026).
 | 3 | Explicit contractual and business policies |
 | 4 | Established industry practice |
 
-A lower source never overrides a binding higher one. Where a higher source permits alternatives, the choice is an explicit, named policy. A library offers the permitted policies, and the caller chooses.
+A lower source never overrides a binding higher one. Where a higher source permits alternatives, the choice is an explicit, named policy. The administrator configures supported choices. A pure library receives explicit values and cannot decide which law binds the customer.
 
 1. Check `dotmac_standards/README.md` and the relevant catalogue entries for permitted use, edition and updates. Record the work ID in each relied-on source’s `used_by` list. Establish which sources govern this operation. Many only describe terms or an exchange format. Say which text was read, in which version and clause. Never claim conformity with a text nobody read.
 2. Settle terms and invariants, then the permitted variations.
@@ -71,7 +71,7 @@ Follow a real request backwards. Which facts did the caller supply? Which choice
 | Layer | Owns | Example |
 |---|---|---|
 | Domain library | A deterministic operation, its values, invariants and typed refusals | Resolve a declared day in a target month using an explicit short-month rule |
-| Specialised policy | A dated, named rule set for a practice, jurisdiction or industry | A particular scheme supplies its effective dates and calculation parameters |
+| Specialised policy | A dated, named rule set for a practice, jurisdiction or industry | An authorised administrator supplies the scheme, parameters, applicability and effective dates as versioned data |
 | Module | Authorised retrieval of facts, policy selection, orchestration and effects through the Kernel | Load an agreement, calculate a boundary and record the result atomically |
 | Kernel | Generic mechanics shared by modules | Validate a declaration, enforce permissions, isolate data and coordinate a transaction |
 | Product and adapters | Composition, interaction and presentation | Choose installed modules, translate a refusal or display a date |

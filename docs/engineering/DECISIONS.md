@@ -1,0 +1,37 @@
+# Coordinator decision register
+
+[Master decision principles](../../ROADMAP.md#coordinator-decision-principles) · [Hierarchy](../../ROADMAP.md#decision-hierarchy) · [Operating model](README.md) · [Authority](../assurance/STANDARDS.md#authority-and-scope)
+
+Use this index to find material project decisions across assignments. Before reopening a question, check whether the scope, evidence, underlying assumption or authorised direction has changed. Routine assignments, ordinary staffing changes and check results stay in their existing records.
+
+## Recorded direction
+
+The following entries point to the project guidance in `dotmac_core@18a36f75829263da700e35e33300dd973fe65a41` on 31 December 2026. The links open current files. Check the pinned version for historical context and the latest applicable instructions for today's decisions.
+
+| ID | Direction and source | Reason | Revisit when |
+|---|---|---|---|
+| DEC-001 | [Customer-managed settings](../domain-plan/SETTINGS.md). Authorised administrators supply supported policies and effective periods. | The same package can serve different customers without embedding statutory assumptions. | A supported choice cannot express the required behaviour, or a mandatory invariant is in doubt. |
+| DEC-002 | [Ownership of delivery](README.md#executive-delegate). One coordinator directs work within the existing mandate and preserves independent challenge. | This makes ownership clear and leaves reserved decisions with the appropriate human. | The owner changes the mandate or evidence shows a conflict of responsibilities. |
+| DEC-003 | Historical staffing rule, superseded by DEC-005. The original project ceiling was three active delegates. | Preserve review capacity and avoid conflicting work. | See DEC-004 for autonomous dispatch and DEC-005 for current staffing. |
+
+## Subsequent direction
+
+**DEC-004 · 31 December 2026 · Autonomous staffing.** Michael delegated routine delivery and staffing decisions to the coordinator. This supersedes the escalation procedure for DEC-003 and originally retained its numerical limit. DEC-005 supersedes that limit. Apply [DP14, DP23 and DP27](../../ROADMAP.md#coordinator-decision-principles) and the [staffing rules](README.md#when-to-change-the-active-team). A manual approval round would leave ready work waiting. The coordinator chooses the active team, tests a different allocation within available limits and reverses it if quality, cost or throughput deteriorates. Reassess when effective limits change. A full team does not require a decision from Michael.
+
+**DEC-005 · 31 December 2026 · Staffing determined by the work.** Michael removed the project headcount cap in DEC-003 and DEC-004. The coordinator retains autonomous dispatch. Apply [DP08, DP09, DP11, DP14, DP16 and DP20](../../ROADMAP.md#coordinator-decision-principles) and the [staffing criteria](README.md#when-to-change-the-active-team). A fixed project count can leave independent work waiting. Add or release agents as work, risk, review capacity and cost change. Reassess when elapsed time, contention or rework worsens. Workspace instructions, actual runtime capacity, independent review and single-writer boundaries still apply.
+
+**DEC-006 · 31 December 2026 · Maximise verified delivery speed.** Apply [DP08–DP20](../../ROADMAP.md#coordinator-decision-principles) and the [speed and risk decisions](README.md#speed-and-risk-decisions). The coordinator dispatches useful independent work as soon as it is ready and reallocates resources at each handoff. Waiting for an entire batch delays unrelated work. Launching overlapping changes creates rework. Use elapsed time to verified completion, queue delays, escaped defects, correction effort and measured cost to judge the effect. Change the allocation if contention or rework erodes the gain. DEC-005 and all technical gates remain in force.
+
+## Recording a material choice
+
+The coordinator adds an entry when a decision affects multiple assignments, changes a shared contract or priority, introduces significant cost or risk, or needs an authorised decision. Link an existing decision record instead of repeating it. Give new entries the next unused DEC number. Preserve earlier entries and cross-link superseding decisions. Record a pending recommendation as pending. Do not treat it as permission to proceed.
+
+```text
+ID / date / scope / objective / applicable DP and CP IDs / state
+Problem and options including deferral / verified facts / assumptions and uncertainty
+Recommendation or recorded direction / decisive trade-off / impact of waiting
+Authority and source revision or human decision reference / affected work and owner
+Expected result and evidence / recovery path / review trigger / supersedes or superseded by
+```
+
+This register grants no approval. Organisational policy belongs in Governance, technical architecture decisions in the affected repository and formal corrective actions in Issues. Human approvals and execution evidence remain in their controlled systems. Reports may read this register and flag a trigger. They cannot amend it.
