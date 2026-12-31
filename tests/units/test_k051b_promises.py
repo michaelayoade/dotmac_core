@@ -17,7 +17,7 @@ from pathlib import Path
 from typing import Annotated, List, Literal, Optional, override  # noqa: UP035  # asked
 
 import pytest
-from fixed import gives, read, refuses, said
+from fixed import anew, gives, read, refuses, said
 
 import dotmac_core
 from dotmac_core.choice_field import ChoiceField
@@ -35,7 +35,14 @@ from dotmac_core.integer_field import IntegerField
 from dotmac_core.nullable import Nullable
 from dotmac_core.record import part_of, record_from, values_of
 from dotmac_core.same import is_same
-from dotmac_core.schema import Member, Record, Schema, UnknownField, schema_of
+from dotmac_core.schema import (
+    Member,
+    Record,
+    RecordError,
+    Schema,
+    UnknownField,
+    schema_of,
+)
 from dotmac_core.text_field import (
     ForbiddenCharacter,
     TextField,
@@ -577,6 +584,25 @@ def declared_as(kind_says: object, record_says: object) -> str:
     return said(declare_record)
 
 
+class CallsAllEqual(type):
+    """A metaclass by which its classes are equal to each other."""
+
+    @override
+    def __eq__(cls, other: object) -> bool:
+        return type(other) is CallsAllEqual
+
+    @override
+    def __hash__(cls) -> int:
+        return 0
+
+
+def alike() -> type:
+    """Give one more class that looks like every other of its kind."""
+    made = CallsAllEqual("Alike", (), {})
+    made.__module__ = "elsewhere"
+    return made
+
+
 def one_part_apart() -> dict[str, tuple[object, object, str]]:
     """Give a kind's type, what a record writes instead, and the kind's words."""
     note = tuple[Annotated[int, "cm"], int]
@@ -615,15 +641,10 @@ def one_part_apart() -> dict[str, tuple[object, object, str]]:
             tuple[Annotated[int, ("cm",)], int],
             "tuple[typing.Annotated[int, ['cm']], int]",
         ),
-        "true for one in a note": (
-            tuple[Annotated[int, 1], int],
-            tuple[Annotated[int, True], int],
-            "tuple[typing.Annotated[int, 1], int]",
-        ),
-        "true for one in a list in a note": (
-            tuple[Annotated[int, [1]], int],
-            tuple[Annotated[int, [True]], int],
-            "tuple[typing.Annotated[int, [1]], int]",
+        "another class in a list in a note": (
+            tuple[Annotated[int, [alike()]], int],
+            tuple[Annotated[int, [alike()]], int],
+            "tuple[typing.Annotated[int, [<class 'elsewhere.Alike'>]], int]",
         ),
         "another class before the brackets": (listed, nested, "tuple[list[int], int]"),
         "another class between them": (
@@ -680,3 +701,66 @@ def test_the_same_type_written_again_is_taken() -> None:
     ):
         answer = declared_as(kind_says, record_says)
         assert answer == "made", answer
+
+
+@pytest.mark.parametrize(
+    ("source", "name"),
+    [("", ""), ("_a", "_a"), ("a.b", "a.b"), ("a b", "a b"), (5, "5")],
+)
+def test_a_part_is_asked_by_the_name_of_a_source(source: str, name: str) -> None:
+    """The fields of the record itself are those of no source: ``""`` asks none."""
+
+    def declared() -> type[Record]:
+        class Own(Record):
+            a: Declared[int] = declare(gives(IntegerField))
+
+        return Own
+
+    own = gives(declared)
+    record = gives(own, a=1)
+    rule = "must be ASCII letters, digits and _, starting with a letter"
+    answer = said(part_of, record, source, own)
+    assert answer == f"DefinitionError: {name}: {rule}"
+
+
+def test_two_not_a_numbers_of_one_form_are_the_same() -> None:
+    """Python takes no such number for equal to any; the form is what counts."""
+    for text in ("NaN", "sNaN"):
+        answer = gives(is_same, Decimal(text), Decimal(text))
+        assert answer is True
+        answer = gives(is_same, (Decimal(text),), (Decimal(text),))
+        assert answer is True
+    answer = gives(is_same, (Decimal("NaN"),), (Decimal("NaN1"),))
+    assert answer is False
+
+
+def test_two_tuples_of_two_classes_that_call_themselves_equal_differ() -> None:
+    answer = gives(is_same, (alike(),), (alike(),))
+    assert answer is False
+
+
+def test_a_schema_with_an_equal_name_is_that_of_the_record() -> None:
+    """A schema is that of a record by its name and its fields."""
+
+    def declared() -> type[Record]:
+        class Named(Record):
+            a: Declared[int] = declare(gives(IntegerField))
+
+        return Named
+
+    named_record = gives(declared)
+    members = gives(schema_of, named_record).members
+    schema = gives(Schema, anew("Named"), members)
+    answer = gives(record_from, named_record, {"a": 1}, schema)
+    assert type(answer) is Accepted
+
+
+def test_an_error_of_a_record_names_a_value_that_is_no_mapping() -> None:
+
+    def fail() -> None:
+        errors = (WrongType(),)
+        record = "Sample"
+        raise RecordError(record, errors)
+
+    answer = said(fail)
+    assert answer == "RecordError: Sample: WrongType"
