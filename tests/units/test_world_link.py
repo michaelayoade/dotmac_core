@@ -46,13 +46,26 @@ def rejected(answer: object, fault: type) -> object:
     """Take a refusal apart: its class, one error, and the class of that."""
     assert type(answer) is Rejected
     assert type(answer.errors) is tuple
-    assert [type(error) for error in answer.errors] == [fault]
+    assert len(answer.errors) == 1
+    assert type(answer.errors[0]) is fault
     return answer.errors[0]
 
 
 def accepted(answer: object, value: object) -> None:
     assert type(answer) is Accepted
     assert answer.value is value
+
+
+def held(value: object) -> object:
+    """The parts of what is handed in, as plain things."""
+    if type(value) is Ref:
+        number = value.id.int if type(value.id) is UUID else value.id
+        return (type(value.target), value.target, type(value.id), type(number), number)
+    if type(value) is UUID:
+        return (type(value.int), value.int)
+    if type(value) is Node:
+        return (type(value.name), value.name)
+    return None
 
 
 def links() -> list[tuple[str, int, object]]:
@@ -64,7 +77,10 @@ def links() -> list[tuple[str, int, object]]:
         link = gives(Link, key, FORMS[form], **how)
         assert type(link) is Link, (key, form)
         assert (type(link.target), link.target) == (str, key), (key, form)
-        assert (type(link.to), link.to) == (type(TO[form]), TO[form]), (key, form)
+        if form == 1:
+            assert (type(link.to), link.to) == (str, "Node"), (key, form)
+        else:
+            assert link.to is TO[form], (key, form)
         assert link.on_delete is OnDelete.RESTRICT, (key, form)
         assert link.written_type is FORMS[form], (key, form)
         assert link.value_type is Ref, (key, form)
@@ -116,16 +132,20 @@ def validating(made: list[tuple[str, int, object]]) -> None:
         (nullable[::-1], True),
     ):
         for key, ref in (*refs, *refs[::-1]):
+            before = held(ref)
             for target, kind in kinds:
                 answer = gives(kind.validate, ref)
+                assert held(ref) == before, (key, target)
                 if key == target:
                     accepted(answer, ref)
                 else:
                     error = rejected(answer, WrongTarget)
                     assert (type(error.target), error.target) == (str, target), key
         for value, fault in others:
+            before = held(value)
             for _target, kind in kinds:
                 answer = gives(kind.validate, value)
+                assert held(value) == before, fault
                 if optional and value is None:
                     accepted(answer, None)
                 else:

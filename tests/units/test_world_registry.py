@@ -127,6 +127,8 @@ def within_one_owner() -> list[list[tuple[str, tuple]]]:
         own = BASE[name]
         # (places touched, place changed, what it becomes, what is added)
         single = [({at}, at, own[at], (own[at],)) for at in range(3)]
+        for at, (key, number, _revision) in enumerate(own):
+            single.append(({at}, at, own[at], ((key, number, 2),)))
         for at, key in product(range(3), ("a.q", "qq.q")):
             single.append(({at}, at, (key, 9 + at, 1), ()))
         for low, high in combinations(range(3), 2):
@@ -136,7 +138,8 @@ def within_one_owner() -> list[list[tuple[str, tuple]]]:
         for kinds, at in product(earlier, range(3)):
             single.append(({at}, at, (own[at][0], kinds[1][1], 1), ()))
         for (first, at, one, more), (second, to, two, rest) in combinations(single, 2):
-            if not first & second:
+            # A key doubled as it is and in another revision may stand at once.
+            if not first & second or (first == second and one == two == own[at]):
                 changed = list(own)
                 changed[at], changed[to] = one, two
                 made.append(layout(**{name: (*changed, *more, *rest)}))

@@ -61,8 +61,9 @@ def holds(
     assert one.record is record
 
 
-def referred(key: str, identity: UUID) -> Ref:
-    ref = gives(Ref, KINDS[key], identity)
+def referred(key: str, identity: UUID, doctype: object = None) -> Ref:
+    """Refer to a record and look at both parts of the reference."""
+    ref = gives(Ref, doctype or KINDS[key], identity)
     assert type(ref) is Ref
     assert (type(ref.target), ref.target) == (str, key)
     assert ref.id is identity
@@ -71,9 +72,11 @@ def referred(key: str, identity: UUID) -> Ref:
 
 def beside() -> None:
     """What stands beside a record is described once, and hands on these parts."""
-    assert (ID.name, type(ID.field)) == ("id", UuidField)
+    assert (type(ID.name), ID.name) == (str, "id")
+    assert type(ID.field) is UuidField
     assert (type(BESIDE.name), BESIDE.name) == (str, "Snapshot")
-    assert [member.name for member in BESIDE.members] == ["id", "version"]
+    names = [(type(member.name), member.name) for member in BESIDE.members]
+    assert names == [(str, "id"), (str, "version")]
     assert BESIDE.members[0] is ID
     version = BESIDE.members[1].field
     assert type(version) is IntegerField
@@ -198,7 +201,7 @@ def comparing() -> None:
     for key, revision in kinds:
         doctype = gives(define, key, revision, Triple).doctype
         for identity, version in product(IDS[:2], (1, 2)):
-            ref = gives(Ref, doctype, identity)
+            ref = referred(key, identity, doctype)
             for written, record in records:
                 told = (key, revision, identity, version, written)
                 one = gives(ref.at, doctype, version, record)

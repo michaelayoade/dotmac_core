@@ -304,6 +304,13 @@ def moves_refused() -> None:
         words = refusal("go", "must leave A once")
         answer = said(Lifecycle, MULTI, Multi.first, start=State.A, moves=tuple(moves))
         assert answer == words, (one, two, after)
+    for before, after in product(STATES, STATES):
+        twice = (move_of("go", before, State.A), move_of("go", before, after))
+        words = refusal("go", f"must leave {before.name} once")
+        for at in range(len(good)):
+            moves = (*good[1:][:at], twice[0], *good[1:][at:], twice[1])
+            answer = said(Lifecycle, MULTI, Multi.first, start=State.A, moves=moves)
+            assert answer == words, (before, after, at)
     for before in (State.B, State.C):
         life_of((*good, move_of("go", before, State.B)))
 
@@ -362,19 +369,21 @@ def comparing() -> None:
 
 
 def showing() -> None:
-    """``repr`` names the key, the state and each move, and shows no default."""
+    """``repr`` of a move and of a lifecycle, with all needs, written out by hand."""
     moves = (
-        gives(Move, "go", State.A, State.B, ("z", "a")),
-        gives(Move, "on", State.B, State.C),
-        gives(Move, "back", State.C, State.C),
+        move_of("go", State.A, State.B, ("z", "a", "m")),
+        move_of("on", State.B, State.C),
+        move_of("back", State.C, State.C, ("m", "z")),
     )
-    life = gives(Lifecycle, MULTI, Multi.first, start=State.A, moves=moves)
-    shown = gives(repr, life)
-    for part in ("sample.multi", "first", "go", "on", "back", "z", "a"):
-        assert part in shown, part
-    for move, ends in zip(moves, ("A -> B", "B -> C", "C -> C"), strict=True):
-        assert ends in gives(repr, move), ends
-        assert gives(repr, move) in shown, ends
+    texts = (
+        "Move(go: A -> B, needs ('z', 'a', 'm'))",
+        "Move(on: B -> C, needs ())",
+        "Move(back: C -> C, needs ('m', 'z'))",
+    )
+    for move, text in zip(moves, texts, strict=True):
+        assert gives(repr, move) == text, text
+    whole = f"Lifecycle(sample.multi.first: ({texts[0]}, {texts[1]}, {texts[2]}))"
+    assert gives(repr, life_of(moves)) == whole
 
 
 def test_the_world_of_lifecycles() -> None:
