@@ -1142,27 +1142,34 @@ def _refused_for(problems: list[str], *reasons: str) -> None:
 
 
 ONE, TWO = gate.name(1), gate.name(2)
-GONE, SHORT = "FileNotFoundError", "tried "
+GONE = "FileNotFoundError"
+
+
+def _tried_only(rows: int, different: int | None = None) -> str:
+    """Give the count of a gate that didn't see each of the four faults once."""
+    return f"tried {rows}, {rows if different is None else different} different, of 4"
+
+
 NOT_OURS, NOT_HERE = "of another run or Python", "not of this list"
 
 
 @pytest.mark.parametrize(
     ("spoil", "reasons"),
     [
-        (_drop_shard, ("no list: " + TWO, f"unreadable: {TWO} {GONE}", SHORT)),
-        (_run_twice, ("not of this part", SHORT)),
+        (_drop_shard, ("no list: " + TWO, f"unreadable: {TWO} {GONE}", _tried_only(2))),
+        (_run_twice, ("not of this part", _tried_only(4, 2))),
         (_swapped, ("not of this part",)),
-        (_add_a_row_again, (SHORT,)),
-        (_empty_shard, (f"empty: {TWO}", SHORT)),
-        (_one_row_short, (SHORT,)),
+        (_add_a_row_again, (_tried_only(5, 4),)),
+        (_empty_shard, (f"empty: {TWO}", _tried_only(2))),
+        (_one_row_short, (_tried_only(3),)),
         (_change("outcome", "not noticed"), (f"{ONE}: not noticed",)),
         (_change("code", "another"), (NOT_HERE,)),
         (_change("fault", "another"), (NOT_HERE,)),
         (_change("of", 1), (NOT_HERE,)),
-        (_change("of", 4.0), ("not a whole number", SHORT)),
-        (_change("index", 10_000), (NOT_HERE, SHORT)),
-        (_change("index", value=False), ("not a whole number", SHORT)),
-        (_change("part", value=True), ("not a whole number", SHORT)),
+        (_change("of", 4.0), ("not a whole number", _tried_only(3))),
+        (_change("index", 10_000), (NOT_HERE, _tried_only(4))),
+        (_change("index", value=False), ("not a whole number", _tried_only(3))),
+        (_change("part", value=True), ("not a whole number", _tried_only(3))),
         (_change("part", 2), ("not of this part",)),
         (_change("parts", 3), ("not of this part",)),
         (_change("python", "3.99"), (NOT_OURS,)),
@@ -1172,21 +1179,21 @@ NOT_OURS, NOT_HERE = "of another run or Python", "not of this list"
         (_change("attempt", "0"), (NOT_OURS,)),
         (_change("attempt", "one"), (NOT_OURS,)),
         (_change("attempt", 1), (NOT_OURS,)),
-        (_change("extra", 1), ("other keys", SHORT)),
-        (_without("python"), ("other keys", SHORT)),
-        (_without("revision"), ("other keys", SHORT)),
-        (_without("run"), ("other keys", SHORT)),
-        (_without("attempt"), ("other keys", SHORT)),
-        (_without("part"), ("other keys", SHORT)),
-        (_without("test"), ("other keys", SHORT)),
-        (_twice("run", '"8"'), ("twice: run", SHORT)),
-        (_twice("outcome", '"not noticed"'), ("twice: outcome", SHORT)),
+        (_change("extra", 1), ("other keys", _tried_only(3))),
+        (_without("python"), ("other keys", _tried_only(3))),
+        (_without("revision"), ("other keys", _tried_only(3))),
+        (_without("run"), ("other keys", _tried_only(3))),
+        (_without("attempt"), ("other keys", _tried_only(3))),
+        (_without("part"), ("other keys", _tried_only(3))),
+        (_without("test"), ("other keys", _tried_only(3))),
+        (_twice("run", '"8"'), ("twice: run", _tried_only(2))),
+        (_twice("outcome", '"not noticed"'), ("twice: outcome", _tried_only(2))),
         (_one_shard_more, ("not expected",)),
         (_a_file_more, ("not expected: other",)),
-        (_merged_into_one_folder, ("no list", "not expected", GONE, SHORT)),
-        (_not_json, (f"unreadable: {ONE} JSONDecodeError", SHORT)),
-        (_not_a_row, ("other keys", SHORT)),
-        (_nothing_at_all, ("no list", GONE, SHORT)),
+        (_merged_into_one_folder, ("no list", "not expected", GONE, _tried_only(0))),
+        (_not_json, (f"unreadable: {ONE} JSONDecodeError", _tried_only(2))),
+        (_not_a_row, ("other keys", _tried_only(2))),
+        (_nothing_at_all, ("no list", GONE, _tried_only(0))),
     ],
 )
 def test_the_gate_refuses_an_incomplete_list(
@@ -1302,7 +1309,7 @@ def test_a_list_of_another_version_is_refused(
     assert gate.list_problems(folder, 2) == []
     other = gate.name(1).replace(gate.VERSION, "3.99")
     gate.where(folder, 1).parent.rename(folder / other)
-    reasons = ("no list: " + ONE, "not expected", GONE, SHORT)
+    reasons = ("no list: " + ONE, "not expected", GONE, _tried_only(2))
     _refused_for(gate.list_problems(folder, 2), *reasons)
 
 
