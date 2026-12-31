@@ -340,6 +340,69 @@ def test_slow():
         time.sleep(60)
 """
 
+#: The program raises an ``AssertionError``: that is no assertion of a test.
+PROGRAM_ASSERTS = MODULE.replace("return LIMIT", "raise AssertionError(42)")
+XFAILS = """
+import pytest
+
+def test_expected():
+    import thing
+
+    if thing.limit() != 1:
+        pytest.xfail("expected")
+"""
+SKIPS = XFAILS.replace('pytest.xfail("expected")', 'pytest.skip("skipped")')
+MARKED = """
+import pytest
+
+import thing
+
+@pytest.mark.xfail(thing.LIMIT == 2, reason="probe", strict=True)
+def test_marked():
+    pass
+"""
+MARKED_FAILS = """
+import pytest
+
+@pytest.mark.xfail(reason="probe")
+def test_marked():
+    import thing
+
+    assert thing.limit() == 1
+"""
+SKIPPED_WHOLE = """
+import pytest
+
+import thing
+
+if thing.LIMIT != 1:
+    pytest.skip("skipped", allow_module_level=True)
+
+def test_nothing():
+    pass
+"""
+VANISHES = """
+import thing
+
+if thing.LIMIT == 1:
+    def test_limit():
+        pass
+"""
+ONCE = """
+import os
+from pathlib import Path
+
+def test_once():
+    import thing
+
+    if thing.limit() != 1:
+        seen = Path(__file__).with_name("seen")
+        if seen.exists():
+            os._exit(1)
+        seen.write_text("")
+        raise ValueError
+"""
+
 
 def _made_up(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, suite: tuple[str, ...]
@@ -377,12 +440,22 @@ def _said(seen: object) -> object:
         ((), WRONG, "no tests"),
         ((STOPPED,), WRONG, "cut short"),
         ((GONE,), WRONG, "no report"),
+        ((FAILS,), PROGRAM_ASSERTS, "raised"),
+        ((XFAILS,), WRONG, "unverified"),
+        ((SKIPS,), WRONG, "unverified"),
+        ((MARKED,), WRONG, "unverified"),
+        ((MARKED_FAILS,), WRONG, "unverified"),
+        ((SKIPPED_WHOLE,), WRONG, "unverified"),
+        ((XFAILS, FAILS), WRONG, "noticed"),
+        ((VANISHES,), WRONG, "no tests"),
+        ((FAILS, RAISES), WRONG, "noticed"),
+        ((ONCE,), WRONG, "no report"),
     ],
     ids=[
         "a wrong result",
         "nothing raised where it must",
         "another file fails a test",
-        "an assertion behind an exception",
+        "an exception before an assertion",
         "no fault",
         "no fault, and it loads",
         "only loading stops",
@@ -393,6 +466,16 @@ def _said(seen: object) -> object:
         "nothing is collected",
         "interrupted",
         "no report",
+        "the program raises an assertion error",
+        "xfail in a test",
+        "skip in a test",
+        "marked xfail only with the fault",
+        "marked xfail and the assertion fails",
+        "skip of a whole file",
+        "a skip and another test's assertion",
+        "the only test vanishes",
+        "an assertion before an exception",
+        "an earlier report is left",
     ],
 )
 def test_only_a_failed_assertion_of_a_test_counts(
@@ -440,3 +523,17 @@ def test_without_a_passing_baseline_nothing_is_tried(
     _made_up(tmp_path, monkeypatch, suite)
     assert faults.main() == 1
     assert capsys.readouterr().out.startswith("no passing baseline: ")
+
+
+def test_a_skip_of_the_baseline_is_not_the_faults(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    there = "import pytest\n\n\ndef test_elsewhere():\n    pytest.skip('not here')\n"
+    path = _made_up(tmp_path, monkeypatch, (there, PASSES))
+    baseline = faults.outcome(path, MODULE)
+    assert (baseline.outcome, baseline.unverified) == (
+        "unverified",
+        ("tests/units/test_0.py::test_elsewhere",),
+    )
+    seen = faults.outcome(path, WRONG, frozenset(baseline.unverified))
+    assert seen.outcome == "not noticed"
