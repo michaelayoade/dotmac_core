@@ -32,10 +32,10 @@ itself in it.
 |---|---|
 | it is made of a tuple of owners, which may be empty | `owners: must be a tuple of owners` |
 | **an owner is there once** | `sample: must be an owner once` |
-| an owner has a name (K04) and a tuple of DocTypes | K04's message; `sample: must have a tuple of DocTypes` |
+| an owner has a name (any that K04 allows, a Python keyword too) and a tuple of DocTypes | K04's message; `sample: must have a tuple of DocTypes` |
 | a DocType stands with the owner in its key | `measure: must not own sample.node` |
 | a key is there once, whatever its revision | `sample.node: must be there once` |
-| a class has one key | `Node: must have one key, not other.node and sample.node` |
+| a class has one key, whatever its revision or extension | `Node: must have one key, not other.node and sample.node` |
 | `HERE[...]`: the class is there | `Node: must be in the registry` |
 
 - `HERE[Node]` is for code: asking for a class that isn't there is a mistake of the program.

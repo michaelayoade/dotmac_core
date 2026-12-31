@@ -57,6 +57,10 @@ may follow; it changes nothing itself.
 | from one state, a code leads to one state | `ready: must leave NEW once` |
 | a code, and each need, is a name (K04); a need is there once | K04's message; `has_items: must be there once` |
 
+- A move's code is judged as a name, then every need, and only then are needs counted: a
+  wrong name is told before a need that is there twice.
+- A state's enumeration is called by its own short name, also one declared inside a class.
+
 `after` looks in this order, and gives the first fault:
 
 | | |

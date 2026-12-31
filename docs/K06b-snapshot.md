@@ -34,6 +34,8 @@ A record holds values. Which record it is, and how often it was changed, stands
 `doctype.py` gets two names that later rows need as well: `check_key(key: object) -> None`,
 which is there without its underscore, and `check_doctype(doctype: object) -> None`.
 
+Where several of these are broken at once, which is told first isn't promised.
+
 | Rule | Otherwise `DefinitionError` |
 |---|---|
 | a text between the brackets of `Ref[...]` is a `str`, of no class of its own (D-095) | `Ref: must be written with a record class or its name` |
@@ -50,7 +52,8 @@ which is there without its underscore, and `check_doctype(doctype: object) -> No
   `Ref["X"]` isn't touched. Both type checkers refuse the comma form; mypy lets
   `Ref[T][Word("X")]` pass where it is written as a value.
 - Nothing changes afterwards: `next` gives a new snapshot, and the first one stays.
-- Equal by all they say. Two records with equal values and another ID are two records.
+- Equal when they say the same: the DocType with its schema, the reference, the version
+  and each value. Two records with equal values and another ID are two records.
   The values are compared by `is_same`: `Decimal("1.0")` isn't `Decimal("1.00")`.
   Whether a value was given doesn't count.
 - A `Ref` holds the key and not the revision: it stays right after an upgrade. It can't
@@ -136,7 +139,6 @@ K06a, K05, K01.7, K01.2, and `is_same` of `same.py`. A `DocType` is exact about 
   `sample.seeker`); equality, hash and a set with exactly one part different.
 - **In case and at the end:** keys, names and needs that differ only in case, or end alike,
   stand beside the others (DEC-024).
-- **Outside:** the values of fields other than decimals and text; `repr` of a default.
 
 ## Test impact
 

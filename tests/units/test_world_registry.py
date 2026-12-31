@@ -511,6 +511,54 @@ def by_which_class() -> None:
         assert said(Registry, (owner,)) == words
 
 
+def refusal(subject: str, rule: str) -> str:
+    return f"DefinitionError: {subject}: {rule}"
+
+
+def whatever_revision_or_extension() -> None:
+    """A key is there once and a class has one key, however its DocTypes differ."""
+    member = gives(Member, "more", TextField(max_length=3))
+    wide = gives(schema_of(Left).extended, "hr", gives(Schema, "Added", (member,)))
+
+    def kind(key: str, revision: int, schema: Schema | None = None) -> object:
+        return gives(define, key, revision, Left, schema=schema).doctype
+
+    plain, later = kind("sample.a", 1), kind("sample.a", 2)
+    extended = kind("sample.a", 1, wide)
+    others = (kind("sample.b", 1), kind("sample.b", 2), kind("sample.b", 1, wide))
+    for one, other in product((plain, later, extended), others):
+        words = refusal("Left", "must have one key, not sample.a and sample.b")
+        for pair in ((one, other), (other, one)):
+            owner = gives(Owner, "sample", pair)
+            again(words, partial(Registry, (owner,)), partial(Registry, ()))
+    for one, other in combinations((plain, later, extended), 2):
+        owner = gives(Owner, "sample", (one, other))
+        words = refusal("sample.a", "must be there once")
+        again(words, partial(Registry, (owner,)), partial(Registry, ()))
+    for one in (later, extended):
+        registry = gives(Registry, (gives(Owner, "sample", (one,)),))
+        assert gives(getitem, registry, Left).doctype is one
+        assert gives(registry.find, "sample.a").value is one
+
+
+def names_and_counts() -> None:
+    """Every name that K04 allows, an owner three times, a name that isn't first."""
+    for name in ("class", "None", "def", "a_b", "a1", "A"):
+        key = f"{name}.node"
+        kind = gives(define, key, 1, Left).doctype
+        registry = gives(Registry, (gives(Owner, name, (kind,)),))
+        assert gives(registry.find, key).value is kind, name
+    empty = gives(Owner, "node", ())
+    for count in (2, 3, 4):
+        words = refusal("node", "must be an owner once")
+        again(words, partial(Registry, (empty,) * count), partial(Registry, (empty,)))
+    for key in ("a.node", "nodes.a", "anode.a"):
+        kind = gives(define, key, 1, Left).doctype
+        owner = gives(Owner, "node", (kind,))
+        words = refusal("node", f"must not own {key}")
+        again(words, partial(Registry, (owner,)), partial(Registry, (empty,)))
+
+
 def two_wrong() -> None:
     """Two parts wrong at once end in the words of one of them, and nothing else."""
     kinds = doctypes([layout()])
@@ -646,6 +694,8 @@ def test_the_world_of_registries() -> None:
     extensions()
     named_alike()
     by_which_class()
+    whatever_revision_or_extension()
+    names_and_counts()
     alike()
     cases()
     parts()

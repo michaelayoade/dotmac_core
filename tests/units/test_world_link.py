@@ -288,6 +288,13 @@ def never_hashed() -> None:
         assert said(hash, value).startswith("TypeError: unhashable type")
 
 
+def target_names() -> None:
+    """A target may be named with any name of K04, also a word of Python's own."""
+    for key in ("class.def", "None.True", "a_b.c1", "A.B"):
+        link = gives(Link, key, Ref["Node"])
+        assert (type(link.target), link.target) == (str, key)
+
+
 def keywords() -> None:
     """A name is looked up among Python's words: whole, not by its beginning."""
     words = refusal("sample.node", "must be written as Ref[...]")
@@ -471,6 +478,7 @@ def test_the_world_of_links() -> None:
     namesake_members()
     without_hash()
     never_hashed()
+    target_names()
     two_wrong()
     validating(made)
     reading(made)

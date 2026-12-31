@@ -60,6 +60,10 @@ It is said once: a required target that may be null, `Declared[Ref[Node]]` aroun
 its text. What an owner does with its rows is a structure (K07b); a further rule comes
 with the row that can carry it out.
 
+A target's owner and name may be any that K04 allows, a Python keyword too; a name between
+quotes is a class name, so never a keyword. Where several rules are broken at once, which
+is told first isn't promised.
+
 | Rule | Otherwise `DefinitionError` |
 |---|---|
 | the target is a key as in K06a | `node: must be an owner and a name` |

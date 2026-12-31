@@ -886,6 +886,27 @@ def move_order() -> None:
     told_apart(*((life(*order), life(*order)) for order in orders))
 
 
+def short_name() -> None:
+    """An enumeration inside a class is called by its own name."""
+
+    class Outer:
+        class Inner(Enum):
+            A = "a"
+            B = "b"
+
+    class Nested(Record):
+        state: Declared[Outer.Inner] = field(
+            ChoiceField(choices=Outer.Inner), default=Outer.Inner.A
+        )
+
+    doctype = gives(define, "sample.nested", 1, Nested).doctype
+    good = (gives(Move, "go", Outer.Inner.A, Outer.Inner.B),)
+    bad = (*good, gives(Move, "on", Outer.Inner.A, State.B))
+    words = refusal("on", "must go from a state to a state of Inner")
+    make = partial(Lifecycle, doctype, Nested.state, start=Outer.Inner.A)
+    again(words, partial(make, moves=bad), partial(make, moves=good))
+
+
 def parts() -> None:
     """Exactly one part different, for every part of each class, made apart."""
     later = gives(define, "sample.multi", 2, Multi).doctype
@@ -995,4 +1016,5 @@ def test_the_world_of_lifecycles() -> None:
     claiming()
     needs_apart()
     move_order()
+    short_name()
     parts()
