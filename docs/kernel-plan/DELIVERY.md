@@ -37,7 +37,7 @@ Apply the [speed and risk decisions](../engineering/README.md#speed-and-risk-dec
 
 - Follow the [master roadmap](../../ROADMAP.md) and select eligible rows from the [live queue](WORK.md). Check active branches and worktrees before allocating files, including rows still marked Open. Reconcile conflicting claims before a second writer starts. For access-sensitive rows include the [access contract](../K11.0-access.md) and its [required cases](../K11.0-notes-for-later-rows.md). After K19b, storage codecs and event definitions can progress while permission work completes.
 - Use [evidence-based staffing](../engineering/README.md#when-to-change-the-active-team) under one coordinator. Give writers disjoint files and separate worktrees when touching the same branch would overlap. Reserve one independent review slot when possible. A reader can prepare cases while a builder works. No concurrent mutations on the same branch, host, database or external resource.
-- Use a reader for evidence, a worker for bounded implementation, a planner for difficult architecture and a reviewer for independent acceptance. Keep simple edits with the coordinator. No agent may silently lower the required level of review.
+- Use a reader for evidence, a worker for bounded implementation, a planner for difficult architecture and a reviewer for independent acceptance. Assign simple edits to a builder or designer and have another reader check them under [DEC-007](../engineering/DECISIONS.md#current-authority). No agent may silently lower the required level of review.
 - Serialize shared integration changes and dedicated-server jobs. Use two sessions inside one controlled concurrency test. Never run a local Docker daemon. No live data, secrets or production infrastructure.
 
 ## When to run checks
@@ -119,7 +119,7 @@ Use `Open → Assigned → Red → Review → Accepted`. Use `Blocked` with the 
 
 Report progress as accepted rows out of all rows, open dependencies, blocked cases and next eligible IDs. Each row is counted once. This measures verification coverage, not effort or time remaining.
 
-Report beside it, from the [register](DEFECTS.md#three-measures): escaped defects, defects caused by a repair, and rows accepted at their first review. A finding goes into the register when it is confirmed, also while its row is still being built. For each one, say whether its part was accepted before, and which repair caused it, if any: test that on the earlier version, don't guess. Every repair of an accepted part is reviewed with the rows that stand on it.
+Report beside it, from the [register](DEFECTS.md#three-measures): escaped defects, defects caused by a repair, and rows accepted at their first review. A finding goes into the register when it is confirmed, also while its row is still being built. For each one, say whether its part was accepted before, and which repair caused it, if any: test that on the earlier version, don't guess. Every repair of an accepted part is reviewed with the rows that stand on it. Use the [implementation feedback loop](../engineering/README.md#learning-from-implementation-gaps) to check how the defect got through and whether prevention worked.
 
 ### Evidence template
 

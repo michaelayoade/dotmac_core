@@ -47,7 +47,7 @@ For a proposed real family, record its decision owner, customer outcome, support
 | PL4 | P4.2–P4.5 · test owner and independent reviewer | [Family tests](TESTS.md). Prove isolated assemblies, negative cases and reproducibility on exactly the supported artifacts. Respect the prerequisites of each P4 step. |
 | PL5 | P5.1–P5.4 · product and release owners | Replace fixtures with an approved family, enumerate supported real profiles and verify each claim. No synthetic case counts as product acceptance. |
 
-These are handoffs for later assignments. P1–P3 continue under their current queues. The synthetic profiles let reviewers challenge the design early. Building tooling or applications needs a separate assignment. Keep product assets, tooling and configuration outside both the Kernel and domain wheels. Instantiate database and transaction resources separately for each application. No shared session, credentials, tenant context or implicit changes to other installations.
+These handoffs follow the entry conditions of their P4 or P5 step. P1–P3 continue under their existing queues. The coordinator dispatches eligible P4 work under [DEC-008](../engineering/DECISIONS.md#subsequent-direction). Choosing a product, its users and its journey stays with the owner at P5.1. Standalone tooling outside that mandate still needs a separate assignment. Keep product assets, tooling and configuration outside both the Kernel and domain wheels. Instantiate database and transaction resources separately for each application. No shared session, credentials, tenant context or implicit changes to other installations.
 
 ## Standards and scope
 

@@ -4,7 +4,7 @@ Use the [engineering operating model](../engineering/README.md) for dispatch and
 
 [Master roadmap](../../ROADMAP.md) · [Current assignments](#the-next-four) · [Domain coverage](COVERAGE.md)
 
-The coordinator owns the queue, shared files and acceptance decisions. One row covers one decision at one phase. Use an independent domain workspace for delivery. Until one is assigned, return research as a reviewable brief and leave implementation unassigned. No phase depends on a K milestone. Integration into a module is a separate assignment with its own prerequisites.
+The coordinator owns the queue, shared files and acceptance decisions. One row covers one decision at one phase. The coordinator assigns an independent domain workspace, owner, reviewer and exclusive paths. Under [DEC-008](../engineering/DECISIONS.md#subsequent-direction), progress from accepted discovery only where the recommendation and the next phase's entry criteria support it. A reviewed decision to build nothing ends that question until its assumptions change. No phase depends on a K milestone. Integration into a module is a separate assignment with its own prerequisites.
 
 ## First assignment
 
