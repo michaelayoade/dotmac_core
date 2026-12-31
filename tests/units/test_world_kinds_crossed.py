@@ -44,8 +44,10 @@ from dotmac_core.kinds import (
     UnknownKind,
     WrongSetting,
 )
+from dotmac_core.link import Link
 from dotmac_core.nullable import Nullable
 from dotmac_core.schema import Record, Refused, UnknownField
+from dotmac_core.snapshot import Ref
 from dotmac_core.text_field import TextField
 
 
@@ -270,3 +272,26 @@ def test_what_is_no_kind_in_a_set() -> None:
     for other in (proxy(Gone()), namesake(ReadyKind), namesake(KindWithSettings)):
         answer = said(Kinds, (other,))
         assert answer == "DefinitionError: kinds: must be a tuple of kinds", answer
+
+
+def test_a_setting_of_a_link_is_refused() -> None:
+    """A link is ours, but it names a class, which data never holds."""
+
+    def declare() -> type[Record]:
+        class Settings(Record):
+            of: Declared[Ref[Record]] = field(gives(Link, "sample.node", Ref[Record]))
+
+        return Settings
+
+    def declare_nullable() -> type[Record]:
+        class Settings(Record):
+            of: Declared[Ref[Record] | None] = field(
+                gives(Nullable, gives(Link, "sample.node", Ref[Record])), default=None
+            )
+
+        return Settings
+
+    for record in (gives(declare), gives(declare_nullable)):
+        answer = said(KindWithSettings, "map.p", record, text_of)
+        rule = "a setting must be of one of our own kinds"
+        assert answer == f"DefinitionError: of: {rule}", answer
