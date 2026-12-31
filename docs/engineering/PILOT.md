@@ -14,7 +14,7 @@ Exclude pre-existing work including K07b, K12a, K17a, repairs such as D-073, rea
 
 | Slot | Work ID | Assigned time and revision | Owner and independent reviewer | Specification and QA case | Outcome and evidence |
 |---|---|---|---|---|---|
-| 1 | K08b | 31 December 2026, 08:57 WAT, provisional, contract `ea29a00`, on K07b `8651abd` | builder of K07b; an independent reviewer | [brief](../kernel-plan/evidence/K08b-brief.md), [cases before code](../kernel-plan/evidence/K08b-qa.md) | pending |
+| 1 | K08b | 31 December 2026, 08:57 WAT, provisional, contract `ea29a00`, on K07b `8651abd` | builder of K07b; an independent reviewer | [brief](../kernel-plan/evidence/K08b-brief.md), [cases before code](../kernel-plan/evidence/K08b-qa.md) | first review of the code, 31 December 2026, `b727678`: rejected, two faults in the program and gaps in the tests; under repair |
 | 2 | Vacant | — | — | — | — |
 | 3 | Vacant | — | — | — | — |
 | 4 | Vacant | — | — | — | — |
