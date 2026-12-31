@@ -129,8 +129,13 @@ def _is_passed_over(choice: Enum, name: str, value: object) -> bool:
         return value is type(choice)
     if name == "_name_":
         return any(value is known for known in type(choice).__members__)
-    # A result that was kept meanwhile is the program's own.
-    return issubclass(type(_part_of(type(choice), name, None)), _LATER)
+    # A result that was kept meanwhile is the program's own. Looked up in what each
+    # class holds itself: asking the class would run the program's code.
+    for base in type(choice).__mro__:
+        held = _held_by(base)
+        if name in held:
+            return issubclass(type(held[name]), _LATER)
+    return False
 
 
 def holds_only_fixed(choice: Enum) -> bool:
