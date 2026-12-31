@@ -41,7 +41,11 @@ def pytest_collection_modifyitems(items: list[pytest.Item]) -> None:
     """
     named = os.environ.get(FIRST, "").split(os.pathsep)
     place = {name: at for at, name in enumerate(named)}
-    items.sort(key=lambda item: place.get(item.nodeid.partition("::")[0], len(place)))
+
+    def at(item: pytest.Item) -> int:
+        return place.get(item.nodeid.partition("::")[0], len(place))
+
+    items.sort(key=at)
 
 
 def pytest_collectreport(report: pytest.CollectReport) -> None:

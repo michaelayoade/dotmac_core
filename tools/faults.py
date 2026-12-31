@@ -443,8 +443,9 @@ def own_tests(path: Path) -> list[str]:
         for test in sorted((ROOT / "tests" / "units").rglob("*.py"))
         if module in _imported(test)
     ]
-    own.sort(key=lambda test: name not in f"_{test.stem}_")
-    return [test.relative_to(ROOT).as_posix() for test in own]
+    named = [test for test in own if name in f"_{test.stem}_"]
+    rest = [test for test in own if test not in named]
+    return [test.relative_to(ROOT).as_posix() for test in (*named, *rest)]
 
 
 def _run(
