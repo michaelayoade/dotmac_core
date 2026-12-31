@@ -490,7 +490,7 @@ def test_limit():
 
 #: A report of one test that failed an assertion, and a baseline where it passed.
 FAILED = {"phase": "call", "test": "t", "kind": "assertion", "said": "", "at": "a:1"}
-PROVED = faults.Baseline("", frozenset(), frozenset({"t"}))
+PROVED = faults.Baseline("", passed=frozenset({"t"}))
 
 
 def _made_up(
@@ -538,8 +538,6 @@ def _said(seen: object) -> object:
         ((XFAILS,), WRONG, "unverified"),
         ((SKIPS,), WRONG, "unverified"),
         ((MARKED,), WRONG, "unverified"),
-        # Expected to fail with and without the fault: known, and no credit.
-        ((MARKED_FAILS, PASSES), WRONG, "not noticed"),
         ((SKIPPED_WHOLE,), WRONG, "unverified"),
         ((XFAILS, FAILS), WRONG, "noticed"),
         ((VANISHES,), WRONG, "no tests"),
@@ -565,7 +563,6 @@ def _said(seen: object) -> object:
         "xfail in a test",
         "skip in a test",
         "marked xfail only with the fault",
-        "marked xfail and the assertion fails",
         "skip of a whole file",
         "a skip and another test's assertion",
         "the only test vanishes",
@@ -646,16 +643,85 @@ def test_without_a_passing_baseline_nothing_is_tried(
     assert capsys.readouterr().out.startswith("no passing baseline: ")
 
 
-def test_a_skip_of_the_baseline_is_not_the_faults(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+#: The program orders the parameters: with the fault the case that was skipped
+#: stands under the name of the one that passed.
+REORDERED = """
+import pytest
+
+import thing
+
+GIVEN = ["a", "b"] if thing.LIMIT == 1 else ["b", "a"]
+
+@pytest.mark.parametrize("given", GIVEN, ids=["n0", "n1"])
+def test_given(given):
+    if given == "a" and thing.LIMIT == 1:
+        pytest.skip("not here")
+    assert given == "b" and thing.LIMIT == 1
+"""
+XFAILS_ALWAYS = """
+import pytest
+
+def test_expected():
+    pytest.xfail("expected")
+"""
+SKIPS_IN_TEARDOWN = """
+import pytest
+
+@pytest.fixture
+def after():
+    yield
+    pytest.skip("after the call")
+
+def test_skips_after(after):
+    pass
+"""
+
+
+@pytest.mark.parametrize(
+    ("suite", "named"),
+    [
+        (REORDERED, "test_0.py::test_given[n0]"),
+        (SKIPPED_TEST, "test_0.py::test_elsewhere"),
+        (XFAILS_ALWAYS, "test_0.py::test_expected"),
+        (MARKED_FAILS, "test_0.py::test_marked"),
+        (SKIPS_IN_TEARDOWN, "test_0.py::test_skips_after"),
+        (SKIPS_IN_TEARDOWN.replace("skip(", "xfail("), "test_0.py::test_skips_after"),
+        (NOTHING_HERE, "test_0.py"),
+    ],
+    ids=[
+        "the program orders the parameters",
+        "a skip",
+        "an xfail",
+        "a marked xfail",
+        "a skip in teardown",
+        "an xfail in teardown",
+        "a skipped file",
+    ],
+)
+def test_every_collected_test_passes_without_a_fault(
+    suite: str, named: str, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    path = _made_up(tmp_path, monkeypatch, (SKIPPED_TEST, PASSES))
-    base = faults.baseline()
-    assert (base.why, base.known) == (
-        "",
-        frozenset({"tests/units/test_0.py::test_elsewhere"}),
-    )
-    assert faults.outcome(path, WRONG, base).outcome == "not noticed"
+    _made_up(tmp_path, monkeypatch, (suite, PASSES))
+    why = faults.baseline().why
+    assert why.endswith(f"tests/units/{named}"), why
+
+
+@pytest.mark.parametrize(
+    ("ran", "collected", "why"),
+    [
+        (("t", "u"), 2, ""),
+        (("t", "t"), 2, "t"),
+        (("t",), 2, "the run didn't go through"),
+    ],
+    ids=["each once", "one name twice", "one that never started"],
+)
+def test_the_baseline_wants_each_collected_test_once(
+    ran: tuple[str, ...], collected: int, why: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    report = _report(*ran, collected=collected)
+    monkeypatch.setattr(faults, "_run", lambda *_: (report, 0))
+    assert faults.baseline().why.endswith(why)
+    assert bool(faults.baseline().why) is bool(why)
 
 
 @pytest.mark.parametrize(
@@ -1022,33 +1088,6 @@ def test_a_list_without_a_fault_proves_nothing(
     assert "no evidence: no fault to try" in capsys.readouterr().out
 
 
-#: The call passes, and then a step of it can't be verified.
-SKIPS_AFTER = """
-import pytest
-
-@pytest.fixture
-def after():
-    yield
-    pytest.skip("after the call")
-
-def test_skips_after(after):
-    pass
-"""
-
-
-@pytest.mark.parametrize("end", ['pytest.skip("after")', 'pytest.xfail("after")'])
-def test_a_test_with_an_unverified_step_has_not_passed(
-    end: str, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    suite = SKIPS_AFTER.replace('pytest.skip("after the call")', end)
-    _made_up(tmp_path, monkeypatch, (suite,))
-    assert faults.baseline().why
-    (tmp_path / "tests" / "units" / "test_1.py").write_text(PASSES, "utf-8")
-    base = faults.baseline()
-    assert base.why == ""
-    assert [one.partition("::")[2] for one in base.passed] == ["test_nothing"]
-
-
 def _report(*ran: str, **end: object) -> list[dict[str, object]]:
     """Make a report: each name passed its call; ``name?`` then wasn't verified."""
     report: list[dict[str, object]] = []
@@ -1070,7 +1109,7 @@ def _report(*ran: str, **end: object) -> list[dict[str, object]]:
     ("report", "whole"),
     [
         (_report("t", "u"), True),
-        (_report("t", "u", "b?"), True),
+        (_report("t", "u", "b?"), False),
         (_report("u"), False),
         (_report("u", "b?"), False),
         (_report("u", "c"), False),
@@ -1079,7 +1118,7 @@ def _report(*ran: str, **end: object) -> list[dict[str, object]]:
     ],
     ids=[
         "the same",
-        "one not verified as before",
+        "one more, not verified",
         "a test is gone",
         "gone, and another skips in teardown",
         "replaced by another",
@@ -1090,32 +1129,29 @@ def _report(*ran: str, **end: object) -> list[dict[str, object]]:
 def test_not_noticed_is_asked_of_the_tests_that_passed_by_name(
     report: list[dict[str, object]], *, whole: bool
 ) -> None:
-    base = faults.Baseline("", frozenset({"b"}), frozenset({"t", "u"}))
+    base = faults.Baseline("", passed=frozenset({"t", "u"}))
     seen = faults.judged(report, int(str(report[-1]["ended"])), base)
     assert (seen.outcome == faults.UNNOTICED) is whole
 
 
-#: Which name is skipped follows the order of a set, so the hash seed.
-FROM_A_SET = """
-import pytest
+#: Passes only in a run with the seed of the tool.
+SEEDED = """
+import os
 
-LETTERS = list(set("abcdefghijklmnopqrstuvwxyz"))
-
-@pytest.mark.parametrize("letter", LETTERS, ids=[f"n{at}" for at in range(26)])
-def test_letter(letter):
-    if letter == "a":
-        pytest.skip("not this one")
+def test_seed():
+    assert os.environ.get("PYTHONHASHSEED") == "0"
 """
 
 
 def test_every_run_of_the_tool_has_one_hash_seed(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    path = _made_up(tmp_path, monkeypatch, (FROM_A_SET,))
-    first, second = faults.baseline(), faults.baseline()
-    assert first == second
-    assert first.why == ""
-    assert faults.outcome(path, MODULE, first).outcome == faults.UNNOTICED
+    # The tool as it starts under a parent that has a seed of its own.
+    tool = faults.__file__
+    monkeypatch.setenv("PYTHONHASHSEED", "7")
+    monkeypatch.setattr(faults, "CLEAN", runpy.run_path(tool)["CLEAN"])
+    _made_up(tmp_path, monkeypatch, (SEEDED,))
+    assert faults.baseline().why == ""
 
 
 def test_the_unit_tests_have_the_same_names_in_every_run() -> None:
