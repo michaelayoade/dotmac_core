@@ -15,7 +15,7 @@ from dotmac_core.fields import (
     WrongType,
     absence,
 )
-from dotmac_core.kinds import KindWithSettings, Kinds
+from dotmac_core.kinds import KindWithSettings, Kinds, WrongSetting
 from dotmac_core.record import record_from
 from dotmac_core.schema import Record, Refused
 from outside_walks import Walk
@@ -109,7 +109,12 @@ def show_wrong_kinds() -> None:
         expect(record_from(record, {"note": "a text"}), wrong_type)
 
     kinds = Kinds((KindWithSettings("walks.failing", DurationSettings, make_fails),))
-    # START.md names no fault for this, so only "a typed answer" is checked.
     built = kinds.build("walks.failing", {"longest_minutes": 1})
     if not isinstance(built, Rejected):
         raise NotAsExpected(f"expected a refusal, got {built!r}")
+    # The wording of `rule` may change, so only the setting is compared.
+    expect(
+        [one.setting for one in built.errors if isinstance(one, WrongSetting)],
+        ["settings"],
+    )
+    expect(len(built.errors), 1)
