@@ -1,11 +1,11 @@
 """Shows what outside_walks can do, and stops if anything isn't as it should be."""
 
 from dataclasses import dataclass
-from datetime import UTC, date, datetime, timedelta
+from datetime import date, datetime, timedelta
 from decimal import Decimal
 from typing import final, override
-from uuid import UUID
 
+from common import GIVEN, KEY, STARTED, WALK, NotAsExpected, expect
 from dotmac_core.conformance import problems
 from dotmac_core.datetime_field import NotUtc
 from dotmac_core.decimal_field import NotFinite, TooManyPlaces, TooManyWholeDigits
@@ -51,44 +51,7 @@ from outside_walks.duration import (
 )
 from outside_walks.photos import Photos
 from outside_walks.weather import Weather
-
-
-class NotAsExpected(Exception):
-    """Something shown here did not behave as it should."""
-
-
-def expect(actual: object, expected: object) -> None:
-    if actual != expected:
-        raise NotAsExpected(f"expected {expected!r}, got {actual!r}")
-
-
-STARTED = datetime(2026, 5, 3, 7, 30, tzinfo=UTC)
-KEY = UUID(int=1)
-
-# A walk as it arrives from outside.
-GIVEN: dict[str, object] = {
-    "title": "Morning loop",
-    "steps": 6200,
-    "kilometres": Decimal("4.5"),
-    "dog_came": True,
-    "day": date(2026, 5, 3),
-    "started": STARTED,
-    "key": KEY,
-    "surface": Surface.GRASS,
-    "remark": "Muddy at the gate",
-}
-
-WALK = Walk(
-    title="Morning loop",
-    steps=6200,
-    kilometres=Decimal("4.5"),
-    dog_came=True,
-    day=date(2026, 5, 3),
-    started=STARTED,
-    key=KEY,
-    surface=Surface.GRASS,
-    remark="Muddy at the gate",
-)
+from wrong import show_wrong_kinds, show_wrong_shapes
 
 
 def show_records() -> None:
@@ -320,6 +283,8 @@ def main() -> None:
         ("own-kind", show_own_kind),
         ("strangers", show_strangers),
         ("from-data", show_from_data),
+        ("wrong-shapes", show_wrong_shapes),
+        ("wrong-kinds", show_wrong_kinds),
     ):
         show()
         print(f"shown {row}")
