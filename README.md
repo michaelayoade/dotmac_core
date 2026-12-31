@@ -24,8 +24,11 @@ It grows one accepted unit at a time.
 | K04 | [Schema](docs/K04-schema.md) | accepted |
 | K05 | [Record](docs/K05-record.md) | accepted |
 | K05.1 | Field types from outside, by the same public contract | accepted: [K05.1a](docs/K05.1a-outside-field.md), [K05.1b](docs/K05.1b-types-with-brackets.md), [K05.1c](docs/K05.1c-allowed-kinds.md). The contracts of fields, schemas and records are [frozen](docs/kernel-plan/evidence/K05.1c.md#freeze) |
-| K06 | DocType, identity, description | [K06a](docs/K06a-doctype.md) opened again; [K06b](docs/K06b-snapshot.md) and [K06c](docs/K06c-description.md) accepted |
-| K11.0 | Access and tenants, the contract | [K11.0](docs/K11.0-access.md) accepted; not built yet |
+| K06 | DocType, identity, description | accepted: [K06a](docs/K06a-doctype.md), [K06b](docs/K06b-snapshot.md), [K06c](docs/K06c-description.md) |
+| K07a | [Link](docs/K07a-link.md) | accepted |
+| K08a | [Registry](docs/K08a-registry.md) | accepted |
+| K11 | Access: the contract, the actor, the context | accepted: [K11.0](docs/K11.0-access.md), [K11a](docs/K11a-actor.md), [K11b](docs/K11b-context.md) |
+| K15a | [Lifecycle](docs/K15a-lifecycle.md) | accepted |
 
     uv sync
     uv run python tools/check.py
