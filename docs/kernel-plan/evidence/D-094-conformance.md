@@ -4,14 +4,16 @@ World and size: the paper of the row. Test: `tests/units/test_world_conformance.
 
 Each fault was planted alone in a copy of `src/`, and only the worlds of the row were run. It
 counts as noticed when a test fails by an assertion in its call. Without a fault every test
-passes. Python 3.12.15 and 3.13.16 gave the same result. The row in all: 42
-planted, 42 noticed.
+passes. Python 3.12.15 and 3.13.16 gave the same result. The row in all: 55
+planted, 55 noticed.
 
 | Faults | Planted | Noticed |
 |---|---:|---:|
 | Planted before the review, again | 10 | 10 |
 | Named by the review | 5 | 5 |
 | New: remembered, handed to a constructor, two rules | 4 | 4 |
+| Second review; one part different, the same call again, names alike | 1 | 1 |
+| A line that compares or looks up a text, loosened | 1 | 1 |
 
 ## Each planted fault
 
@@ -39,5 +41,15 @@ given. Line breaks and indentation are written as single spaces; keep those of t
 | `conformance.py:149` | nothing shown and a wrong foreign: only the first | `found += [ f"{name}: {type(fault).__name__} is expected"` -> `found = found or [ f"{name}: {type(fault).__name__} is expected"` |
 | `conformance.py:63` | places of the first value of a class kept | `def _places(value: object) -> list[_Place]: """Give every place in a value; ``None`` stands where something is added."""` -> `def _places(value: object) -> list[_Place]: """Give every place in a value; ``None`` stands where something is added.""" if is_data(value) and type(value) in _SEEN: return _SEEN[type(value)] if is_data(value): _SEEN[type(value)] = [(part_of(value, one.name), partial(_in_data, value, one.name)) for one in fields(value)]`; inserted `_SEEN: dict = {}` |
 | `conformance.py:162` | wrong values numbered after the good ones | `for number, bad in enumerate(wrong, 1):` -> `for number, bad in enumerate(wrong, max(1, len(good))):` |
+| `conformance.py:160` | examples not judged after a broken rule | `for number, one in enumerate(good, 1):` -> `if found: return tuple(found) for number, one in enumerate(good, 1):` |
+| `conformance.py:165` | lines with the same head told once | `return tuple(one for at, one in enumerate(found) if one not in found[:at])` -> `heads = [one.split(":")[0] for one in found] return tuple(one for at, one in enumerate(found) if heads[at] not in heads[:at])` |
+
+## Lines that compare or look up a text
+
+Each was loosened so that names or keys that begin alike count as one.
+
+| Line | Loosened | A test that fails |
+|---|---|---|
+| `conformance.py:165` | lines with the same head told once | `test_every_three_good_values` (and 1 more) |
 
 Outside the world: Values nested deeper than one part; sets as value types (`test_conformance.py`).

@@ -88,6 +88,12 @@ answer is never made with a class or function of the program. A DocType has no c
 host and keeps nothing, so nothing is changed between calls but the order of asking. Which
 of two broken rules is told first isn't promised, so either is taken.
 
+The expected members are written out from the field objects and defaults that the test
+puts into its classes. Also: DocTypes that differ in exactly one part (key, revision,
+class of another author, source, added field, its setting or default); `checked` with a
+record of another source or author with as many members; each refused definition made
+again after a good one; keys that begin alike.
+
 ## Outside
 
 Identity and versions of one record (K06b), one description of everything (K06c), links

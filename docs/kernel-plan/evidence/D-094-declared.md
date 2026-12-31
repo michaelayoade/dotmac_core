@@ -4,12 +4,14 @@ World and size: the paper of the row. Test: `tests/units/test_world_declared.py`
 
 Each fault was planted alone in a copy of `src/`, and only the worlds of the row were run. It
 counts as noticed when a test fails by an assertion in its call. Without a fault every test
-passes. Python 3.12.15 and 3.13.16 gave the same result. The row in all: 64
-planted, 64 noticed.
+passes. Python 3.12.15 and 3.13.16 gave the same result. The row in all: 116
+planted, 116 noticed.
 
 | Faults | Planted | Noticed |
 |---|---:|---:|
 | Planted before the review, again | 3 | 3 |
+| Second review; one part different, the same call again, names alike | 2 | 2 |
+| A line that compares or looks up a text, loosened | 2 | 2 |
 
 ## Each planted fault
 
@@ -21,5 +23,20 @@ given. Line breaks and indentation are written as single spaces; keep those of t
 | `declared.py:103` | refused only for a declared first | `if name in self and (is_declared(value) or is_declared(self[name])):` -> `if name in self and is_declared(self[name]):` |
 | `declared.py:84` | non-ASCII taken | `or not name.isascii()` -> (removed) |
 | `declared.py:39` | name learned anew | `if not self.name:` -> `if True:` |
+| `declared.py:31` | the default of a declaration not compared | `default: object #: The one run` -> `default: object = dc_field(compare=False) #: The one run`; inserted `from dataclasses import field as dc_field` |
+| `declared.py:89` | a name refused only once | `raise DefinitionError(shown(name), rule)` -> `if (shown(name)) not in _SEEN: _SEEN.add(shown(name)) raise DefinitionError(shown(name), rule)`; inserted `_SEEN: set = set()` |
+| `declared.py:86` | a name with a point to spare begins with _ | `or name.startswith("_")` -> `or name.startswith("__")` |
+| `declared.py:103` | declared twice if a name begins with it | `if name in self and (is_declared(value) or is_declared(self[name])):` -> `if any(k.startswith(name) and (is_declared(value) or is_declared(self[k])) for k in self):` |
+
+## Lines that compare or look up a text
+
+Each was loosened so that names or keys that begin alike count as one.
+
+| Line | Loosened | A test that fails |
+|---|---|---|
+| `declared.py:86` | a name with a point to spare begins with _ | `test_a_refused_name_stays_refused` (and 2 more) |
+| `declared.py:103` | declared twice if a name begins with it | `test_names_of_a_class_body_that_begin_alike` |
+
+The value on a record is looked up through `values.py`, and is listed there.
 
 Outside the world: Frames of other Python implementations; a class statement run again (`test_first_use.py`).

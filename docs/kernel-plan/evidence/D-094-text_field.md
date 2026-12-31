@@ -4,13 +4,15 @@ World and size: the paper of the row. Test: `tests/units/test_world_text_field.p
 
 Each fault was planted alone in a copy of `src/`, and only the worlds of the row were run. It
 counts as noticed when a test fails by an assertion in its call. Without a fault every test
-passes. Python 3.12.15 and 3.13.16 gave the same result. The row in all: 64
-planted, 64 noticed.
+passes. Python 3.12.15 and 3.13.16 gave the same result. The row in all: 116
+planted, 116 noticed.
 
 | Faults | Planted | Noticed |
 |---|---:|---:|
 | Named by the review | 1 | 1 |
 | New: remembered, handed to a constructor, two rules | 2 | 2 |
+| Second review; one part different, the same call again, names alike | 1 | 1 |
+| A line that compares or looks up a text, loosened | 1 | 1 |
 
 ## Each planted fault
 
@@ -22,5 +24,15 @@ given. Line breaks and indentation are written as single spaces; keep those of t
 | `text_field.py:95` | characters scanned only to the longest length | `for position, character in enumerate(text):` -> `for position, character in enumerate(text[: self.max_length]):` |
 | `text_field.py:99` | too short and forbidden: only forbidden | `if len(text) < self.min_length:` -> `if not errors and len(text) < self.min_length:` |
 | `text_field.py:102` | too long hands on the other limit | `errors.append(TooLong(maximum=self.max_length, actual=len(text)))` -> `errors.append(TooLong(maximum=self.max_length, actual=self.min_length if errors else len(text)))` |
+| `text_field.py:46` | the actual length not compared | `class TooLong: """The text has more characters than allowed.""" maximum: int actual: int` -> `class TooLong: """The text has more characters than allowed.""" maximum: int actual: int = dc_field(compare=False)`; inserted `from dataclasses import field as dc_field` |
+| `text_field.py:96` | every separator and other character is forbidden | `if category(character) in _FORBIDDEN:` -> `if category(character)[0] in {"C", "Z"}:` |
+
+## Lines that compare or look up a text
+
+Each was loosened so that names or keys that begin alike count as one.
+
+| Line | Loosened | A test that fails |
+|---|---|---|
+| `text_field.py:96` | every separator and other character is forbidden | `test_every_pair_of_limits_and_every_text` |
 
 Outside the world: Other characters than those listed; very long text.

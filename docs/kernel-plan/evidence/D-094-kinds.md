@@ -4,14 +4,16 @@ World and size: the paper of the row. Test: `tests/units/test_world_kinds.py`.
 
 Each fault was planted alone in a copy of `src/`, and only the worlds of the row were run. It
 counts as noticed when a test fails by an assertion in its call. Without a fault every test
-passes. Python 3.12.15 and 3.13.16 gave the same result. The row in all: 42
-planted, 42 noticed.
+passes. Python 3.12.15 and 3.13.16 gave the same result. The row in all: 55
+planted, 55 noticed.
 
 | Faults | Planted | Noticed |
 |---|---:|---:|
 | Planted before the review, again | 14 | 14 |
 | Named by the review | 3 | 3 |
 | New: remembered, handed to a constructor, two rules | 6 | 6 |
+| Second review; one part different, the same call again, names alike | 8 | 8 |
+| A line that compares or looks up a text, loosened | 3 | 3 |
 
 ## Each planted fault
 
@@ -43,5 +45,30 @@ given. Line breaks and indentation are written as single spaces; keep those of t
 | `kinds.py:194` | extra setting and wrong one: only the wrong one | `if isinstance(answer, Rejected): return Rejected(answer.errors)` -> `if isinstance(answer, Rejected): return Rejected(answer.errors[:1])` |
 | `kinds.py:193` | settings judged once per code | `answer = record_from(self.record, given)` -> `answer = _SEEN.setdefault((self.code, len(given)), record_from(self.record, given))`; inserted `_SEEN: dict = {}` |
 | `kinds.py:200` | null and no settings: null dropped | `_check_made(self.code, made) return _wrapped(made, null=null)` -> `_check_made(self.code, made) return _wrapped(made, null=null and len(given) > 0)` |
+| `kinds.py:200` | a made field judged only without settings | `_check_made(self.code, made) return _wrapped` -> `if not given: _check_made(self.code, made) return _wrapped` |
+| `kinds.py:145` | a ready field not compared | `code: str ready: FieldType[T, F]` -> `code: str ready: FieldType[T, F] = dc_field(compare=False)`; inserted `from dataclasses import field as dc_field` |
+| `kinds.py:56` | the rule of a wrong setting not compared | `setting: str rule: str` -> `setting: str rule: str = dc_field(compare=False)`; inserted `from dataclasses import field as dc_field` |
+| `kinds.py:172` | a maker not compared | `make: Callable[[R], FieldType[T, F]]` -> `make: Callable[[R], FieldType[T, F]] = dc_field(compare=False)`; inserted `from dataclasses import field as dc_field` |
+| `kinds.py:287` | a code twice refused only once | `raise DefinitionError(one.code, "must be there once")` -> `if (one.code) not in _SEEN: _SEEN.add(one.code) raise DefinitionError(one.code, "must be there once")`; inserted `_SEEN: set = set()` |
+| `kinds.py:184` | a setting of another kind refused only once | `raise DefinitionError(one.name, rule)` -> `if ((one.name, self.code)) not in _SEEN: _SEEN.add((one.name, self.code)) raise DefinitionError(one.name, rule)`; inserted `_SEEN: set = set()` |
+| `kinds.py:310` | a code is found by its beginning | `if one.code == code:` -> `if one.code.startswith(code):` |
+| `kinds.py:286` | codes are twice if one begins the other | `if one.code in seen:` -> `if any(one.code.startswith(other) for other in seen):` |
+| `kinds.py:310` | a code is found if the asked one begins with it | `if one.code == code:` -> `if code.startswith(one.code):` |
+| `kinds.py:286` | codes twice if one begins an earlier one | `if one.code in seen:` -> `if any(other.startswith(one.code) for other in seen):` |
+| `kinds.py:288` | a code that starts like ours needs no source | `and not any(one is ours for ours in BUILT_IN):` -> `and not any(one.code.startswith(ours.code) for ours in BUILT_IN):` |
+
+## Lines that compare or look up a text
+
+Each was loosened so that names or keys that begin alike count as one.
+
+| Line | Loosened | A test that fails |
+|---|---|---|
+| `kinds.py:310` | a code is found by its beginning | `test_codes_that_begin_alike_and_refusals_made_again` |
+| `kinds.py:286` | codes are twice if one begins the other | `test_a_set_of_five_has_all_five_codes` (and 1 more) |
+| `kinds.py:310` | a code is found if the asked one begins with it | `test_codes_that_begin_alike_and_refusals_made_again` |
+| `kinds.py:286` | codes twice if one begins an earlier one | `test_codes_that_begin_alike_and_refusals_made_again` |
+| `kinds.py:288` | a code that starts like ours needs no source | `test_a_code_without_a_source_from_outside_in_every_place` (and 2 more) |
+
+A code is split at its points before each part is judged; that compares no two texts.
 
 Outside the world: The settings of each of our own kinds one at a time (`test_kinds.py`); sets larger than five.

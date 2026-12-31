@@ -4,14 +4,16 @@ World and size: the paper of the row. Test: `tests/units/test_world_doctype.py`.
 
 Each fault was planted alone in a copy of `src/`, and only the worlds of the row were run. It
 counts as noticed when a test fails by an assertion in its call. Without a fault every test
-passes. Python 3.12.15 and 3.13.16 gave the same result. The row in all: 37
-planted, 37 noticed.
+passes. Python 3.12.15 and 3.13.16 gave the same result. The row in all: 50
+planted, 50 noticed.
 
 | Faults | Planted | Noticed |
 |---|---:|---:|
 | Planted before the review, again | 21 | 21 |
 | Named by the review | 6 | 6 |
 | New: remembered, handed to a constructor, two rules | 10 | 10 |
+| Second review; one part different, the same call again, names alike | 9 | 9 |
+| A line that compares or looks up a text, loosened | 4 | 4 |
 
 ## Each planted fault
 
@@ -20,6 +22,19 @@ given. Line breaks and indentation are written as single spaces; keep those of t
 
 | At | Fault | Change |
 |---|---|---|
+| `doctype.py:94` | record left out of equality | `and self.record is other.record` -> (removed) |
+| `doctype.py:82` | checked compares schemas by their length | `if type(record) is not self.record or not is_same( record.__described__, self.schema ):` -> `if type(record) is not self.record or len(record.__described__.members) != len(self.schema.members):` |
+| `doctype.py:95` | the schema left out of equality | `and is_same(self.schema, other.schema)` -> (removed) |
+| `doctype.py:95` | schemas compared by their names of fields | `and is_same(self.schema, other.schema)` -> `and [m.key for m in self.schema.members] == [m.key for m in other.schema.members]` |
+| `doctype.py:26` | a malformed key refused only once | `raise DefinitionError(key, rule) from None` -> `if (key) not in _SEEN: _SEEN.add(key) raise DefinitionError(key, rule) from None`; inserted `_SEEN: set = set()` |
+| `doctype.py:85` | a wrong record refused only once | `raise DefinitionError(self.key, "must have a record of this DocType")` -> `if (id(record)) not in _SEEN: _SEEN.add(id(record)) raise DefinitionError(self.key, "must have a record of this DocType")`; inserted `_SEEN: set = set()` |
+| `doctype.py:151` | a kept name refused only once | `raise DefinitionError(name, "must not be a field of a record")` -> `if (name) not in _SEEN: _SEEN.add(name) raise DefinitionError(name, "must not be a field of a record")`; inserted `_SEEN: set = set()` |
+| `doctype.py:93` | key is equal if it begins alike | `and (self.key, self.revision) == (other.key, other.revision)` -> `and self.key.startswith(other.key) and self.revision == other.revision` |
+| `doctype.py:149` | a name that begins like tenant is kept | `if member.name in _KEPT:` -> `if member.name.startswith(tuple(_KEPT)):` |
+| `doctype.py:93` | a key equal if the other begins with it | `and (self.key, self.revision) == (other.key, other.revision)` -> `and other.key.startswith(self.key) and self.revision == other.revision` |
+| `doctype.py:149` | a field name that begins a kept one is kept | `if member.name in _KEPT:` -> `if any(kept.startswith(member.name) for kept in _KEPT):` |
+| `doctype.py:95` | schemas equal if their field names begin each other | `and is_same(self.schema, other.schema)` -> `and len(self.schema.members) == len(other.schema.members) and all(a.key.startswith(b.key) or b.key.startswith(a.key) for a, b in zip(self.schema.members, other.schema.members))` |
+| `doctype.py:82` | checked compares field names by their beginning | `if type(record) is not self.record or not is_same( record.__described__, self.schema ):` -> `if type(record) is not self.record or not all(a.key.startswith(b.key) or b.key.startswith(a.key) for a, b in zip(record.__described__.members, self.schema.members)):` |
 | `doctype.py:148` | tenant between ordinary fields | `for member in own.members: if member.name in _KEPT:` -> `for member in own.members[:1] + own.members[-1:]: if member.name in _KEPT:` |
 | `doctype.py:24` | malformed key a._bad | `check_name(name) # empty` -> `check_name(name.removeprefix("_")) # empty` |
 | `doctype.py:143` | Boolean revision | `if type(revision) is not int or revision < 1:` -> `if not isinstance(revision, int) or revision < 1:` |
@@ -60,5 +75,21 @@ given. Line breaks and indentation are written as single spaces; keep those of t
 
 Which of two broken rules of one definition is told first isn't promised (CP07). So the
 review's change at `doctype.py:149`, which only swaps that order, is no fault.
+
+## Lines that compare or look up a text
+
+Each was loosened so that names or keys that begin alike count as one.
+
+| Line | Loosened | A test that fails |
+|---|---|---|
+| `doctype.py:93` | key is equal if it begins alike | `test_doctypes_that_differ_in_one_part_only` |
+| `doctype.py:149` | a name that begins like tenant is kept | `test_every_kept_name_in_every_place` (and 1 more) |
+| `doctype.py:93` | a key equal if the other begins with it | `test_doctypes_that_differ_in_one_part_only` |
+| `doctype.py:149` | a field name that begins a kept one is kept | `test_names_of_added_fields_and_of_the_record_that_begin_alike` |
+| `doctype.py:95` | schemas equal if their field names begin each other | `test_doctypes_that_differ_in_one_part_only` (and 1 more) |
+| `doctype.py:82` | checked compares field names by their beginning | `test_every_two_doctypes_side_by_side` (and 1 more) |
+
+A key is split at its first point and each part judged; splitting at the last point gives
+the same answer. Field names of two schemas are compared in `same.py`.
 
 Outside the world: Forged classes and `copy.replace`.
