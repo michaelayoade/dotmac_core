@@ -282,6 +282,9 @@ Outside it: more than four pairs, more than two sign-ins in a row or one inside 
 wrong in different ways, threads (what is written and read with no call of the host between shows only
 there), and the wrong programs that need no list (their examples stay).
 
+`tests/units/test_actor_crossing.py` asks every place with every example of the shared lists; the table
+is in the [evidence](kernel-plan/evidence/D-094-actor.md#the-crossing-dec-026-2).
+
 ## Test impact
 
 - New: the three files above. Later, D-060 changed expectations, ordered by the access

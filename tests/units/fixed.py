@@ -50,6 +50,11 @@ def assert_fixed(answer: object) -> None:
     assert not hasattr(answer, "__dict__")
 
 
+def namesake(one: type[object]) -> object:
+    """Give an object of another class with the same name, as two modules may have."""
+    return type(one.__name__, (), {})()
+
+
 def anew(text: str) -> str:
     """An equal text in an object of its own, as one read at runtime is."""
     again = "".join(list(text))

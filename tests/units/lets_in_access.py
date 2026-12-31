@@ -50,6 +50,39 @@ PEOPLE: Final[Mapping[str, tuple[UUID, ActorKind]]] = MappingProxyType(
 )
 
 
+#: One line of text as an issuer or outside ID, and each like another one. Not empty
+#: and not blank; at most 512 characters (K11a lines 22-23). Compared exactly
+#: (K11a line 106).
+_LONG: Final = "a" * 510
+TEXTS: Final[Mapping[str, str]] = MappingProxyType(
+    {
+        "one character": "a",
+        "begins with it": "ab",
+        "ends with it": "ba",
+        "capitals": "A",
+        "a blank after": "a ",
+        "a blank before": " a",
+        "composed": "\u00e1",
+        "decomposed": "a\u0301",
+        "512, differs at the start": f"b{_LONG}a",
+        "512, differs at the end": f"a{_LONG}b",
+        "512": f"a{_LONG}a",
+    }
+)
+
+#: Every moment in UTC is a moment (K11a lines 26-27): the first and the last too,
+#: and two that differ by the least there is.
+MOMENTS: Final[Mapping[str, datetime]] = MappingProxyType(
+    {
+        "first": datetime.min.replace(tzinfo=UTC),
+        "now": NOW,
+        "the next": NOW + timedelta(microseconds=1),
+        "later": LATER,
+        "last": datetime.max.replace(tzinfo=UTC),
+    }
+)
+
+
 def clock() -> datetime:
     return NOW
 

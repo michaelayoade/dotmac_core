@@ -975,3 +975,45 @@ The `copy.replace` one exists on 3.13 only.
 - none: `Verifier` and `Directory` are abstract
 
 The promises about the type checkers are proven by `tools/check.py`, not by these tests.
+
+## The crossing (DEC-026 (2))
+
+In `tests/units/test_actor_crossing.py`. Each example of a list is given at every place that takes its
+type; where two are compared, both sides take every one; the answer is worked out in the test. Every
+test counts what it went through. Lists are of `lets_in.py` (IDS, VALUES, HOW_MANY) and
+`lets_in_access.py` (TEXTS, MOMENTS, PEOPLE). Added to the latter: TEXTS (one line, not blank, compared
+exactly: K11a lines 22-23 and 106) and MOMENTS (any moment in UTC: lines 26-27).
+
+| Place or rule | Asked with | Test |
+|---|---|---|
+| `Subject` parts | IDS x both kinds x active | `stored_things` |
+| `Identity` IDs, withdrawn | IDS x IDS x both | `stored_things` |
+| `Identity` and `Verified` texts | TEXTS x TEXTS; TEXTS x kinds x MOMENTS | `stored_things` |
+| equality and hash of `Subject`, `Identity` | each part with each example | `equality_over_every_example` |
+| issuer of the entry, of the evidence | TEXTS on both sides | `the_issuer_on_both_sides` |
+| pair asked for, pair stored (issuer, outside ID) | TEXTS on both sides | `the_stored_pair_on_both_sides` |
+| `identity.subject_id`, `subject.id` | IDS on both sides | `subject_ids_on_both_sides` |
+| subjects of two pairs, live one first or last | IDS on both sides | `subject_ids_on_both_sides` |
+| IDs of two identities; of three, live at each place | IDS on both sides; every three | `identity_ids_on_both_sides` |
+| clock, `valid_from`, `valid_until` | MOMENTS x MOMENTS x MOMENTS | `every_moment_on_both_sides` |
+| kind proved, kind stored, active, `evidence_id` | both x both x both x TEXTS | `kinds_states_and_session_ids` |
+| `evidence`, `made`, `memo` | VALUES | `every_value_as_evidence_and_as_what_is_asked_about` |
+| `made` of an entry, equality of actors | two entries, both kinds, 0 to 3 withdrawn | `each_entry_and_each_actor_on_both_sides` |
+| none to three pairs, live first, middle, last; broken answers; each state | the world | `test_world_actor.py` |
+| every place that wants the exact class | a namesake | `a_namesake_is_not_taken_for_the_class` |
+
+Cells that can't occur: a list is given only where its type is taken, so every other pairing of a place
+and a list is of another type. `actor.py` takes no name, DocType, key, field kind, state of a lifecycle,
+move, link or reference. No list of bools or `ActorKind` is missing: both values of each are asked.
+
+The fault tool's "comparison not read" lines of this module are rules that are asked:
+`identity.subject_id != subject.id` (`subject_ids_on_both_sides`), `subject is None` (same),
+`evidence is None` (VALUES), `found is None` (the world's refusing verifier), `wrong is not None`
+(issuer and moments), `actor.origin is self._mark` (`each_entry_and_each_actor_on_both_sides`).
+
+### Proof
+
+Planted one at a time, on 3.12.15 and 3.13.16, noticed by an `AssertionError`: the fault tool's open
+findings for this module and `context.py` (18 of 18), the 90 sentence faults with the four of the blind
+sample (88 on 3.12, 90 on 3.13: two use `copy.replace`), 32 raise and 83 loosened lines. The cause
+review's list has none for these rows. Time: under 0.25 s with `context.py`'s crossing.
