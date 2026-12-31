@@ -1,23 +1,24 @@
 """Records: made of accepted values only, typed, and never changed."""
 
 import re
-from collections.abc import Callable
+from collections import OrderedDict, UserDict
+from collections.abc import Callable, Iterator, Mapping
+from configparser import ConfigParser
 from copy import copy, deepcopy
 from dataclasses import dataclass
-from decimal import Decimal
-from enum import Enum, StrEnum
+from enum import StrEnum
 from functools import cache
 from operator import eq, ne
 from pickle import dumps, loads
-from typing import override
-from uuid import UUID
+from types import MappingProxyType
+from typing import cast, override
+from weakref import WeakKeyDictionary
 
 import pytest
 from fixed import gives, refuses
 
 from dotmac_core.boolean_field import BooleanField
 from dotmac_core.declared import Declared, field
-from dotmac_core.doctype import define
 from dotmac_core.fields import (
     MISSING,
     Absence,
@@ -42,7 +43,6 @@ from dotmac_core.schema import (
     UnknownField,
     schema_of,
 )
-from dotmac_core.snapshot import Ref
 from dotmac_core.text_field import TextField, TooLong
 from dotmac_core.values import Value, Values
 
@@ -558,71 +558,6 @@ def test_what_python_takes_for_equal_is_not_the_same_schema() -> None:
         assert claim_1_8 is value
 
 
-class Colour(Enum):
-    """Its values are markers: each is itself only."""
-
-    RED = object()
-
-
-@dataclass(frozen=True)
-class Note:
-    part: object
-
-
-@pytest.mark.parametrize(
-    "setting",
-    [
-        object(),
-        Colour.RED,
-        frozenset({Note(float("nan"))}),
-        frozenset({Note(Decimal("NaN"))}),
-        UUID(int=1, is_safe="safe"),
-    ],
-    ids=["marker", "choice", "no number", "no decimal", "odd UUID"],
-)
-def test_a_copy_still_belongs_to_its_kind(setting: object) -> None:
-    @dataclass(frozen=True)
-    class Marked(FieldType[str, Absence]):
-        setting: object
-
-        @override
-        @property
-        def value_type(self) -> type[str]:
-            return str
-
-        @override
-        def validate(self, value: object) -> Accepted[str] | Rejected[Absence]:
-            return Accepted(value) if type(value) is str else absence(value)
-
-    def declared_row() -> type:
-        class Row(Record):
-            x: Declared[str] = field(Marked(setting))
-
-        return Row
-
-    Row = gives(declared_row)  # noqa: N806
-
-    doc = gives(define, "sample.row", 1, Row).doctype
-    row = Row(x="a")
-    for duplicate in (copy, deepcopy):
-        assert duplicate(row) is row
-        claim_1_8 = gives(doc.checked, duplicate(row))
-        assert claim_1_8 is row
-        claim_2_8 = gives(duplicate(doc).checked, row)
-        assert claim_2_8 is row
-    claim = gives(
-        eq,
-        gives(
-            define, "sample.row", 1, Row, schema=deepcopy(gives(schema_of, Row))
-        ).doctype,
-        doc,
-    )
-    assert claim
-    shot = gives(gives(Ref, doc, UUID(int=2)).at, doc, 1, row)
-    claim_2 = gives(eq, gives(deepcopy(shot).next, row).version, 2)
-    assert claim_2
-
-
 @pytest.mark.parametrize("duplicate", [copy, deepcopy])
 def test_the_parts_of_a_schema_are_their_own_copies(
     duplicate: Callable[[object], object],
@@ -638,3 +573,193 @@ def test_the_parts_of_a_schema_are_their_own_copies(
     (member,) = gives(schema_of, Row).members
     for part in (member, member.field, Row.x):
         assert duplicate(part) is part
+
+
+class Entries(Mapping[object, object]):
+    """A mapping that is no dictionary, and counts how often it is looked at."""
+
+    def __init__(self, entries: dict[object, object]) -> None:
+        self.entries = entries
+        self.looks: list[object] = []
+
+    @override
+    def __getitem__(self, name: object) -> object:
+        self.looks.append(name)
+        return self.entries[name]
+
+    @override
+    def __iter__(self) -> Iterator[object]:
+        return iter(self.entries)
+
+    @override
+    def __len__(self) -> int:
+        return len(self.entries)
+
+
+class NotAsked(dict[object, object]):
+    """A dictionary of the host that must not be asked for one entry."""
+
+    @override
+    def get(self, key: object, default: object = None) -> object:
+        raise RuntimeError(key)
+
+
+class Broken(Entries):
+    @override
+    def __iter__(self) -> Iterator[object]:
+        raise RuntimeError
+
+
+def both(given: object) -> object:
+    """What ``Schema.validate`` and ``record_from`` say: the faults, or the values."""
+    Example = gives(example_class)  # noqa: N806
+    judged = gives(gives(schema_of, Example).validate, given)
+    made = gives(record_from, Example, given)
+    if isinstance(judged, Rejected):
+        claim = gives(eq, made, judged)
+        assert claim
+        return judged.errors
+    assert isinstance(made, Accepted)
+    values = gives(values_of, made.value)
+    claim = gives(eq, values, judged.value)
+    assert claim
+    return {one.name: one.value for one in values.items}
+
+
+@pytest.mark.parametrize(
+    "given",
+    [None, [], [1], [("name", "a")], "", "ab", 3, object(), {"name"}, dict],
+    ids=[
+        "none",
+        "empty list",
+        "list",
+        "pairs",
+        "empty text",
+        "text",
+        "number",
+        "object",
+        "set",
+        "class",
+    ],
+)
+def test_what_is_no_mapping_is_the_wrong_type_and_nothing_else(given: object) -> None:
+    claim = gives(eq, both(given), (gives(WrongType),))
+    assert claim
+
+
+@pytest.mark.parametrize(
+    "given",
+    [
+        {1: "a"},
+        {1: "a", "name": "a", "note": None},
+        {"name": "a", None: 1, "note": None},
+        {"name": "a", "note": None, b"name": "a"},
+        {("name",): "a", "extra": 1},
+        {"extra": 1, 2: "a", "other": 1},
+        {"extra": 1, "other": 1, 2.0: "a"},
+    ],
+    ids=[
+        "alone",
+        "first",
+        "middle",
+        "last",
+        "first beside unknown",
+        "middle beside unknown",
+        "last beside unknown",
+    ],
+)
+def test_a_name_that_is_no_text_is_the_wrong_type_and_nothing_else(
+    given: dict[object, object],
+) -> None:
+    for one in (given, Entries(given)):
+        claim = gives(eq, both(one), (gives(WrongType),))
+        assert claim
+
+
+class Name(str):
+    """Text of a class of the host."""
+
+    __slots__ = ()
+
+
+GOOD_GIVEN: dict[object, object] = {"name": "a", "note": None}
+
+
+@pytest.mark.parametrize(
+    "make",
+    [dict, Entries, MappingProxyType, UserDict, OrderedDict, NotAsked],
+    ids=["dict", "mapping", "proxy", "user dict", "ordered", "not asked"],
+)
+def test_every_mapping_of_names_is_judged(make: Callable[..., object]) -> None:
+    held = {"name": "a", "note": None, "size": 1, "more": None}
+    claim = gives(eq, both(gives(make, GOOD_GIVEN)), held)
+    assert claim
+    claim = gives(eq, both(gives(make, {Name("name"): "a", "note": None})), held)
+    assert claim
+    missing = (
+        gives(Refused, "name", (gives(IsMissing),)),
+        gives(Refused, "note", (gives(IsMissing),)),
+    )
+    claim = gives(eq, both(gives(make, {})), missing)
+    assert claim
+
+
+def test_a_mapping_that_raises_when_it_is_asked_for_a_missing_name() -> None:
+    weak: WeakKeyDictionary[Name, object] = WeakKeyDictionary()
+    missing = (
+        gives(Refused, "name", (gives(IsMissing),)),
+        gives(Refused, "note", (gives(IsMissing),)),
+    )
+    claim = gives(eq, both(weak), missing)
+    assert claim
+    claim = gives(eq, both(ConfigParser()), (*missing, gives(UnknownField, "DEFAULT")))
+    assert claim
+
+
+def test_a_mapping_is_looked_at_once() -> None:
+    Example = gives(example_class)  # noqa: N806
+    given = Entries(GOOD_GIVEN | {"extra": 1})
+    gives(record_from, Example, given)
+    assert given.looks == ["name", "note", "extra"]
+
+
+def test_a_mapping_that_raises_by_itself_stays_the_hosts() -> None:
+    Example = gives(example_class)  # noqa: N806
+    given = Broken({})
+    refuses(RuntimeError, gives(schema_of, Example).validate, given)
+    refuses(RuntimeError, record_from, Example, given)
+
+
+def test_the_message_names_a_wrong_type_of_what_was_given() -> None:
+    def raised() -> None:
+        record = "Example"
+        raise RecordError(record, (WrongType(),))
+
+    refused = refuses(RecordError, raised)
+    claim = gives(str, refused)
+    assert claim == "Example: WrongType"
+
+
+class LastOfEach(dict[object, object]):
+    """Keeps a list under each name and answers with its last one, as a web form."""
+
+    @override
+    def __getitem__(self, name: object) -> object:
+        return cast("list[object]", super().__getitem__(name))[-1]
+
+
+def test_a_dictionary_of_the_host_answers_for_its_own_entries() -> None:
+    held = {"name": "a", "note": None, "size": 1, "more": None}
+    claim = gives(eq, both(LastOfEach(name=["b", "a"], note=[None])), held)
+    assert claim
+
+
+class Refusing(Entries):
+    @override
+    def __getitem__(self, name: object) -> object:
+        raise RuntimeError(name)
+
+
+def test_what_a_mapping_raises_for_an_entry_stays_the_hosts() -> None:
+    Example = gives(example_class)  # noqa: N806
+    refuses(RuntimeError, record_from, Example, Refusing(GOOD_GIVEN))

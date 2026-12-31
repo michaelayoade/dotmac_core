@@ -9,7 +9,6 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from enum import Enum, EnumType
 from functools import cache
-from operator import eq
 from typing import Annotated, override
 
 import pytest
@@ -17,7 +16,6 @@ from fixed import gives, read, refuses
 
 from dotmac_core.choice_field import ChoiceField
 from dotmac_core.declared import Declared, field
-from dotmac_core.description import Constraint
 from dotmac_core.fields import Absence, DefinitionError, FieldType, absence
 from dotmac_core.kinds import Kinds, ReadyKind
 from dotmac_core.nullable import Nullable
@@ -217,15 +215,6 @@ def holding(kind: type[object]) -> type[object]:
     return Holds
 
 
-@pytest.mark.parametrize("kind", [Plain, Slotted])
-def test_something_gone_on_the_class_of_a_setting_is_not_looked_at(
-    kind: type[object],
-) -> None:
-    value = holding(kind)()
-    claim = gives(Constraint, "a", value).value
-    assert claim is value
-
-
 def values_of_class(held: type[object]) -> FieldType[object, Absence]:
     """Give a kind whose values are of the class."""
 
@@ -248,17 +237,3 @@ def test_something_gone_on_the_class_of_values_is_not_looked_at(
     kind: type[object],
 ) -> None:
     gives(check_kind, "x", values_of_class(holding(kind)))
-
-
-def test_something_gone_on_a_base_with_slots_is_not_looked_at() -> None:
-    class Base:
-        __slots__ = ("kept",)
-
-    Base.extra = gone()
-
-    @dataclass(frozen=True)
-    class Value(Base):
-        part: int = 1
-
-    claim = gives(eq, gives(Constraint, "a", Value()).value, Value())
-    assert claim

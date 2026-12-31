@@ -209,8 +209,9 @@ def test_a_field_can_be_a_key_whatever_its_choices_are() -> None:
 
 
 def test_a_copy_judges_like_the_original() -> None:
-    for again in (copy(field()), deepcopy(field()), loads(dumps(field()))):  # noqa: S301
-        claim_1_8 = gives(eq, again, field())
+    for make in (copy, deepcopy, lambda one: loads(dumps(one))):  # noqa: S301
+        again = gives(lambda make=make: make(field()))
+        claim_1_8 = gives(eq, again, gives(field))
         assert claim_1_8
         claim_2_8 = gives(
             eq, gives(again.validate, State.OPEN), gives(Accepted, State.OPEN)

@@ -30,6 +30,7 @@ from dotmac_core.schema import (
     Refused,
     Schema,
     UnknownField,
+    check_kind,
     schema_of,
 )
 from dotmac_core.text_field import IsEmpty, TextField
@@ -40,6 +41,14 @@ from dotmac_core.values import Value, Values
 def example_class() -> type:
     class Example(Record):
         name: Declared[str] = field(TextField(max_length=9))
+
+    return Example
+
+
+@cache
+def capitals_class() -> type:
+    class Example(Record):
+        Shade: Declared[str] = field(TextField(max_length=9))
 
     return Example
 
@@ -206,7 +215,20 @@ def test_the_order_of_extending_is_the_order_of_the_members() -> None:
 
 
 NAMED = "must be ASCII letters, digits and _, starting with a letter"
-BAD_NAMES = ["", "_a", "1a", "a.b", "a b", "größe", "a-b", "a\n", None, 5]
+BAD_NAMES = [
+    "",
+    "_a",
+    "1a",
+    "a.b",
+    "a b",
+    "größe",
+    "a-b",
+    "a\n",
+    " a",
+    "\u212a",
+    None,
+    5,
+]
 
 
 @pytest.mark.parametrize("source", BAD_NAMES)
@@ -435,3 +457,42 @@ def test_a_name_that_can_not_be_shown_is_refused_too(name: object) -> None:
     ):
         refused = refuses(DefinitionError, made)
         assert str(refused) == f"{what}: {rule}"
+
+
+def test_a_source_is_asked_for_as_it_is_written() -> None:
+    plain = gives(Member, "shade", gives(TextField, max_length=1))
+    one = gives(Schema, "Colours", (plain,))
+    more = gives(one.extended, "K", one)
+    for near in ("K ", " K", "\u212a"):
+        same = gives(eq, gives(more.part, near), ())
+        assert same
+
+
+@pytest.mark.parametrize("near", [" K", "K ", "\u212a"])
+def test_a_name_near_a_field_is_unknown(near: str) -> None:
+    text_field = gives(TextField, max_length=1)
+    one = gives(Schema, "Colours", (gives(Member, "K", text_field),))
+    missing = gives(Refused, "K", (gives(IsMissing),))
+    faults = (missing, gives(UnknownField, near))
+    same = gives(eq, gives(one.validate, {near: "x"}), gives(Rejected, faults))
+    assert same
+
+
+@pytest.mark.parametrize("name", ["Shade", "Shade ", "\u212a"])
+def test_a_field_that_is_refused_is_named_as_it_was_given(name: str) -> None:
+    refused = refuses(DefinitionError, check_kind, name, 1)
+    assert str(refused) == f"{name}: must be a field"
+
+
+@pytest.mark.parametrize("name", [" Colours", "Colours "])
+def test_space_around_the_name_of_a_record_is_refused(name: str) -> None:
+    plain = gives(Member, "shade", gives(TextField, max_length=1))
+    refused = refuses(DefinitionError, Schema, name, (plain,))
+    assert str(refused) == f"{name}: must be a name"
+
+
+def test_a_name_with_capitals_reads_its_value() -> None:
+    capitals = gives(capitals_class)
+    record = gives(capitals, Shade="red")
+    held = read(record, "Shade")
+    assert held == "red"

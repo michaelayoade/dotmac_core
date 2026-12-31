@@ -22,15 +22,15 @@ given. Line breaks and indentation are written as single spaces; keep those of t
 
 | At | Fault | Change |
 |---|---|---|
-| `record.py:50` | a part keeps two values | `if one.name.startswith(before) )` -> `if one.name.startswith(before) )[:2]` |
-| `record.py:46` | a part takes a source that starts alike | `before = f"{source}."` -> `before = source` |
-| `record.py:16` | first record of a schema kept | `one.__values__ = values return one` -> `one.__values__ = _SEEN.setdefault((id(record), id(schema)), values) return one`; inserted `_SEEN: dict = {}` |
-| `record.py:26` | a schema of another name accepted | `if not extends(judge, own):` -> `if not extends(judge, own) and judge.name == own.name:` |
-| `record.py:37` | a value stands twice | `return record.__values__` -> `held = record.__values__ return Values(held.items + held.items[:1])` |
-| `record.py:48` | part keeps given only if first | `replace(one, name=one.name.removeprefix(before))` -> `replace(one, name=one.name.removeprefix(before), given=one.given or one.name.endswith(".one"))` |
-| `record.py:28` | a wrong schema refused only once | `raise DefinitionError(judge.name, rule)` -> `if (judge.name) not in _SEEN: _SEEN.add(judge.name) raise DefinitionError(judge.name, rule)`; inserted `_SEEN: set = set()` |
-| `record.py:45` | a wrong part refused only once | `raise DefinitionError(source, f"is not a part declared by {part.__name__}")` -> `if (source) not in _SEEN: _SEEN.add(source) raise DefinitionError(source, f"is not a part declared by {part.__name__}")`; inserted `_SEEN: set = set()` |
-| `record.py:44` | a part name that begins the other is the same | `if not is_same(record.__described__.part(source), own.members):` -> `if not all(any(a.key.startswith(b.key) or b.key.startswith(a.key) for b in own.members) for a in record.__described__.part(source)):` |
+| `record.py:49` | a part keeps two values | `if one.name.startswith(before) )` -> `if one.name.startswith(before) )[:2]` |
+| `record.py:45` | a part takes a source that starts alike | `before = f"{source}."` -> `before = source` |
+| `record.py:15` | first record of a schema kept | `one.__values__ = values return one` -> `one.__values__ = _SEEN.setdefault((id(record), id(schema)), values) return one`; inserted `_SEEN: dict = {}` |
+| `record.py:25` | a schema of another name accepted | `if not extends(judge, own):` -> `if not extends(judge, own) and judge.name == own.name:` |
+| `record.py:36` | a value stands twice | `return record.__values__` -> `held = record.__values__ return Values(held.items + held.items[:1])` |
+| `record.py:47` | part keeps given only if first | `replace(one, name=one.name.removeprefix(before))` -> `replace(one, name=one.name.removeprefix(before), given=one.given or one.name.endswith(".one"))` |
+| `record.py:27` | a wrong schema refused only once | `raise DefinitionError(judge.name, rule)` -> `if (judge.name) not in _SEEN: _SEEN.add(judge.name) raise DefinitionError(judge.name, rule)`; inserted `_SEEN: set = set()` |
+| `record.py:44` | a wrong part refused only once | `raise DefinitionError(source, f"is not a part declared by {part.__name__}")` -> `if (source) not in _SEEN: _SEEN.add(source) raise DefinitionError(source, f"is not a part declared by {part.__name__}")`; inserted `_SEEN: set = set()` |
+| `record.py:43` | a part name that begins the other is the same | `if not is_same(record.__described__.part(source), own.members):` -> `if not all(any(a.key.startswith(b.key) or b.key.startswith(a.key) for b in own.members) for a in record.__described__.part(source)):` |
 
 ## Lines that compare or look up a text
 
@@ -38,8 +38,8 @@ Each was loosened so that names or keys that begin alike count as one.
 
 | Line | Loosened | A test that fails |
 |---|---|---|
-| `record.py:46` | a part takes a source that starts alike | `test_a_refusal_is_the_same_each_time` (and 3 more) |
-| `record.py:44` | a part name that begins the other is the same | `test_a_part_that_python_calls_the_same_is_another` (and 4 more) |
+| `record.py:45` | a part takes a source that starts alike | `test_a_refusal_is_the_same_each_time` (and 3 more) |
+| `record.py:43` | a part name that begins the other is the same | `test_a_part_that_python_calls_the_same_is_another` (and 4 more) |
 
 The names of a part are compared through `same.py`.
 

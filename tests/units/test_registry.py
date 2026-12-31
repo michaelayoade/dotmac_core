@@ -13,7 +13,17 @@ from typing import ClassVar, final, override
 from uuid import UUID
 
 import pytest
-from fixed import anew, assert_fixed, gives, read, refuses, said
+from fixed import (
+    anew,
+    assert_fixed,
+    gives,
+    is_key,
+    is_name,
+    neighbours,
+    read,
+    refuses,
+    said,
+)
 
 from dotmac_core.choice_field import ChoiceField
 from dotmac_core.decimal_field import DecimalField
@@ -376,6 +386,14 @@ def test_a_key_is_there_once(
     assert messages == {refusal("sample.node: must be there once")}
 
 
+def test_two_revisions_of_a_key_are_refused_the_same_in_either_order() -> None:
+    w = gives(declared)
+    second = kind_of("sample.node", 2, w.Node)
+    for kinds in permutations((w.NODE, second)):
+        got = said(Registry, (owner_of("sample", *kinds),))
+        assert got == refusal("sample.node: must be there once")
+
+
 def test_a_doctype_stands_with_its_owner() -> None:
     w = gives(declared)
     messages = all_orders(("measure", (w.NODE,)))
@@ -615,6 +633,7 @@ def test_a_class_that_is_not_there(make: Callable[[], object], shown: str) -> No
         (lambda: "sample.\x00", "sample.\x00"),
         (lambda: gives(declared).Node, ""),
         (lambda: " sample.node", " sample.node"),
+        (lambda: "sample.\u212a", "sample.\u212a"),
         (lambda: "node", "node"),
     ],
 )
@@ -1033,6 +1052,27 @@ class Alone(Enum):
     __hash__ = None
 
 
+def test_registries_that_differ_do_not_all_have_one_hash() -> None:
+    # The numbers are Python's business; that they depend on the owners is not.
+    w = gives(declared)
+    second = kind_of("sample.node", 2, w.Node)
+    compositions = (
+        (),
+        (w.SAMPLE,),
+        (w.MEASURE,),
+        (w.SAMPLE, w.MEASURE),
+        (owner_of("sample", second, w.ITEM), w.MEASURE),
+        (gives(Owner, "bare"), w.MEASURE),
+    )
+    hashes = set[int]()
+    for owners in compositions:
+        first = gives(hash, registry_of(*owners))
+        again = gives(hash, registry_of(*reversed(owners)))
+        assert first == again
+        hashes.add(first)
+    assert len(hashes) > 1
+
+
 def test_a_registry_has_a_hash_also_where_a_class_or_a_setting_has_none() -> None:
     def chosen() -> type[Record]:
         @dataclass(init=False)
@@ -1050,3 +1090,55 @@ def test_a_registry_has_a_hash_also_where_a_class_or_a_setting_has_none() -> Non
     first = gives(hash, one)
     second = gives(hash, two)
     assert first == second
+
+
+@pytest.mark.parametrize("name", [" sample", "sample ", "\u212a"])
+def test_a_name_near_that_of_an_owner_is_refused(name: str) -> None:
+    refused = refuses(DefinitionError, Owner, name, ())
+    words = "must be ASCII letters, digits and _, starting with a letter"
+    assert str(refused) == f"{name}: {words}"
+
+
+def test_a_key_one_character_away_is_unknown_or_another() -> None:
+    w = gives(declared)
+    right = "s01.node_01"
+    mine = kind_of(right, 1, w.Node)
+    alone = registry_of(owner_of("s01", mine))
+    wrong = []
+    for near in neighbours(right):
+        found = gives(alone.find, near)
+        if gives(ne, found, unknown(near)):
+            wrong.append((near, "found"))
+        if not is_key(near):
+            continue
+        other = kind_of(near, 1, w.Item)
+        owner = near.partition(".")[0]
+        if owner == "s01":
+            both = registry_of(owner_of("s01", mine, other))
+        else:
+            both = registry_of(owner_of("s01", mine), owner_of(owner, other))
+        first = gives(both.find, right)
+        second = gives(both.find, near)
+        if gives(ne, first, accepted(mine)) or gives(ne, second, accepted(other)):
+            wrong.append((near, "mixed up"))
+    assert wrong == []
+
+
+def test_an_owner_one_character_away_owns_nothing_of_it() -> None:
+    w = gives(declared)
+    mine = kind_of("s01.node_01", 1, w.Node)
+    wrong = []
+    for near in neighbours("s01"):
+        answer = said(Owner, near, (mine,))
+        if is_name(near):
+            owner = owner_of(near, mine)
+            answer = said(Registry, (owner,))
+            if answer != refusal(f"{near}: must not own s01.node_01"):
+                wrong.append((near, answer))
+            # Two owners that far apart are two.
+            answer = said(Registry, (gives(Owner, "s01"), gives(Owner, near)))
+            if answer != "made":
+                wrong.append((near, answer))
+        elif not answer.startswith("DefinitionError: "):
+            wrong.append((near, answer))
+    assert wrong == []

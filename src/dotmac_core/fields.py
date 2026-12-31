@@ -125,8 +125,6 @@ def shown(name: object) -> str:
 
 # The same function, with a result that has to be looked at before it is used.
 _part_of: Final[Callable[[object, str, object], object]] = getattr
-#: A method that only Python declares, as something to call.
-method_of: Final[Callable[[object, str], Callable[[object], object]]] = getattr
 _CLASS: Final[type[object]] = type
 _types: Final[Callable[[object, str, tuple[()]], tuple[object, ...]]] = getattr
 
@@ -248,6 +246,73 @@ class Field[T, F](Protocol):
         """Say whether the value may be used, and if not, why."""
 
 
+#: Any answer may be asked for its faults; an accepting one has none.
+_attribute: Final[Callable[[object, str, object], object]] = getattr
+
+
+@final
+@dataclass
+class NoAnswer:
+    """A kind gave no answer."""
+
+    raised: str  # the class of what it raised, never its text; empty if nothing
+
+
+@final
+@dataclass
+class Caught:
+    """Keeps the class of an ``Exception``; everything else goes through."""
+
+    raised: str = ""
+
+    def __enter__(self) -> None:
+        """Nothing to set up."""
+
+    def __exit__(self, raised: type[BaseException] | None, *_: object) -> bool:
+        """Keep the class of an ``Exception``, and let the run go on."""
+        if raised is None or not issubclass(raised, Exception):
+            return False
+        self.raised = raised.__name__
+        return True
+
+
+def _is_readable(answer: object) -> bool:
+    of = type(answer)
+    errors = _attribute(answer, "errors", ())
+    return (of is Accepted or of is Rejected) and issubclass(
+        type(errors), (tuple, list)
+    )
+
+
+def ask[T, F](kind: Field[T, F], value: object) -> Accepted[T] | Rejected[F] | NoAnswer:
+    """Ask a kind about a value; a mistake in the kind is no answer."""
+    caught = Caught()
+    with caught:
+        answer = kind.validate(value)
+        if _is_readable(answer):
+            return answer
+    return NoAnswer(caught.raised)
+
+
+def _is_tuple_of_faults(errors: object) -> bool:
+    return issubclass(type(errors), tuple)
+
+
+def judge[T, F](
+    kind: Field[T, F], value: object
+) -> Accepted[T] | Rejected[F] | Rejected[WrongType]:
+    """Give the answer of a kind, or ``WrongType`` where it gave no proper one.
+
+    Every value, default and setting is judged through here.
+    """
+    answer = ask(kind, value)
+    if isinstance(answer, NoAnswer) or (
+        isinstance(answer, Rejected) and not _is_tuple_of_faults(answer.errors)
+    ):
+        return Rejected((WrongType(),))
+    return answer
+
+
 class KeepsIdentity:
     """What never changes is its own copy: a part keeps which classes it holds."""
 
@@ -301,7 +366,7 @@ class FieldType[T, F](KeepsIdentity, ABC):
 
     def accepts(self, value: T) -> bool:
         """Say whether a value of the right type obeys."""
-        return isinstance(self.validate(value), Accepted)
+        return isinstance(judge(self, value), Accepted)
 
 
 _KIND: Final[type[object]] = FieldType

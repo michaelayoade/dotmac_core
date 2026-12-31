@@ -1,0 +1,36 @@
+# Core 0.1 (docs/releases/0.1.md): the modules of the release, by name.
+[project]
+name = "dotmac-core"
+version = "0.1.0"
+description = "Typed, immutable records with validation and fields that others can add"
+readme = "README.md"
+requires-python = ">=3.12,<3.14"
+dependencies = []
+license = "MIT"
+license-files = ["LICENSE"]
+
+[build-system]
+requires = ["hatchling==1.27.0"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel.force-include]
+"../src/dotmac_core/__init__.py" = "dotmac_core/__init__.py"
+"../src/dotmac_core/schema.py" = "dotmac_core/schema.py"
+"../src/dotmac_core/declared.py" = "dotmac_core/declared.py"
+"../src/dotmac_core/record.py" = "dotmac_core/record.py"
+"../src/dotmac_core/values.py" = "dotmac_core/values.py"
+"../src/dotmac_core/fields.py" = "dotmac_core/fields.py"
+"../src/dotmac_core/text_field.py" = "dotmac_core/text_field.py"
+"../src/dotmac_core/decimal_field.py" = "dotmac_core/decimal_field.py"
+"../src/dotmac_core/integer_field.py" = "dotmac_core/integer_field.py"
+"../src/dotmac_core/boolean_field.py" = "dotmac_core/boolean_field.py"
+"../src/dotmac_core/uuid_field.py" = "dotmac_core/uuid_field.py"
+"../src/dotmac_core/choice_field.py" = "dotmac_core/choice_field.py"
+"../src/dotmac_core/nullable.py" = "dotmac_core/nullable.py"
+"../src/dotmac_core/date_field.py" = "dotmac_core/date_field.py"
+"../src/dotmac_core/datetime_field.py" = "dotmac_core/datetime_field.py"
+"../src/dotmac_core/kinds.py" = "dotmac_core/kinds.py"
+"../src/dotmac_core/conformance.py" = "dotmac_core/conformance.py"
+"../src/dotmac_core/same.py" = "dotmac_core/same.py"
+"../src/dotmac_core/unchangeable.py" = "dotmac_core/unchangeable.py"
+"../src/dotmac_core/py.typed" = "dotmac_core/py.typed"

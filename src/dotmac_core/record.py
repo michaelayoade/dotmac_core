@@ -1,6 +1,5 @@
 """Records from outside data, and records with fields from elsewhere."""
 
-from collections.abc import Mapping
 from dataclasses import replace
 
 from dotmac_core.declared import check_name
@@ -18,7 +17,7 @@ def _made[R: Record](record: type[R], schema: Schema, values: Values) -> R:
 
 
 def record_from[R: Record](
-    record: type[R], given: Mapping[str, object], schema: Schema | None = None
+    record: type[R], given: object, schema: Schema | None = None
 ) -> Accepted[R] | Rejected[SchemaFault]:
     """Make a record from data, or say everything that is wrong."""
     own = schema_of(record)

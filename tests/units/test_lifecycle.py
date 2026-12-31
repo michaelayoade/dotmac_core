@@ -14,7 +14,16 @@ from types import SimpleNamespace
 from typing import ClassVar, final, override
 
 import pytest
-from fixed import anew, assert_fixed, gives, read, refuses, said
+from fixed import (
+    anew,
+    assert_fixed,
+    gives,
+    is_name,
+    neighbours,
+    read,
+    refuses,
+    said,
+)
 
 from dotmac_core.choice_field import ChoiceField
 from dotmac_core.declared import Declaration, Declared, field
@@ -375,9 +384,10 @@ def test_states_are_told_apart_by_which_they_are() -> None:
     assert same_3
     got = gives(hash, life)
     assert got
-    refuses(
+    heard = refuses(
         DefinitionError, Lifecycle, kind, the().Odd.state, start=Alike.B, moves=(go,)
     )
+    assert str(heard) == "sample.odd: must have its start as the default of state"
 
 
 class Bits(Flag):
@@ -390,7 +400,7 @@ def test_what_is_of_the_class_and_no_choice_is_no_state() -> None:
     both = Bits.ONE | Bits.TWO
     for ends in ((both, Bits.ONE), (Bits.ONE, both)):
         move = gives(Move, "go", *ends)
-        refuses(
+        heard = refuses(
             DefinitionError,
             Lifecycle,
             kind,
@@ -398,6 +408,7 @@ def test_what_is_of_the_class_and_no_choice_is_no_state() -> None:
             start=Bits.ONE,
             moves=(move,),
         )
+        assert str(heard) == "go: must go from a state to a state of Bits"
     go = gives(Move, "go", Bits.ONE, Bits.TWO)
     life = gives(Lifecycle, kind, the().Set.state, start=Bits.ONE, moves=(go,))
     same = gives(
@@ -441,7 +452,8 @@ def test_a_copy_says_the_same() -> None:
             eq, gives(life.after, "correct", State.READY), gives(Accepted, State.NEW)
         )
         assert same_3
-    refuses(DefinitionError, replace, the().READY, needs=("a", "a"))
+    heard = refuses(DefinitionError, replace, the().READY, needs=("a", "a"))
+    assert str(heard) == "a: must be there once"
 
 
 def test_a_new_record_has_the_start_and_nobody_said_it() -> None:
@@ -683,6 +695,9 @@ NAME = "must be ASCII letters, digits and _, starting with a letter"
 WRONG_NAMES: list[tuple[Callable[[], object], str]] = [
     (lambda: "", ""),
     (lambda: "a b", "a b"),
+    (lambda: " go", " go"),
+    (lambda: "go ", "go "),
+    (lambda: "\u212a", "\u212a"),
     (lambda: "_a", "_a"),
     (lambda: None, "None"),
     (lambda: Text("go"), "go"),
@@ -1175,3 +1190,63 @@ def test_an_unhashable_record_class_has_a_lifecycle_with_a_hash() -> None:
     life = gives(Lifecycle, kind, record.state, start=State.NEW, moves=(the().READY,))
     number = gives(hash, life)
     assert type(number) is int
+
+
+@pytest.mark.parametrize("near", [" K", "K ", "\u212a"])
+def test_a_text_near_a_code_or_a_need_is_another(near: str) -> None:
+    life = of(gives(Move, "K", State.NEW, State.DONE, needs=("K",)))
+    unknown = gives(Rejected, (gives(UnknownMove),))
+    same = gives(eq, gives(life.after, near, State.NEW, frozenset({"K"})), unknown)
+    assert same
+    blocked = gives(Rejected, (gives(Blocked, ("K",)),))
+    same_2 = gives(eq, gives(life.after, "K", State.NEW, frozenset({near})), blocked)
+    assert same_2
+
+
+def test_a_code_one_character_away_is_another_move_or_none() -> None:
+    mine = gives(Move, "approve_01", State.NEW, State.READY)
+    life = of(mine)
+    none = gives(Rejected, (gives(UnknownMove),))
+    wrong = []
+    for near in neighbours("approve_01"):
+        if gives(ne, gives(life.after, near, State.NEW), none):
+            wrong.append((near, "taken for it"))
+        if not is_name(near):
+            answer = said(Move, near, State.NEW, State.DONE)
+            if not answer.startswith("DefinitionError: "):
+                wrong.append((near, answer))
+            continue
+        other = gives(Move, near, State.NEW, State.DONE)
+        both = of(mine, other)
+        first = gives(both.after, "approve_01", State.NEW)
+        second = gives(both.after, near, State.NEW)
+        if gives(ne, first, gives(Accepted, State.READY)) or gives(
+            ne, second, gives(Accepted, State.DONE)
+        ):
+            wrong.append((near, "mixed up"))
+        if gives(eq, of(other), of(gives(Move, "approve_01", State.NEW, State.DONE))):
+            wrong.append((near, "equal"))
+    assert wrong == []
+
+
+def test_a_need_one_character_away_does_not_meet_it() -> None:
+    mine = gives(Move, "go", State.NEW, State.READY, ("paid_01",))
+    life = of(mine)
+    blocked = gives(Rejected, (gives(Blocked, ("paid_01",)),))
+    wrong = []
+    for near in neighbours("paid_01"):
+        if gives(ne, gives(life.after, "go", State.NEW, frozenset({near})), blocked):
+            wrong.append((near, "met"))
+        needs = ("paid_01", near)
+        if not is_name(near):
+            answer = said(Move, "go", State.NEW, State.READY, needs)
+            if not answer.startswith("DefinitionError: "):
+                wrong.append((near, answer))
+            continue
+        both = of(gives(Move, "go", State.NEW, State.READY, needs))
+        judged = gives(both.after, "go", State.NEW)
+        if gives(ne, judged, gives(Rejected, (gives(Blocked, needs),))):
+            wrong.append((near, "one of the two"))
+        if gives(eq, of(gives(Move, "go", State.NEW, State.READY, (near,))), life):
+            wrong.append((near, "equal"))
+    assert wrong == []

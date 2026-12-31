@@ -1,18 +1,44 @@
 """Which record it is, and how often it was changed."""
 
+import copy
+import pickle
 import re
+import subprocess
+import sys
 from collections.abc import Callable
 from dataclasses import dataclass
 from decimal import Decimal
 from functools import cache, partial
-from operator import eq, getitem, ne
+from operator import eq, getitem, ne, or_
 from types import SimpleNamespace
-from typing import ClassVar, final, get_args, override
+from typing import (
+    Annotated,
+    Any,
+    ClassVar,
+    ForwardRef,
+    Literal,
+    TypeVar,
+    final,
+    get_args,
+    get_origin,
+    get_type_hints,
+    override,
+)
 from uuid import UUID
 from weakref import proxy
 
 import pytest
-from fixed import again, anew, assert_fixed, gives, read, refuses, said
+from fixed import (
+    again,
+    anew,
+    assert_fixed,
+    gives,
+    is_key,
+    neighbours,
+    read,
+    refuses,
+    said,
+)
 
 from dotmac_core.decimal_field import DecimalField
 from dotmac_core.declared import Declared, field
@@ -568,3 +594,337 @@ def test_a_record_class_without_a_hash_has_one_in_every_answer() -> None:
     for one in (doctype, ref, shot, gives(NoLifecycle, doctype)):
         number = gives(hash, one)
         assert type(number) is int
+
+
+@pytest.mark.parametrize("name", ["Node ", "\u212aid"])
+def test_the_text_between_the_brackets_is_kept_as_written(name: str) -> None:
+    written = gives(getitem, Ref, name)
+    (part,) = written.__args__
+    assert part.__forward_arg__ == name
+
+
+class Like:
+    """No text, but equal to one, and with its hash."""
+
+    def __init__(self, data: str) -> None:
+        self.data = data
+
+    @override
+    def __eq__(self, other: object) -> bool:
+        return other == self.data
+
+    @override
+    def __hash__(self) -> int:
+        return hash(self.data)
+
+
+#: Two modules of one program, that know nothing of each other.
+TWO_WRITERS = """
+import sys
+import types
+from collections import UserString
+from operator import getitem
+
+from dotmac_core.declared import Declared, field
+from dotmac_core.link import Link
+from dotmac_core.nullable import Nullable
+from dotmac_core.schema import Record, schema_of
+from dotmac_core.snapshot import Ref
+
+
+class Like:
+    def __init__(self, data):
+        self.data = data
+
+    def __eq__(self, other):
+        return other == self.data
+
+    def __hash__(self):
+        return hash(self.data)
+
+
+kind, name, first = sys.argv[1:]
+
+
+class Meta(type):
+    def __eq__(cls, other):
+        return other is cls or other == name
+
+    def __hash__(cls):
+        return hash(name)
+
+
+class ByStatement(metaclass=Meta):
+    pass
+
+
+ROADS = {
+    "UserString": lambda: UserString(name),
+    "Like": lambda: Like(name),
+    "MappingProxyType": lambda: types.MappingProxyType(name),
+    "new_class": lambda: types.new_class("Made", (), {"metaclass": Meta}),
+    "metaclass": lambda: ByStatement,
+}
+
+
+def stranger():
+    written = getitem(Ref, ROADS[kind]())
+    Declared[written]
+    Declared[written | None]
+    print("made")
+
+
+def ours():
+    for written in (name, "Unrelated"):
+        link = Link("sample.node", getitem(Ref, written))
+        print(type(link.to).__name__, link.to)
+
+        class Ours(Record):
+            one: Declared[getitem(Ref, written)] = field(link)
+            two: Declared[getitem(Ref, written) | None] = field(
+                Nullable(link), default=None
+            )
+
+        print(*[member.name for member in schema_of(Ours).members])
+
+
+for writer in (stranger, ours) if first == "stranger" else (ours, stranger):
+    writer()
+"""
+
+
+@pytest.mark.parametrize("first", ["stranger", "ours"])
+@pytest.mark.parametrize("name", ["x", "NewName"])
+@pytest.mark.parametrize(
+    "kind", ["UserString", "Like", "MappingProxyType", "new_class", "metaclass"]
+)
+def test_what_equals_a_text_disturbs_nobody(kind: str, name: str, first: str) -> None:
+    """A fresh interpreter for each: Python keeps what is written for good."""
+    done = subprocess.run(  # noqa: S603
+        [sys.executable, "-B", "-c", TWO_WRITERS, kind, name, first],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    ours = [f"str {name}", "one two", "str Unrelated", "one two"]
+    wanted = ["made", *ours] if first == "stranger" else [*ours, "made"]
+    assert (done.returncode, done.stdout.splitlines()) == (0, wanted), done.stderr
+
+
+def compared_by_more() -> type:
+    """Give a class whose own class says what it is equal to."""
+
+    class Meta(type):
+        @override
+        def __eq__(cls, other: object) -> bool:
+            return other is cls
+
+        __hash__ = type.__hash__
+
+    class Compared(metaclass=Meta):
+        pass
+
+    return Compared
+
+
+@pytest.mark.parametrize(
+    "make",
+    [
+        lambda: the().Node,
+        lambda: "Node",
+        lambda: TypeVar("T"),
+        lambda: ForwardRef("Node"),
+        lambda: the().Node | the().Price,
+        lambda: list["Node"],  # noqa: F821
+        lambda: Callable[[int], str],
+        lambda: Annotated[int, "a"],
+        lambda: Literal["a"],
+        lambda: Any,
+        lambda: None,
+        lambda: ...,
+        lambda: ("Node",),
+        lambda: 7,
+        object,
+        lambda: Record,
+        compared_by_more,
+    ],
+)
+def test_what_could_be_written_before_still_can(make: Callable[[], object]) -> None:
+    given = make()
+    written = gives(getitem, Ref, given)
+    origin = gives(get_origin, written)
+    assert origin is Ref
+
+
+def test_each_writing_is_made_anew() -> None:
+    first, second = gives(getitem, Ref, "Node"), gives(getitem, Ref, "Node")
+    assert first is not second
+    same = gives(eq, first, second)
+    assert same is True
+    one, two = gives(hash, first), gives(hash, second)
+    assert one == two
+
+
+@pytest.mark.parametrize(
+    ("make", "parts"),
+    [
+        (lambda: "Node", lambda: (ForwardRef("Node"),)),
+        (lambda: ("Node",), lambda: (ForwardRef("Node"),)),
+        (lambda: None, lambda: (type(None),)),
+        (lambda: the().Node, lambda: (the().Node,)),
+        # Each part is read, and what is no tuple is one part.
+        (lambda: ("Node", None), lambda: (ForwardRef("Node"), type(None))),
+        (lambda: ["Node"], lambda: (["Node"],)),
+    ],
+    ids=["a name", "a name with a comma", "none", "a class", "two parts", "a list"],
+)
+def test_what_stands_between_the_brackets_is_read_as_before(
+    make: Callable[[], object], parts: Callable[[], object]
+) -> None:
+    written = gives(getitem, Ref, make())
+    found = gives(get_args, written)
+    wanted = parts()
+    assert found == wanted
+
+
+def test_a_ref_is_what_it_was_to_those_who_read_types() -> None:
+    later = gives(getitem, Ref, "Price")
+
+    class Read:
+        to: later
+        both: later | None
+
+    hints = gives(get_type_hints, Read, localns={"Price": the().Price})
+    wanted = gives(getitem, Ref, the().Price)
+    assert hints["to"] == wanted
+    assert hints["both"] == wanted | None
+    generic = gives(getitem, Ref, TypeVar("T"))
+    filled = gives(getitem, generic, the().Price)
+    same = gives(eq, filled, wanted)
+    assert same is True
+    for again_made in (copy.copy(wanted), copy.deepcopy(wanted)):
+        assert again_made == wanted
+    # A name between quotes holds compiled code and can't be pickled, as before.
+    written = gives(getitem, Ref, Record)
+    loaded = gives(pickle.loads, gives(pickle.dumps, written))
+    alike = gives(eq, loaded, written)
+    assert alike is True
+    made = gives(wanted, the().NODE, SEVEN)
+    assert made == the().ONE
+
+
+def test_a_reference_one_character_away_is_another() -> None:
+    right = "s01.node_01"
+    kind = gives(define, right, 1, the().Node).doctype
+    ref = gives(Ref, kind, SEVEN)
+    node = gives(the().Node, name="a")
+    mine = gives(ref.at, kind, 1, node)
+    wrong = []
+    for near in filter(is_key, neighbours(right)):
+        other = gives(define, near, 1, the().Node).doctype
+        theirs = gives(Ref, other, SEVEN)
+        answers = (
+            said(ref.expect, other),
+            said(ref.at, other, 1, node),
+            said(theirs.expect, kind),
+        )
+        if not all(answer.startswith("DefinitionError: ") for answer in answers):
+            wrong.append((near, "taken for it", answers))
+        same = gives(eq, theirs, ref)
+        both = gives(eq, gives(theirs.at, other, 1, node), mine)
+        if same or both or read(theirs, "target") != near:
+            wrong.append((near, "equal"))
+    assert wrong == []
+
+
+def test_a_name_between_the_brackets_one_character_away_is_another() -> None:
+    right = gives(getitem, Ref, "Node_01")
+    wrong = []
+    for near in neighbours("Node_01"):
+        answer = said(getitem, Ref, near)
+        if answer == "made":
+            if gives(eq, gives(getitem, Ref, near), right):
+                wrong.append(near)
+        elif not answer.startswith("SyntaxError: "):
+            wrong.append(near)
+    assert wrong == []
+
+
+#: A module that writes its own text where Python fills it in, and one that does not.
+BESIDE_TYPING = """
+import sys
+from typing import Annotated, List, Optional, TypeVar, get_type_hints
+
+from dotmac_core.snapshot import Ref
+
+
+class Word(str):
+    pass
+
+
+class Price:
+    pass
+
+
+FORMS = {
+    "Optional": lambda written: Optional[written],
+    "List": lambda written: List[written],
+    "Annotated": lambda written: Annotated[written, "a"],
+}
+form, first = sys.argv[1:]
+
+
+def stranger():
+    FORMS[form](Ref[TypeVar("T")][Word("Price")])
+    print("made")
+
+
+def ours():
+    class Ours:
+        one: FORMS[form](Ref["Price"])
+
+    hints = get_type_hints(Ours, localns={"Price": Price}, include_extras=True)
+    print(hints["one"] == FORMS[form](Ref[Price]))
+
+
+for writer in (stranger, ours) if first == "stranger" else (ours, stranger):
+    writer()
+"""
+
+
+@pytest.mark.parametrize("first", ["stranger", "ours"])
+@pytest.mark.parametrize("form", ["Optional", "List", "Annotated"])
+def test_what_typing_keeps_still_reads_for_the_next(form: str, first: str) -> None:
+    done = subprocess.run(  # noqa: S603
+        [sys.executable, "-B", "-c", BESIDE_TYPING, form, first],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    wanted = ["made", "True"] if first == "stranger" else ["True", "made"]
+    assert (done.returncode, done.stdout.splitlines()) == (0, wanted), done.stderr
+
+
+def test_what_only_has_a_key_is_no_doctype() -> None:
+    like = SimpleNamespace(key="sample.node")
+    node = gives(the().Node, name="a")
+    words = "DefinitionError: doctype: must be a DocType"
+    answer = said(the().ONE.expect, like)
+    assert answer == words
+    answer = said(the().ONE.at, like, 1, node)
+    assert answer == words
+
+
+def test_a_snapshot_is_not_its_reference() -> None:
+    node = gives(the().Node, name="a")
+    snapshot = gives(the().ONE.at, the().NODE, 1, node)
+    ref = read(snapshot, "ref")
+    for one, two in ((snapshot, ref), (ref, snapshot)):
+        same = gives(eq, one, two)
+        assert same is False
+
+
+def test_a_ref_beside_a_name_is_refused_when_it_runs() -> None:
+    written = gives(getitem, Ref, the().Node)
+    answer = said(or_, written, "Later")
+    assert answer.startswith("TypeError: ")

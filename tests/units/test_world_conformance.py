@@ -15,6 +15,7 @@ from itertools import product
 from operator import contains, eq, ne
 from types import FrameType
 from typing import ClassVar, final, override
+from uuid import UUID, SafeUUID
 
 import pytest
 from apart import apart, gives, several
@@ -1197,3 +1198,418 @@ def test_what_one_kind_names_says_nothing_of_the_kind_beside_it() -> None:
         assert once(
             problems, second, good=two, wrong=(1,), not_made_again=(ReckonedNothing,)
         ) == (())
+
+
+class Measure:
+    """A host that changes what is taken for granted."""
+
+    units: ClassVar[str] = "mm"
+
+
+@dataclass(frozen=True)
+class Reading:
+    """Its units are asked of the host when it is made, and it is given none."""
+
+    value: object
+    units: str = field(init=False, default_factory=lambda: Measure.units)
+
+
+@dataclass(frozen=True)
+class Stamped:
+    """The host's units are written over whatever is given."""
+
+    value: object
+    units: str = ""
+
+    def __post_init__(self) -> None:
+        object.__setattr__(self, "units", Measure.units)
+
+
+@dataclass(frozen=True)
+class Scaled:
+    """Keeps what it was made by, which it isn't given again."""
+
+    x: object
+    shown: object = None
+    factor: InitVar[int] = 1
+
+    def __post_init__(self, factor: int) -> None:
+        object.__setattr__(self, "shown", (self.x, factor))
+
+
+@dataclass(frozen=True)
+class Doubled:
+    """One part is reckoned from the other, and is the same when made again."""
+
+    x: object
+    double: object = field(init=False)
+
+    def __post_init__(self) -> None:
+        object.__setattr__(self, "double", (self.x, self.x))
+
+
+RULES |= {
+    "read in mm": lambda v: v.units == "mm",
+    "stamped in mm": lambda v: type(v) is Stamped and v.units == "mm",
+    "scaled by ten": lambda v: type(v) is Scaled and v.shown[1] == 10,
+    "any doubled": lambda v: type(v) is Doubled,
+}
+
+
+@pytest.mark.parametrize(
+    ("of", "rule", "given"),
+    [(Reading, "read in mm", {}), (Stamped, "stamped in mm", {})],
+    ids=["a part it isn't given", "a part written over"],
+)
+def test_a_host_that_has_changed_leaves_the_place_untried(
+    of: type, rule: str, given: dict[str, object], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(Measure, "units", "mm")
+    good = once(of, 1, **given)
+    monkeypatch.setattr(Measure, "units", "cm")
+    wrong = once(of, 1, **given)
+    kind = Judging(of, rule)
+    said_ = once(problems, kind, good=(good,), wrong=(wrong,))
+    assert said_ == (untried(of.__name__),)
+    named = once(problems, kind, good=(good,), wrong=(wrong,), not_made_again=(of,))
+    assert named == ()
+
+
+def test_what_an_init_variable_left_behind_is_not_made_again() -> None:
+    kind = Judging(Scaled, "scaled by ten")
+    good = once(Scaled, 2, factor=10)
+    said_ = once(problems, kind, good=(good,), wrong=(1,))
+    assert said_ == (untried("Scaled"),)
+    named = once(problems, kind, good=(good,), wrong=(1,), not_made_again=(Scaled,))
+    assert named == ()
+
+
+def test_the_part_that_another_is_reckoned_from_is_tried() -> None:
+    kind = Judging(Doubled, "any doubled")
+    good = once(Doubled, 1)
+    said_ = once(problems, kind, good=(good,), wrong=(1,))
+    assert same(said_, {untried("Doubled"), MORE[0]}), said_
+    named = once(problems, kind, good=(good,), wrong=(1,), not_made_again=(Doubled,))
+    assert named == MORE
+
+
+def test_a_number_that_is_none_is_the_same_when_put_back() -> None:
+    kind = Judging(HasSetup, "any has setup")
+    said_ = once(problems, kind, good=(HasSetup(float("nan")),), wrong=(1,))
+    assert said_ == MORE
+
+
+def test_a_value_that_holds_itself_is_the_same_when_made_again() -> None:
+    good = Numbered(1, Loop())
+    kind = Judging(Numbered, "number only")
+    said_ = once(problems, kind, good=(good,), wrong=(1,))
+    assert same(said_, {MORE[0]}), said_
+
+
+@dataclass(frozen=True)
+class Unsaid:
+    """``Reading`` with units that are no part of what it is equal by."""
+
+    value: object
+    _units: str = field(
+        init=False, compare=False, default_factory=lambda: Measure.units
+    )
+
+    @property
+    def units(self) -> str:
+        return self._units
+
+
+@dataclass(frozen=True)
+class Overwritten:
+    """``Stamped``, with units that equality doesn't look at."""
+
+    value: object
+    _units: str = field(default="", compare=False)
+
+    def __post_init__(self) -> None:
+        object.__setattr__(self, "_units", Measure.units)
+
+    @property
+    def units(self) -> str:
+        return self._units
+
+
+@dataclass(frozen=True)
+class Quiet:
+    _units: str = field(compare=False)
+
+    @property
+    def units(self) -> str:
+        return self._units
+
+
+@dataclass(frozen=True)
+class Holding:
+    """Writes over what it is given with something that carries the host's units."""
+
+    value: object
+    held: object = None
+    shape: str = "part"
+
+    def __post_init__(self) -> None:
+        one = Quiet(Measure.units)
+        held = {"part": one, "tuple": (one,), "set": frozenset({one})}
+        object.__setattr__(self, "held", held[self.shape])
+
+    @property
+    def units(self) -> str:
+        one = self.held
+        if type(one) is not Quiet:
+            assert isinstance(one, (tuple, frozenset))
+            one = next(iter(one))
+        assert isinstance(one, Quiet)
+        return one.units
+
+
+@dataclass(frozen=True)
+class Noted:
+    """What equality doesn't look at comes back as it was."""
+
+    value: object
+    _note: object = field(default=("n", Quiet("mm")), compare=False)
+
+
+RULES |= {
+    "unsaid in mm": lambda v: type(v) is Unsaid and v.units == "mm",
+    "overwritten in mm": lambda v: type(v) is Overwritten and v.units == "mm",
+    "holding mm": lambda v: type(v) is Holding and v.units == "mm",
+    "any noted": lambda v: type(v) is Noted,
+}
+
+
+@dataclass(frozen=True)
+class Sealed:
+    """Its units are no part of what it is equal by, and it is given none."""
+
+    _units: str = field(
+        init=False, compare=False, default_factory=lambda: Measure.units
+    )
+
+    @property
+    def units(self) -> str:
+        return self._units
+
+
+@dataclass(frozen=True)
+class Sealing:
+    """Writes over what it is given with a ``Sealed``, alone or in a tuple."""
+
+    value: object
+    held: object = None
+    shape: str = "part"
+
+    def __post_init__(self) -> None:
+        one = Sealed()
+        object.__setattr__(self, "held", one if self.shape == "part" else (one,))
+
+    @property
+    def units(self) -> str:
+        one = self.held
+        if type(one) is tuple:
+            one = one[0]
+        assert isinstance(one, Sealed)
+        return one.units
+
+
+RULES["sealed in mm"] = lambda v: type(v) is Sealing and v.units == "mm"
+
+
+@pytest.mark.parametrize("shape", ["part", "tuple"])
+def test_what_it_is_not_given_is_looked_at_however_deep(
+    shape: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(Measure, "units", "mm")
+    good = once(Sealing, 1, shape=shape)
+    monkeypatch.setattr(Measure, "units", "cm")
+    wrong = once(Sealing, 1, shape=shape)
+    kind = Judging(Sealing, "sealed in mm")
+    said_ = once(problems, kind, good=(good,), wrong=(wrong,))
+    assert same(said_, {untried("Sealing"), untried("Sealed")})
+    named = once(problems, kind, good=(good,), wrong=(wrong,), not_made_again=(Sealed,))
+    assert named == (untried("Sealing"),)
+
+
+@pytest.mark.parametrize(
+    ("of", "rule", "given"),
+    [
+        (Unsaid, "unsaid in mm", {}),
+        (Overwritten, "overwritten in mm", {}),
+        (Holding, "holding mm", {"shape": "part"}),
+        (Holding, "holding mm", {"shape": "tuple"}),
+        (Holding, "holding mm", {"shape": "set"}),
+    ],
+    ids=["not given", "written over", "in a part", "in a tuple", "in a set"],
+)
+def test_what_equality_does_not_look_at_must_come_back_too(
+    of: type, rule: str, given: dict[str, object], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(Measure, "units", "mm")
+    good = once(of, 1, **given)
+    monkeypatch.setattr(Measure, "units", "cm")
+    wrong = once(of, 1, **given)
+    kind = Judging(of, rule)
+    said_ = once(problems, kind, good=(good,), wrong=(wrong,))
+    assert said_ == (untried(of.__name__),)
+    named = once(problems, kind, good=(good,), wrong=(wrong,), not_made_again=(of,))
+    assert named == ()
+
+
+def test_what_comes_back_as_it_was_is_tried_though_equality_passes_it_by() -> None:
+    kind = Judging(Noted, "any noted")
+    good = once(Noted, 1)
+    said_ = once(problems, kind, good=(good,), wrong=(1,))
+    assert said_ == MORE
+
+
+@dataclass(frozen=True)
+class Marked:
+    """Puts the host's units beside its parts, or a mark while they are millimetres."""
+
+    value: object
+    how: str = "units"
+
+    def __post_init__(self) -> None:
+        if self.how == "units":
+            object.__setattr__(self, "_units", Measure.units)
+        elif Measure.units == "mm":
+            object.__setattr__(self, "_mark", None)
+
+
+@dataclass(frozen=True)
+class Slotted:
+    """The same in a slot that is no part."""
+
+    __slots__ = ("_units", "value")
+    value: object
+
+    def __post_init__(self) -> None:
+        object.__setattr__(self, "_units", Measure.units)
+
+
+ONE_KEY = UUID(int=1)
+
+
+@dataclass(frozen=True)
+class Keyed:
+    """Writes over its key with one that equality takes for the same."""
+
+    value: object
+    key: UUID = ONE_KEY
+
+    def __post_init__(self) -> None:
+        safe = SafeUUID.safe if Measure.units == "mm" else SafeUUID.unsafe
+        object.__setattr__(self, "key", UUID(int=1, is_safe=safe))
+
+
+def _carried(one: object) -> object:
+    if type(one) is Keyed:
+        key = once(getattr, one, "key")
+        assert isinstance(key, UUID)
+        return "mm" if key.is_safe is SafeUUID.safe else "cm"
+    return getattr(one, "_units", "mm" if hasattr(one, "_mark") else "cm")
+
+
+RULES["carries mm"] = lambda v: _carried(v) == "mm"
+
+
+@pytest.mark.parametrize(
+    ("of", "given"),
+    [(Marked, {}), (Marked, {"how": "mark"}), (Slotted, {}), (Keyed, {})],
+    ids=["an attribute", "one that is there at times", "a slot", "what a key carries"],
+)
+def test_all_that_a_value_carries_must_come_back(
+    of: type, given: dict[str, object], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(Measure, "units", "mm")
+    good = once(of, 1, **given)
+    monkeypatch.setattr(Measure, "units", "cm")
+    wrong = once(of, 1, **given)
+    kind = Judging(of, "carries mm")
+    said_ = once(problems, kind, good=(good,), wrong=(wrong,))
+    assert said_ == (untried(of.__name__),)
+    named = once(problems, kind, good=(good,), wrong=(wrong,), not_made_again=(of,))
+    assert named == ()
+
+
+@dataclass(frozen=True)
+class Turned:
+    """Keeps its set in the other order each time it is made."""
+
+    value: object
+    held: frozenset[int] = frozenset((0, 8))
+
+    def __post_init__(self) -> None:
+        inside = list(self.held)
+        object.__setattr__(self, "held", frozenset(inside[::-1]))
+
+
+RULES["any turned"] = lambda v: type(v) is Turned
+
+
+def test_the_order_of_a_set_is_no_difference() -> None:
+    kind = Judging(Turned, "any turned")
+    good = once(Turned, 1)
+    said_ = once(problems, kind, good=(good,), wrong=(1,))
+    assert said_ == MORE
+
+
+@final
+@dataclass(frozen=True, slots=True)
+class Narrow(FieldType[object, object]):
+    """Takes a ``Reading``, and raises for all that is none."""
+
+    @property
+    @override
+    def value_type(self) -> type[object]:
+        return Reading
+
+    @override
+    def validate(self, value: object) -> Accepted[object] | Rejected[object]:
+        if value is MISSING:
+            return Rejected((IsMissing(),))
+        if value is None:
+            return Rejected((IsNull(),))
+        if type(value) is not Reading:
+            msg = "no reading"
+            raise TypeError(msg)
+        return Accepted(value) if value.value == 1 else Rejected((WrongType(),))
+
+
+def test_the_kind_is_not_asked_about_the_mark_of_an_untried_place() -> None:
+    good, wrong = once(Reading, 1), once(Reading, 2)
+    said_ = once(problems, Narrow(), good=(good,), wrong=(wrong,))
+    assert isinstance(said_, tuple)
+    assert untried("Reading") in said_
+    assert "good value 1: raised TypeError with something else inside" not in said_
+
+
+@dataclass(frozen=True)
+class Grown:
+    """Has a mark only when it is made where the units are centimetres."""
+
+    value: object
+
+    def __post_init__(self) -> None:
+        if Measure.units == "cm":
+            object.__setattr__(self, "_mark", None)
+
+
+RULES["not grown"] = lambda v: type(v) is Grown and not hasattr(v, "_mark")
+
+
+def test_what_only_the_value_made_again_carries_is_seen(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(Measure, "units", "mm")
+    good = once(Grown, 1)
+    monkeypatch.setattr(Measure, "units", "cm")
+    wrong = once(Grown, 1)
+    kind = Judging(Grown, "not grown")
+    said_ = once(problems, kind, good=(good,), wrong=(wrong,))
+    assert said_ == (untried("Grown"),)

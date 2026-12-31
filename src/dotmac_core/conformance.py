@@ -1,7 +1,7 @@
 """What a kind of field has to prove, for the tests of the package that makes it."""
 
 from collections.abc import Callable, Iterator
-from dataclasses import Field, dataclass, fields, replace
+from dataclasses import Field, fields, replace
 from functools import partial
 from typing import Final
 
@@ -12,12 +12,14 @@ from dotmac_core.fields import (
     FieldType,
     IsMissing,
     IsNull,
+    NoAnswer,
     Rejected,
     WrongType,
+    ask,
 )
 from dotmac_core.same import Data, is_data, is_same, is_set, is_tuple, part_of
 from dotmac_core.schema import check_kind
-from dotmac_core.unchangeable import cannot_change
+from dotmac_core.unchangeable import cannot_change, carried
 
 #: How a class says no to a part; anything else is a fault of the class, and is seen.
 _ORDINARY: Final = (
@@ -109,20 +111,55 @@ def _made(puts: tuple[Callable[[object], object], ...], unknown: object) -> obje
     return made
 
 
-@dataclass(frozen=True, slots=True, eq=False)
 class _Untried:
     """Stands for a place where nothing else can be tried."""
 
-    of: type[object]  # the class whose value can't be made again
+    def __init__(self, of: type[object]) -> None:
+        self.of = of  # the class whose value can't be made again
 
 
-def _can_be_made_again(part: object, put: Callable[[object], object]) -> bool:
-    """Say whether the whole can be made as it is: with the part that stands there."""
+def _beside(one: object, other: object) -> list[tuple[object, object]]:
+    """Pair what two values carry, by name; what only one carries is like nothing."""
+    mine, theirs = carried(one), carried(other)
+    unlike = object()
+    return [
+        (mine.get(name, unlike), theirs.get(name, unlike)) for name in mine | theirs
+    ]
+
+
+def _is_whole(made: object, whole: object) -> bool:
+    """Say whether two values are the same in all they carry, however deep.
+
+    ``is_same`` looks at what a class calls equal. What a value carries beside that,
+    a field or not, is what ``cannot_change`` sees; it is asked about for itself.
+    """
+    waiting = [(made, whole)]
+    # Kept with the values themselves: a number is used again once one is gone.
+    seen: dict[tuple[int, int], tuple[object, object]] = {}
+    while waiting:
+        one, other = waiting.pop()
+        if (id(one), id(other)) in seen:
+            continue
+        seen[id(one), id(other)] = (one, other)
+        if not is_same(one, other):
+            return False
+        waiting += _beside(one, other)
+    return True
+
+
+def _can_be_made_again(
+    whole: object, part: object, put: Callable[[object], object]
+) -> bool:
+    """Say whether putting the part that stands there back gives the same whole.
+
+    Only a data class can fail: a tuple or a set is made of its parts alone.
+    """
+    if not is_data(whole):
+        return True
     try:
-        put(part)
+        return _is_whole(put(part), whole)
     except _ORDINARY:
         return False
-    return True
 
 
 def _broken(value: object) -> Iterator[object]:
@@ -140,7 +177,7 @@ def _broken(value: object) -> Iterator[object]:
         whole, around, wholes = waiting.pop()
         for part, put in _places(whole):
             puts = (put, *around)
-            if not _can_be_made_again(part, put):
+            if not _can_be_made_again(whole, part, put):
                 yield _Untried(type(whole))
             # A whole around it was entered already; the place is still broken.
             if not any(part is one for one in wholes):
@@ -151,11 +188,17 @@ def _broken(value: object) -> Iterator[object]:
                 yield made
 
 
+def _told(none: NoAnswer) -> str:
+    return f"raised {none.raised}" if none.raised else "gave no answer"
+
+
 def _good_problems[T, F](
     kind: FieldType[T, F], value: T, named: tuple[type[object], ...]
 ) -> Iterator[str]:
-    answer = kind.validate(value)
-    if isinstance(answer, Rejected):
+    answer = ask(kind, value)
+    if isinstance(answer, NoAnswer):
+        yield _told(answer)
+    elif isinstance(answer, Rejected):
         yield "refused"
     elif not is_same(answer.value, value):
         yield "changed"
@@ -167,8 +210,12 @@ def _good_problems[T, F](
             said = "can't be tried with something else inside"
             yield f"{said}: {one.of.__qualname__}"
     made = (one for one in others if not isinstance(one, _Untried))
-    if any(isinstance(kind.validate(one), Accepted) for one in made):
+    answers = [ask(kind, one) for one in made]
+    if any(isinstance(one, Accepted) for one in answers):
         yield "accepted with something else inside"
+    for one in answers:
+        if isinstance(one, NoAnswer):
+            yield f"{_told(one)} with something else inside"
 
 
 def _needless(
@@ -180,7 +227,9 @@ def _needless(
         ones = [one for one in held if type(one) is of]
         if not ones:
             why = "no good value holds one"
-        elif all(_can_be_made_again(*place) for one in ones for place in _places(one)):
+        elif all(
+            _can_be_made_again(one, *place) for one in ones for place in _places(one)
+        ):
             why = "every place of it can be made again"
         else:
             continue
@@ -188,7 +237,9 @@ def _needless(
 
 
 def _wrong_problem[T, F](kind: FieldType[T, F], value: object) -> str:
-    answer = kind.validate(value)
+    answer = ask(kind, value)
+    if isinstance(answer, NoAnswer):
+        return _told(answer)
     if isinstance(answer, Accepted):
         return "accepted"
     if not answer.errors:
@@ -217,17 +268,18 @@ def problems[T, F](
         for name, shown in (("good", good), ("wrong", wrong))
         if not shown
     ]
-    found += [
-        f"{name}: {type(fault).__name__} is expected"
-        for name, value, fault in _NOT_THERE
-        if kind.validate(value) != Rejected((fault,))
-    ]
-    found += [
-        f"{type(value).__name__}: WrongType is expected"
+    owed: list[tuple[str, object, object]] = [*_NOT_THERE]
+    owed += [
+        (type(value).__name__, value, WrongType())
         for value in _FOREIGN
         if type(value) is not kind.value_type
-        and kind.validate(value) != Rejected((WrongType(),))
     ]
+    for name, value, fault in owed:
+        answer = ask(kind, value)
+        if isinstance(answer, NoAnswer):
+            found.append(f"{name}: {_told(answer)}")
+        elif answer != Rejected((fault,)):
+            found.append(f"{name}: {type(fault).__name__} is expected")
     for number, one in enumerate(good, 1):
         said_of = _good_problems(kind, one, not_made_again)
         found += [f"good value {number}: {said}" for said in said_of]
