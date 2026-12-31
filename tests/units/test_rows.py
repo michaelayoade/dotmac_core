@@ -39,18 +39,7 @@ NEAR = (row_k08a,)
 
 
 #: Modules of rows whose tables are not joined here yet. The list only gets shorter.
-WAITING = frozenset(
-    {
-        "actor",
-        "context",
-        "description",
-        "doctype",
-        "lifecycle",
-        "link",
-        "registry",
-        "snapshot",
-    }
-)
+WAITING = frozenset({"description"})
 
 
 def test_no_public_module_is_without_a_table() -> None:
