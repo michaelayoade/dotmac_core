@@ -234,6 +234,9 @@ Outside it: more than four entries or lines, more than two calls in a row or one
 than three stored delegations, threads and tasks (what is written and read with no call of the host
 between shows only there), and the wrong programs that need no list (their examples stay).
 
+`tests/units/test_context_crossing.py` asks the places with the shared lists; the table is in the
+[evidence](kernel-plan/evidence/D-094-context.md#the-crossing-dec-026-2).
+
 ## Test impact
 
 - New: the three files above.

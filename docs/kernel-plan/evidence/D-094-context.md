@@ -959,3 +959,26 @@ The `copy.replace` one exists on 3.13 only.
 - none: the core keeps no current context
 
 The promises about the type checkers are proven by `tools/check.py`, not by these tests.
+
+## The crossing (DEC-026 (2))
+
+In `tests/units/test_context_crossing.py`. Where two are compared, both sides take every example.
+
+| Place or rule | Asked with | Test |
+|---|---|---|
+| `Line` parts | KEYS, LIKE_KEYS; FIELD_NAMES, LIKE_NAMES, ADDED_ONLY; none to three fields; both reaches | `a_line_takes_every_example` |
+| equality of `Line`, `Delegation` | each part with another example | `lines_and_delegations_are_equal_only_to_the_same` |
+| `Delegation` parts | IDS; none to three lines; MOMENTS; both | `a_delegation_takes_every_example` |
+| `Gate` entries, `own` | none to three, every order, one twice | `a_gate_of_none_to_three_entries` |
+| carried IDs, the ID asked and answered | IDS, on both sides | `ids_that_a_context_carries_and_that_storage_is_asked_for` |
+| giver named and handed over; service named, signed in, giver | IDS on both sides, both kinds | `giver_and_service_on_both_sides` |
+| clock, end of evidence, end of delegation | MOMENTS | `every_moment_on_both_sides` |
+| giver's kind and state, withdrawn, lines | both x both x both x one to three | `giver_states_and_lines_in_a_context` |
+| `made`, equality of contexts and gates | two gates, each context | `each_gate_and_each_context_on_both_sides` |
+| `made`, `memo` | VALUES | `every_value_as_what_is_asked_about` |
+| every place that wants the exact class | a namesake | `a_namesake_is_not_taken_for_the_class` |
+
+No list of another type has a place here. The fault tool's "comparison not read" lines are asked:
+`answer is None` and `given is None` (`giver_states_and_lines_in_a_context`), `context.origin is
+self._mark` (`each_gate_and_each_context_on_both_sides`). Proof: see
+[K11a](D-094-actor.md#the-crossing-dec-026-2).
