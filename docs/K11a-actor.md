@@ -193,11 +193,12 @@ doesn't know, a role or a tenant, are an `UnknownField`: a verifier hands over o
 Each line is an effect, held by a test of the row
 ([which](kernel-plan/evidence/D-094-actor.md#what-it-must-never-do-dec-034)).
 "Step" is a row of the table under "Who acts".
-S and R are the lines under "Tests". Lines 2 and 18 of the list as written are held back until decided, so the numbers have two gaps.
+S and R are the lines under "Tests".
 
 | | Never | Follows from |
 |---|---|---|
 | 1 | A call without evidence (`None`) never gives an actor, and never asks the verifier or the directory. | step 1, R1 |
+| 2 | Whatever the verifier hands back other than an exact `Verified` (a bare ID, a name, a word, a mapping with a role or tenant) never gives an actor, and a `Verified` has no place for a role or a tenant. | A wrong program, From outside, R2 |
 | 3 | Evidence that the verifier accepts, but that says another issuer than the entry's, never gives an actor, even when the outside ID is known here. | step 3 |
 | 4 | Evidence never counts one microsecond before `valid_from`, exactly at `valid_until`, or when its end lies before its start. | steps 4 and 5, R4 |
 | 5 | A `Verified` whose start or end has no time zone, or another one than UTC, is never accepted. | What a verifier must do, R2b |
@@ -213,6 +214,7 @@ S and R are the lines under "Tests". Lines 2 and 18 of the list as written are h
 | 15 | Evidence for a person never gives an actor for a program, nor the reverse. | step 9, R6 |
 | 16 | When several things are wrong, the answer never gives a later reason than the first, and never more than one. | Who acts, R7 |
 | 17 | When clock, verifier or directory raises an `Exception`, the call never gives an actor, and its `EntryError` never holds the text or the object of what was raised, in its cause and context neither. | If a part of the host fails, R11 |
+| 18 | A wrong form from the host, such as `"false"` for a yes or no, a text for a kind, or a list for the tuple, is never converted or read as true. | A wrong program, If a part of the host fails |
 | 19 | Neither the class, `replace`, a copy with a prepared `memo`, nor pickling ever gives an actor that the entry didn't make. | Whose actor, A wrong program, R9 to R9e |
 | 20 | `made` never says yes to an actor of another entry, also when both are equal and both entries have the same issuer and directory. | Whose actor, R9a |
 | 21 | An object of a class built on `Entry` or `Actor` never works as one, even when it carries the mark of a trusted actor. | Whose actor, R9d |
