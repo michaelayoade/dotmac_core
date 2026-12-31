@@ -55,7 +55,7 @@ class Settings(Record):
 
 def make(said_: Settings) -> FieldType[int, WrongType]:
     if Host.null:
-        return Nullable(Upto(said_.highest))  # type: ignore[return-value]
+        return Nullable(Upto(said_.highest))
     if said_.highest > Host.most:
         raise DefinitionError(setting="highest", rule="is too high")
     return Upto(said_.highest)
@@ -68,9 +68,10 @@ POOL: dict[str, Kind] = {
     "a2": ReadyKind("map.a", Upto(2)),
     "with a": KindWithSettings("map.a", Settings, make),
     "b": KindWithSettings("map.b", Settings, make),
+    "other a": ReadyKind("alt.a", Upto(3)),
 }
 CODES = {"text": "text", "boolean": "boolean", "a": "map.a", "a2": "map.a"}
-CODES |= {"with a": "map.a", "b": "map.b"}
+CODES |= {"with a": "map.a", "b": "map.b", "other a": "alt.a"}
 SOURCE = "only our own kinds have a code without a source"
 
 
@@ -124,13 +125,12 @@ def test_every_code_and_every_bad_part_of_it() -> None:
             expected = f"DefinitionError: _x: {named}"
         else:
             expected = "made"
-        for make_one in (
-            lambda c: ReadyKind(c, Upto(1)),
-            lambda c: KindWithSettings(c, Settings, make),
-        ):
-            answer = said(make_one, code)
-            if answer != expected:
-                wrong.append((code, answer))
+        ready = Upto(1)
+        answers = (
+            said(ReadyKind, code, ready),
+            said(KindWithSettings, code, Settings, make),
+        )
+        wrong += [(code, answer) for answer in answers if answer != expected]
     assert not wrong, wrong[:3]
 
 
@@ -187,7 +187,7 @@ def seen(answer: object) -> object:
     if isinstance(answer, Accepted):
         return answer.value
     found = []
-    for one in answer.errors:  # type: ignore[attr-defined]
+    for one in answer.errors:
         kind = type(one).__name__
         if kind == "Refused":
             found.append((one.name, type(one.errors[0]).__name__))
@@ -201,13 +201,13 @@ def seen(answer: object) -> object:
 
 
 def test_every_thing_said_to_every_set_with_a_changing_host() -> None:
-    first = Kinds((POOL["a"], POOL["b"], BOOL, TEXT))  # type: ignore[arg-type]
-    second = Kinds((TEXT, POOL["a2"], POOL["b"]))  # type: ignore[arg-type]
+    first = Kinds((POOL["a"], POOL["b"], BOOL, TEXT, POOL["other a"]))
+    second = Kinds((TEXT, POOL["a2"], POOL["b"]))
     wrong = []
     for most in (9, 1, 9, 1, 9):
         Host.most = most
         for given, null, kinds, code in product(
-            SAID, (False, True), (first, second), ("map.b", "map.a", "map.c")
+            SAID, (False, True), (first, second), ("map.b", "map.a", "map.c", "alt.a")
         ):
             expected: object = [("", "UnknownKind")]
             if code == "map.a":
@@ -217,6 +217,8 @@ def test_every_thing_said_to_every_set_with_a_changing_host() -> None:
                 )
             elif code == "map.b":
                 expected = reckoned(given, most)
+            elif code == "alt.a" and kinds is first:
+                expected = [(n, "UnknownField") for n in given] if given else Upto(3)
             else:
                 expected = [(code, "UnknownKind")]
             if not isinstance(expected, list) and null:
@@ -230,7 +232,7 @@ def test_every_thing_said_to_every_set_with_a_changing_host() -> None:
 
 
 def test_a_field_that_takes_null_is_refused_at_each_building() -> None:
-    kinds = Kinds((POOL["b"],))  # type: ignore[arg-type]
+    kinds = Kinds((POOL["b"],))
     refusal = "DefinitionError: map.b: null is chosen when the kind is used"
     wrong = []
     for null in (False, True, False, True, True, False):
@@ -260,6 +262,6 @@ def test_what_is_no_dictionary_or_no_name_or_no_answer_to_null() -> None:
             wrong.append((null, found))
     for code in (None, 1, b"text", ["text"]):
         answer = gives(kinds.build, code, {})
-        if [(type(e).__name__, e.code) for e in answer.errors] != [("UnknownKind", "")]:  # type: ignore[union-attr]
+        if [(type(e).__name__, e.code) for e in answer.errors] != [("UnknownKind", "")]:
             wrong.append((code, answer))
     assert not wrong, wrong[:3]

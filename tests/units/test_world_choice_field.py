@@ -58,7 +58,7 @@ def test_a_choice_that_cannot_stand_in_any_place() -> None:
     for place in range(3):
         values: list[object] = [1, 2, 3]
         values[place] = [1]
-        made = Enum("Made", list(zip("abc", values, strict=True)))  # type: ignore[misc]
+        made = Enum("Made", list(zip("abc", values, strict=True)))
         answer = said(ChoiceField, choices=made)
         if answer != "DefinitionError: choices: must hold only what can't change":
             wrong.append((place, answer))

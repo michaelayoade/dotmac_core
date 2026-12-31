@@ -31,6 +31,19 @@ class Leaf(Record):
     c: Declared[int] = field(IntegerField())
 
 
+def _another_author() -> type[Record]:
+    class Node(Record):
+        a: Declared[int] = field(IntegerField())
+        b: Declared[int] = field(IntegerField(), default=1)
+        c: Declared[int] = field(IntegerField())
+
+    return Node
+
+
+#: The same name and the same fields, from somebody else.
+OTHER = _another_author()
+
+
 PARTS = ("a", "B1", "a_", "a__b", "_bad", "1x", "", "a b", "\u00e9", "x.y")
 
 
@@ -84,14 +97,14 @@ def made_record(names: tuple[str, ...]) -> type[Record]:
     space: dict[str, object] = {"Record": Record, "Declared": Declared}
     space |= {"field": field, "IntegerField": IntegerField}
     gives(exec, "\n    ".join(["class Made(Record):", *body]), space)
-    return space["Made"]  # type: ignore[return-value]
+    return space["Made"]
 
 
 def test_every_kept_name_in_every_place() -> None:
     wrong = []
     ordinary = ("tenant_", "versions", "owner")
     cases = [ordinary]
-    for place, kept in product(range(3), ("tenant", "version")):
+    for place, kept in product(range(4), ("tenant", "version")):
         cases.append((*ordinary[:place], kept, *ordinary[place:]))
     cases += [
         (*ordinary[:1], *two, *ordinary[1:])
@@ -181,7 +194,7 @@ def test_every_two_doctypes_side_by_side() -> None:
             {"a": 1, "c": 1} | ({"hr.a": 1, "hr.c": 1} if schema else {}),
             schema_of(record).extended("hr", schema_of(Leaf)) if schema else None,
         ).value
-        for record, schema in product((Node, Leaf), (False, True))
+        for record, schema in product((Node, Leaf, OTHER), (False, True))
     }
     for name, kind in [*kinds.items(), *reversed(kinds.items())]:
         key, revision, record_name, schema = name.split()
@@ -192,7 +205,8 @@ def test_every_two_doctypes_side_by_side() -> None:
         ) or repr(kind) != f"DocType({key}, revision {revision})":
             wrong.append((name, "what it says"))
         for (record, extended_), value in records.items():
-            fits = record.__name__ == record_name and str(extended_) == schema
+            fits = record is {"Node": Node, "Leaf": Leaf}[record_name]
+            fits = fits and str(extended_) == schema
             refusal = f"DefinitionError: {key}: must have a record of this DocType"
             answer = said(kind.checked, value)
             if answer != ("made" if fits else refusal):

@@ -36,11 +36,12 @@ class Host:
 
 # Good values: what the kind does with each, by its part.
 GOOD = {"fine": Box(1), "also": Box(2), "lax": Box(8), "lost": Box(20)}
-GOOD |= {"changed": Box(5), "movable": Box([1])}
+GOOD |= {"changed": Box(5), "movable": Box([1]), "both": Box(7)}
 GOOD_SAYS = {"fine": (), "also": (), "lost": ("refused",), "changed": ("changed",)}
 GOOD_SAYS |= {
     "movable": ("can change",),
     "lax": ("accepted with something else inside",),
+    "both": ("changed", "accepted with something else inside"),
 }
 # Wrong values: what the kind does with each.
 WRONG = {"refused": Box(30), "taken": Box(3), "bare": Box(31), "loose": Box(32)}
@@ -62,7 +63,7 @@ class Boxes(FieldType[Box, object]):
         return Box
 
     @override
-    def validate(  # noqa: PLR0911  # one line for each label
+    def validate(  # noqa: C901, PLR0911  # one line for each label
         self, value: object
     ) -> Accepted[Box] | Rejected[object]:
         if value is MISSING:
@@ -78,11 +79,13 @@ class Boxes(FieldType[Box, object]):
             if part == 31:
                 return Rejected(())
             if part == 32:
-                return Rejected([WrongType()])  # type: ignore[arg-type]
+                return Rejected([WrongType()])
             return Rejected((WrongType(),))
-        if value.extra != 0 and not (part == 8 or Host.lenient):
+        if self.name == "strict" and part == 2:
             return Rejected((WrongType(),))
-        if part == 5:
+        if value.extra != 0 and not (part in (7, 8) or Host.lenient):
+            return Rejected((WrongType(),))
+        if part in (5, 7):
             return Accepted(Box(6))
         return Accepted(value)
 
@@ -154,7 +157,7 @@ class Takes(FieldType[Box, object]):
             else type(value) is type(one) and value == one
         )
         if hit and self.how == "taken":
-            return Accepted(value)  # type: ignore[arg-type]
+            return Accepted(value)
         if value is MISSING:
             return Rejected((WrongType(),) if self.how == "nothing" else (IsMissing(),))
         if value is None:
@@ -210,6 +213,11 @@ def test_two_kinds_side_by_side_and_one_that_changes() -> None:
             if answer != expected:
                 wrong.append((lenient, goods, answer))
     Host.lenient = False
+    for name in ("a", "strict", "a", "strict"):
+        answer = gives(problems, Boxes(name), good=(GOOD["also"],), wrong=(Box(30),))
+        refused = ("good value 1: refused",) if name == "strict" else ()
+        if answer != refused:
+            wrong.append((name, answer))
     assert not wrong, wrong
 
 

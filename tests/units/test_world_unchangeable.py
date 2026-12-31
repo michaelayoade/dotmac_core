@@ -186,8 +186,10 @@ def test_every_type_and_every_choice() -> None:
     for place, bad in product(range(3), ("list", "dict", "set", "thawed")):
         values: list[object] = [1, 2, 3]
         values[place] = ALL[bad]()
-        made = Enum("Made", [(n, v) for n, v in zip("abc", values, strict=True)])  # type: ignore[misc]
+        made = Enum("Made", [(n, v) for n, v in zip("abc", values, strict=True)])
         chosen = said(ChoiceField, choices=made)
+        if gives(makes_unchangeable, made):
+            wrong.append((place, bad, "as a type"))
         if chosen != "DefinitionError: choices: must hold only what can't change":
             wrong.append((place, bad, chosen))
         held = [gives(holds_only_fixed, one) for one in made]

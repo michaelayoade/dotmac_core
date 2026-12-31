@@ -81,16 +81,12 @@ def helper() -> object:
 
 def test_a_declaration_knows_its_place_and_keeps_its_first_name() -> None:
     outside_a_class = (field(KIND), helper())
-    wrong = [
-        ("no class", one)
-        for one in outside_a_class
-        if one.place is not None  # type: ignore[attr-defined]
-    ]
+    wrong = [("no class", one) for one in outside_a_class if one.place is not None]
     for names in (("x", "y"), ("y", "x")):
         declaration = field(KIND)
         for owner, name in zip((Body, Declaration), names, strict=True):
             declaration.__set_name__(owner, name)
-        if declaration.name != names[0]:  # type: ignore[attr-defined]
+        if declaration.name != names[0]:
             wrong.append(("name", names))
     for value, is_one in (
         (field(KIND), True),
@@ -111,10 +107,10 @@ def test_every_reading_of_a_value_and_two_records_side_by_side() -> None:
     space |= {"field": field, "KIND": KIND}
     gives(exec, source, space)
     two = space["Two"]
-    first = gives(two, a="p", b="q")  # type: ignore[arg-type]
-    second = gives(two, a="r", b="s")  # type: ignore[arg-type]
+    first = gives(two, a="p", b="q")
+    second = gives(two, a="r", b="s")
     for one, said_values in ((first, "pq"), (second, "rs"), (first, "pq")):
-        if (one.a, one.b) != tuple(said_values):  # type: ignore[attr-defined]
+        if (one.a, one.b) != tuple(said_values):
             wrong.append(("read", said_values))
     for name in ("a", "b"):
         declared = getattr(two, name)

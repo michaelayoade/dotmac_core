@@ -141,7 +141,7 @@ def test_every_set_of_values_of_a_schema_and_a_record() -> None:
                 (one.name, type(one.errors[0]).__name__)
                 if isinstance(one, Refused)
                 else (one.name, type(one).__name__)
-                for one in answer.errors  # type: ignore[union-attr]
+                for one in answer.errors
             ]
             listed = ", ".join(f"{name} {fault}" for name, fault in faults)
             if seen != faults or said(Small, **data) != f"RecordError: Small: {listed}":
@@ -152,7 +152,7 @@ def test_every_set_of_values_of_a_schema_and_a_record() -> None:
             held = [(n, getattr(made, n), _given(made, n)) for n, _, _ in values]
             seen_values = [
                 (one.name, one.value, one.given) for one in answer.value.items
-            ]  # type: ignore[union-attr]
+            ]
             if seen_values != values or held != values:
                 wrong.append((choices, unknown, seen_values))
     assert not wrong, wrong[:3]
@@ -269,7 +269,7 @@ def test_every_wrong_set_of_members() -> None:
             wrong.append((names, answer))
     for place in range(3):
         members = [Member(name, kind) for name in "abc"]
-        members[place] = "no member"  # type: ignore[call-overload]
+        members[place] = "no member"
         answer = said(Schema, "Made", tuple(members))
         if answer != "DefinitionError: Made: must have a tuple of members":
             wrong.append((place, answer))

@@ -23,12 +23,15 @@ class _Every(type):
         return 0
 
 
-class First(metaclass=_Every):
-    pass
+def _author() -> type[object]:
+    class Same(metaclass=_Every):
+        pass
+
+    return Same
 
 
-class Second(metaclass=_Every):
-    pass
+#: Two authors' classes, alike in name and equal for Python.
+First, Second = _author(), _author()
 
 
 @dataclass(frozen=True)
@@ -79,6 +82,9 @@ def value(spec: tuple[str, ...]) -> object:
         return tuple(made)
     if form == "set":
         return frozenset(made)
+    if form == "shared":  # one object where one label stands twice
+        inner = {one: (ATOMS[one](),) for one in parts}
+        return tuple(inner[one] for one in parts)
     if form == "data":
         return Three(*made, unseen=object())
     return (Three(frozenset(made[:2]), made[2], None),)
@@ -86,7 +92,7 @@ def value(spec: tuple[str, ...]) -> object:
 
 def descriptions() -> list[tuple[str, ...]]:
     found: list[tuple[str, ...]] = [("atom", one) for one in ATOMS]
-    for form in ("tuple", "data", "deep"):
+    for form in ("tuple", "data", "deep", "shared"):
         found += [(form, *parts) for parts in product(PARTS, repeat=3)]
     found += [("tuple", "1", "1"), ("tuple", "a")]
     found += [("set", "a", "Decimal 1.0"), ("set", "a", "Decimal 1.00")]
