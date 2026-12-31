@@ -4,19 +4,12 @@ import copy
 import dataclasses
 import pickle
 from collections.abc import Callable
-from enum import Enum
 from operator import eq, ne
 
 import pytest
 from fixed import assert_fixed, gives
 
 from dotmac_core.fields import Accepted, Rejected, TooLarge, TooSmall
-from dotmac_core.lifecycle import Move
-
-
-class State(Enum):
-    NEW = 1
-
 
 #: From Python 3.13 there is ``copy.replace`` too.
 REPLACERS: list[Callable[..., object]] = [dataclasses.replace]
@@ -27,11 +20,6 @@ MADE: list[tuple[type, dict[str, object], str]] = [
     (Rejected, {"errors": (1,)}, "Rejected(errors=(1,))"),
     (TooSmall, {"minimum": 1}, "TooSmall(minimum=1)"),
     (TooLarge, {"maximum": 1}, "TooLarge(maximum=1)"),
-    (
-        Move,
-        {"code": "go", "before": State.NEW, "after": State.NEW, "needs": ("a",)},
-        "Move(go: NEW -> NEW, needs ('a',))",
-    ),
 ]
 
 
@@ -75,8 +63,3 @@ def test_parts_are_matched_by_position_and_replaced() -> None:
         assert claim_1_8
         claim_2_8 = gives(ne, replace(gives(Accepted, 1), value=2), gives(Accepted, 1))
         assert claim_2_8
-
-
-def test_needs_may_be_left_out() -> None:
-    claim = gives(eq, gives(Move, "go", State.NEW, State.NEW).needs, ())
-    assert claim

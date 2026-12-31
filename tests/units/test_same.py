@@ -7,28 +7,23 @@ from decimal import Decimal
 from enum import Enum, EnumType, IntEnum
 from fractions import Fraction
 from functools import cached_property
-from operator import eq
 from types import GenericAlias
 from typing import Annotated, Any, Literal, Optional, Union, override
 
 import pytest
-from fixed import gives, read, refuses
+from fixed import gives, read
 
 from dotmac_core.choice_field import ChoiceField
 from dotmac_core.declared import Declared
 from dotmac_core.declared import field as declare
-from dotmac_core.doctype import define
 from dotmac_core.fields import (
     Accepted,
-    DefinitionError,
     FieldType,
     Rejected,
 )
-from dotmac_core.link import Link
 from dotmac_core.nullable import Nullable
 from dotmac_core.same import is_same, is_same_type
-from dotmac_core.schema import Member, Record, Schema
-from dotmac_core.snapshot import Ref
+from dotmac_core.schema import Record
 from dotmac_core.text_field import TextField
 
 
@@ -145,7 +140,6 @@ class Box[T]:
 WRITTEN: tuple[Callable[[Any], object], ...] = (
     lambda x: x,
     lambda x: Box[x],
-    lambda x: Ref[x],
     lambda x: x | None,
     lambda x: Optional[x],  # noqa: UP045 - the older spelling too
     lambda x: Union[x, int],  # noqa: UP007 - the older spelling too
@@ -162,14 +156,18 @@ WRITTEN: tuple[Callable[[Any], object], ...] = (
     lambda x: Callable[[int], x],
     lambda x: Annotated[x, "unit"],
     lambda x: Annotated[int, x],
-    lambda x: Declared[Ref[x] | None],
     lambda x: (Box[x],),
     lambda x: [Box[x]],
 )
 
 
 @pytest.mark.parametrize("hashed", [False, True], ids=["unhashable", "own hash"])
-@pytest.mark.parametrize("written", WRITTEN)
+@pytest.mark.parametrize(
+    "written",
+    WRITTEN,
+    # The numbers 2 and 19 are those of the two in ``test_same_k07a.py``.
+    ids=[f"<lambda>{number}" for number in (0, 1, *range(3, 19), 20, 21)],
+)
 def test_a_class_in_a_written_type_is_itself_only(
     written: Callable[[Any], object], *, hashed: bool
 ) -> None:
@@ -228,70 +226,6 @@ def test_written_types_that_differ_stay_so(one: object, other: object) -> None:
     assert claim
     claim_2 = not gives(is_same_type, other, one)
     assert claim_2
-
-
-@pytest.mark.parametrize("hashed", [False, True], ids=["unhashable", "own hash"])
-def test_classes_are_the_same_by_identity_only(*, hashed: bool) -> None:
-    one, two = _twins(hashed=hashed)
-    claim = gives(is_same, (one,), (one,))
-    assert claim
-    claim_2 = not gives(is_same, one, two)
-    assert claim_2
-    claim_3 = not gives(is_same, (one,), (two,))
-    assert claim_3
-    first = gives(Member, "x", gives(Link, "s.a", Ref[one]))
-    claim_4 = gives(is_same, first, gives(Member, "x", gives(Link, "s.a", Ref[one])))
-    assert claim_4
-    claim_5 = not gives(
-        is_same, first, gives(Member, "x", gives(Link, "s.a", Ref[two]))
-    )
-    assert claim_5
-
-
-@pytest.mark.parametrize("hashed", [False, True], ids=["unhashable", "own hash"])
-def test_a_link_is_not_declared_as_one_to_another_class(*, hashed: bool) -> None:
-    one, two = _twins(hashed=hashed)
-    link = gives(Link, "s.a", Ref[two])
-
-    def attempt() -> None:
-        class Wrong(Record):
-            x: Declared[Ref[one]] = declare(link)
-
-    refused = refuses(DefinitionError, attempt)
-
-    assert "must have its type written as" in refused.rule
-
-
-@pytest.mark.parametrize("hashed", [False, True], ids=["unhashable", "own hash"])
-def test_a_schema_does_not_turn_a_link_to_another_class(*, hashed: bool) -> None:
-    one, two = _twins(hashed=hashed)
-
-    def declared_row() -> type:
-        class Row(Record):
-            x: Declared[Ref[one]] = declare(gives(Link, "s.a", Ref[one]))
-
-        return Row
-
-    Row = gives(declared_row)  # noqa: N806
-
-    made = gives(define, "s.row", 1, Row).doctype
-    claim = gives(eq, made, gives(define, "s.row", 1, Row).doctype)
-    assert claim
-    claim_2 = gives(hash, made)
-    claim_3 = gives(hash, gives(define, "s.row", 1, Row).doctype)
-    assert claim_2 == claim_3
-    other = gives(Schema, "Row", (gives(Member, "x", gives(Link, "s.a", Ref[two])),))
-    refused = refuses(DefinitionError, define, "s.row", 1, Row, schema=other)
-    assert str(refused) == "s.row: must have the schema of Row, extended"
-
-
-@pytest.mark.parametrize("hashed", [False, True], ids=["unhashable", "own hash"])
-def test_a_kind_of_a_twin_class_can_be_hashed(*, hashed: bool) -> None:
-    one, _ = _twins(hashed=hashed)
-    made = gives(define, "s.one", 1, one).doctype
-    claim = gives(hash, made)
-    claim_2 = gives(hash, gives(define, "s.one", 1, one).doctype)
-    assert claim == claim_2
 
 
 def test_a_choice_that_can_be_null_needs_no_hash_of_its_class() -> None:
