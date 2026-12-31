@@ -8,6 +8,7 @@ import subprocess
 import sys
 from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
+from dataclasses import FrozenInstanceError, dataclass
 from pathlib import Path
 
 import pytest
@@ -976,14 +977,32 @@ def test_one_call():
 """
 
 
+#: Frozen without the fault; with it the value is taken, and nothing is raised.
+OPEN_WITH_THE_FAULT = """
+from dataclasses import dataclass
+
+from fixed import assert_fixed
+
+def test_one_call():
+    import thing
+
+    @dataclass(frozen=thing.LIMIT == 1, slots=True)
+    class Answer:
+        pass
+
+    assert_fixed(Answer())
+"""
+
+
 @pytest.mark.parametrize(
     ("suite", "fault", "at"),
     [
         (ITS_OWN_CALL, PROGRAM_RAISES, "units/test_0.py:7"),
         (ITS_OWN_CALL, PROGRAM_RETURNS, "units/test_0.py:7"),
         (SAYS, PROGRAM_RETURNS, "units/test_0.py:12"),
+        (OPEN_WITH_THE_FAULT, WRONG, "units/test_0.py:13"),
     ],
-    ids=["gives, it raises", "gives, it returns", "said, it returns"],
+    ids=["gives, it raises", "gives, it returns", "said, it returns", "fixed, open"],
 )
 def test_a_helper_names_the_line_that_called_it(
     suite: str,
@@ -1216,3 +1235,37 @@ def test_a_test_that_hides_its_frame_keeps_its_line(
     path = _made_up(tmp_path, monkeypatch, (suite,))
     seen = _tried(path, WRONG)
     assert (seen.outcome, seen.at) == ("noticed", at)
+
+
+def _refusing(error: type[Exception] | None) -> object:
+    """Make an answer that raises ``error`` when it is set, or takes the value."""
+
+    @dataclass(slots=True)
+    class Answer:
+        def __setattr__(self, name: str, value: object) -> None:
+            if error:
+                raise error
+
+    return Answer()
+
+
+@pytest.mark.parametrize(
+    "error",
+    [
+        type("TypeError", (Exception,), {}),
+        type("FrozenInstanceError", (Exception,), {}),
+        ValueError,
+        None,
+    ],
+    ids=["another TypeError", "another FrozenInstanceError", "another", "nothing"],
+)
+def test_a_fixed_answer_refuses_by_the_class_itself(
+    error: type[Exception] | None,
+) -> None:
+    with pytest.raises(AssertionError):
+        fixed.assert_fixed(_refusing(error))
+
+
+@pytest.mark.parametrize("error", [TypeError, FrozenInstanceError])
+def test_a_fixed_answer_is_accepted(error: type[Exception]) -> None:
+    fixed.assert_fixed(_refusing(error))
