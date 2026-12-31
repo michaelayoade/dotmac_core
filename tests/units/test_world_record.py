@@ -2,6 +2,7 @@
 
 from itertools import permutations, product
 
+from apart import apart
 from fixed import gives, said
 
 from dotmac_core.declared import Declared, field
@@ -10,6 +11,7 @@ from dotmac_core.integer_field import IntegerField
 from dotmac_core.record import part_of, record_from, values_of
 from dotmac_core.schema import Member, Record, Schema, schema_of
 from dotmac_core.text_field import TextField
+from dotmac_core.values import Values
 
 
 class Base(Record):
@@ -53,6 +55,25 @@ def full_schema(sources: tuple[str, ...]) -> Schema:
     return full
 
 
+def held(record: object) -> list[object]:
+    """Give every value as a list: a value that stands twice stays twice."""
+    values = gives(values_of, record)
+    assert type(values) is Values
+    assert type(values.items) is tuple
+    return [(apart(v.name), apart(v.value), apart(v.given)) for v in values.items]
+
+
+def plain(*told: tuple[str, object, bool]) -> list[object]:
+    return [(apart(name), apart(one), apart(given)) for name, one, given in told]
+
+
+def made(record: type[Record], data: dict[str, object], schema: Schema) -> Record:
+    answer = gives(record_from, record, data, schema)
+    assert type(answer) is Accepted, answer
+    assert type(answer.value) is record
+    return answer.value
+
+
 def test_every_part_of_every_record_and_two_at_once() -> None:
     wrong = []
     records = []
@@ -60,33 +81,27 @@ def test_every_part_of_every_record_and_two_at_once() -> None:
         for offset in (0, 100):
             schema = full_schema(sources)
             data = {"a": "q"}
-            said_values = {"a": ("q", True), "b": (1, False)}
+            told = [("a", "q", True), ("b", 1, False)]
             for source in sources:
                 number = offset + len(source)
                 data[f"{source}.one"] = number
                 data[f"{source}.two"] = source[:3]
-                said_values[f"{source}.one"] = (number, True)
-                said_values[f"{source}.two"] = (source[:3], True)
-                said_values[f"{source}.three"] = (3, False)
-            answer = gives(record_from, Base, data, schema)
-            assert isinstance(answer, Accepted)
-            records.append((answer.value, sources, offset, said_values))
+                told.append((f"{source}.one", number, True))
+                told.append((f"{source}.two", source[:3], True))
+                told.append((f"{source}.three", 3, False))
+            records.append((made(Base, data, schema), sources, offset, plain(*told)))
             data["a"] = "changed afterwards"
-    for one, sources, offset, said_values in records + records[::-1]:
-        held = {v.name: (v.value, v.given) for v in gives(values_of, one).items}
-        if held != said_values or list(held) != list(said_values):
-            wrong.append((sources, offset, "values"))
+    for one, sources, offset, told in records + records[::-1]:
+        if held(one) != told:
+            wrong.append((sources, offset, held(one)))
         for source in ("hr", "hr2", "crm"):
             part = gives(part_of, one, source, Grading)
-            got = [(v.name, v.value, v.given) for v in values_of(part).items]
             number = offset + len(source)
-            expected = [
-                ("one", number, True),
-                ("two", source[:3], True),
-                ("three", 3, False),
-            ]
-            if got != expected or type(part) is not Grading:
-                wrong.append((sources, offset, source, got))
+            expected = plain(
+                ("one", number, True), ("two", source[:3], True), ("three", 3, False)
+            )
+            if type(part) is not Grading or held(part) != expected:
+                wrong.append((sources, offset, source))
     assert not wrong, wrong[:3]
 
 
@@ -105,10 +120,16 @@ def test_every_change_of_a_part_in_every_place() -> None:
     for place, changed in product(range(3), ("", "kind", "default", "name")):
         more = authored(changed, place)
         schema = schema_of(Base).extended("hr", more)
-        record = gives(record_from, Base, filled(("hr", more)), schema).value
+        data = filled(("hr", more))
+        record = made(Base, data, schema)
         answer = said(part_of, record, "hr", Grading)
         if answer != ("made" if not changed else refusal):
             wrong.append((place, changed, answer))
+        elif not changed:
+            part = gives(part_of, record, "hr", Grading)
+            expected = plain(("one", 1, True), ("two", "x", True), ("three", 1, True))
+            if type(part) is not Grading or held(part) != expected:
+                wrong.append((place, "part", held(part)))
     assert not wrong, wrong
 
 
@@ -117,7 +138,7 @@ def test_a_source_that_is_not_there_and_one_that_starts_alike() -> None:
     schema = schema_of(Base).extended("hr", hr).extended("hrx", custom)
     data = filled(("hr", hr), ("hrx", custom))
     data |= {"hrx.one": 7}
-    record = gives(record_from, Base, data, schema).value
+    record = made(Base, data, schema)
     wrong = []
     for source, expected in (("hr", 1), ("hrx", 7), ("h", None), ("other", None)):
         answer = said(part_of, record, source, Grading)
@@ -126,9 +147,11 @@ def test_a_source_that_is_not_there_and_one_that_starts_alike() -> None:
             wrong.append((source, answer))
         elif expected is not None:
             part = gives(part_of, record, source, Grading)
-            got = [v.name for v in values_of(part).items]
-            if part.one != expected or got != ["one", "two", "three"]:
-                wrong.append((source, got))
+            told = plain(
+                ("one", expected, True), ("two", "x", True), ("three", 1, True)
+            )
+            if type(part) is not Grading or held(part) != told:
+                wrong.append((source, held(part)))
     assert not wrong, wrong
 
 
@@ -159,6 +182,10 @@ def test_every_schema_that_is_not_that_of_the_record() -> None:
             expected += "extended"
         if answer != expected:
             wrong.append((label, answer))
+        elif expected == "made":
+            record = made(Base, {"a": "q"}, schema)
+            if held(record) != plain(("a", "q", True), ("b", 1, False)):
+                wrong.append((label, held(record)))
     refusal = "DefinitionError: Other: must be the schema of Base, extended"
     for schema, expected in ((schema_of(Base), "made"), (schema_of(Other), refusal)):
         answer = said(record_from, Base, {"a": "q"}, schema)

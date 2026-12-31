@@ -193,6 +193,6 @@ def test_every_type_and_every_choice() -> None:
         if chosen != "DefinitionError: choices: must hold only what can't change":
             wrong.append((place, bad, chosen))
         held = [gives(holds_only_fixed, one) for one in made]
-        if held != [at != place for at in range(3)]:
+        if any(one is not (at != place) for at, one in enumerate(held)):
             wrong.append((place, bad, held))
     assert not wrong, wrong

@@ -1,12 +1,12 @@
 """Every small set of examples of a kind that breaks the rules in chosen ways.
 
 The expected list comes from the labels of the examples: each says which rule the
-kind breaks for it. The paper names no order for the list, so it is compared as a
-set of different lines.
+kind breaks for it. The order of the lines isn't promised, so the lists are
+compared sorted, and none may stand twice.
 """
 
 from dataclasses import dataclass
-from itertools import combinations, product
+from itertools import product
 from typing import ClassVar, final, override
 
 from fixed import gives
@@ -90,6 +90,11 @@ class Boxes(FieldType[Box, object]):
         return Accepted(value)
 
 
+def same(answer: object, lines: set[str]) -> bool:
+    """Every line once, whatever the order."""
+    return type(answer) is tuple and sorted(answer) == sorted(lines)
+
+
 def reckoned(goods: tuple[str, ...], wrongs: tuple[str, ...]) -> set[str]:
     found = set()
     for number, label in enumerate(goods, 1):
@@ -112,9 +117,7 @@ def test_every_three_good_values() -> None:
     wrong = []
     for goods in product(GOOD, repeat=3):
         answer = gives(run, goods, ("refused",))
-        if set(answer) != reckoned(goods, ("refused",)) or len(answer) != len(
-            set(answer)
-        ):
+        if not same(answer, reckoned(goods, ("refused",))):
             wrong.append((goods, answer))
     assert not wrong, wrong[:3]
 
@@ -123,11 +126,11 @@ def test_every_three_wrong_values_and_each_two_of_both() -> None:
     wrong = []
     for wrongs in product(WRONG, repeat=3):
         answer = gives(run, ("fine",), wrongs)
-        if set(answer) != reckoned(("fine",), wrongs):
+        if not same(answer, reckoned(("fine",), wrongs)):
             wrong.append((wrongs, answer))
-    for goods, wrongs in product(product(GOOD, repeat=2), combinations(WRONG, 2)):
+    for goods, wrongs in product(product(GOOD, repeat=2), product(WRONG, repeat=2)):
         answer = gives(run, goods, wrongs)
-        if set(answer) != reckoned(goods, wrongs):
+        if not same(answer, reckoned(goods, wrongs)):
             wrong.append((goods, wrongs, answer))
     assert not wrong, wrong[:3]
 
@@ -184,17 +187,92 @@ def test_every_thing_of_another_class_and_what_is_not_there() -> None:
 
 
 def test_a_value_of_its_own_class_is_not_called_foreign() -> None:
-    assert gives(problems, IntegerField(), good=(1,), wrong=("x",)) == ()
-    assert set(gives(problems, IntegerField(), good=(1,), wrong=())) == {
-        "no wrong value is shown"
-    }
-    assert set(gives(problems, IntegerField(), good=(), wrong=("x",))) == {
-        "no good value is shown"
-    }
-    assert set(gives(problems, IntegerField(), good=(), wrong=())) == {
-        "no good value is shown",
-        "no wrong value is shown",
-    }
+    for goods, wrongs, lines in (
+        ((1,), ("x",), set()),
+        ((1,), (), {"no wrong value is shown"}),
+        ((), ("x",), {"no good value is shown"}),
+        ((), (), {"no good value is shown", "no wrong value is shown"}),
+    ):
+        answer = gives(problems, IntegerField(), good=goods, wrong=wrongs)
+        assert same(answer, lines), (goods, wrongs, answer)
+
+
+@final
+@dataclass(frozen=True, slots=True)
+class TakesAll(FieldType[Box, object]):
+    """Takes every whole number, several foreign values of one class."""
+
+    @property
+    @override
+    def value_type(self) -> type[Box]:
+        return Box
+
+    @override
+    def validate(self, value: object) -> Accepted[Box] | Rejected[object]:
+        if type(value) is int:
+            return Accepted(value)
+        return Boxes().validate(value)
+
+
+def test_lines_that_are_alike_stand_once() -> None:
+    answer = gives(problems, TakesAll(), good=(Box(1),), wrong=(Box(30),))
+    assert same(answer, {"int: WrongType is expected"}), answer
+
+
+@dataclass(frozen=True)
+class Three:
+    one: object
+    two: object
+    three: object
+
+
+@final
+@dataclass(frozen=True, slots=True)
+class Lenient(FieldType[tuple[int, int, int], object]):
+    """Three whole numbers; maybe one place takes anything, or it may be longer."""
+
+    place: int
+    form: type
+
+    @property
+    @override
+    def value_type(self) -> type[object]:
+        return self.form
+
+    @property
+    @override
+    def written_type(self) -> type[object]:
+        return tuple[int, int, int] if self.form is tuple else self.form
+
+    @override
+    def validate(self, value: object) -> Accepted[object] | Rejected[object]:
+        if value is MISSING:
+            return Rejected((IsMissing(),))
+        if value is None:
+            return Rejected((IsNull(),))
+        if type(value) is not self.form:
+            return Rejected((WrongType(),))
+        if type(value) is Three:
+            parts = (value.one, value.two, value.three)
+        else:
+            parts = value[:3] if self.place == 3 else value
+        fits = len(parts) == 3 and all(
+            type(part) is int or at == self.place for at, part in enumerate(parts)
+        )
+        return Accepted(value) if fits else Rejected((WrongType(),))
+
+
+def test_each_part_of_three_is_tried_in_a_tuple_and_a_data_class() -> None:
+    wrong = []
+    line = {"good value 1: accepted with something else inside"}
+    for form, place in [(tuple, p) for p in (-1, 0, 1, 2, 3)] + [
+        (Three, p) for p in (-1, 0, 1, 2)
+    ]:
+        good = (1, 2, 3) if form is tuple else Three(1, 2, 3)
+        answer = gives(problems, Lenient(place, form), good=(good,), wrong=("x",))
+        if not same(answer, set() if place < 0 else line):
+            wrong.append((form.__name__, place, answer))
+    assert not wrong, wrong
 
 
 def test_two_kinds_side_by_side_and_one_that_changes() -> None:

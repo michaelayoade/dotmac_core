@@ -97,7 +97,13 @@ def descriptions() -> list[tuple[str, ...]]:
     found += [("tuple", "1", "1"), ("tuple", "a")]
     found += [("set", "a", "Decimal 1.0"), ("set", "a", "Decimal 1.00")]
     found += [("set", "1", "a"), ("set", "True", "a"), ("set", "a"), ("set", "1")]
-    return found
+    # A set of 1 and True holds only one of them, and which is Python's choice:
+    # no description puts both into one set.
+    return [
+        one
+        for one in found
+        if not (one[0] == "deep" and {"1", "True"} <= set(one[1:3]))
+    ]
 
 
 def meaning(spec: tuple[str, ...]) -> object:
@@ -105,9 +111,6 @@ def meaning(spec: tuple[str, ...]) -> object:
     if form == "set":
         return form, frozenset(parts)
     if form == "deep":  # the first two parts are a set, in no order
-        first = frozenset(value(("atom", one)) for one in parts[:2])
-        if len(first) < 2:  # two that Python takes for equal are one in a set
-            return form, parts[0], parts[2]
         return form, frozenset(parts[:2]), parts[2]
     return spec
 
@@ -116,19 +119,15 @@ def test_every_pair_of_values() -> None:
     specs = descriptions()
     made = [(value(one), value(one), meaning(one)) for one in specs]
     wrong = []
+    compared = 0
     for at, (one, _, said) in enumerate(made):
         for to, (_, other, too) in enumerate(made):
-            # A set of 1 and True holds one of them: which is Python's choice.
-            if _mixed(specs[at]) or _mixed(specs[to]):
-                continue
             answer = gives(is_same, one, other)
+            compared += 1
             if answer is not (said == too):
                 wrong.append((specs[at], specs[to], answer))
+    assert compared == 121 * 121
     assert not wrong, wrong[:3]
-
-
-def _mixed(spec: tuple[str, ...]) -> bool:
-    return spec[0] in ("set", "deep") and {"1", "True"} <= set(spec[1:3])
 
 
 def test_a_value_that_holds_itself_and_one_that_changes() -> None:
@@ -146,7 +145,8 @@ def test_a_value_that_holds_itself_and_one_that_changes() -> None:
         answers.append(gives(is_same, one, other))
         setattr(other, name, ATOMS["1"]())
         answers.append(gives(is_same, one, other))
-        if answers != [True, label == "1", True]:
+        right = [True, label == "1", True]
+        if [a is r for a, r in zip(answers, right, strict=True)] != [True] * 3:
             wrong.append((at, label, answers))
     assert not wrong, wrong
 

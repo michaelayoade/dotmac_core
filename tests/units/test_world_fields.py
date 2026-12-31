@@ -15,6 +15,7 @@ from typing import (  # noqa: UP035  # one of them is the old way of saying a tu
     override,
 )
 
+from apart import apart, several
 from fixed import gives, said
 
 from dotmac_core.fields import (
@@ -66,24 +67,30 @@ TYPES: dict[str, tuple[Callable[[], object], bool]] = {
 }
 
 
+def same_objects(answer: object, parts: list[object]) -> bool:
+    if type(answer) is not tuple or len(answer) != len(parts):
+        return False
+    return all(one is other for one, other in zip(answer, parts, strict=True))
+
+
 def test_every_written_type_and_every_part_that_is_gone() -> None:
     wrong = [
         label
         for label, (made, says) in TYPES.items()
-        if gives(needs_brackets, made()) is says
+        if gives(needs_brackets, made()) is not (not says)
     ]
     for place, deep in product(range(3), (False, True)):
         parts: list[object] = [int, str, bytes]
         parts[place] = Told(int, Gone()) if deep else Gone()
-        if not gives(needs_brackets, Told(*parts)):
+        if gives(needs_brackets, Told(*parts)) is not True:
             wrong.append(f"gone {place} {deep}")
         parts[place] = Told(int, str) if deep else int
-        if gives(needs_brackets, Told(*parts)):
+        if gives(needs_brackets, Told(*parts)) is not False:
             wrong.append(f"told {place} {deep}")
-        if gives(in_brackets, Told(*parts)) != tuple(parts):
+        if not same_objects(gives(in_brackets, Told(*parts)), parts):
             wrong.append(f"parts {place} {deep}")
     once = Told(int)
-    if gives(needs_brackets, Told(once, once, once)):
+    if gives(needs_brackets, Told(once, once, once)) is not False:
         wrong.append("twice")
     assert not wrong, wrong
 
@@ -99,12 +106,12 @@ def test_every_pair_of_limits_and_every_value() -> None:
             continue
         if said(check_order, minimum, maximum) != "made":
             wrong.append((minimum, maximum))
-        expected: tuple[object, ...] = ()
+        expected = several()
         if minimum is not None and value < minimum:
-            expected = (TooSmall(minimum),)
+            expected = several((TooSmall, apart(minimum)))
         elif maximum is not None and value > maximum:
-            expected = (TooLarge(maximum),)
-        if gives(outside, value, minimum, maximum) != expected:
+            expected = several((TooLarge, apart(maximum)))
+        if apart(gives(outside, value, minimum, maximum)) != expected:
             wrong.append((minimum, maximum, value))
     assert not wrong, wrong[:3]
 
@@ -170,11 +177,13 @@ def test_what_each_kind_writes_and_how_a_name_is_shown() -> None:
         "either": (OfEither(), int | str),
         "pair": (OfBoxes(), tuple[int, str]),
     }
-    wrong = [
-        label
-        for label, (kind, expected) in written.items()
-        if kind.written_type != expected
-    ]
+    wrong = []
+    for label, (kind, expected) in written.items():
+        answer = kind.written_type
+        if type(answer) is not type(expected) or answer != expected:
+            wrong.append((label, answer))
     names = (("a", "a"), (None, "None"), (7, "7"), (10**5000, "int"), ([], "list"))
-    wrong += [type(n).__name__ for n, text in names if gives(shown, n) != text]
+    for name, text in names:
+        if apart(gives(shown, name)) != apart(text):
+            wrong.append(type(name).__name__)
     assert not wrong, wrong

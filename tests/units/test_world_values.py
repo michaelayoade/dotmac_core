@@ -7,6 +7,7 @@ from itertools import product
 from typing import ClassVar, final, override
 from uuid import UUID
 
+from apart import apart
 from fixed import gives, said
 
 from dotmac_core.fields import Accepted, FieldType, Rejected, WrongType
@@ -67,8 +68,9 @@ def test_every_value_read_as_every_class() -> None:
 def test_every_name_in_every_place() -> None:
     wrong = []
     for names in (("a", "b", "c"), ("c", "a", "b"), ("b", "c", "a")):
-        values = Values(tuple(Value(name, name.upper(), given=True) for name in names))
-        wrong += [(names, n) for n in "abc" if gives(values.of, n) != n.upper()]
+        held = {name: [name] for name in names}
+        values = Values(tuple(Value(name, held[name], given=True) for name in names))
+        wrong += [(names, n) for n in "abc" if gives(values.of, n) is not held[n]]
         if said(values.of, "d") != "KeyError: 'd'":
             wrong.append((names, "d"))
     assert not wrong, wrong
@@ -127,8 +129,10 @@ def test_a_kind_judges_again_at_each_reading() -> None:
             expected = "made" if number <= most else "TypeError: n is refused by Under"
             if answer != expected:
                 wrong.append((limits, number, kind.name, answer))
-            elif number <= most and gives(values.read_by, "n", kind) != number:
-                wrong.append((limits, number, "another value"))
+            elif number <= most:
+                read = gives(values.read_by, "n", kind)
+                if apart(read) != apart(number):
+                    wrong.append((limits, number, "another value", read))
         if gives(seven.read_by, "m", first) is not None:
             wrong.append((limits, "null"))
     Under.most = {}

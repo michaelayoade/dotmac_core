@@ -1,8 +1,9 @@
-"""Every small choice: each value of two lists, and a list that changes later."""
+"""Every small choice: each value of two lists, side by side."""
 
 from enum import Enum
 from itertools import product
 
+from apart import apart, several
 from fixed import gives, said
 
 from dotmac_core.choice_field import ChoiceField
@@ -21,7 +22,7 @@ class Twin(Enum):
     C = "c"
 
 
-def test_every_value_of_two_lists_and_a_list_that_grows() -> None:
+def test_every_value_of_two_lists_side_by_side() -> None:
     fields = {kind: gives(ChoiceField, choices=kind) for kind in (State, Twin)}
     values: dict[str, object] = {
         "missing": MISSING,
@@ -32,17 +33,19 @@ def test_every_value_of_two_lists_and_a_list_that_grows() -> None:
     }
     values |= {f"{kind.__name__}.{c.name}": c for kind in (State, Twin) for c in kind}
     wrong = []
+    for kind, one in fields.items():
+        if type(one) is not ChoiceField or one.choices is not kind:
+            wrong.append((kind.__name__, "what was made"))
+        if one.value_type is not kind:
+            wrong.append((kind.__name__, one.value_type))
     for (kind, one), (label, value) in product(fields.items(), values.items()):
-        if label == "missing":
-            expected: object = Rejected((IsMissing(),))
-        elif label == "null":
-            expected = Rejected((IsNull(),))
-        elif label.startswith(f"{kind.__name__}."):
-            expected = Accepted(value)
-        else:
-            expected = Rejected((WrongType(),))
         answer = gives(one.validate, value)
-        if answer != expected:
+        if label.startswith(f"{kind.__name__}."):
+            fine = type(answer) is Accepted and answer.value is value
+        else:
+            fault = {"missing": IsMissing, "null": IsNull}.get(label, WrongType)
+            fine = apart(answer) == (Rejected, several((fault,)))
+        if not fine:
             wrong.append((kind.__name__, label, answer))
     assert not wrong, wrong[:3]
 

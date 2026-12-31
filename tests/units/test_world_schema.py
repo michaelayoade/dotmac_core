@@ -9,6 +9,7 @@ from dataclasses import dataclass
 from itertools import permutations, product
 from typing import ClassVar, final, override
 
+from apart import apart, several
 from fixed import gives, said
 
 from dotmac_core.boolean_field import BooleanField
@@ -18,14 +19,19 @@ from dotmac_core.fields import (
     Absence,
     Accepted,
     FieldType,
+    IsMissing,
+    IsNull,
     Rejected,
+    TooLarge,
     WrongType,
     absence,
 )
 from dotmac_core.integer_field import IntegerField
 from dotmac_core.nullable import Nullable
-from dotmac_core.schema import Member, Record, Refused, Schema
-from dotmac_core.text_field import TextField
+from dotmac_core.record import record_from, values_of
+from dotmac_core.schema import Member, Record, Refused, Schema, UnknownField
+from dotmac_core.text_field import TextField, TooLong
+from dotmac_core.values import Value, Values
 
 
 @final
@@ -75,7 +81,12 @@ KINDS = {
 }
 DEFAULTS = {"int": 2, "flag": None}
 CHOICES = ("missing", "null", "good", "wrong")
-BAD = {"int": "TooLarge", "text": "TooLong", "flag": "WrongType"}
+#: What the field says to its wrong value: the class and each part of it.
+BAD = {
+    "int": (TooLarge, apart(9)),
+    "text": (TooLong, apart(3), apart(4)),
+    "flag": (WrongType,),
+}
 
 
 class Small(Record):
@@ -99,16 +110,24 @@ def choice(kind: str, what: str) -> object:
     )
 
 
-def reckoned(kind: str, what: str) -> tuple[object, str]:
-    """Give the value and "" if it is taken, else the name of the fault."""
+def reckoned(kind: str, what: str) -> tuple[object, object]:
+    """Give the value and None if it is taken, else the fault that is said."""
     _, good, _, null = KINDS[kind]
     if what == "missing":
         if kind not in DEFAULTS:
-            return None, "IsMissing"
-        return DEFAULTS[kind], ""
+            return None, (IsMissing,)
+        return DEFAULTS[kind], None
     if what == "null":
-        return (None, "") if null is None else (None, null)
-    return (good, "") if what == "good" else (None, BAD[kind])
+        if null is None:
+            return None, None
+        return None, (IsNull,)
+    return (good, None) if what == "good" else (None, BAD[kind])
+
+
+def fault_of(name: str, fault: object) -> object:
+    if fault == "UnknownField":
+        return (UnknownField, apart(name))
+    return (Refused, apart(name), several(fault))
 
 
 def inputs() -> Iterator[tuple[tuple[str, ...], tuple[str, ...]]]:
@@ -137,29 +156,37 @@ def test_every_set_of_values_of_a_schema_and_a_record() -> None:
         faults += [(name, "UnknownField") for name in unknown]
         answer = gives(schema.validate, data)
         if faults:
-            seen = [
-                (one.name, type(one.errors[0]).__name__)
-                if isinstance(one, Refused)
-                else (one.name, type(one).__name__)
-                for one in answer.errors
-            ]
-            listed = ", ".join(f"{name} {fault}" for name, fault in faults)
-            if seen != faults or said(Small, **data) != f"RecordError: Small: {listed}":
-                wrong.append((choices, unknown, seen))
+            listed = ", ".join(f"{name} {kind_name(fault)}" for name, fault in faults)
+            all_of = several(*(fault_of(name, fault) for name, fault in faults))
+            words = said(Small, **data)
+            if apart(answer) != (Rejected, all_of):
+                wrong.append((choices, unknown, answer))
+            elif words != f"RecordError: Small: {listed}":
+                wrong.append((choices, unknown, words))
+            else:
+                again = gives(record_from, Small, data)
+                if apart(again) != (Rejected, all_of):
+                    wrong.append((choices, unknown, again))
         else:
             values = [(name, one, what != "missing") for name, one, _, what in told]
-            made = gives(Small, **data)
-            held = [(n, getattr(made, n), _given(made, n)) for n, _, _ in values]
-            seen_values = [
-                (one.name, one.value, one.given) for one in answer.value.items
-            ]
-            if seen_values != values or held != values:
-                wrong.append((choices, unknown, seen_values))
+            items = several(
+                *((Value, apart(n), apart(v), apart(g)) for n, v, g in values)
+            )
+            record = gives(Small, **data)
+            held = [(n, getattr(record, n)) for n, _, _ in values]
+            if apart(answer) != (Accepted, (Values, items)):
+                wrong.append((choices, unknown, answer))
+            elif (
+                type(record) is not Small
+                or apart(gives(values_of, record)) != (Values, items)
+                or [apart(v) for _, v in held] != [apart(v) for _, v, _ in values]
+            ):
+                wrong.append((choices, unknown, record))
     assert not wrong, wrong[:3]
 
 
-def _given(record: Record, name: str) -> bool:
-    return next(one.given for one in record.__values__.items if one.name == name)
+def kind_name(fault: object) -> str:
+    return "UnknownField" if fault == "UnknownField" else fault[0].__name__
 
 
 def test_two_records_and_what_they_are_equal_to() -> None:
@@ -225,11 +252,30 @@ for _place in range(3):
         )
 
 
-def define(name: str, lines: list[str]) -> str:
+def define(lines: list[str]) -> str:
     """Make a record class from the lines of its body; say what came out."""
-    source = "\n    ".join([f"class {name}(Record):", *lines])
-    space = dict(globals(), PREPARED=field(TextField(max_length=3)))
-    return said(exec, source, space)
+    prepared = gives(field, gives(TextField, max_length=3))
+    space = dict(globals(), PREPARED=prepared)
+    gives(exec, body([GOOD.format(name) for name in "abc"]), space)
+    return said(exec, body(lines), space)
+
+
+def body(lines: list[str]) -> str:
+    return "\n    ".join(["class Made(Record):", *lines])
+
+
+def made_of(names: str) -> None:
+    """Look at all of a class that was made, member by member."""
+    space = dict(globals())
+    gives(exec, body([GOOD.format(name) for name in names]), space)
+    schema = space["Made"].__schema__
+    assert type(schema) is Schema
+    assert apart(schema.name) == apart("Made")
+    text = (TextField, apart(3), apart(1))
+    expected = [
+        (Member, apart(name), text, apart(MISSING), apart("")) for name in names
+    ]
+    assert [apart(member) for member in schema.members] == expected
 
 
 def test_every_wrong_declaration_in_every_place() -> None:
@@ -239,20 +285,20 @@ def test_every_wrong_declaration_in_every_place() -> None:
         name = "abc"[place]
         lines[place] = line.format(name)
         named = "other" if label == "twice" else name
-        answer = define("Made", lines)
+        answer = define(lines)
         if answer != f"DefinitionError: {named}: {rule}":
             wrong.append((place, label, answer))
     for place in range(3):
         lines = [GOOD.format(name) for name in ("a", "b", "c")]
         lines.insert(place, "PREPARED = 1")
-        answer = define("Made", lines)
+        answer = define(lines)
         expected = "DefinitionError: PREPARED: must be declared with field(...)"
         if answer != expected:
             wrong.append((place, "stray", answer))
-    good = define("Made", [GOOD.format(name) for name in ("a", "b", "c")])
-    assert good == "made"
+    made_of("abc")
+    made_of("cab")
     assert not wrong, wrong[:3]
-    assert define("Made", ["pass"]) == "DefinitionError: Made: must have a field"
+    assert define(["pass"]) == "DefinitionError: Made: must have a field"
 
 
 def test_every_wrong_set_of_members() -> None:
@@ -264,8 +310,17 @@ def test_every_wrong_set_of_members() -> None:
         expected = (
             f"DefinitionError: {repeated}: must be there once" if repeated else "made"
         )
-        if (answer := said(Schema, "Made", members)) != expected:
+        answer = said(Schema, "Made", members)
+        if answer != expected:
             wrong.append((names, answer))
+        elif not repeated:
+            schema = gives(Schema, "Made", members)
+            kept = type(schema.members) is tuple and len(schema.members) == 3
+            kept = kept and all(
+                a is b for a, b in zip(schema.members, members, strict=True)
+            )
+            if apart(schema.name) != apart("Made") or not kept:
+                wrong.append((names, "what was made"))
     for place in range(3):
         members = [Member(name, kind) for name in "abc"]
         members[place] = "no member"
@@ -276,7 +331,7 @@ def test_every_wrong_set_of_members() -> None:
     assert said(Schema, "Made", ()) == "DefinitionError: Made: must have a field"
 
 
-def test_fields_of_two_authors_stay_apart() -> None:
+def test_fields_of_two_authors_stay_apart() -> None:  # noqa: C901  # one world
     base = Schema("Made", (Member("a", TextField(max_length=3)),))
     hr = Schema("Hr", (Member("a", IntegerField()), Member("b", IntegerField())))
     custom = Schema("Custom", (Member("a", BooleanField()),))
@@ -285,12 +340,25 @@ def test_fields_of_two_authors_stay_apart() -> None:
         full = base
         for source, more in order:
             full = gives(full.extended, source, more)
-        keys = [member.key for member in full.members]
-        said_keys = ["a"] + [f"{s}.{m.name}" for s, more in order for m in more.members]
-        parts = [full.part(s) == more.members for s, more in order]
-        native = full.part("") == base.members
-        if keys != said_keys or not all(parts) or not native:
-            wrong.append((order[0][0], keys))
+        expected = [("a", "", base.members[0])]
+        expected += [(m.name, s, m) for s, more in order for m in more.members]
+        if type(full) is not Schema or apart(full.name) != apart("Made"):
+            wrong.append((order[0][0], "what was made"))
+        if len(full.members) != len(expected):
+            wrong.append((order[0][0], "how many"))
+        for member, (name, source, first) in zip(full.members, expected, strict=False):
+            if (
+                type(member) is not Member
+                or apart(member.name) != apart(name)
+                or apart(member.source) != apart(source)
+                or member.field is not first.field
+                or member.default is not first.default
+            ):
+                wrong.append((order[0][0], name, source))
+        for source, more in (*order, ("", base)):
+            part = gives(full.part, source)
+            if apart(part) != apart(more.members):
+                wrong.append((order[0][0], source, part))
         for source, _ in order:
             answer = said(full.extended, source, custom)
             if answer != f"DefinitionError: {source}: is already a source":
@@ -311,9 +379,11 @@ def test_a_default_is_judged_each_time() -> None:
         for one, default in ((member, 7), (other, 5)):
             answer = gives(one.validate, MISSING)
             expected = (
-                Accepted(default) if default <= most else Rejected((WrongType(),))
+                (Accepted, apart(default))
+                if default <= most
+                else (Rejected, several((WrongType,)))
             )
-            if answer != expected:
+            if apart(answer) != expected:
                 wrong.append((most, default, answer))
     LimitedField.most = 9
     assert not wrong, wrong

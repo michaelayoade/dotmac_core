@@ -2,6 +2,7 @@
 
 from itertools import product
 
+from apart import apart
 from fixed import gives, said
 
 from dotmac_core.declared import (
@@ -12,6 +13,7 @@ from dotmac_core.declared import (
     field,
     is_declared,
 )
+from dotmac_core.fields import MISSING
 from dotmac_core.schema import Record
 from dotmac_core.text_field import TextField
 
@@ -46,6 +48,8 @@ def test_every_name() -> None:
         answer = said(check_name, name)
         if answer != expected:
             wrong.append((name, answer))
+        elif taken and gives(check_name, name) is not None:
+            wrong.append((name, "something was given"))
     assert not wrong, wrong[:3]
 
 
@@ -70,6 +74,10 @@ def test_every_second_setting_of_a_name_in_one_body() -> None:
         expected = ["made"] * 3
         if refused:
             expected[repeat] = "DefinitionError: a: must be there once"
+        kept = {name: body.get(name) for name in names}
+        stands = made[first] if refused else made[second]
+        if answers == expected and kept["a"] is not stands:
+            wrong.append((names, first, second, "what is kept"))
         if answers != expected:
             wrong.append((names, first, second, answers))
     assert not wrong, wrong[:3]
@@ -79,14 +87,23 @@ def helper() -> object:
     return field(KIND)
 
 
-def test_a_declaration_knows_its_place_and_keeps_its_first_name() -> None:
-    outside_a_class = (field(KIND), helper())
-    wrong = [("no class", one) for one in outside_a_class if one.place is not None]
+def test_a_declaration_knows_its_place_and_keeps_its_first_name() -> None:  # noqa: C901  # one world
+    wrong = []
+    for default in ((), ("z",)):
+        keywords = {"default": default[0]} if default else {}
+        for one in (gives(field, KIND, **keywords), helper()):
+            if type(one) is not Declaration or one.field is not KIND:
+                wrong.append(("made", one))
+            elif one.place is not None or apart(one.name) != apart(""):
+                wrong.append(("no class", one))
+        one = gives(field, KIND, **keywords)
+        if one.default is not (default[0] if default else MISSING):
+            wrong.append(("default", one.default))
     for names in (("x", "y"), ("y", "x")):
         declaration = field(KIND)
         for owner, name in zip((Body, Declaration), names, strict=True):
             declaration.__set_name__(owner, name)
-        if declaration.name != names[0]:
+        if apart(declaration.name) != apart(names[0]):
             wrong.append(("name", names))
     for value, is_one in (
         (field(KIND), True),
@@ -110,11 +127,13 @@ def test_every_reading_of_a_value_and_two_records_side_by_side() -> None:
     first = gives(two, a="p", b="q")
     second = gives(two, a="r", b="s")
     for one, said_values in ((first, "pq"), (second, "rs"), (first, "pq")):
-        if (one.a, one.b) != tuple(said_values):
+        if apart((one.a, one.b)) != apart(tuple(said_values)):
             wrong.append(("read", said_values))
     for name in ("a", "b"):
         declared = getattr(two, name)
-        if declared.name != name or getattr(two, name) is not declared:
+        again = getattr(two, name)
+        kept = declared.field is KIND and declared.default is MISSING
+        if apart(declared.name) != apart(name) or again is not declared or not kept:
             wrong.append(("class", name))
         answer = said(declared.__get__, object(), object)
         if answer != "AttributeError: only a record holds values":
