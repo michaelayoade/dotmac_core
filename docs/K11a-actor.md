@@ -92,8 +92,8 @@ first that fails is the one reason given.
 | 3 | it is of the issuer of this entry | `WRONG_ISSUER` | C01 |
 | 4 | `valid_from <= now` | `NOT_YET_VALID` | C01 |
 | 5 | `now < valid_until` | `EXPIRED` | C01 |
-| 6 | the directory gives identities with exactly this issuer and outside ID, all of one subject, and that subject | `UNKNOWN`: nobody is made on the way | C02, C07 |
-| 7 | exactly one of them isn't withdrawn | `WITHDRAWN` if there is none, `UNKNOWN` if there are more | C02 |
+| 6 | the directory gives identities with exactly this issuer and outside ID, no identity ID twice, all of one subject, and that subject, told one way: one activity and one kind | `UNKNOWN`: nobody is made on the way | C02, C07 |
+| 7 | exactly one of them isn't withdrawn (asked after 6: an ID listed twice, withdrawn or not, is already refused) | `WITHDRAWN` if there is none, `UNKNOWN` if there are more | C02 |
 | 8 | the subject is active | `INACTIVE` | C02 |
 | 9 | the subject is of the kind that the evidence says | `OTHER_KIND` | C02 |
 
@@ -103,7 +103,10 @@ first that fails is the one reason given.
   subjects, nobody gets in: Ada's old badge never becomes Ben's. Ada herself may get a new identity for
   the same pair. That storage refuses the second subject is for K12c.
 - The directory isn't asked before 1 to 5 hold, so a stranger learns nothing about who is known.
+- **One identity listed twice contradicts itself**, withdrawn and live or both the same: an identity that
+  is withdrawn stays so (K11.0, section 1), and a stale row beside the right one says nothing (D-096).
 - Texts are compared exactly: `ADA` isn't `ada`, also if the directory thinks so.
+- **Calls at one entry don't disturb each other**, also when one is made while the host answers another.
 - **The time comes from the host's clock**, never from a request, a module or the caller.
 - **What a verifier must do:** answer `Rejected` to all evidence that is malformed, forged or issued
   later than `now`, and give the interval exactly as it was authenticated, `[valid_from, valid_until)`,

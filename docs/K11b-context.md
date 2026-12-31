@@ -86,6 +86,9 @@ delegation, and two different subjects. So nobody is giver and service at once, 
 - `correlation_id` is a UUID from the host, and no evidence: nothing may be decided by it. Later work that
   belongs to this gets a context of its own from the gate, with the same ID.
 
+- **Calls at one gate don't disturb each other**, also when one is made while the host answers another.
+- The context holds the very delegation that storage gave.
+
 ## The nested call
 
 **It is handed on as an argument. Nothing in the core keeps or looks up a current one.** So a missing
