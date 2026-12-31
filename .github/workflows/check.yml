@@ -9,7 +9,8 @@ permissions:
 jobs:
   check:
     runs-on: ubuntu-24.04
-    timeout-minutes: 10
+    # Both full checks on 2098d69 exhausted ten minutes. Keep the complete suite.
+    timeout-minutes: 60
     strategy:
       matrix:
         python: ["3.12", "3.13"]

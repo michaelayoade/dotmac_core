@@ -13,7 +13,8 @@ Use the [decision hierarchy](../../ROADMAP.md#decision-hierarchy) first. Apply t
 | Policy and delivery | DEC-001 and DEC-002, with the role split in DEC-007 | No inferred policy or authority from a prior example, report or technical sign-off. |
 | Staffing and pace | DEC-004 autonomous dispatch, DEC-005 and DEC-006 | DEC-003 and the numerical limit in DEC-004 are historical. Workspace and runtime limits, single writers and independent review still apply. |
 | Implementation | DEC-007 | Earlier exceptions allowing the coordinator to build small changes are retired. |
-| Roadmap execution | DEC-008 | Earlier requests for fresh owner approval of covered work are superseded. The coordinator still assigns eligible work. P5 selection, publication, deployment and the other decisions listed as reserved in DEC-008 remain with the owner. |
+| Core integration | DEC-014, DEC-015 and DEC-016 | Core pushes and CI are authorised through the protected PR process. No outside contributions, release, package publication or deployment. |
+| Roadmap execution | DEC-008 as amended for Core | Earlier requests for fresh owner approval of covered work are superseded. The coordinator still assigns eligible work. P5 selection, publication, deployment and the other decisions listed as reserved in DEC-008 remain with the owner. |
 
 ## Recorded direction
 
@@ -67,6 +68,8 @@ At `8e5eeb3`, K17a's handoff required K12a for code but the queue's `After` colu
 **DEC-014 · 31 December 2026 · Core has a public GitHub repository.** Michael: "push new ccore to a public repo so that ci/cd can be run at no cost". Covers this repository, its branches and its CI. This replaces, for Core only, the reservation of "a GitHub repository" and "push" in DEC-008. Still reserved: a release, a published package, deployment, paid runners, and the Domain and Standards repositories. Before the first push all files and the whole history were searched for secrets, personal and customer data, server names and quoted standards: none found. The commit address was public before. From now on everything pushed is public for good: no licensed text, no data, no internal host, also in evidence and commit messages. There is no licence file, so all rights stay reserved; whether to grant one is the owner's choice. [D-029](../kernel-plan/DEFECTS.md) can now be worked on.
 
 **DEC-015 · 31 December 2026 · No licence for now.** Michael chose to grant no licence and to be named as the owner of the rights: [LICENSE](../../LICENSE). Contributions from outside aren't accepted for now. Reason: a licence can be granted later and can't be taken back for a published version (DP22), and nobody has asked for one (DP07). Before any licence a qualified person confirms who owns the code, and how far copyright reaches for code that agents wrote. Recommended then: Apache 2.0. Reconsider when a customer, partner or product needs to use Core.
+
+**DEC-016 · 31 December 2026 · Git management and CI/CD.** Michael requested protected integration and independent review. The coordinator activated [Core main protection](GIT.md#core-enforcement-and-transition) with both current GitHub Actions checks and no bypass. Apply DP11, DP13 and DP26. One GitHub account has write access, so require a PR and record independent technical review of the exact candidate separately. Revisit platform approvals when another eligible reviewer is available. Verify any replacement checks before switching them. Keep D-029 open until the hosted evidence is complete. Recover with reviewed reverts and retain the protection throughout.
 
 ## Recording a material choice
 

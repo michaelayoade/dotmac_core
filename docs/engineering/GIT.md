@@ -1,0 +1,51 @@
+# Git management and CI/CD
+
+[Roadmap](../../ROADMAP.md) · [Current authority](DECISIONS.md#current-authority) · [Acceptance](../kernel-plan/DELIVERY.md) · [Configuration evidence](../assurance/CONFIGURATION.md) · [Learning](KNOWLEDGE.md)
+
+P1 covers development, integration and preparation for release. Local acceptance, hosted enforcement, release and deployment each require evidence. The coordinator records the applicable decision in the existing work item.
+
+## Authority and scope
+
+DEC-014 covers Core's public repository, pushes and CI. DEC-015 reserves rights and excludes outside contributions. Check every proposed public diff, commit, PR, log and artifact for credentials, personal or customer data, restricted texts and private infrastructure details. Keep sensitive evidence in its controlled system.
+
+Domain and Standards keep their own local checks and history. Publication of those repositories, paid services, package publication, releases and deployments require separate authority. These instructions grant no new access.
+
+## From assignment to merge
+
+1. **Claim the change.** Use a short-lived `work/<id>` branch from a recorded base. Check existing branches, worktrees and file owners. Assign a single writer per resource and a separate reviewer. Use a dedicated worktree where writers could overlap. Keep commits focused, reversible and traceable to the work item.
+2. **Prepare the PR.** Push the reviewed scope to its branch. Use the [PR template](../../.github/pull_request_template.md). Name changed contracts, affected consumers and exclusions. Do not rewrite a shared branch without its owners' agreement. Keep main free of direct pushes, force pushes and deletions.
+3. **Review independently.** A reviewer who did not implement the change checks the exact candidate, counterexample, forbidden effects, tests and changed expectations. Record reviewer, revision, findings and disposition. The coordinator verifies that evidence before merge. The sole GitHub writer cannot approve their own PR. Independent technical review is recorded in the PR or linked evidence. GitHub enforces the PR and checks, not the identity of an independent reviewer in that evidence. Reassess required platform approvals when another eligible reviewer is available.
+4. **Verify integration.** Resolve conversations and bring the branch up to date with main. Record the base, PR head, tested merge revision and hosted run. Reconcile changed inputs and repeat affected review after either head or base changes. A stale review or successful run on another revision cannot clear this candidate. Merge only when all required checks succeeded, independent review covers the candidate and applicable holds are clear. Prefer a merge commit to preserve the reviewed commits and ancestry.
+5. **Verify after merge.** Record the resulting main revision, its run and any difference from the tested tree. If main fails, hold affected work, identify the cause and use a reviewed fix or revert through the same protections. Preserve history. Retire branches only after their owner releases them and the evidence is recoverable.
+
+## Required checks and change control
+
+Use locked inputs and repository-owned commands for every supported interpreter. Pin actions by full revision and grant minimum permissions. Keep untrusted changes away from privileged execution and credentials. Run focused checks during edits. Parallelise independent checks. Reuse evidence only with matching artifacts, inputs, dependencies, interpreters, configuration and cases. A cache hit cannot replace a required run.
+
+Review changes to workflows, runners, thresholds, locks, fixtures and expected results under [S3 and S4](../assurance/README.md#local-requirements-and-evidence). Preserve typing, coverage, architecture, installed-consumer and fault detection guarantees. Never remove tests, weaken a gate or bypass a rule to obtain a pass. Missing, empty, skipped, cancelled, timed-out or failed mandatory work blocks integration. Inspect the job results and expected inventory even when the platform allows a merge. A green CI run cannot clear a reopened acceptance claim by itself.
+
+Keep Docker and PostgreSQL tests on the dedicated server, with restricted access, isolated synthetic data and one mutation job at a time. Hosted pure-package checks cannot establish database guarantees.
+
+## Core enforcement and transition
+
+On 31 December 2026, [ruleset 30955077](https://github.com/michaelayoade/dotmac_core/rules/30955077) was activated for `refs/heads/main`. The read-back showed no bypass actors, required PRs and resolved threads, no forced updates or deletion, strict up-to-date checks and GitHub Actions as the source of `check (3.12)` and `check (3.13)`. One account could push. The required GitHub approval count was zero.
+
+Both jobs in [run 52906980099](https://github.com/michaelayoade/dotmac_core/actions/runs/52906980099) exceeded the ten-minute limit on `2098d69`. Allow up to 60 minutes for each full check while measuring the actual cost. Keep the full command and both interpreters. If the bound is insufficient, review the bottleneck and partitioning before increasing it again.
+
+Recheck effective rules, the source app, the candidate's checks and any bypass before claiming protection or changing the workflow. These read-only commands use the existing GitHub CLI identity.
+
+```sh
+gh api repos/michaelayoade/dotmac_core/rules/branches/main
+gh api repos/michaelayoade/dotmac_core/rulesets/30955077
+gh pr view --json baseRefOid,headRefOid,mergeStateStatus,statusCheckRollup
+```
+
+For a replacement workflow such as `work/ci`, keep the runner, tests and workflow together. Prove the new check on an up-to-date PR. A final `gate` must run even on failure, require successful Python matrices and account for every expected fault exactly once per version. Challenge missing, duplicate, malformed and wrong-version artifacts and failed, skipped or cancelled jobs. Check evidence independently before switching required names. Preserve compatible contexts during transition or replace requirements in one reviewed ruleset update after the new proof succeeds. Never disable protection between versions. Recheck all open PRs after a change.
+
+[D-029](../kernel-plan/DEFECTS.md) stays open until the required hosted proof is recorded. Retain settings, evidence of a blocked candidate, successful integration and the exact main run. Verify destructive rejection cases in an isolated test context without risking main.
+
+## Release, recovery and learning
+
+For a separately authorised release, record source and dependency revisions, immutable build digests, inventory, licence review, provenance, approval, support ownership and recovery evidence. Promote the verified bytes. Never move a release tag or replace an artifact under an existing version. Deployment requires its own authority, monitoring and rollback criteria. Rehearse migration, reconciliation, backup and restore for durable state. Reverting code alone cannot demonstrate data recovery.
+
+Use the [implementation feedback loop](README.md#learning-from-implementation-gaps) for broken checks, repeated failures and avoidable delays. Record the failed guarantee, correction and next comparable check. Review effectiveness and waiting time in the existing weekly brief.

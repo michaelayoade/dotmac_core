@@ -1,6 +1,6 @@
 # AI engineering operating model
 
-[Roadmap](../../ROADMAP.md) · [Quality and security](../assurance/README.md) · [Five-assignment pilot](PILOT.md) · [Knowledge and learning](KNOWLEDGE.md) · [Reporting](REPORTS.md)
+[Roadmap](../../ROADMAP.md) · [Quality and security](../assurance/README.md) · [Five-assignment pilot](PILOT.md) · [Git and CI/CD](GIT.md) · [Knowledge and learning](KNOWLEDGE.md) · [Reporting](REPORTS.md)
 
 Use the current work item, specification, tests, register and evidence report. The coordinator records decisions where they already belong. A short change can fit on one page. Keep all existing technical gates, review requirements and human authorities.
 

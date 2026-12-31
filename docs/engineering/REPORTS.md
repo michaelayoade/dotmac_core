@@ -34,6 +34,8 @@ Combine with the daily brief. Review progress against priorities, upcoming eligi
 
 Review [knowledge and continuous learning](KNOWLEDGE.md#verify-learning) in this same brief. Link the lessons applied and the observed outcomes on comparable assignments. Flag recurrences, disputed or superseded guidance, failed lookups and pending updates for the delivery coordinator. Give the owning source, next check and owner. Keep missing measurements unknown and unobserved effectiveness pending.
 
+For [Git and CI/CD](GIT.md), compare blocked PRs, stale review evidence, required checks, failed or cancelled runs and time spent waiting. Report observed protection drift separately from build failures. Link the exact candidate and run. Missing access leaves enforcement unverified.
+
 ## Monthly and milestone review
 
 Prepare a human review brief for the completed month, a programme milestone or a serious escape. Report quality trends, risks, security and AI use, user feedback, service readiness where applicable, action effectiveness, resources and unresolved exceptions. State what needs a decision and the consequence of deferral. For the pilot, show the entire sample and follow-up maturity. Use the same evidence when reviews coincide.

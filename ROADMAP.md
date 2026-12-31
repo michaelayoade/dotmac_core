@@ -177,6 +177,8 @@ Use the [live Kernel queue](docs/kernel-plan/WORK.md), [domain assignments](docs
 
 ## P1 · Evidence and engineering
 
+P1 owns [Git management and CI/CD](docs/engineering/GIT.md). Use isolated branches, independent review, protected pull requests and verification of the exact integrated candidate. Preserve mandatory checks across workflow changes. Record local acceptance, hosted enforcement, release and deployment separately. DEC-014 covers Core pushes and CI. Other publication and operational decisions remain reserved.
+
 P1 owns [Knowledge Management and Continuous Learning](docs/engineering/KNOWLEDGE.md) across all programmes. Before substantial work, search Knowledge MCP with explicit scope and retrieve the relevant records. Verify current decisions and evidence with their owners. Carry applicable lessons into the assignment. At handoff the coordinator updates durable references, reconciles superseded guidance and checks effectiveness at the next comparable case. Weekly reviews flag recurrences and missing observations.
 
 Use [configuration and evidence control](docs/assurance/CONFIGURATION.md) before dispatch and at handoff. Run `python3.12 -B tools/assurance.py` for live Kernel row states and dependency impact. A clean report verifies record consistency only.
