@@ -280,8 +280,9 @@ def is_a_list() -> type[Enum]:
     ids=lambda one: one.__name__,
 )
 def test_a_choice_that_can_change_is_refused(made: Callable[[], type[Enum]]) -> None:
+    choices = made()
     with pytest.raises(DefinitionError) as refused:
-        ChoiceField(choices=made())
+        ChoiceField(choices=choices)
     assert str(refused.value) == "choices: must hold only what can't change"
 
 

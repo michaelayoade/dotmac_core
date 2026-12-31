@@ -113,8 +113,9 @@ def test_f07_anything_but_a_pair_is_refused(value: object, fault: object) -> Non
 
 @pytest.mark.parametrize("default", [[1, 2], (1,), (1, "2"), (1, True), None])
 def test_f07_a_wrong_default_is_refused(default: object) -> None:
+    pair_field = PairField()
     with pytest.raises(DefinitionError):
-        Member("size", PairField(), default=default)
+        Member("size", pair_field, default=default)
 
 
 def wider() -> None:
@@ -347,8 +348,9 @@ class WithNull(FieldType[tuple[int, NoneType], Absence]):
 
 def test_null_inside_or_beside_two_others_is_left_alone() -> None:
     assert Member("a", WithNull()).written_type == tuple[int, NoneType]
+    either_or_null = EitherOrNull()
     with pytest.raises(DefinitionError):
-        Member("a", EitherOrNull())
+        Member("a", either_or_null)
 
 
 def test_a_kind_may_take_null_by_itself() -> None:
@@ -413,8 +415,9 @@ def test_a_type_with_something_changeable_on_it_is_no_setting() -> None:
         of: object = None
 
     for held in (Annotated[int, []], tuple[int, int]):
+        holding = Holding(held)
         with pytest.raises(DefinitionError, match="must be a field that can't change"):
-            Member("a", Holding(held))
+            Member("a", holding)
 
 
 @dataclass(frozen=True)
@@ -432,18 +435,21 @@ class Loose(FieldType[float, Absence]):
 def test_f08_a_reader_gives_the_exact_type_too() -> None:
     values = Values((Value("a", 42, given=True), Value("b", 4.5, given=True)))
     assert values.read_by("b", Loose()) == 4.5
+    loose = Loose()
     with pytest.raises(TypeError, match=r"^a is refused by Loose$"):
-        values.read_by("a", Loose())
+        values.read_by("a", loose)
 
 
 def test_the_type_of_the_faults_is_not_taken_for_that_of_the_values() -> None:
+    odd = Odd()
     with pytest.raises(DefinitionError):
-        Member("a", Odd())
+        Member("a", odd)
 
 
 def test_a_type_that_cannot_be_known_has_to_be_said() -> None:
+    mixed = Mixed()
     with pytest.raises(DefinitionError) as refused:
-        Member("a", Mixed())
+        Member("a", mixed)
     assert str(refused.value) == "a: must be written as its own type"
     # The first type in the brackets of its base is that of its values.
     assert Member("a", Silent()).written_type == tuple[int, int]
@@ -471,17 +477,20 @@ def test_f08_a_pair_from_data_is_read_by_its_kind() -> None:
     assert values.read_by("maybe.size", PairField()) is None
     assert values.read_by("maybe.size", Nullable(PairField())) is None
     assert values.read_by("custom.name", TextField(max_length=9)) == "a"
+    pair_field = PairField()
     with pytest.raises(TypeError, match=r"^custom.name is refused by PairField$"):
-        values.read_by("custom.name", PairField())
+        values.read_by("custom.name", pair_field)
+    pair_field_made = PairField()
     with pytest.raises(KeyError):
-        values.read_by("custom.other", PairField())
+        values.read_by("custom.other", pair_field_made)
 
 
 @pytest.mark.parametrize("kind", [tuple, frozenset, Range])
 def test_f08_a_class_alone_does_not_say_what_is_inside(kind: type[object]) -> None:
     for name in ("custom.size", "maybe.size"):
+        values_of_made = values_of(from_data())
         with pytest.raises(TypeError) as refused:
-            values_of(from_data()).read(name, kind)
+            values_of_made.read(name, kind)
         said = f"{kind.__name__} doesn't say what is inside: use read_by"
         assert str(refused.value) == said
 
@@ -513,8 +522,10 @@ def test_f08_a_module_gets_its_pair_typed() -> None:
 def test_null_is_said_as_nothing_but_none(said: object) -> None:
     body = {"__annotations__": {"size": said}}
 
+    type_made = type(Record)
+    declared = _declared(body, Nullable(PairField()))
     with pytest.raises(DefinitionError) as refused:
-        type(Record)("Wrong", (Record,), _declared(body, Nullable(PairField())))
+        type_made("Wrong", (Record,), declared)
     assert "must have its type written as" in refused.value.rule
 
 

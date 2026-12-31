@@ -1,13 +1,13 @@
 """The checks themselves: each wrong example must be refused, for its reason."""
 
 import ast
+import contextlib
 import json
 import re
 import runpy
 import subprocess
 import sys
 from collections.abc import Callable
-from contextlib import suppress
 from pathlib import Path
 
 import pytest
@@ -19,6 +19,7 @@ import check  # noqa: E402
 import declarations  # noqa: E402
 import faults  # noqa: E402
 import gate  # noqa: E402
+import guarded  # noqa: E402
 
 REFUSED = sorted((ROOT / "tests" / "refused").glob("*.py"))
 PROJECT = (ROOT / "pyproject.toml").read_text(encoding="utf-8")
@@ -410,6 +411,82 @@ def test_once():
 WEAK = "def test_limit():\n    import thing\n\n    assert thing.limit()\n"
 
 
+#: Without a fault there is nothing that passed.
+NOTHING_HERE = "import pytest\n\npytest.skip('nothing', allow_module_level=True)\n"
+SKIPPED_TEST = """
+import pytest
+
+def test_elsewhere():
+    pytest.skip("not here")
+"""
+FLAKY = """
+from pathlib import Path
+
+def test_once():
+    seen = Path(__file__).with_name("seen")
+    if not seen.exists():
+        seen.write_text("")
+        raise ValueError
+"""
+ABORTS_AT_EXIT = """
+import atexit
+import os
+
+def test_passes():
+    atexit.register(os.abort)
+"""
+FAILS_AND_DIES = """
+import atexit
+import os
+
+def test_limit():
+    import thing
+
+    if thing.limit() != 1:
+        atexit.register(os.abort)
+    assert thing.limit() == 1
+"""
+PROGRAM_FAILS = MODULE.replace(
+    "return LIMIT", "import pytest\n\n    pytest.fail(str(LIMIT))"
+)
+UNITTEST = """
+import unittest
+
+def test_limit():
+    import thing
+
+    unittest.TestCase().assertEqual(thing.limit(), 1)
+"""
+ONLY_WITH_THE_FAULT = """
+import pytest
+
+def test_limit():
+    import thing
+
+    if thing.limit() == 1:
+        pytest.skip("not here")
+    assert thing.limit() == 1
+"""
+RAISES_THEN_PASSES = """
+from pathlib import Path
+
+def test_once():
+    import thing
+
+    seen = Path(__file__).with_name("seen")
+    if thing.limit() != 1 and not seen.exists():
+        seen.write_text("")
+        raise ValueError
+"""
+SILENT = """
+def test_limit():
+    import thing
+
+    if thing.limit() != 1:
+        raise AssertionError
+"""
+
+
 def _made_up(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, suite: tuple[str, ...]
 ) -> Path:
@@ -423,6 +500,10 @@ def _made_up(
     monkeypatch.setattr(faults, "ROOT", tmp_path)
     monkeypatch.setattr(faults, "SOURCE", source)
     return source / "thing.py"
+
+
+def _tried(path: Path, fault: str) -> faults.Seen:
+    return faults.outcome(path, fault, faults.baseline())
 
 
 def _said(seen: object) -> object:
@@ -450,7 +531,8 @@ def _said(seen: object) -> object:
         ((XFAILS,), WRONG, "unverified"),
         ((SKIPS,), WRONG, "unverified"),
         ((MARKED,), WRONG, "unverified"),
-        ((MARKED_FAILS,), WRONG, "unverified"),
+        # Expected to fail with and without the fault: known, and no credit.
+        ((MARKED_FAILS,), WRONG, "not noticed"),
         ((SKIPPED_WHOLE,), WRONG, "unverified"),
         ((XFAILS, FAILS), WRONG, "noticed"),
         ((VANISHES,), WRONG, "no tests"),
@@ -494,18 +576,19 @@ def test_only_a_failed_assertion_of_a_test_counts(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     path = _made_up(tmp_path, monkeypatch, suite)
-    assert _said(faults.outcome(path, fault)) == expected
+    assert _said(_tried(path, fault)) == expected
 
 
 def test_what_is_noticed_names_its_test_and_assertion(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     path = _made_up(tmp_path, monkeypatch, (PASSES, FAILS))
-    seen = faults.outcome(path, WRONG)
-    assert (seen.test, seen.phase, seen.said) == (
+    seen = _tried(path, WRONG)
+    assert (seen.test, seen.phase, seen.said, seen.at) == (
         "tests/units/test_1.py::test_limit",
         "call",
         "assert 2 == 1",
+        "units/test_1.py:4",
     )
 
 
@@ -513,14 +596,31 @@ def test_a_run_that_takes_too_long_is_no_evidence(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     path = _made_up(tmp_path, monkeypatch, (SLOW,))
+    base = faults.baseline()
     monkeypatch.setattr(faults, "RUNS", ((("-qx",), 5),))
-    assert _said(faults.outcome(path, WRONG)) == "ran too long"
+    assert _said(faults.outcome(path, WRONG, base)) == "ran too long"
 
 
 @pytest.mark.parametrize(
     "suite",
-    [(), (STOPS.replace("== 1", "== 2"),), (FAILS.replace("== 1", "== 2"),)],
-    ids=["no tests", "a file that doesn't load", "a test that fails"],
+    [
+        (),
+        (STOPS.replace("== 1", "== 2"),),
+        (FAILS.replace("== 1", "== 2"),),
+        (NOTHING_HERE,),
+        (SKIPPED_TEST,),
+        (FLAKY,),
+        (ABORTS_AT_EXIT,),
+    ],
+    ids=[
+        "no tests",
+        "a file that doesn't load",
+        "a test that fails",
+        "a file skipped as a whole",
+        "no test passes",
+        "raises once, and would pass a second time",
+        "the process dies after its report",
+    ],
 )
 def test_without_a_passing_baseline_nothing_is_tried(
     suite: tuple[str, ...],
@@ -536,15 +636,75 @@ def test_without_a_passing_baseline_nothing_is_tried(
 def test_a_skip_of_the_baseline_is_not_the_faults(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    there = "import pytest\n\n\ndef test_elsewhere():\n    pytest.skip('not here')\n"
-    path = _made_up(tmp_path, monkeypatch, (there, PASSES))
-    baseline = faults.outcome(path, MODULE)
-    assert (baseline.outcome, baseline.unverified) == (
-        "unverified",
-        ("tests/units/test_0.py::test_elsewhere",),
+    path = _made_up(tmp_path, monkeypatch, (SKIPPED_TEST, PASSES))
+    base = faults.baseline()
+    assert (base.why, base.known) == (
+        "",
+        frozenset({"tests/units/test_0.py::test_elsewhere"}),
     )
-    seen = faults.outcome(path, WRONG, frozenset(baseline.unverified))
-    assert seen.outcome == "not noticed"
+    assert faults.outcome(path, WRONG, base).outcome == "not noticed"
+
+
+@pytest.mark.parametrize(
+    ("suite", "fault", "expected"),
+    [
+        ((FAILS_AND_DIES,), WRONG, "cut short"),
+        ((FAILS,), PROGRAM_FAILS, "raised"),
+        ((UNITTEST,), WRONG, "raised"),
+        ((ONLY_WITH_THE_FAULT,), WRONG, "unverified"),
+        ((RAISES_THEN_PASSES,), WRONG, "raised"),
+    ],
+    ids=[
+        "an assertion, then the process dies",
+        "the program calls pytest.fail",
+        "an assertion of unittest",
+        "a test that did not pass without the fault",
+        "a second run does not hide a failure",
+    ],
+)
+def test_only_a_whole_run_and_an_assertion_of_the_tests_count(
+    suite: tuple[str, ...],
+    fault: str,
+    expected: str,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    path = _made_up(tmp_path, monkeypatch, suite)
+    assert _said(_tried(path, fault)) == expected
+
+
+@pytest.mark.parametrize(
+    ("ended", "returned", "collected", "expected"),
+    [
+        (1, 1, 1, "noticed"),
+        (1, -6, 1, "cut short"),
+        (1, 0, 1, "cut short"),
+        (1, 1, 0, "no tests"),
+        (5, 5, 1, "no tests"),
+        (2, 2, 1, "cut short"),
+    ],
+)
+def test_an_assertion_counts_only_in_a_whole_run(
+    ended: int, returned: int, collected: int, expected: str
+) -> None:
+    failed = {
+        "phase": "call",
+        "test": "t",
+        "kind": "assertion",
+        "said": "",
+        "at": "a:1",
+    }
+    end = {"phase": "end", "ended": ended, "collected": collected}
+    base = faults.Baseline("", frozenset(), frozenset({"t"}))
+    assert faults.judged([failed, end], returned, base).outcome == expected
+
+
+def test_an_assertion_without_text_names_its_place(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    path = _made_up(tmp_path, monkeypatch, (SILENT,))
+    seen = _tried(path, WRONG)
+    assert (seen.outcome, seen.at) == ("noticed", "units/test_0.py:6")
 
 
 #: A test that gives the helper one call, with its argument ready.
@@ -591,7 +751,7 @@ def test_only_the_one_call_is_judged_by_the_helper(
     helper = (faults.ROOT / "tests" / "units" / "fixed.py").read_text("utf-8")
     path = _made_up(tmp_path, monkeypatch, (suite,))
     (tmp_path / "tests" / "units" / "fixed.py").write_text(helper, "utf-8")
-    assert _said(faults.outcome(path, fault)) == expected
+    assert _said(_tried(path, fault)) == expected
 
 
 def test_a_first_use_case_hands_its_helper_one_ready_call() -> None:
@@ -657,7 +817,7 @@ def test_the_shards_together_try_every_fault_once(
 ) -> None:
     folder = _made_up_shards(tmp_path, monkeypatch, of=3)
     total = len(faults.every())
-    at = [[row["at"] for row in _rows(folder / gate.name(k))] for k in (1, 2, 3)]
+    at = [[row["index"] for row in _rows(folder / gate.name(k))] for k in (1, 2, 3)]
     assert at == [list(range(k, total, 3)) for k in range(3)]
     assert gate.list_problems(folder, 3) == []
 
@@ -672,7 +832,7 @@ def test_without_the_option_the_record_is_as_before(
     rows = _rows(record)
     assert len(rows) == len(faults.every())
     assert set(rows[0]) == {
-        *("file", "fault", "outcome", "test", "phase", "said", "unverified")
+        *("file", "fault", "outcome", "test", "phase", "said", "at")
     }
 
 
@@ -766,7 +926,7 @@ def _not_json(folder: Path) -> None:
         _change("code", "another"),
         _change("fault", "another"),
         _change("of", 1),
-        _change("at", 10_000),
+        _change("index", 10_000),
         _one_shard_more,
         _not_json,
     ],
@@ -866,15 +1026,17 @@ def test_a_stopped_shard_shows_how_far_it_came_and_is_refused(
     last = faults.every()[-1][2]
     real = faults.outcome
 
-    def stops(where: Path, faulty: str, known: frozenset[str] = frozenset()) -> object:
+    def stops(where: Path, faulty: str, base: faults.Baseline) -> object:
         if faulty == last:
             raise OSError
-        return real(where, faulty, known)
+        return real(where, faulty, base)
 
     monkeypatch.setattr(faults, "outcome", stops)
+    folder.mkdir()
     for part in (1, 2):
-        with suppress(OSError):
-            _shard(folder / gate.name(part), part, 2)
+        argv = [str(folder / gate.name(part)), "--shard", f"{part}/2"]
+        with contextlib.suppress(OSError):
+            faults.run(argv)
     kept = [row for one in folder.iterdir() for row in _rows(one)]
     assert len(kept) == len(faults.every()) - 1
     assert gate.list_problems(folder, 2)
@@ -988,3 +1150,83 @@ def test_only_a_shard_takes_every_core(
 ) -> None:
     monkeypatch.setattr(faults.os, "cpu_count", lambda: cores)
     assert faults.workers(parts) == expected
+
+
+def test_the_unit_tests_catch_one_ready_call_only() -> None:
+    units = faults.ROOT / "tests" / "units"
+    files = {path.name: path.read_text("utf-8") for path in units.rglob("*.py")}
+    assert files
+    assert guarded.problems(files) == []
+
+
+CATCHING_HELPER = """
+def caught(call):
+    with pytest.raises(TypeError):
+        call()
+
+def through(word, make):
+    caught(make)
+"""
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "with pytest.raises(E):\n    f(g())\n",
+        "with pytest.raises(E):\n    f().g()\n",
+        "with pytest.raises(E):\n    a = make()\n    f(a)\n",
+        "with pytest.raises(E):\n    f(x + 1)\n",
+        "with contextlib.suppress(E):\n    f(g())\n",
+        "try:\n    f(g())\nexcept E:\n    pass\n",
+        "pytest.raises(E, f, g())\n",
+        "from pytest import raises\n",
+        "def test(request):\n    request.getfixturevalue('one')\n",
+        "with pytest.raises(E):\n    class A(g()):\n        pass\n",
+        CATCHING_HELPER + "def test():\n    def make():\n        a = g()\n"
+        "        class A:\n            x: int = a\n    caught(make)\n",
+        CATCHING_HELPER + "caught(lambda: f(g()))\n",
+        CATCHING_HELPER + "def make():\n    a = g()\n    return f(a)\n"
+        "TABLE = [make()]\ncaught(make)\n",
+        CATCHING_HELPER + "through('a', lambda: f(g()))\n",
+        CATCHING_HELPER
+        + "def test():\n    def make():\n        a = g()\n        f(a)\n"
+        "    caught(make)\n",
+        CATCHING_HELPER + "def test():\n    for make in (lambda: f(g()),):\n"
+        "        caught(make)\n",
+        CATCHING_HELPER + "@pytest.mark.parametrize('make', [lambda: f(g())])\n"
+        "def test(make):\n    caught(make)\n",
+        CATCHING_HELPER + "def table():\n    return [lambda: f(g())]\n"
+        "@pytest.mark.parametrize('make', table())\n"
+        "def test(make):\n    caught(make)\n",
+        (
+            "def test():\n    for make in (lambda: f(g()),):\n"
+            "        with pytest.raises(E):\n            make()\n"
+        ),
+    ],
+)
+def test_more_than_the_one_call_is_refused(text: str) -> None:
+    assert guarded.problems({"test_made_up.py": text})
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "with pytest.raises(E):\n    f(a, b.c, (d, -1), {**e, 'k': g}, lambda: h())\n",
+        "with pytest.raises(E):\n    a.b = 1\n",
+        "with pytest.raises(E):\n    del a[b]\n",
+        "with pytest.raises(E):\n    class A(B):\n        x: C[D] = field(e)\n",
+        CATCHING_HELPER + "def test():\n    def make():\n        for _ in (1, 2):\n"
+        "            class A:\n                x: int = field(e)\n"
+        "    caught(make)\n",
+        CATCHING_HELPER + "caught(lambda: f(a))\n",
+        CATCHING_HELPER + "caught(pickle.dumps)\n",
+        "def test():\n    value = g()\n    with pytest.raises(E):\n        f(value)\n",
+        # A table that no guard runs may make what it likes.
+        (
+            "@pytest.mark.parametrize('make', [lambda: f(g())])\n"
+            "def test(make):\n    make()\n"
+        ),
+    ],
+)
+def test_one_ready_call_is_accepted(text: str) -> None:
+    assert guarded.problems({"test_made_up.py": text}) == []

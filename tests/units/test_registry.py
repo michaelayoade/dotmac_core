@@ -366,7 +366,8 @@ WRONG: dict[str, Callable[[], object]] = {
     [*WRONG.values(), lambda: (None,), lambda: (NODE,), lambda: [SAMPLE]],
 )
 def test_what_is_no_tuple_of_owners_is_refused(make: Callable[[], object]) -> None:
-    assert refused(lambda: Registry(make())) == "owners: must be a tuple of owners"
+    given = make()
+    assert refused(lambda: Registry(given)) == "owners: must be a tuple of owners"
 
 
 @pytest.mark.parametrize(
@@ -378,7 +379,8 @@ def test_what_is_no_tuple_of_owners_is_refused(make: Callable[[], object]) -> No
     ],
 )
 def test_nothing_else_stands_among_owners(make: Callable[[], object]) -> None:
-    assert refused(lambda: Registry(make())) == "owners: must be a tuple of owners"
+    given = make()
+    assert refused(lambda: Registry(given)) == "owners: must be a tuple of owners"
 
 
 @pytest.mark.parametrize(
@@ -399,7 +401,8 @@ def test_nothing_else_stands_among_owners(make: Callable[[], object]) -> None:
     ],
 )
 def test_an_owner_has_a_tuple_of_doctypes(make: Callable[[], object]) -> None:
-    said = refused(lambda: Owner("sample", make()))
+    given = make()
+    said = refused(lambda: Owner("sample", given))
     assert said == "sample: must have a tuple of DocTypes"
 
 
@@ -418,7 +421,8 @@ def test_an_owner_has_a_tuple_of_doctypes(make: Callable[[], object]) -> None:
 )
 def test_an_owner_has_a_name(make: Callable[[], object], shown: str) -> None:
     rule = "must be ASCII letters, digits and _, starting with a letter"
-    assert refused(lambda: Owner(make())) == f"{shown}: {rule}"
+    given = make()
+    assert refused(lambda: Owner(given)) == f"{shown}: {rule}"
 
 
 class Twin(Record):
@@ -453,7 +457,8 @@ def _twin() -> type[Record]:
     ],
 )
 def test_a_class_that_is_not_there(make: Callable[[], object], shown: str) -> None:
-    assert refused(lambda: HERE[make()]) == f"{shown}: must be in the registry"
+    given = make()
+    assert refused(lambda: HERE[given]) == f"{shown}: must be in the registry"
 
 
 @pytest.mark.parametrize(
@@ -500,7 +505,8 @@ def test_classes_are_told_apart_by_identity(*, alike: bool) -> None:
     assert here[one.record].doctype is one
     assert here[two.record].doctype is two
     again = define("sample.again", 1, one.record).doctype
-    said = refused(lambda: Registry((Owner("sample", (one, two, again)),)))
+    owner = Owner("sample", (one, two, again))
+    said = refused(lambda: Registry((owner,)))
     assert said == "One: must have one key, not sample.again and sample.one"
 
 
@@ -511,7 +517,8 @@ class Several(tuple[DocType[Record], ...]):
 
 
 def test_the_doctypes_of_an_owner_are_exactly_a_tuple() -> None:
-    said = refused(lambda: Owner("sample", Several((NODE,))))
+    several = Several((NODE,))
+    said = refused(lambda: Owner("sample", several))
     assert said == "sample: must have a tuple of DocTypes"
 
 

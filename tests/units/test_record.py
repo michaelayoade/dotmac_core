@@ -182,8 +182,9 @@ def test_a_declaration_reads_only_its_own_kind_of_record() -> None:
     class Other(Record):
         name: Declared[int] = field(IntegerField())
 
+    other = Other(name=1)
     with pytest.raises(AttributeError, match=r"^only a record holds values$"):
-        Example.name.__get__(Other(name=1), Other)
+        Example.name.__get__(other, Other)
 
 
 # Fields from elsewhere.
@@ -246,8 +247,9 @@ def test_the_order_of_the_sources_does_not_matter() -> None:
 
 
 def test_a_schema_must_be_that_of_the_record() -> None:
+    grading = schema_of(Grading)
     with pytest.raises(DefinitionError):
-        record_from(Twin, {"grade": "A"}, schema_of(Grading))
+        record_from(Twin, {"grade": "A"}, grading)
 
 
 def test_the_schema_of_something_else_is_refused() -> None:
@@ -315,8 +317,9 @@ class OtherTypes(Record):
 def test_a_part_is_only_for_the_class_that_declared_it(
     source: str, part: type[Record]
 ) -> None:
+    whole = full()
     with pytest.raises(DefinitionError) as refused:
-        part_of(full(), source, part)
+        part_of(whole, source, part)
     assert str(refused.value) == f"{source}: is not a part declared by {part.__name__}"
 
 

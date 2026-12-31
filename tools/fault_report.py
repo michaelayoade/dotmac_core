@@ -1,8 +1,8 @@
 """A pytest plugin for ``faults.py``: write down what happened, test by test.
 
-One line of JSON for each file that didn't load or was skipped, each step of a
-test that raised or wasn't run as usual, and one at the end. So nothing is read
-from the exit code of a process.
+One line of JSON for each file that didn't load or was skipped, each test that
+passed, each step of a test that raised or wasn't run as usual, and one at the
+end, with the exit code that the process must then have.
 """
 
 from __future__ import annotations
@@ -35,11 +35,22 @@ def pytest_collectreport(report: pytest.CollectReport) -> None:
         _write(phase="collect", test=report.nodeid, kind=kind, said="")
 
 
-def _from_the_tests(raised: pytest.ExceptionInfo[BaseException]) -> bool:
-    """Say whether the tests or pytest raised it, not the program or what it calls."""
-    source = Path(str(raised.traceback[-1].path))
-    folders = (Path(os.environ[TESTS]), Path(_pytest.__file__).parent)
-    return any(source.is_relative_to(folder) for folder in folders)
+def _asserted_at(raised: pytest.ExceptionInfo[BaseException]) -> str:
+    """Give the line of the tests that raised it, or nothing if none did.
+
+    The frames of pytest are left out: what it raises for a test ends in that
+    test, and what it raises for the program ends in the program.
+    """
+    pytests = Path(_pytest.__file__).parent
+    own = [
+        one
+        for one in raised.traceback
+        if not Path(str(one.path)).is_relative_to(pytests)
+    ]
+    tests = Path(os.environ[TESTS])
+    if not own or not Path(str(own[-1].path)).is_relative_to(tests):
+        return ""
+    return f"{Path(str(own[-1].path)).relative_to(tests)}:{own[-1].lineno + 1}"
 
 
 @pytest.hookimpl(wrapper=True, tryfirst=True)
@@ -58,14 +69,19 @@ def pytest_runtest_makereport(
     elif call.excinfo is not None:
         # ``pytest.fail`` is also what a ``pytest.raises`` says that saw nothing raised.
         asserts = (AssertionError, pytest.fail.Exception)
-        failed = call.excinfo.errisinstance(asserts) and _from_the_tests(call.excinfo)
-        lines = str(call.excinfo.value).splitlines()
+        at = ""
+        if call.excinfo.errisinstance(asserts):
+            at = _asserted_at(call.excinfo)
+        lines = [line for line in str(call.excinfo.value).splitlines() if line]
         _write(
             phase=report.when,
             test=item.nodeid,
-            kind="assertion" if failed else "exception",
-            said=lines[0] if failed and lines else call.excinfo.typename,
+            kind="assertion" if at else "exception",
+            said=lines[0] if at and lines else call.excinfo.typename,
+            at=at,
         )
+    elif report.when == "call":
+        _write(phase="call", test=item.nodeid, kind="passed", said="")
     return report
 
 

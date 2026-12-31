@@ -51,7 +51,7 @@ def list_problems(folder: Path, shards: int) -> list[str]:
             if not rows:
                 problems.append(f"empty: {one}")
             for row in rows:
-                at = row["at"]
+                at = row["index"]
                 said = (row["file"], row["fault"], row["code"])
                 if not 0 <= at < len(full) or (full[at], len(full)) != (
                     said,

@@ -8,6 +8,7 @@ import typing
 import weakref
 from collections.abc import Callable
 from dataclasses import dataclass
+from functools import partial
 from types import GenericAlias
 from typing import Annotated, override
 
@@ -110,24 +111,28 @@ def record_with_null(kind: FieldType[object, Absence]) -> None:
         x: Declared[int | None] = field(Nullable(kind))
 
 
-type Entrance = Callable[[FieldType[object, Absence]], object]
+type Entrance = Callable[[FieldType[object, Absence]], Callable[[], object]]
 
 #: Each entrance, and the name that its refusal begins with.
 ENTRANCES: dict[str, tuple[Entrance, str]] = {
-    "Member": (lambda kind: Member("x", kind), "x"),
-    "Record": (record, "x"),
-    "Record with null": (record_with_null, "field"),
-    "check_kind": (lambda kind: check_kind("x", kind), "x"),
-    "ReadyKind": (lambda kind: ReadyKind("a.b", kind), "a.b"),
+    "Member": (lambda kind: partial(Member, "x", kind), "x"),
+    "Record": (lambda kind: partial(record, kind), "x"),
+    "Record with null": (lambda kind: partial(record_with_null, kind), "field"),
+    "check_kind": (lambda kind: partial(check_kind, "x", kind), "x"),
+    "ReadyKind": (lambda kind: partial(ReadyKind, "a.b", kind), "a.b"),
     "KindWithSettings": (
-        lambda kind: KindWithSettings("a.b", Nothing, lambda _: kind).build(
-            {"part": 1}, null=False
+        lambda kind: partial(
+            KindWithSettings("a.b", Nothing, lambda _: kind).build,
+            {"part": 1},
+            null=False,
         ),
         "a.b",
     ),
     "Kinds": (
-        lambda kind: Kinds((KindWithSettings("a.b", Nothing, lambda _: kind),)).build(
-            "a.b", {"part": 1}
+        lambda kind: partial(
+            Kinds((KindWithSettings("a.b", Nothing, lambda _: kind),)).build,
+            "a.b",
+            {"part": 1},
         ),
         "a.b",
     ),
@@ -141,7 +146,8 @@ def test_a_type_holding_something_gone_is_refused(
 ) -> None:
     enter, _name = ENTRANCES[entrance]
     kind = kind_of(*made(shape, when))
-    assert refused(lambda: enter(kind)).endswith(": must be written as its own type")
+    entrance_call = enter(kind)
+    assert refused(entrance_call).endswith(": must be written as its own type")
 
 
 @pytest.mark.parametrize(("shape", "when"), CASES)
@@ -184,7 +190,8 @@ def test_an_inherited_written_type_that_goes_later_is_refused(shape: str) -> Non
             return absence(value)
 
     del thing
-    assert refused(lambda: Member("x", Inherits())) == (
+    inherits = Inherits()
+    assert refused(lambda: Member("x", inherits)) == (
         "x: must be written as its own type"
     )
 

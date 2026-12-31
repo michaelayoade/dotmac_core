@@ -274,8 +274,19 @@ class Seen:
     test: str = ""
     phase: str = ""
     said: str = ""
-    #: The tests that were skipped or expected to fail.
-    unverified: tuple[str, ...] = ()
+    #: The file and line of the assertion that failed, under ``tests``.
+    at: str = ""
+
+
+@dataclass(frozen=True, slots=True)
+class Baseline:
+    """The run without a fault; ``why`` it can't be built on, or nothing."""
+
+    why: str
+    #: The tests that are skipped or expected to fail without a fault.
+    known: frozenset[str] = frozenset()
+    #: The tests that passed: only their assertions count.
+    passed: frozenset[str] = frozenset()
 
 
 #: What a run can show, the strongest first: the phase, the kind and its name.
@@ -283,6 +294,8 @@ SHOWN: Final = (
     ("call", "assertion", NOTICED),
     ("call", "exception", RAISED),
     ("call", "xpass", UNVERIFIED),
+    # An assertion of a test that didn't pass without the fault.
+    ("call", "unproved", UNVERIFIED),
     ("setup", "", "broke around a test"),
     ("teardown", "", "broke around a test"),
     ("collect", "", "did not load"),
@@ -290,74 +303,135 @@ SHOWN: Final = (
 )
 
 
-def _unfinished(end: dict[str, object] | None) -> str:
+def _unfinished(end: dict[str, object] | None, returned: int) -> str:
     """Say why a run is no evidence at all, or nothing if it went through."""
     if end is None:
         return "no report"
-    # Interrupted, or a fault of pytest itself: what came before isn't evidence.
+    # Interrupted, a fault of pytest itself, or a process that ended otherwise
+    # than its report says: what came before isn't evidence.
     went_through = (
         pytest.ExitCode.OK,
         pytest.ExitCode.TESTS_FAILED,
         pytest.ExitCode.NO_TESTS_COLLECTED,
     )
-    if end["ended"] not in went_through:
+    if returned != end["ended"] or returned not in went_through:
         return "cut short"
     return ""
 
 
-def judged(report: list[dict[str, object]], known: frozenset[str]) -> Seen:
-    """Read a run from its report alone; ``known`` are the baseline's skips."""
+def _whole(end: dict[str, object]) -> bool:
+    """Say whether tests were collected and the run says how they ended."""
+    finished = (pytest.ExitCode.OK, pytest.ExitCode.TESTS_FAILED)
+    return bool(end["collected"]) and end["ended"] in finished
+
+
+def judged(report: list[dict[str, object]], returned: int, base: Baseline) -> Seen:
+    """Read a run from its report and the exit code of its process."""
     end = next((one for one in report if one["phase"] == "end"), None)
-    why = _unfinished(end)
+    why = _unfinished(end, returned)
     if why or end is None:
         return Seen(why)
-    skips = tuple(str(one["test"]) for one in report if one.get("kind") == "unverified")
-    new = [one for one in report if str(one.get("test")) not in known]
+    said = [
+        {**one, "kind": "unproved"}
+        if one.get("kind") == "assertion" and one["test"] not in base.passed
+        else one
+        for one in report
+    ]
+    new = [one for one in said if str(one.get("test")) not in base.known]
     for phase, kind, name in SHOWN:
-        for one in new if kind == "unverified" else report:
+        for one in new if kind == "unverified" else said:
             # A skip is only what its own row says.
             fits = kind == one.get("kind") if kind else one.get("kind") != "unverified"
             if phase in ("", one["phase"]) and fits:
-                test = str(one["test"])
-                return Seen(name, test, str(one["phase"]), str(one["said"]), skips)
-    return Seen(UNNOTICED if end["collected"] else "no tests")
+                if name == NOTICED and not _whole(end):
+                    return Seen("no tests")
+                test, at = str(one["test"]), str(one.get("at", ""))
+                return Seen(name, test, str(one["phase"]), str(one["said"]), at)
+    return Seen(UNNOTICED if _whole(end) else "no tests")
 
 
-def outcome(path: Path, faulty: str, known: frozenset[str] = frozenset()) -> Seen:
-    """Run the unit tests against a copy that holds one fault.
+def _run(
+    path: Path, faulty: str, options: tuple[str, ...], seconds: int
+) -> tuple[list[dict[str, object]], int] | None:
+    """Run the unit tests once, against a copy that holds ``faulty`` at ``path``.
 
-    Only a failed assertion of a test counts as noticed: not a stop while loading,
-    in setup or teardown, another exception or one from the program itself, a skip
-    or an expected failure, a timeout or a run without a report.
+    Give its report and exit code, or ``None`` if it ran too long.
     """
     with tempfile.TemporaryDirectory() as made:
         copied = Path(made) / "src"
         shutil.copytree(SOURCE, copied, ignore=shutil.ignore_patterns("__pycache__"))
         (copied / path.relative_to(SOURCE)).write_text(faulty, encoding="utf-8")
         report = Path(made) / "report"
-        seen = Seen("no report")
-        for options, seconds in RUNS:
-            report.unlink(missing_ok=True)
-            try:
-                subprocess.run(
-                    (*PYTEST, *options, "-o", f"pythonpath={copied}", "tests/units"),
-                    cwd=ROOT,
-                    env={
-                        **CLEAN,
-                        "FAULT_REPORT": str(report),
-                        "FAULT_TESTS": str(ROOT / "tests"),
-                    },
-                    capture_output=True,
-                    timeout=seconds,
-                    check=False,
-                )
-            except subprocess.TimeoutExpired:
-                return Seen("ran too long")
-            said = report.read_text("utf-8") if report.exists() else ""
-            seen = judged([json.loads(line) for line in said.splitlines()], known)
-            if seen.outcome in (NOTICED, UNNOTICED):
-                break
-        return seen
+        try:
+            ran = subprocess.run(
+                (*PYTEST, *options, "-o", f"pythonpath={copied}", "tests/units"),
+                cwd=ROOT,
+                env={
+                    **CLEAN,
+                    "FAULT_REPORT": str(report),
+                    "FAULT_TESTS": str(ROOT / "tests"),
+                },
+                capture_output=True,
+                timeout=seconds,
+                check=False,
+            )
+        except subprocess.TimeoutExpired:
+            return None
+        said = report.read_text("utf-8") if report.exists() else ""
+        return [json.loads(line) for line in said.splitlines()], ran.returncode
+
+
+def baseline() -> Baseline:
+    """Run all the unit tests once without a fault: once, whatever it shows."""
+    clean = SOURCE / "dotmac_core" / "__init__.py"
+    ran = _run(clean, clean.read_text(encoding="utf-8"), *RUNS[-1])
+    if ran is None:
+        return Baseline("ran too long")
+    report, returned = ran
+    end = next((one for one in report if one["phase"] == "end"), None)
+    why = _unfinished(end, returned)
+    if why or end is None:
+        return Baseline(why)
+    of = {
+        kind: frozenset(str(one["test"]) for one in report if one.get("kind") == kind)
+        for kind in ("passed", "unverified")
+    }
+    failed = next(
+        (
+            one
+            for one in report
+            if one.get("kind") in ("assertion", "exception", "xpass", "error")
+        ),
+        None,
+    )
+    if failed is not None:
+        why = f"a failure in {failed['test']}"
+    elif not (_whole(end) and of["passed"] and returned == pytest.ExitCode.OK):
+        why = "no test passed, or the run didn't end well"
+    return Baseline(why, of["unverified"], of["passed"])
+
+
+def outcome(path: Path, faulty: str, base: Baseline) -> Seen:
+    """Run the unit tests against a copy that holds one fault.
+
+    Only an assertion counts as noticed: of a test that passed without the
+    fault, while it ran, in a run that went through. Not a stop while loading, in
+    setup or teardown, another exception or one from the program itself, a skip
+    or an expected failure, a timeout or a run without a report.
+    """
+    seen, earlier = Seen("no report"), None
+    for options, seconds in RUNS:
+        ran = _run(path, faulty, options, seconds)
+        if ran is None:
+            return Seen("ran too long")
+        seen = judged(*ran, base)
+        if seen.outcome == NOTICED:
+            return seen
+        if seen.outcome == UNNOTICED:
+            # A run that passes doesn't take back what an earlier one showed.
+            return earlier or seen
+        earlier = seen
+    return seen
 
 
 def every() -> list[tuple[Path, str, str]]:
@@ -385,7 +459,7 @@ def _line(full: list[tuple[Path, str, str]], at: int, what: Seen, parts: int) ->
     path, said, faulty = full[at]
     row = {"file": path.name, "fault": said, **asdict(what)}
     if parts > 1:
-        row |= {"at": at, "of": len(full), "code": code(faulty)}
+        row |= {"index": at, "of": len(full), "code": code(faulty)}
     return f"{json.dumps(row)}\n"
 
 
@@ -395,16 +469,13 @@ def main(record: str = "", part: int = 1, parts: int = 1) -> int:
     With ``parts`` over one, try only the faults of shard ``part``, and say in
     each row which of the full list it was.
     """
-    clean = SOURCE / "dotmac_core" / "__init__.py"
-    baseline = outcome(clean, clean.read_text(encoding="utf-8"))
-    # Skips that are there without a fault are known; a forbidden pass isn't.
-    if baseline.outcome not in (UNNOTICED, UNVERIFIED) or baseline.said:
-        print(f"no passing baseline: {baseline.outcome} {baseline.test}")
+    base = baseline()
+    if base.why:
+        print(f"no passing baseline: {base.why}")
         return 1
     full = every()
     places = range(part - 1, len(full), parts)
     tried = [full[at] for at in places]
-    known = frozenset(baseline.unverified)
     # A shard writes each row as it has it: stopped, it shows how far it came.
     listed = Path(record) if record and parts > 1 else None
     lock = threading.Lock()
@@ -412,7 +483,7 @@ def main(record: str = "", part: int = 1, parts: int = 1) -> int:
         listed.write_text("", "utf-8")
 
     def attempt(at: int) -> Seen:
-        what = outcome(full[at][0], full[at][2], known)
+        what = outcome(full[at][0], full[at][2], base)
         if listed:
             with lock, listed.open("a", encoding="utf-8") as kept:
                 kept.write(_line(full, at, what, parts))
@@ -423,7 +494,7 @@ def main(record: str = "", part: int = 1, parts: int = 1) -> int:
     rows = list(zip(tried, seen, strict=True))
     for (path, said, _), what in rows:
         if what.outcome != NOTICED:
-            print(f"{what.outcome}: {path.name} {said} {what.test}")
+            print(f"{what.outcome}: {path.name} {said} {what.test} {what.at}")
     if record:
         lines = (
             _line(full, at, what, parts) for at, what in zip(places, seen, strict=True)

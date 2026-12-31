@@ -167,8 +167,9 @@ def test_it_never_changes() -> None:
     assert copy.deepcopy(LINK) == LINK
     with pytest.raises(TypeError):
         replace(LINK, target="sample.twin")
+    written = Ref[Text]
     with pytest.raises(TypeError):
-        replace(LINK, written=Ref[Text])
+        replace(LINK, written=written)
 
 
 @pytest.mark.parametrize(
@@ -537,8 +538,9 @@ def test_a_declaration_says_the_same_ref(declare: Callable[[], None]) -> None:
 )
 def test_what_is_no_member_is_refused(make: Callable[[], object]) -> None:
     for ask in (link_of, may_be_null):
+        member = make()
         with pytest.raises(DefinitionError) as wrong:
-            ask(make())
+            ask(member)
         assert str(wrong.value) == "member: must be a Member"
 
 
