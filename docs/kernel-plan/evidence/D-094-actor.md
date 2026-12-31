@@ -1154,5 +1154,12 @@ where a row raises inside `find`.
 | 21 | `test_actor.py::test_only_an_entry_itself_makes_or_knows_actors` |
 | 22 | `test_actor.py::test_no_repr_shows_evidence` |
 | 23 | `test_actor.py::test_the_entry_keeps_the_issuer_that_it_read` |
-| 24 | `test_actor_crossing.py::test_subject_ids_on_both_sides` |
+| 24 | `test_actor_crossing.py::test_subject_ids_on_both_sides`; `test_actor_withdrawal.py::test_the_moment_is_asked_of_each_call_and_the_ending_each_time` |
 | 25 | `test_world_actor.py::test_every_sign_in_of_the_small_world` |
+| 26 | `test_actor_withdrawal.py::test_proof_from_before_the_moment_is_too_old` |
+| 27 | `test_actor_withdrawal.py::test_a_late_moment_of_a_withdrawn_identity_counts_for_nothing` |
+| 28 | `test_actor_withdrawal.py::test_no_moment_beside_a_withdrawn_identity_is_unknown` |
+| 29 | `test_actor_withdrawal.py::test_proof_later_than_now_is_not_yet_valid` |
+| 30 | `test_actor_withdrawal.py::test_ended_evidence_signs_nobody_in` |
+| 31 | `test_actor_withdrawal.py::test_an_answer_about_ending_is_a_bool` |
+| 32 | `test_actor_withdrawal.py::test_the_first_reason_is_the_one_whatever_else_is_wrong` |

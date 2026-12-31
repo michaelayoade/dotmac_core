@@ -121,13 +121,28 @@ the public hooks of `pickle`, the mark in `origin` could be put on another objec
 - Code inside the process can find a live, genuine context in memory and use it. That is for the review of
   installed modules ([K11.0](K11.0-access.md), section 1).
 - Code that holds two contexts can hand on the wrong one, until K16a.
-- A context says what held when it was made, not that it still does. `delegation.withdrawn` is always
-  `False` in one: **never ask it there.** K16b asks storage again, by the IDs in `actor` and `delegation`.
+- A context says only this, by the clock as the call that made it read it, before asking storage: an
+  entry of this gate had made its actor, and the actor's `valid_until` hadn't come; its delegation, if
+  any, was stored as given to this service by an active person, not withdrawn, and before its own
+  `valid_until`. Either end can pass during that call. The actor's identity, subject and evidence were
+  judged at sign-in and aren't asked again here; nor are the giver's identities.
+- `delegation.withdrawn` is always `False` in a context: **never ask it there.** K16b asks storage
+  again, by the IDs in `actor` and `delegation`.
 - The gate judges both ends by its own clock, and each entry by its own. If those differ, nobody gets a
   context whose evidence has ended by the gate's clock, or an actor by the entry's. But an actor made before the
   end can still get one for as long as the gate's clock is behind. The host gives all of them the same clock.
 - "Not wider than the original" means here: than what is stored. That it is cut by what the giver has now
   is for K13a, and until then no line gives a right.
+
+## What the host promises
+
+No test of the core can show these.
+
+- Each part answers or raises within a limit, and puts no evidence or private data into what it raises,
+  cancellation included. All use one trusted UTC clock, which raises when it can't be trusted. No error
+  report keeps the local variables of these calls.
+- The host makes the correlation ID itself, and never offers refused delegated work again as the
+  service's own.
 
 ## A wrong program
 
