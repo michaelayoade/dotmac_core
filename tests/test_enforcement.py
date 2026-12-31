@@ -719,19 +719,22 @@ def test_every_collected_test_passes_without_a_fault(
     assert why.endswith(f"tests/units/{named}"), why
 
 
+# A doubled name and a missing test were refused before this rule too: those two
+# cases hold the message only. A stopped run with a test short was accepted.
 @pytest.mark.parametrize(
-    ("ran", "collected", "why"),
+    ("ran", "stopped", "why"),
     [
-        (("t", "u"), 2, ""),
-        (("t", "t"), 2, "t"),
-        (("t",), 2, "the run didn't go through"),
+        (("t", "u"), False, ""),
+        (("t", "t"), False, "t"),
+        (("t",), False, "the run didn't go through"),
+        (("t",), True, "the run didn't go through"),
     ],
-    ids=["each once", "one name twice", "one that never started"],
+    ids=["each once", "one name twice", "one never started", "stopped, one short"],
 )
 def test_the_baseline_wants_each_collected_test_once(
-    ran: tuple[str, ...], collected: int, why: str, monkeypatch: pytest.MonkeyPatch
+    ran: tuple[str, ...], why: str, monkeypatch: pytest.MonkeyPatch, *, stopped: bool
 ) -> None:
-    report = _report(*ran, collected=collected)
+    report = _report(*ran, collected=2, stopped=stopped)
     monkeypatch.setattr(faults, "_run", lambda *_: (report, 0))
     assert faults.baseline().why.endswith(why)
     assert bool(faults.baseline().why) is bool(why)
@@ -1163,8 +1166,11 @@ def test_every_run_of_the_tool_has_one_hash_seed(
     tool = faults.__file__
     monkeypatch.setenv("PYTHONHASHSEED", "7")
     monkeypatch.setattr(faults, "CLEAN", runpy.run_path(tool)["CLEAN"])
-    _made_up(tmp_path, monkeypatch, (SEEDED,))
-    assert faults.baseline().why == ""
+    path = _made_up(tmp_path, monkeypatch, (SEEDED,))
+    base = faults.baseline()
+    assert base.why == ""
+    # A run with a fault has the seed too: with another, the test would fail.
+    assert faults.outcome(path, WRONG, base).outcome == faults.UNNOTICED
 
 
 def test_the_unit_tests_have_the_same_names_in_every_run() -> None:
