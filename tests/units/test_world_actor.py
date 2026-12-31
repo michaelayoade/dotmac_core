@@ -9,6 +9,7 @@ from collections.abc import Callable, Iterable
 from datetime import UTC, datetime, timedelta
 from functools import cache, partial
 from itertools import combinations, permutations, product
+from operator import add, getitem
 from typing import Any, NamedTuple, override
 from unicodedata import normalize
 from uuid import UUID
@@ -166,7 +167,7 @@ def answer_of(case: Case) -> tuple[Known, ...]:
         part, _, near = item.flaw.partition(" ")
         named = number
         if part == "named":
-            named = number + (HIGH if near == "high" else 20)
+            named = gives(add, number, HIGH if near == "high" else 20)
         issuer, outside = case.at, case.name
         if part == "issuer":
             issuer = NEAR[near](case.at) if near else STRANGER
@@ -196,7 +197,7 @@ BROKEN = ("list", "short", "long", "swapped", "identity", "subject", "none", "wh
 def broken(pairs: tuple[Known, ...], kind: str, position: int) -> object:
     if kind == "whole":
         return list(pairs)
-    identity, subject = pairs[position]
+    identity, subject = gives(getitem, pairs, position)
     wrong: dict[str, object] = {
         "list": [identity, subject],
         "short": (identity,),
@@ -206,7 +207,11 @@ def broken(pairs: tuple[Known, ...], kind: str, position: int) -> object:
         "subject": (identity, None),
         "none": None,
     }
-    return (*pairs[:position], wrong[kind], *pairs[position + 1 :])
+    return (
+        *gives(getitem, pairs, slice(None, position, None)),
+        wrong[kind],
+        *gives(getitem, pairs, slice(position + 1, None, None)),
+    )
 
 
 def nobody(reason: str) -> tuple[str, str, str]:
@@ -245,7 +250,7 @@ def taken_apart(answer: object) -> object:
                 typed(actor.evidence_id),
                 moment(actor.valid_until),
             )
-    return repr(answer)
+    return gives(repr, answer)
 
 
 def session_of(name: str, session: int) -> str:
@@ -656,9 +661,11 @@ def overlapping(compare: Callable[[Door, Case], None]) -> None:
         assert one.host.meanwhile is None
         if other is not one:
             for actor in one.actors:
-                assert gives(other.entry.made, actor) is False
+                got = gives(other.entry.made, actor)
+                assert got is False
             for actor in other.actors:
-                assert gives(one.entry.made, actor) is False
+                got = gives(one.entry.made, actor)
+                assert got is False
 
 
 def side_by_side(compare: Callable[[Door, Case], None]) -> None:
@@ -672,10 +679,13 @@ def side_by_side(compare: Callable[[Door, Case], None]) -> None:
         compare(other, second)
         compare(one, first)
         for actor in one.actors:
-            assert gives(one.entry.made, actor) is True
-            assert gives(other.entry.made, actor) is False
+            got = gives(one.entry.made, actor)
+            assert got is True
+            got = gives(other.entry.made, actor)
+            assert got is False
         for actor in other.actors:
-            assert gives(one.entry.made, actor) is False
+            got = gives(one.entry.made, actor)
+            assert got is False
 
 
 class Tiny(Verifier[str], Directory):
@@ -828,8 +838,10 @@ def actor_equality() -> None:
     )
     entry, actor = signed_in(Tiny())
     _, twin = signed_in(Tiny())
-    assert gives(entry.made, actor) is True
-    assert gives(entry.made, twin) is False
+    got = gives(entry.made, actor)
+    assert got is True
+    got = gives(entry.made, twin)
+    assert got is False
 
 
 def refusals() -> list[object]:

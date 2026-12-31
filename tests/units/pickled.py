@@ -8,7 +8,7 @@ import pickle
 from collections.abc import Callable
 
 import pytest
-from fixed import gives
+from fixed import gives, refuses
 
 PROTOCOLS = range(pickle.HIGHEST_PROTOCOL + 1)
 
@@ -71,10 +71,9 @@ class Swapping(pickle.Pickler):
 
 
 def assert_refused(word: str, call: Callable[[], object]) -> None:
-    with pytest.raises(TypeError) as wrong:
-        call()
-    assert str(wrong.value) == f"{word}: must not be pickled"
-    assert (wrong.value.__cause__, wrong.value.__context__) == (None, None)
+    wrong = refuses(TypeError, call)
+    assert str(wrong) == f"{word}: must not be pickled"
+    assert (wrong.__cause__, wrong.__context__) == (None, None)
 
 
 def assert_not_pickled(
@@ -103,9 +102,12 @@ def assert_not_pickled(
     assert_refused(word, lambda: one.__setstate__(state))
     kind = type(one)
     assert_refused(word, lambda: kind.__setstate__(one, state))
-    assert gives(copy.copy, one) is one
-    assert gives(copy.deepcopy, one) is one
-    assert gives(copy.deepcopy, [one])[0] is one
+    got = gives(copy.copy, one)
+    assert got is one
+    got = gives(copy.deepcopy, one)
+    assert got is one
+    got = gives(copy.deepcopy, [one])
+    assert got[0] is one
 
 
 def _assert_no_state(

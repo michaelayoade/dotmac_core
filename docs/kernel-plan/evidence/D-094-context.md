@@ -987,3 +987,13 @@ self._mark` (`each_gate_and_each_context_on_both_sides`). Proof: see
 
 As for [K11a](D-094-actor.md#right-uses-inside-gives-dec-031). The world of this row takes 0.46 to 0.54 s
 with the calls held, over the 0.5 s of a row; no example is cut.
+
+## The shared call check and the signature table (DEC-033)
+
+The files of the row pass `tests/units/calls_inside.py` of 21e17b9, and its `getattr` reads, which it
+says it can't see, go through `read`. A property, an operator and another exception than the refusal,
+planted one each, are noticed by assertion on 3.12 and 3.13; where a part of an actor or a context can't
+be read, about twenty tests also end in that exception, since the check doesn't see a plain part of a
+record. The public names and signatures are written by hand from the paper in `tests/units/row_*.py`.
+`test_what_the_check_refuses` fails on this branch alone: its sample reads a property that only the
+program of `work/once` has; against that program it passes.

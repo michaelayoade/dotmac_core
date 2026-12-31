@@ -8,11 +8,13 @@ worked out here from the paper, and each test counts what it went through.
 from collections.abc import Sequence
 from copy import deepcopy
 from datetime import datetime
+from functools import partial
 from itertools import combinations, product
+from operator import eq, getitem
 from typing import override
 from uuid import UUID
 
-from fixed import anew, gives, namesake, said, told_apart
+from fixed import anew, gives, namesake, read, said, told_apart
 from lets_in import HOW_MANY, IDS, VALUES
 from lets_in_access import MOMENTS, NOW, PEOPLE, TEXTS, entry, signed_in
 
@@ -130,7 +132,8 @@ def answer(desk: Entry[object], evidence: object = "badge") -> Actor | str:
     if type(said) is Accepted:
         actor: object = said.value
         assert type(actor) is Actor
-        assert gives(desk.made, actor) is True
+        got = gives(desk.made, actor)
+        assert got is True
         return actor
     assert type(said) is Rejected
     errors: object = said.errors
@@ -143,7 +146,8 @@ def answer(desk: Entry[object], evidence: object = "badge") -> Actor | str:
 
 def refused(desk: Entry[object], reason: str) -> None:
     said = answer(desk)
-    assert said == reason, said
+    got = gives(eq, said, reason)
+    assert got, said
 
 
 def carries(
@@ -161,7 +165,8 @@ def test_stored_things_take_every_example() -> None:
     count = 0
     for one, kind, active in product(IDS.values(), KINDS, BOOLS):
         made = subject(one, kind, active=active)
-        assert (made.id is one, made.kind, made.active) == (True, kind, active)
+        got = gives(eq, (made.id is one, made.kind, made.active), (True, kind, active))
+        assert got
         count += 1
     for one, two, gone in product(IDS.values(), IDS.values(), BOOLS):
         stored = identity(one, subject_id=two, withdrawn=gone)
@@ -171,7 +176,8 @@ def test_stored_things_take_every_example() -> None:
         count += 1
     for first, second in product(TEXTS.values(), repeat=2):
         stored = identity(issuer=first, outside_id=second)
-        assert stored.issuer is first
+        got = read(stored, "issuer")
+        assert got is first
         assert stored.outside_id is second
         count += 1
     for text, kind, moment in product(TEXTS.values(), KINDS, MOMENTS.values()):
@@ -184,10 +190,13 @@ def test_stored_things_take_every_example() -> None:
             valid_until=moment,
         )
         for part in ("issuer", "outside_id", "evidence_id"):
-            assert gives(getattr, found, part) == text, part
-        assert gives(getattr, found, "kind") is kind
+            got = gives(getattr, found, part)
+            assert got == text, part
+        got = gives(getattr, found, "kind")
+        assert got is kind
         for part in ("valid_from", "valid_until"):
-            assert gives(getattr, found, part) == moment, part
+            got = gives(getattr, found, part)
+            assert got == moment, part
         count += 1
     assert count == 24 + 72 + 121 + 110
 
@@ -234,10 +243,11 @@ def test_the_issuer_on_both_sides() -> None:
     count = 0
     for at_entry, found in product(TEXTS, repeat=2):
         host, desk = door(TEXTS[at_entry])
-        assert desk.issuer is TEXTS[at_entry]
+        got = read(desk, "issuer")
+        assert got is TEXTS[at_entry]
         host.found = verified(issuer=TEXTS[found])
         if at_entry == found:
-            carries(desk, ONE, host.pairs[0][0].id)
+            carries(desk, ONE, gives(getitem, host.pairs, 0)[0].id)
         else:
             refused(desk, "WRONG_ISSUER")
         count += 1
@@ -254,11 +264,12 @@ def test_the_stored_pair_on_both_sides() -> None:
             host.found = verified(**said)
             host.pairs = ((identity(**held), subject()),)  # type: ignore[arg-type]
             if found == stored:
-                carries(desk, ONE, host.pairs[0][0].id)
+                carries(desk, ONE, gives(getitem, host.pairs, 0)[0].id)
             else:
                 refused(desk, "UNKNOWN")
             # Looked up as the verifier said it, unchanged.
-            assert host.asked[-1] == ("find", said["issuer"], said["outside_id"])
+            got = gives(getitem, host.asked, -1)
+            assert got == ("find", said["issuer"], said["outside_id"])
             count += 1
     assert count == 242
 
@@ -291,7 +302,8 @@ def test_subject_ids_on_both_sides() -> None:
         if first == second:
             actor = answer(desk)
             assert isinstance(actor, Actor), actor
-            assert actor.subject_id == IDS[first]
+            got = gives(eq, actor.subject_id, IDS[first])
+            assert got
             assert actor.identity_id is pairs[live][0].id
         else:
             refused(desk, "UNKNOWN")
@@ -321,7 +333,7 @@ def test_identity_ids_on_both_sides() -> None:
                 (identity(one, withdrawn=at != live), who)
                 for at, one in enumerate((first, second, third))
             )
-            carries(desk, who.id, host.pairs[live][0].id)
+            carries(desk, who.id, gives(getitem, host.pairs, live)[0].id)
             count += 1
     assert count == 72 + 60
 
@@ -337,9 +349,11 @@ def test_every_moment_on_both_sides() -> None:
         elif not now < end:
             refused(desk, "EXPIRED")
         else:
-            actor = carries(desk, ONE, host.pairs[0][0].id)
-            assert actor.valid_until == end
-        assert host.asked[0][2] is now
+            actor = carries(desk, ONE, gives(getitem, host.pairs, 0)[0].id)
+            got = gives(eq, actor.valid_until, end)
+            assert got
+        got = gives(getitem, host.asked, 0)
+        assert got[2] is now
         count += 1
     assert count == 125
 
@@ -356,8 +370,9 @@ def test_kinds_states_and_session_ids() -> None:
         elif kind is not proved:
             refused(desk, "OTHER_KIND")
         else:
-            actor = carries(desk, who.id, host.pairs[0][0].id, kind)
-            assert actor.evidence_id == text
+            actor = carries(desk, who.id, gives(getitem, host.pairs, 0)[0].id, kind)
+            got = gives(eq, actor.evidence_id, text)
+            assert got
         count += 1
     assert count == 88
 
@@ -370,15 +385,23 @@ def test_every_value_as_evidence_and_as_what_is_asked_about() -> None:
     for name, value in VALUES.items():
         host.asked.clear()
         if value is None:
-            assert answer(desk, value) == "MISSING", name
-            assert host.asked == [], name
+            got = gives(eq, answer(desk, value), "MISSING")
+            assert got, name
+            got = gives(eq, host.asked, [])
+            assert got, name
         else:
             assert isinstance(answer(desk, value), Actor), name
-            assert host.asked[0][1] is value, name
-        assert gives(desk.made, value) is False, name
-        assert gives(deepcopy, actor, {id(actor.origin): value}) is actor, name
-        assert gives(actor.__deepcopy__, value) is actor, name
-        assert gives(desk.__deepcopy__, value) is desk, name
+            got = gives(getitem, host.asked, 0)
+            got = gives(getitem, got, 1)
+            assert got is value, name
+        got = gives(desk.made, value)
+        assert got is False, name
+        got = gives(deepcopy, actor, {id(actor.origin): value})
+        assert got is actor, name
+        got = gives(actor.__deepcopy__, value)
+        assert got is actor, name
+        got = gives(desk.__deepcopy__, value)
+        assert got is desk, name
         count += 1
     assert count == len(VALUES)
     assert count > 30
@@ -394,7 +417,8 @@ def test_each_entry_and_each_actor_on_both_sides() -> None:
             assert (actor.subject_id, actor.kind) == PEOPLE[name]
             assert actor.identity_id == UUID(int=200)
         for (i, desk), (j, actor) in product(enumerate(desks), enumerate(made)):
-            assert gives(desk.made, actor) is (i == j), (withdrawn, name, i, j)
+            got = gives(desk.made, actor)
+            assert got is (i == j), (withdrawn, name, i, j)
             count += 1
     others = [signed_in(entry(), name) for name in PEOPLE]
     told_apart(
@@ -424,27 +448,30 @@ def test_a_namesake_is_not_taken_for_the_class() -> None:
     for setting, call, rule in (
         (
             "subject.active",
-            lambda: Subject(id=ONE, kind=USER, active=namesake(bool)),  # type: ignore[arg-type]
+            partial(Subject, id=ONE, kind=USER, active=namesake(bool)),  # type: ignore[arg-type]
             "must be a bool",
         ),
         (
             "identity.withdrawn",
-            lambda: Identity(
+            partial(
+                Identity,
                 id=TWO,
                 issuer="badges",
                 outside_id="ada",
                 subject_id=ONE,
-                withdrawn=namesake(bool),  # type: ignore[arg-type]
+                withdrawn=namesake(bool),
             ),
             "must be a bool",
         ),
         (
             "subject.kind",
-            lambda: Subject(id=ONE, kind=namesake(ActorKind), active=True),  # type: ignore[arg-type]
+            partial(Subject, id=ONE, kind=namesake(ActorKind), active=True),  # type: ignore[arg-type]
             "must be an ActorKind",
         ),
     ):
-        assert said(call) == f"DefinitionError: {setting}: {rule}"
+        got = said(call)
+        got = gives(eq, got, f"DefinitionError: {setting}: {rule}")
+        assert got
         count += 1
 
     host = Answers()
@@ -455,9 +482,9 @@ def test_a_namesake_is_not_taken_for_the_class() -> None:
         gives(Accepted, namesake(Verified)),
     ):
         host.says = answered
-        assert said(desk.actor, "badge") == (
-            "DefinitionError: verifier: must answer with a Verified"
-        )
+        got = said(desk.actor, "badge")
+        got = gives(eq, got, "DefinitionError: verifier: must answer with a Verified")
+        assert got
         count += 1
 
     plain, entered = door()
@@ -466,18 +493,29 @@ def test_a_namesake_is_not_taken_for_the_class() -> None:
         (identity(), namesake(Subject)),
     ):
         plain.pairs = (pair,)  # type: ignore[assignment]
-        assert said(entered.actor, "badge") == (
-            "DefinitionError: directory: "
-            "must answer with pairs of an Identity and a Subject"
+        got = said(entered.actor, "badge")
+        got = gives(
+            eq,
+            got,
+            (
+                "DefinitionError: directory: "
+                "must answer with pairs of an Identity and a Subject"
+            ),
         )
+        assert got
         count += 1
 
     plain.pairs = ((identity(), subject()),)
     actor = answer(entered)
     assert isinstance(actor, Actor), actor
-    assert gives(entered.made, namesake(Actor)) is False
+    got = gives(entered.made, namesake(Actor))
+    assert got is False
     stranger: Entry[object] = namesake(Entry)  # type: ignore[assignment]
     refusal = "DefinitionError: entry: must be an Entry"
-    assert said(Entry.actor, stranger, "badge") == refusal
-    assert said(Entry.made, stranger, actor) == refusal
+    got = said(Entry.actor, stranger, "badge")
+    got = gives(eq, got, refusal)
+    assert got
+    got = said(Entry.made, stranger, actor)
+    got = gives(eq, got, refusal)
+    assert got
     assert count == 3 + 3 + 2

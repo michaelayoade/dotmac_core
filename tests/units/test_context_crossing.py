@@ -8,11 +8,11 @@ worked out here from the paper, and each test counts what it went through.
 from copy import deepcopy
 from datetime import datetime
 from itertools import combinations, permutations, product
-from operator import ne
+from operator import eq, getitem, ne
 from typing import Never, override
 from uuid import UUID
 
-from fixed import anew, gives, namesake, said, told_apart
+from fixed import anew, gives, namesake, read, said, told_apart
 from lets_in import (
     ADDED_ONLY,
     FIELD_NAMES,
@@ -62,7 +62,7 @@ ALL_KEYS = (*KEYS, *LIKE_KEYS)
 NAMES = (*FIELD_NAMES, *LIKE_NAMES, *ADDED_ONLY)
 
 
-def read() -> Line:
+def one_line() -> Line:
     """Give one line, inside a test: a refusal there fails that test alone."""
     return line()
 
@@ -159,7 +159,7 @@ def delegation(**other: object) -> Delegation:
         "giver_id": TWO,
         "service_id": FLOW,
         "tenant_id": ONE,
-        "lines": (read(),),
+        "lines": (one_line(),),
         "valid_until": END,
         "withdrawn": False,
     }
@@ -175,7 +175,8 @@ def outcome(gate: Gate, answer: object) -> Context | str:
     if type(answer) is Accepted:
         context: object = answer.value
         assert type(context) is Context
-        assert gives(gate.made, context) is True
+        got = gives(gate.made, context)
+        assert got is True
         return context
     assert type(answer) is Rejected
     errors: object = answer.errors
@@ -227,7 +228,8 @@ def test_a_line_takes_every_example() -> None:
         count += 1
     sets = field_sets()
     for names in sets:
-        assert line(fields=names).fields is names
+        got = read(line(fields=names), "fields")
+        assert got is names
         count += 1
     assert len(sets) == 1 + 11 + 55 + 165
     assert count == 8 * 11 * 2 + 232
@@ -268,10 +270,10 @@ def test_lines_and_delegations_are_equal_only_to_the_same() -> None:
         {"lines": lines}
         for lines in (
             (write,),
-            (read(), read()),
-            (read(), write),
-            (write, read()),
-            (read(), write, read()),
+            (one_line(), one_line()),
+            (one_line(), write),
+            (write, one_line()),
+            (one_line(), write, one_line()),
         )
     ]
     rows += [{"withdrawn": True}]
@@ -301,7 +303,7 @@ def test_a_delegation_takes_every_example() -> None:
     for size, until, withdrawn in product(HOW_MANY, MOMENTS.values(), (True, False)):
         lines = tuple(line(action=name) for name in NAMES[:size])
         if not size:
-            assert said(
+            got = said(
                 Delegation,
                 id=ONE,
                 giver_id=TWO,
@@ -310,7 +312,8 @@ def test_a_delegation_takes_every_example() -> None:
                 lines=lines,
                 valid_until=until,
                 withdrawn=withdrawn,
-            ) == (
+            )
+            assert got == (
                 "DefinitionError: delegation.lines: must be a tuple of Line, not empty"
             )
         else:
@@ -328,7 +331,8 @@ def test_a_gate_of_none_to_three_entries() -> None:
     for size in HOW_MANY:
         desks = tuple(desk for desk, _ in signed[:size])
         if not size:
-            assert said(Gate, desks, Stored(), Stored().clock) == (
+            got = said(Gate, desks, Stored(), Stored().clock)
+            assert got == (
                 "DefinitionError: entries: must be a tuple of Entry, not empty"
             )
             count += 1
@@ -340,7 +344,8 @@ def test_a_gate_of_none_to_three_entries() -> None:
                 if desk in order:
                     carries(outcome(gate, gives(gate.own, actor, FLOW)), actor, FLOW)
                 else:
-                    assert said(gate.own, actor, FLOW) == (
+                    got = said(gate.own, actor, FLOW)
+                    assert got == (
                         "DefinitionError: actor: must be made by an entry of this gate"
                     )
                 count += 1
@@ -369,8 +374,10 @@ def test_ids_that_a_context_carries_and_that_storage_is_asked_for() -> None:
         if asked == held:
             carries(answer, robot, FLOW, grant)
         else:
-            assert answer == "NotDelegated UNKNOWN", (asked, held)
-        assert stored.asked[0] is asked_id
+            got = gives(eq, answer, "NotDelegated UNKNOWN")
+            assert got, (asked, held)
+        got = gives(getitem, stored.asked, 0)
+        assert got is asked_id
         count += 1
     assert count == 6 + 36
 
@@ -387,7 +394,8 @@ def test_giver_and_service_on_both_sides() -> None:
         if named == held:
             carries(answer, robot, FLOW, grant)
         else:
-            assert answer == "NotDelegated UNKNOWN", (named, held)
+            got = gives(eq, answer, "NotDelegated UNKNOWN")
+            assert got, (named, held)
         count += 1
     # The one signed in, beside the service that is named; and as its giver.
     for signed, kind in product(IDS, KINDS):
@@ -398,9 +406,11 @@ def test_giver_and_service_on_both_sides() -> None:
             stored.given = (grant, giver(IDS[given_by]))
             answer = outcome(gate, gives(gate.delegated, actor, FLOW, ONE))
             if service == given_by:
-                assert answer == "NotDelegated UNKNOWN", (signed, service)
+                got = gives(eq, answer, "NotDelegated UNKNOWN")
+                assert got, (signed, service)
             elif kind is not SERVICE or signed != service:
-                assert answer == "NotDelegated OTHER_SERVICE", (signed, service)
+                got = gives(eq, answer, "NotDelegated OTHER_SERVICE")
+                assert got, (signed, service)
             else:
                 carries(answer, actor, FLOW, grant)
             count += 1
@@ -422,11 +432,16 @@ def test_every_moment_on_both_sides() -> None:
             own = outcome(gate, gives(gate.own, robot, FLOW))
             delegated = outcome(gate, gives(gate.delegated, robot, FLOW, ONE))
             if not now < evidence:
-                assert own == delegated == "NotSignedIn EXPIRED"
+                got = gives(eq, own, "NotSignedIn EXPIRED")
+                assert got
+
+                got = gives(eq, delegated, "NotSignedIn EXPIRED")
+                assert got
             else:
                 carries(own, robot, FLOW)
                 if not now < until:
-                    assert delegated == "NotDelegated EXPIRED"
+                    got = gives(eq, delegated, "NotDelegated EXPIRED")
+                    assert got
                 else:
                     carries(delegated, robot, FLOW, grant)
             count += 1
@@ -449,16 +464,21 @@ def test_giver_states_and_lines_in_a_context() -> None:
         stored.given = (grant, giver(kind=kind, active=active))
         answer = outcome(gate, gives(gate.delegated, robot, FLOW, ONE))
         if withdrawn:
-            assert answer == "NotDelegated WITHDRAWN"
+            got = gives(eq, answer, "NotDelegated WITHDRAWN")
+            assert got
         elif not active or kind is not USER:
-            assert answer == "NotDelegated GIVER"
+            got = gives(eq, answer, "NotDelegated GIVER")
+            assert got
         else:
             carries(answer, robot, FLOW, grant)
         count += 1
     stored.given = None
-    assert outcome(gate, gives(gate.delegated, robot, FLOW, ONE)) == (
-        "NotDelegated UNKNOWN"
+    got = gives(
+        eq,
+        outcome(gate, gives(gate.delegated, robot, FLOW, ONE)),
+        "NotDelegated UNKNOWN",
     )
+    assert got
     assert count == 3 * 2 * 2 * 2
 
 
@@ -468,7 +488,8 @@ def test_each_gate_and_each_context_on_both_sides() -> None:
     count = 0
     for at, (gate, own) in enumerate((first, second)):
         for number, context in enumerate(everything):
-            assert gives(gate.made, context) is (number // len(own) == at)
+            got = gives(gate.made, context)
+            assert got is (number // len(own) == at)
             count += 1
     assert count == 2 * 6
     # Equal only to itself, also beside one made of equal things.
@@ -483,9 +504,13 @@ def test_each_gate_and_each_context_on_both_sides() -> None:
             if i == j:
                 carries(outcome(gate, gives(gate.own, actor, FLOW)), actor, FLOW)
             else:
-                assert said(gate.own, actor, FLOW) == (
-                    "DefinitionError: actor: must be made by an entry of this gate"
+                got = said(gate.own, actor, FLOW)
+                got = gives(
+                    eq,
+                    got,
+                    "DefinitionError: actor: must be made by an entry of this gate",
                 )
+                assert got
 
 
 def test_every_value_as_what_is_asked_about() -> None:
@@ -493,10 +518,14 @@ def test_every_value_as_what_is_asked_about() -> None:
     context = made["service for a person"]
     count = 0
     for name, value in VALUES.items():
-        assert gives(gate.made, value) is False, name
-        assert gives(deepcopy, context, {id(context.origin): value}) is context, name
-        assert gives(context.__deepcopy__, value) is context, name
-        assert gives(gate.__deepcopy__, value) is gate, name
+        got = gives(gate.made, value)
+        assert got is False, name
+        got = gives(deepcopy, context, {id(context.origin): value})
+        assert got is context, name
+        got = gives(context.__deepcopy__, value)
+        assert got is context, name
+        got = gives(gate.__deepcopy__, value)
+        assert got is gate, name
         count += 1
     assert count == len(VALUES)
     assert count > 30
@@ -506,46 +535,65 @@ def test_a_namesake_is_not_taken_for_the_class() -> None:
     """Ask every place that wants the exact class (K11b lines 106-107, 134, 136)."""
     desk, robot = sign_in(FLOW, SERVICE)
     stored, gate = gate_of(desk)
-    assert said(
+    got = said(
         Line,
         doctype="sample.node",
         action="read",
         reach=namesake(Reach),
         fields=frozenset(),
-    ) == ("DefinitionError: line.reach: must be a Reach")
+    )
+    got = gives(eq, got, "DefinitionError: line.reach: must be a Reach")
+    assert got
     parts: dict[str, object] = {
         "id": ONE,
         "giver_id": TWO,
         "service_id": FLOW,
         "tenant_id": ONE,
-        "lines": (read(),),
+        "lines": (one_line(),),
         "valid_until": END,
         "withdrawn": False,
     }
-    assert said(Delegation, **{**parts, "withdrawn": namesake(bool)}) == (  # type: ignore[arg-type]
-        "DefinitionError: delegation.withdrawn: must be a bool"
+    got = said(Delegation, **{**parts, "withdrawn": namesake(bool)})
+    got = gives(eq, got, "DefinitionError: delegation.withdrawn: must be a bool")
+    assert got
+    got = said(Delegation, **{**parts, "lines": (namesake(Line),)})
+    got = gives(
+        eq, got, "DefinitionError: delegation.lines: must be a tuple of Line, not empty"
     )
-    assert said(Delegation, **{**parts, "lines": (namesake(Line),)}) == (  # type: ignore[arg-type]
-        "DefinitionError: delegation.lines: must be a tuple of Line, not empty"
+    assert got
+    got = said(Gate, (namesake(Entry),), stored, stored.clock)
+    got = gives(
+        eq, got, "DefinitionError: entries: must be a tuple of Entry, not empty"
     )
-    assert said(Gate, (namesake(Entry),), stored, stored.clock) == (
-        "DefinitionError: entries: must be a tuple of Entry, not empty"
-    )
+    assert got
     count = 0
     for given in (
         (namesake(Delegation), giver()),
         (delegation(), namesake(Subject)),
     ):
         stored.given = given  # type: ignore[assignment]
-        assert said(gate.delegated, robot, FLOW, ONE) == (
-            "DefinitionError: delegations: "
-            "must answer with a Delegation and the Subject of its giver"
+        got = said(gate.delegated, robot, FLOW, ONE)
+        got = gives(
+            eq,
+            got,
+            (
+                "DefinitionError: delegations: "
+                "must answer with a Delegation and the Subject of its giver"
+            ),
         )
+        assert got
         count += 1
-    assert gives(gate.made, namesake(Context)) is False
+    got = gives(gate.made, namesake(Context))
+    assert got is False
     stranger: Gate = namesake(Gate)  # type: ignore[assignment]
     refusal = "DefinitionError: gate: must be a Gate"
-    assert said(Gate.own, stranger, robot, FLOW) == refusal
-    assert said(Gate.delegated, stranger, robot, FLOW, ONE) == refusal
-    assert said(Gate.made, stranger, None) == refusal
+    got = said(Gate.own, stranger, robot, FLOW)
+    got = gives(eq, got, refusal)
+    assert got
+    got = said(Gate.delegated, stranger, robot, FLOW, ONE)
+    got = gives(eq, got, refusal)
+    assert got
+    got = said(Gate.made, stranger, None)
+    got = gives(eq, got, refusal)
+    assert got
     assert count == 2

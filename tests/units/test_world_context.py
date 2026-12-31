@@ -9,10 +9,11 @@ from collections.abc import Callable, Iterable
 from datetime import UTC, datetime, timedelta
 from functools import cache, partial
 from itertools import permutations, product
+from operator import getitem
 from typing import Any, NamedTuple, override
 from uuid import UUID
 
-from fixed import gives, said, told_apart
+from fixed import gives, read, said, told_apart
 
 from dotmac_core.actor import (
     Actor,
@@ -186,7 +187,9 @@ def delegation(one: Stored) -> Delegation:
         giver_id=anew(one.giver_id),
         service_id=anew(one.service_id),
         tenant_id=anew(one.tenant),
-        lines=lines_stored()[: LINE_COUNTS.get(one.id, 1)],
+        lines=gives(
+            getitem, lines_stored(), slice(None, LINE_COUNTS.get(one.id, 1), None)
+        ),
         valid_until=one.until,
         withdrawn=one.withdrawn,
     )
@@ -240,13 +243,18 @@ def grant_apart(grant: object) -> object:
     if grant is None:
         return None
     if type(grant) is not Delegation or type(grant.lines) is not tuple:
-        return repr(grant)
+        return gives(repr, grant)
     lines: list[object] = []
     for one in grant.lines:
         if type(one) is not Line or type(one.reach) is not Reach:
-            return repr(grant)
+            return gives(repr, grant)
         lines.append(
-            (typed(one.doctype), typed(one.action), one.reach.name, typed(one.fields))
+            (
+                typed(one.doctype),
+                typed(one.action),
+                one.reach.name,
+                typed(read(one, "fields")),
+            )
         )
     return (
         typed(grant.id),
@@ -269,7 +277,7 @@ def refused_apart(answer: object) -> object:
                 return refusal("NotSignedIn", one.reason.name)
             if type(one) is NotDelegated and type(one.reason) is DelegationReason:
                 return refusal("NotDelegated", one.reason.name)
-    return repr(answer)
+    return gives(repr, answer)
 
 
 class Host(Delegations):
@@ -462,7 +470,7 @@ class World:
         context: object,
     ) -> tuple[Context | None, object]:
         if type(context) is not Context or type(context.origin) is not object:
-            return None, repr(context)
+            return None, gives(repr, context)
         if gives(gate.made, context) is not True:
             return None, "not made by its gate"
         if context.actor is not actor or context.correlation_id is not flow:
@@ -633,16 +641,27 @@ def line_cases(world: World) -> None:
         reach=Reach.OWN,
         fields=frozenset(),
     )
-    bad: tuple[object, ...] = (None, "line", Reach.OWN, {}, (lines_stored()[0],), built)
+    bad: tuple[object, ...] = (
+        None,
+        "line",
+        Reach.OWN,
+        {},
+        (gives(getitem, lines_stored(), 0),),
+        built,
+    )
     for length, one in product((1, 2, 3, 4), bad):
         # Of four, the bad one is last.
         for at in range(length) if length < 4 else (3,):
             world.count += 1
-            lines: Any = (*lines_stored()[:at], one, *lines_stored()[at + 1 : length])
+            lines: Any = (
+                *gives(getitem, lines_stored(), slice(None, at, None)),
+                one,
+                *gives(getitem, lines_stored(), slice(at + 1, length, None)),
+            )
             seen = said(Delegation, **parts, lines=lines)
             if seen != f"DefinitionError: {LINES_RULE}":
                 world.wrong.append(("lines", at, length, one, seen))
-    for none in ((), list(lines_stored()), None, lines_stored()[0]):
+    for none in ((), list(lines_stored()), None, gives(getitem, lines_stored(), 0)):
         world.count += 1
         lines = none
         seen = said(Delegation, **parts, lines=lines)
@@ -747,7 +766,8 @@ def overlap_cases(world: World) -> None:
         context = world.compare(one, outer, Said(AT[outer], STORED))
         assert one.host.meanwhile is None
         if not same and context is not None:
-            assert gives(other.gate.made, context) is False
+            got = gives(other.gate.made, context)
+            assert got is False
 
 
 #: Two IDs can differ only at their end, or only at their start.
@@ -799,7 +819,7 @@ def delegation_values() -> dict[str, object]:
         "giver_id": ADA,
         "service_id": BOT,
         "tenant_id": TENANT,
-        "lines": lines_stored()[:2],
+        "lines": gives(getitem, lines_stored(), slice(None, 2, None)),
         "valid_until": END,
         "withdrawn": False,
     }
@@ -824,10 +844,10 @@ def equality(world: World) -> None:
         value: Any = stored[part]
         ids += [{part: twin} for twin in twins(value)]
     some = (
-        lines_stored()[:1],
-        lines_stored()[:3],
-        lines_stored()[1::-1],
-        (lines_stored()[0], lines_stored()[2]),
+        gives(getitem, lines_stored(), slice(None, 1, None)),
+        gives(getitem, lines_stored(), slice(None, 3, None)),
+        gives(getitem, lines_stored(), slice(1, None, -1)),
+        (gives(getitem, lines_stored(), 0), gives(getitem, lines_stored(), 2)),
     )
     kept(
         Delegation,
@@ -948,7 +968,8 @@ def two_gate_cases(world: World) -> None:
         again = world.compare(one, call, told)
         for context, stranger in ((first, other), (second, one), (again, other)):
             if context is not None:
-                assert gives(stranger.gate.made, context) is False
+                got = gives(stranger.gate.made, context)
+                assert got is False
 
 
 def test_every_context_of_the_small_world() -> None:

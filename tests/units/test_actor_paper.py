@@ -10,11 +10,11 @@ import pickle
 import sys
 from datetime import UTC, date, datetime, timedelta, timezone
 from functools import partial
+from operator import eq
 from typing import Any, NamedTuple, override
 from uuid import UUID
 
-import pytest
-from fixed import assert_fixed, gives, said
+from fixed import assert_fixed, gives, read, refuses, said
 
 from dotmac_core.actor import (
     Actor,
@@ -152,12 +152,13 @@ def test_who_makes_an_actor() -> None:
     assert missing in bare
     wrong: Any
     for wrong in (None, "x", actor, 1):
-        assert (
-            said(Actor, wrong) == "DefinitionError: actor: must be made by Entry.actor"
-        )
+        got = said(Actor, wrong)
+        assert got == "DefinitionError: actor: must be made by Entry.actor"
     named: Any = Actor
-    assert said(named, subject_id=ADA).startswith("TypeError: ")
-    assert said(named, None, None).startswith("TypeError: ")
+    got = said(named, subject_id=ADA)
+    assert got.startswith("TypeError: ")
+    got = said(named, None, None)
+    assert got.startswith("TypeError: ")
     replace: Any = dataclasses.replace
     changes: tuple[dict[str, object], ...] = (
         {},
@@ -165,11 +166,11 @@ def test_who_makes_an_actor() -> None:
         {"kind": ActorKind.SERVICE, "origin": actor.origin},
     )
     for change in changes:
-        assert said(replace, actor, **change).startswith("TypeError: ")
+        got = said(replace, actor, **change)
+        assert got.startswith("TypeError: ")
         if sys.version_info >= (3, 13):
-            assert said(vars(copy)["replace"], actor, **change).startswith(
-                "TypeError: "
-            )
+            got = said(vars(copy)["replace"], actor, **change)
+            assert got.startswith("TypeError: ")
 
 
 def test_a_copy_is_the_object_itself() -> None:
@@ -177,11 +178,14 @@ def test_a_copy_is_the_object_itself() -> None:
     actor = signed_in(entry)
     other = object()
     for one in (entry, actor):
-        assert gives(copy.copy, one) is one
-        assert gives(copy.deepcopy, one) is one
+        got = gives(copy.copy, one)
+        assert got is one
+        got = gives(copy.deepcopy, one)
+        assert got is one
         for memo in ({}, {id(actor.origin): other}, {id(actor): other, 0: 1}):
             if id(one) not in memo:
-                assert gives(copy.deepcopy, one, memo) is one
+                got = gives(copy.deepcopy, one, memo)
+                assert got is one
         several = gives(copy.deepcopy, [one, one, one])
         assert [held is one for held in several] == [True, True, True]
 
@@ -220,24 +224,31 @@ def test_what_is_fixed_and_named() -> None:
         (Subject, (ADA, ActorKind.USER, True)),
         (Identity, (ADA, ISSUER, "ada", ADA, False)),
     ):
-        assert said(by_place, *parts).startswith("TypeError: ")
+        got = said(by_place, *parts)
+        assert got.startswith("TypeError: ")
     abstract: Any
     for abstract in (Verifier, Directory):
-        assert said(abstract).startswith("TypeError: ")
+        got = said(abstract)
+        assert got.startswith("TypeError: ")
 
 
 def test_what_verified_needs_and_refuses() -> None:
     six = claims()
     for name in ("issuer", "outside_id", "evidence_id"):
-        assert gives(getattr, verified(**{name: LONGEST}), name) == LONGEST
+        got = gives(getattr, verified(**{name: LONGEST}), name)
+        got = gives(eq, got, LONGEST)
+        assert got
         for wrong in ("", f"{LONGEST}x", "a\nb", None, 1, b"a"):
             answer = gives(record_from, Verified, claims(**{name: wrong}))
             assert type(answer) is Rejected, (name, wrong)
     for name in six:
         left = {key: value for key, value in six.items() if key != name}
-        assert type(gives(record_from, Verified, left)) is Rejected, name
-    assert type(gives(record_from, Verified, {})) is Rejected
-    assert type(gives(record_from, Verified, claims(kind="user"))) is Rejected
+        got = gives(record_from, Verified, left)
+        assert type(got) is Rejected, name
+    got = gives(record_from, Verified, {})
+    assert type(got) is Rejected
+    got = gives(record_from, Verified, claims(kind="user"))
+    assert type(got) is Rejected
     naive = NOW.replace(tzinfo=None)
     for name in ("valid_from", "valid_until"):
         for wrong in (naive, NOW.astimezone(timezone(HOUR)), date(2026, 1, 1), 1):
@@ -276,9 +287,8 @@ def test_what_is_given_in_place_of_a_verified() -> None:
     )
     for answer in wrong:
         host.answer = answer
-        assert said(entry.actor, "badge") == (
-            "DefinitionError: verifier: must answer with a Verified"
-        ), answer
+        got = said(entry.actor, "badge")
+        assert got == ("DefinitionError: verifier: must answer with a Verified"), answer
 
 
 class Pair(NamedTuple):
@@ -321,7 +331,8 @@ def test_what_is_given_in_place_of_the_pairs() -> None:
     )
     for pairs in wrong:
         host.pairs = pairs
-        assert said(entry.actor, "badge") == (
+        got = said(entry.actor, "badge")
+        assert got == (
             "DefinitionError: directory: must answer with pairs of "
             "an Identity and a Subject"
         ), pairs
@@ -333,36 +344,35 @@ class Registered:
 
 def test_what_is_given_in_place_of_a_part() -> None:
     host = Host()
-    Verifier.register(Registered)
-    Directory.register(Registered)
+    gives(Verifier.register, Registered)
+    gives(Directory.register, Registered)
     wrong: tuple[object, ...] = (None, object(), Host, Registered(), "host", ())
     for one in wrong:
         value: Any = one
-        assert said(Entry, value, host, host.clock) == (
-            "DefinitionError: verifier: must be a Verifier"
-        )
-        assert said(Entry, host, value, host.clock) == (
-            "DefinitionError: directory: must be a Directory"
-        )
+        got = said(Entry, value, host, host.clock)
+        assert got == ("DefinitionError: verifier: must be a Verifier")
+        got = said(Entry, host, value, host.clock)
+        assert got == ("DefinitionError: directory: must be a Directory")
     for one in (None, NOW, "clock", ()):
         value = one
-        assert said(Entry, host, host, value) == (
-            "DefinitionError: clock: must be a function"
-        )
+        got = said(Entry, host, host, value)
+        assert got == ("DefinitionError: clock: must be a function")
 
 
 def test_the_issuer_is_one_line_and_read_once() -> None:
     host, entry = desk(Host(LONGEST))
-    assert entry.issuer == LONGEST
-    assert host.named == 1
+    got = read(entry, "issuer")
+    assert got == LONGEST
+    got = gives(eq, host.named, 1)
+    assert got
     for _ in range(3):
         gives(entry.actor, "badge")
-    assert host.named == 1
+    got = gives(eq, host.named, 1)
+    assert got
     for wrong in ("", f"{LONGEST}x", "a\nb", None, b"a", 1):
         host = Host(wrong)
-        assert said(Entry, host, host, host.clock) == (
-            f"DefinitionError: verifier.issuer: {LINE}"
-        ), wrong
+        got = said(Entry, host, host, host.clock)
+        assert got == (f"DefinitionError: verifier.issuer: {LINE}"), wrong
 
 
 def test_what_is_given_in_place_of_the_time() -> None:
@@ -371,74 +381,72 @@ def test_what_is_given_in_place_of_the_time() -> None:
     for wrong in (None, "now", date(2026, 1, 1), 1, NOW.astimezone(zone)):
         host.now = wrong
         for evidence in ("badge", None):
-            assert said(entry.actor, evidence) == (
-                "DefinitionError: clock: must give a datetime in UTC"
-            ), wrong
+            got = said(entry.actor, evidence)
+            assert got == ("DefinitionError: clock: must give a datetime in UTC"), wrong
     host.now = NOW
     later: Any = entry.actor
-    assert said(later, "badge", NOW).startswith("TypeError: ")
+    got = said(later, "badge", NOW)
+    assert got.startswith("TypeError: ")
 
 
 def test_what_is_given_in_place_of_a_subject_or_identity() -> None:
     for name in ("issuer", "outside_id"):
-        assert getattr(identity(**{name: LONGEST}), name) == LONGEST
+        got = read(identity(**{name: LONGEST}), name)
+        assert got == LONGEST
         for wrong in ("", f"{LONGEST}x", "a\nb", None, b"a", 1):
-            assert said(Identity, **identity_parts(**{name: wrong})) == (
-                f"DefinitionError: identity.{name}: {LINE}"
-            )
+            got = said(Identity, **identity_parts(**{name: wrong}))
+            assert got == (f"DefinitionError: identity.{name}: {LINE}")
     others: tuple[object, ...] = (None, str(ADA), 1, ADA.bytes, person(), identity())
     for wrong in others:
-        assert (
-            said(Subject, **person_parts(id=wrong))
-            == "DefinitionError: subject.id: must be a UUID"
-        )
+        got = said(Subject, **person_parts(id=wrong))
+        assert got == "DefinitionError: subject.id: must be a UUID"
         for name in ("id", "subject_id"):
-            assert said(Identity, **identity_parts(**{name: wrong})) == (
-                f"DefinitionError: identity.{name}: must be a UUID"
-            )
+            got = said(Identity, **identity_parts(**{name: wrong}))
+            assert got == (f"DefinitionError: identity.{name}: must be a UUID")
     for wrong in ("user", None, 1, ActorKind):
-        assert said(Subject, **person_parts(kind=wrong)) == (
-            "DefinitionError: subject.kind: must be an ActorKind"
-        )
+        got = said(Subject, **person_parts(kind=wrong))
+        assert got == ("DefinitionError: subject.kind: must be an ActorKind")
     for wrong in ("false", "", 0, 1, None):
-        assert said(Subject, **person_parts(active=wrong)) == (
-            "DefinitionError: subject.active: must be a bool"
-        )
-        assert said(Identity, **identity_parts(withdrawn=wrong)) == (
-            "DefinitionError: identity.withdrawn: must be a bool"
-        )
+        got = said(Subject, **person_parts(active=wrong))
+        assert got == ("DefinitionError: subject.active: must be a bool")
+        got = said(Identity, **identity_parts(withdrawn=wrong))
+        assert got == ("DefinitionError: identity.withdrawn: must be a bool")
 
 
 def test_a_part_that_fails_and_what_is_kept_of_it() -> None:
     host, entry = desk()
     for part in ("clock", "verifier", "directory"):
         host.raises = (part, RuntimeError("secret"))
-        assert said(entry.actor, "badge") == f"EntryError: {part}: gave no answer"
-        with pytest.raises(EntryError) as failed:
-            entry.actor("badge")
-        assert failed.value.part == part
-        assert failed.value.__context__ is None
-        assert failed.value.__cause__ is None
-        assert failed.value.__suppress_context__ is True
+        got = said(entry.actor, "badge")
+        got = gives(eq, got, f"EntryError: {part}: gave no answer")
+        assert got
+        failed = refuses(EntryError, entry.actor, "badge")
+        assert failed.part == part
+        assert failed.__context__ is None
+        assert failed.__cause__ is None
+        assert failed.__suppress_context__ is True
         # What is no ordinary failure passes through.
         host.raises = (part, KeyboardInterrupt())
-        with pytest.raises(KeyboardInterrupt):
-            entry.actor("badge")
+        refuses(KeyboardInterrupt, entry.actor, "badge")
     host.raises = None
-    assert type(gives(entry.actor, "badge")) is Accepted
+    got = gives(entry.actor, "badge")
+    assert type(got) is Accepted
 
 
 def test_an_entry_changes_nothing_after_it_is_made() -> None:
     host, entry = desk()
     names = [one.name for one in dataclasses.fields(entry)]
-    before = [getattr(entry, name) for name in names]
+    before = [read(entry, name) for name in names]
     actor = signed_in(entry)
     host.answer = gives(Rejected, (gives(Forged),))
     gives(entry.actor, "badge")
     gives(entry.actor, None)
-    assert [getattr(entry, name) for name in names] == before
-    assert all(getattr(entry, n) is b for n, b in zip(names, before, strict=True))
-    assert gives(entry.made, actor) is True
+    after = [read(entry, name) for name in names]
+    got = gives(eq, after, before)
+    assert got
+    assert all(one is was for one, was in zip(after, before, strict=True))
+    got = gives(entry.made, actor)
+    assert got is True
 
 
 def test_what_is_shown_and_never_stored() -> None:
@@ -449,13 +457,16 @@ def test_what_is_shown_and_never_stored() -> None:
     assert "secret-session" not in shown
     assert "object at" not in shown
     assert "origin" not in shown
-    assert "Host" not in gives(repr, entry)
+    got = gives(repr, entry)
+    assert "Host" not in got
     for one, name in ((actor, "actor"), (entry, "entry")):
-        refused = f"TypeError: {name}: must not be pickled"
+        refused = f"TypeError: {gives(format, name)}: must not be pickled"
         for protocol in range(pickle.HIGHEST_PROTOCOL + 1):
-            assert said(pickle.dumps, one, protocol) == refused
+            got = said(pickle.dumps, one, protocol)
+            assert got == refused
         state: Any = one
-        assert said(state.__setstate__, {}) == refused
+        got = said(state.__setstate__, {})
+        assert got == refused
 
 
 def test_no_class_is_built_on_them() -> None:
@@ -463,4 +474,5 @@ def test_no_class_is_built_on_them() -> None:
         bases: tuple[type, ...]
         for bases in ((base,), (base, Registered)):
             make = partial(type, "Built", bases, {})
-            assert said(make) == f"DefinitionError: {name}: must not be built on"
+            got = said(make)
+            assert got == f"DefinitionError: {name}: must not be built on"
