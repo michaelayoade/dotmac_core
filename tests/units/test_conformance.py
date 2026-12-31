@@ -6,7 +6,7 @@ from datetime import date
 from decimal import Decimal
 from functools import cache
 from operator import contains, eq
-from typing import Unpack, override
+from typing import Unpack, cast, override
 from uuid import UUID
 
 import pytest
@@ -20,6 +20,7 @@ from dotmac_core.fields import (
     Accepted,
     FieldType,
     IsMissing,
+    IsNull,
     Rejected,
     WrongType,
     absence,
@@ -685,3 +686,62 @@ def test_examples_are_needed() -> None:
     assert claim
     claim_2 = gives(eq, gives(IsMissing), gives(IsMissing))
     assert claim_2
+
+
+@dataclass(frozen=True)
+class Unsteady(FieldType[tuple[object, ...], object]):
+    """Takes a tuple of numbers; for what the label names, it does not answer."""
+
+    fails_for: str
+
+    @property
+    @override
+    def value_type(self) -> type[tuple[object, ...]]:
+        return tuple
+
+    @property
+    @override
+    def written_type(self) -> type[tuple[object, ...]]:
+        return tuple[object, ...]
+
+    @override
+    def validate(
+        self, value: object
+    ) -> Accepted[tuple[object, ...]] | Rejected[object]:
+        label = "good" if value == (1,) else "wrong" if value == (2,) else ""
+        label = label or ("null" if value is None else "")
+        label = label or ("foreign" if value == 0 and type(value) is int else "")
+        label = label or ("inside" if type(value) is tuple and value != () else "")
+        if label == self.fails_for:
+            msg = "secret text"
+            raise ValueError(msg)
+        if label == self.fails_for.removeprefix("silent "):
+            return cast("Rejected[object]", None)
+        if value is MISSING:
+            return Rejected((IsMissing(),))
+        if value is None:
+            return Rejected((IsNull(),))
+        if value == (1,):
+            return Accepted(cast("tuple[object, ...]", value))
+        return Rejected((WrongType(),))
+
+
+@pytest.mark.parametrize(
+    ("label", "line"),
+    [
+        ("good", "good value 1: {}"),
+        ("wrong", "wrong value 1: {}"),
+        ("null", "null: {}"),
+        ("foreign", "int: {}"),
+        ("inside", "good value 1: {} with something else inside"),
+    ],
+)
+def test_a_kind_that_does_not_answer_is_named(label: str, line: str) -> None:
+    for fails_for, told in (
+        (label, "raised ValueError"),
+        (f"silent {label}", "gave no answer"),
+    ):
+        kind = Unsteady(fails_for)
+        said = gives(problems, kind, good=((1,),), wrong=((2,),))
+        claim = gives(eq, said, (line.format(told),))
+        assert claim, said

@@ -602,3 +602,142 @@ def test_a_default_that_the_kind_takes_for_null_is_refused_when_declared() -> No
 def test_a_value_is_not_read_as_what_a_kind_makes_null_of_it() -> None:
     held = gives(Values, (gives(Value, "count", "oops", given=True),))
     refuses(TypeError, held.read_by, "count", Forgetful())
+
+
+class Stop(BaseException):
+    """What no program is to swallow."""
+
+
+def _raised(how: type[BaseException]) -> Callable[[object], object]:
+    def answer(_: object) -> object:
+        raise how
+
+    return answer
+
+
+#: What a kind with a mistake does for text, instead of answering.
+MISTAKES: dict[str, Callable[[object], object]] = {
+    "nothing": lambda _: None,
+    "a pair": lambda value: (value, value),
+    "the value": lambda value: value,
+    "a number as faults": lambda _: Rejected(cast("tuple[object]", 5)),
+    "a list as faults": lambda _: Rejected(cast("tuple[object]", [WrongType()])),
+    "text as faults": lambda _: Rejected(cast("tuple[object]", "no")),
+    "int of text": lambda value: Accepted(int(cast("str", value))),
+    "no key": lambda _: {}[0],
+    "recursion": _raised(RecursionError),
+}
+
+
+@dataclass(frozen=True)
+class Mistaken(FieldType[int, object]):
+    """Honest for numbers; for text it makes its mistake."""
+
+    mistake: str
+
+    @property
+    @override
+    def value_type(self) -> type[int]:
+        return int
+
+    @override
+    def validate(self, value: object) -> Accepted[int] | Rejected[object]:
+        if type(value) is int:
+            return Accepted(value)
+        return cast("Accepted[int]", MISTAKES[self.mistake](value))
+
+
+@pytest.mark.parametrize("mistake", MISTAKES)
+def test_a_mistake_in_a_kind_is_a_wrong_type_on_every_way(mistake: str) -> None:
+    kind = Mistaken(mistake)
+
+    class Sample(Record):
+        count: Declared[int] = field(Mistaken(mistake), default=1)
+
+    schema = gives(schema_of, Sample)
+    refused = refuses(RecordError, Sample, count="x")
+    assert refused.errors == REFUSED
+    claim = gives(eq, gives(record_from, Sample, {"count": "x"}), Rejected(REFUSED))
+    assert claim
+    claim = gives(eq, gives(schema.validate, {"count": "x"}), Rejected(REFUSED))
+    assert claim
+    wrong = Rejected((WrongType(),))
+    claim = gives(eq, gives(schema.members[0].validate, "x"), wrong)
+    assert claim
+    claim = gives(kind.accepts, cast("int", "x"))
+    assert claim is False
+    built = gives(Kinds, (gives(ReadyKind, "x.mistaken", kind),))
+    for null in (False, True):
+        made = gives(built.build, "x.mistaken", {}, null=null)
+        assert isinstance(made, Accepted)
+        member = gives(Member, "count", made.value)
+        claim = gives(eq, gives(member.validate, "x"), wrong)
+        assert claim
+    raised = refuses(DefinitionError, Member, "count", kind, default="x")
+    claim = gives(contains, gives(str, raised), MADE_UP)
+    assert claim
+    held = gives(Values, (gives(Value, "count", "x", given=True),))
+    refuses(TypeError, held.read_by, "count", kind)
+
+
+@dataclass(frozen=True)
+class Stopping(FieldType[int, object]):
+    """Raises what is no ``Exception``."""
+
+    @property
+    @override
+    def value_type(self) -> type[int]:
+        return int
+
+    @override
+    def validate(self, value: object) -> Accepted[int] | Rejected[object]:
+        raise Stop
+
+
+def test_what_is_no_exception_goes_through() -> None:
+    with pytest.raises(Stop):
+        Member("count", Stopping()).validate(1)
+
+
+@dataclass(frozen=True)
+class Fails(FieldType[int, object]):
+    """Raises for null and for everything else: it takes no null."""
+
+    @property
+    @override
+    def value_type(self) -> type[int]:
+        return int
+
+    @override
+    def validate(self, value: object) -> Accepted[int] | Rejected[object]:
+        raise ValueError(value)
+
+
+def test_a_kind_that_raises_for_null_takes_no_null() -> None:
+    built = gives(Kinds, (gives(ReadyKind, "x.fails", Fails()),))
+    made = gives(built.build, "x.fails", {})
+    assert isinstance(made, Accepted)
+    member = gives(Member, "count", made.value)
+    assert not gives(getattr, member, "takes_null")
+
+
+@dataclass(frozen=True)
+class Zeroless(FieldType[int, object]):
+    """Answers that 0 is null."""
+
+    @property
+    @override
+    def value_type(self) -> type[int]:
+        return int
+
+    @override
+    def validate(self, value: object) -> Accepted[int] | Rejected[object]:
+        if type(value) is not int:
+            return Rejected((WrongType(),))
+        return Accepted(value) if value else cast("Accepted[int]", Accepted(None))
+
+
+def test_a_default_that_counts_as_nothing_is_not_null() -> None:
+    raised = refuses(DefinitionError, Member, "count", Zeroless(), default=0)
+    claim = gives(contains, gives(str, raised), MADE_UP)
+    assert claim

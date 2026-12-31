@@ -20,6 +20,7 @@ from dotmac_core.fields import (
     KeepsIdentity,
     Rejected,
     is_class,
+    judge,
     shown,
 )
 from dotmac_core.integer_field import HIGHEST, LOWEST, IntegerField
@@ -86,7 +87,7 @@ _OURS: Final[tuple[type[object], ...]] = (
 
 def _check_made(code: str, made: Field[object, object]) -> None:
     check_kind(code, made)
-    if isinstance(made.validate(None), Accepted):
+    if isinstance(judge(made, None), Accepted):
         raise DefinitionError(code, "null is chosen when the kind is used")
 
 

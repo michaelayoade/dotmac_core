@@ -28,6 +28,7 @@ from dotmac_core.fields import (
     derives,
     in_brackets,
     is_text,
+    judge,
     needs_brackets,
     shown,
 )
@@ -175,7 +176,7 @@ class Member(KeepsIdentity):
     @property
     def takes_null(self) -> bool:
         """Whether ``None`` is an answer."""
-        return isinstance(self.field.validate(None), Accepted)
+        return isinstance(judge(self.field, None), Accepted)
 
     @property
     def required(self) -> bool:
@@ -187,7 +188,7 @@ class Member(KeepsIdentity):
         judged = self.default if value is MISSING else value
         if judged is MISSING:  # no kind decides whether a value is needed
             return Rejected((IsMissing(),))
-        answer = self.field.validate(judged)
+        answer = judge(self.field, judged)
         if isinstance(answer, Accepted) and not self._may_hold(judged, answer.value):
             return Rejected((WrongType(),))
         return answer

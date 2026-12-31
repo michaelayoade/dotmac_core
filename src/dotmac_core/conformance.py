@@ -12,8 +12,10 @@ from dotmac_core.fields import (
     FieldType,
     IsMissing,
     IsNull,
+    NoAnswer,
     Rejected,
     WrongType,
+    ask,
 )
 from dotmac_core.same import Data, is_data, is_same, is_set, is_tuple, part_of
 from dotmac_core.schema import check_kind
@@ -188,11 +190,17 @@ def _broken(value: object) -> Iterator[object]:
                 yield made
 
 
+def _told(none: NoAnswer) -> str:
+    return f"raised {none.raised}" if none.raised else "gave no answer"
+
+
 def _good_problems[T, F](
     kind: FieldType[T, F], value: T, named: tuple[type[object], ...]
 ) -> Iterator[str]:
-    answer = kind.validate(value)
-    if isinstance(answer, Rejected):
+    answer = ask(kind, value)
+    if isinstance(answer, NoAnswer):
+        yield _told(answer)
+    elif isinstance(answer, Rejected):
         yield "refused"
     elif not is_same(answer.value, value):
         yield "changed"
@@ -204,8 +212,12 @@ def _good_problems[T, F](
             said = "can't be tried with something else inside"
             yield f"{said}: {one.of.__qualname__}"
     made = (one for one in others if not isinstance(one, _Untried))
-    if any(isinstance(kind.validate(one), Accepted) for one in made):
+    answers = [ask(kind, one) for one in made]
+    if any(isinstance(one, Accepted) for one in answers):
         yield "accepted with something else inside"
+    for one in answers:
+        if isinstance(one, NoAnswer):
+            yield f"{_told(one)} with something else inside"
 
 
 def _needless(
@@ -227,7 +239,9 @@ def _needless(
 
 
 def _wrong_problem[T, F](kind: FieldType[T, F], value: object) -> str:
-    answer = kind.validate(value)
+    answer = ask(kind, value)
+    if isinstance(answer, NoAnswer):
+        return _told(answer)
     if isinstance(answer, Accepted):
         return "accepted"
     if not answer.errors:
@@ -256,17 +270,18 @@ def problems[T, F](
         for name, shown in (("good", good), ("wrong", wrong))
         if not shown
     ]
-    found += [
-        f"{name}: {type(fault).__name__} is expected"
-        for name, value, fault in _NOT_THERE
-        if kind.validate(value) != Rejected((fault,))
-    ]
-    found += [
-        f"{type(value).__name__}: WrongType is expected"
+    owed: list[tuple[str, object, object]] = [*_NOT_THERE]
+    owed += [
+        (type(value).__name__, value, WrongType())
         for value in _FOREIGN
         if type(value) is not kind.value_type
-        and kind.validate(value) != Rejected((WrongType(),))
     ]
+    for name, value, fault in owed:
+        answer = ask(kind, value)
+        if isinstance(answer, NoAnswer):
+            found.append(f"{name}: {_told(answer)}")
+        elif answer != Rejected((fault,)):
+            found.append(f"{name}: {type(fault).__name__} is expected")
     for number, one in enumerate(good, 1):
         said_of = _good_problems(kind, one, not_made_again)
         found += [f"good value {number}: {said}" for said in said_of]

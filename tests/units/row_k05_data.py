@@ -30,10 +30,13 @@ from dotmac_core.fields import (
     Accepted,
     IsMissing,
     IsNull,
+    NoAnswer,
     Rejected,
     TooLarge,
     TooSmall,
     WrongType,
+    ask,
+    judge,
 )
 from dotmac_core.integer_field import IntegerField
 from dotmac_core.nullable import Nullable
@@ -191,7 +194,7 @@ def unchangeable(w: SimpleNamespace) -> Right:
     }
 
 
-def fields(_: SimpleNamespace) -> Right:
+def fields(w: SimpleNamespace) -> Right:
     return {
         "IsMissing": plain(IsMissing),
         "IsNull": plain(IsNull),
@@ -200,6 +203,9 @@ def fields(_: SimpleNamespace) -> Right:
         "TooLarge": plain(TooLarge, maximum=1),
         "Accepted": plain(Accepted, value=1),
         "Rejected": plain(Rejected, errors=()),
+        "NoAnswer": plain(NoAnswer, raised="ValueError"),
+        "ask": plain(ask, kind=w.number, value=1),
+        "judge": plain(judge, kind=w.number, value=1),
     }
 
 
@@ -414,6 +420,9 @@ ROWS = (
             "Ordered": set(),
             "check_order": set(),
             "outside": set(),
+            "NoAnswer": {"raised"},
+            "ask": set(),
+            "judge": set(),
         },
         {
             "IsMissing": "",
@@ -423,6 +432,9 @@ ROWS = (
             "TooLarge": "maximum",
             "Accepted": "value",
             "Rejected": "errors",
+            "NoAnswer": "raised=",
+            "ask": "kind value",
+            "judge": "kind value",
         },
         fields,
     ),
