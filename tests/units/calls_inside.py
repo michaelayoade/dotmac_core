@@ -16,6 +16,8 @@ The files are read as a syntax tree, which shows no types. So it does **not** se
   function without a return annotation gives, a parameter without one;
 - ``bool``, ``len``, iteration, ``in`` a set or dictionary (which asks ``hash``), and
   what ``assert x == y`` asks of a test's own objects;
+- ``copy`` and ``deepcopy``, which run ``__copy__`` and ``__deepcopy__``: one that
+  raises ends a test as a crash unless the copy goes through ``gives``;
 - ``getattr`` called directly, a method or function kept under another name, and
   what a fixture of another file runs;
 - an ``assert``, or its message, that names an object of the test which raises when it

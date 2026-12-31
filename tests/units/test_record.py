@@ -609,21 +609,22 @@ def test_a_copy_still_belongs_to_its_kind(setting: object) -> None:
     doc = gives(define, "sample.row", 1, Row).doctype
     row = Row(x="a")
     for duplicate in (copy, deepcopy):
-        assert duplicate(row) is row
-        claim_1_8 = gives(doc.checked, duplicate(row))
+        copied = gives(duplicate, row)
+        assert copied is row
+        claim_1_8 = gives(doc.checked, copied)
         assert claim_1_8 is row
-        claim_2_8 = gives(duplicate(doc).checked, row)
+        claim_2_8 = gives(gives(duplicate, doc).checked, row)
         assert claim_2_8 is row
     claim = gives(
         eq,
         gives(
-            define, "sample.row", 1, Row, schema=deepcopy(gives(schema_of, Row))
+            define, "sample.row", 1, Row, schema=gives(deepcopy, gives(schema_of, Row))
         ).doctype,
         doc,
     )
     assert claim
     shot = gives(gives(Ref, doc, UUID(int=2)).at, doc, 1, row)
-    claim_2 = gives(eq, gives(deepcopy(shot).next, row).version, 2)
+    claim_2 = gives(eq, gives(gives(deepcopy, shot).next, row).version, 2)
     assert claim_2
 
 

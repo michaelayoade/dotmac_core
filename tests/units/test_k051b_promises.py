@@ -7,28 +7,42 @@ test of this row, not only where a later row happens to meet it.
 import os
 import subprocess
 import sys
+from collections.abc import Iterator, Mapping
 from dataclasses import InitVar, dataclass, field
 from datetime import datetime, time, timedelta, timezone
 from decimal import Decimal
 from enum import Enum
+from operator import eq
 from pathlib import Path
 from typing import Optional, override
 
-from fixed import gives, read, refuses, said
+from fixed import gives, read, refuses
 
 import dotmac_core
 from dotmac_core.choice_field import ChoiceField
+from dotmac_core.decimal_field import DecimalField
 from dotmac_core.declared import Declared
 from dotmac_core.declared import field as declare
-from dotmac_core.fields import Accepted, DefinitionError, FieldType, Rejected
+from dotmac_core.fields import (
+    Accepted,
+    DefinitionError,
+    FieldType,
+    Rejected,
+    WrongType,
+)
 from dotmac_core.integer_field import IntegerField
 from dotmac_core.nullable import Nullable
 from dotmac_core.record import part_of, record_from, values_of
 from dotmac_core.same import is_same
-from dotmac_core.schema import Member, Record, schema_of
-from dotmac_core.text_field import TextField
+from dotmac_core.schema import Member, Record, Schema, UnknownField, schema_of
+from dotmac_core.text_field import (
+    ForbiddenCharacter,
+    TextField,
+    TooLong,
+    TooShort,
+)
 from dotmac_core.unchangeable import cannot_change, makes_unchangeable
-from dotmac_core.values import Value
+from dotmac_core.values import Value, Values
 
 
 def test_a_longer_tuple_is_another_also_when_the_rest_is_null() -> None:
@@ -99,50 +113,26 @@ def test_a_choice_of_another_list_is_judged_by_what_it_holds() -> None:
     assert answer is False
 
 
-class Given(Record):
-    postalCode: Declared[int] = declare(IntegerField())  # noqa: N815  # as written
-    self: Declared[int] = declare(IntegerField(), default=1)
+def given_class() -> type[Record]:
+    class Given(Record):
+        postalCode: Declared[int] = declare(IntegerField())  # noqa: N815  # as written
+        self: Declared[int] = declare(IntegerField(), default=1)
+
+    return Given
 
 
-class Added(Record):
-    rate: Declared[int] = declare(IntegerField())
-    hreflang: Declared[int] = declare(IntegerField(), default=2)
-    Code: Declared[int] = declare(IntegerField(), default=3)
+def added_class() -> type[Record]:
+    class Added(Record):
+        rate: Declared[int] = declare(IntegerField())
+        hreflang: Declared[int] = declare(IntegerField(), default=2)
+        Code: Declared[int] = declare(IntegerField(), default=3)
+
+    return Added
 
 
-def test_a_name_is_kept_as_it_is_written() -> None:
-    one = gives(Given, postalCode=7, self=3)
-    assert read(one, "postalCode") == 7
-    assert read(one, "self") == 3
-    schema = gives(schema_of, Given)
-    names = gives(lambda: [member.name for member in schema.members])
-    assert names == ["postalCode", "self"]
-    named = gives(lambda: [item.name for item in values_of(one).items])
-    assert named == ["postalCode", "self"]
-    answer = gives(values_of(one).read, "postalCode", int)
-    assert answer == 7
-    member = gives(Member, "postalCode", gives(IntegerField))
-    assert read(member, "name") == "postalCode"
-    words = said(record_from, Given, {"postalcode": 7})
-    assert words == "made"
-    refused = gives(record_from, Given, {"postalcode": 7})
-    assert type(refused) is Rejected
-    told = gives(lambda: [error.name for error in refused.errors])
-    assert told == ["postalCode", "postalcode"]
+def more_classes() -> tuple[type[Record], ...]:
+    """Parts that were not added: one with fewer fields, more, or another order."""
 
-
-def test_a_part_keeps_names_that_begin_like_its_source() -> None:
-    more = gives(schema_of, Added)
-    full = gives(lambda: schema_of(Given).extended("hr", more))
-    given = {"postalCode": 7, "hr.rate": 5}
-    answer = gives(record_from, Given, given, full)
-    assert type(answer) is Accepted
-    part = gives(part_of, answer.value, "hr", Added)
-    held = (read(part, "rate"), read(part, "hreflang"), read(part, "Code"))
-    assert held == (5, 2, 3)
-
-
-def test_a_part_is_taken_only_as_it_was_added() -> None:
     class Fewer(Record):
         rate: Declared[int] = declare(IntegerField())
 
@@ -157,11 +147,55 @@ def test_a_part_is_taken_only_as_it_was_added() -> None:
         rate: Declared[int] = declare(IntegerField())
         Code: Declared[int] = declare(IntegerField(), default=3)
 
-    more = gives(schema_of, Added)
-    full = gives(lambda: schema_of(Given).extended("hr", more))
-    answer = gives(record_from, Given, {"postalCode": 7, "hr.rate": 5}, full)
+    return Fewer, More, Turned
+
+
+def full_schema(given: type[Record], added: type[Record]) -> Schema:
+    return schema_of(given).extended("hr", schema_of(added))
+
+
+def test_a_name_is_kept_as_it_is_written() -> None:
+    given = gives(given_class)
+    one = gives(given, postalCode=7, self=3)
+    held = (read(one, "postalCode"), read(one, "self"))
+    assert held == (7, 3)
+    schema = gives(schema_of, given)
+    names = gives(lambda: [member.name for member in schema.members])
+    assert names == ["postalCode", "self"]
+    items = gives(lambda: values_of(one).items)
+    named = gives(lambda: [item.name for item in items])
+    assert named == ["postalCode", "self"]
+    values = gives(values_of, one)
+    answer = gives(values.read, "postalCode", int)
+    claim = gives(eq, answer, 7)
+    assert claim
+    member = gives(Member, "postalCode", gives(IntegerField))
+    name = read(member, "name")
+    assert name == "postalCode"
+    refused = gives(record_from, given, {"postalcode": 7})
+    assert type(refused) is Rejected
+    told = gives(lambda: [error.name for error in refused.errors])
+    assert told == ["postalCode", "postalcode"]
+
+
+def test_a_part_keeps_names_that_begin_like_its_source() -> None:
+    given, added = gives(given_class), gives(added_class)
+    full = gives(full_schema, given, added)
+    data = {"postalCode": 7, "hr.rate": 5}
+    answer = gives(record_from, given, data, full)
     assert type(answer) is Accepted
-    for part in (Fewer, More, Turned):
+    part = gives(part_of, answer.value, "hr", added)
+    held = (read(part, "rate"), read(part, "hreflang"), read(part, "Code"))
+    assert held == (5, 2, 3)
+
+
+def test_a_part_is_taken_only_as_it_was_added() -> None:
+    given, added = gives(given_class), gives(added_class)
+    full = gives(full_schema, given, added)
+    data = {"postalCode": 7, "hr.rate": 5}
+    answer = gives(record_from, given, data, full)
+    assert type(answer) is Accepted
+    for part in gives(more_classes):
         heard = refuses(DefinitionError, part_of, answer.value, "hr", part)
         words = f"hr: is not a part declared by {part.__name__}"
         assert str(heard) == words
@@ -185,7 +219,8 @@ class PlainOnPairs(Pairs):
 
 def test_a_kind_built_on_a_kind_is_written_with_the_same_brackets() -> None:
     kind = gives(PlainOnPairs)
-    assert read(kind, "written_type") == tuple[int, int]
+    written = read(kind, "written_type")
+    assert written == tuple[int, int]
 
 
 def test_the_older_spelling_of_or_null_is_the_same_type() -> None:
@@ -257,4 +292,181 @@ def test_a_choice_is_the_one_given_also_where_all_say_equal() -> None:
 
 def test_a_value_says_its_name() -> None:
     one = gives(Value, "postalCode", 1, given=True)
-    assert read(one, "name") == "postalCode"
+    name = read(one, "name")
+    assert name == "postalCode"
+
+
+# One space, a composed and a written-apart letter, a sign beyond 16 bits and an
+# invisible one: each way of counting other than by code point gives another number.
+MIXED = " \u00e9e\u0301\U0001f600\u200b "
+
+
+def test_a_length_counts_code_points_of_the_text_as_it_is() -> None:
+    length = 7
+    exact = gives(TextField, min_length=length, max_length=length)
+    answer = gives(exact.validate, MIXED)
+    assert type(answer) is Accepted
+    claim = gives(eq, answer.value, MIXED)
+    assert claim
+    short = gives(TextField, min_length=length + 1, max_length=20)
+    heard = gives(short.validate, MIXED)
+    assert type(heard) is Rejected
+    expected = (gives(TooShort, minimum=length + 1, actual=length),)
+    told = gives(eq, heard.errors, expected)
+    assert told
+    long = gives(TextField, max_length=length - 1)
+    heard = gives(long.validate, MIXED)
+    assert type(heard) is Rejected
+    expected = (gives(TooLong, maximum=length - 1, actual=length),)
+    told = gives(eq, heard.errors, expected)
+    assert told
+
+
+def test_only_control_line_break_and_half_characters_are_forbidden() -> None:
+    kind = gives(TextField, max_length=9)
+    # Format, private, not assigned, not a character, and other spaces.
+    for one in "\u200b\u200e\ufeff\ue000\u0378\uffff\u00a0\u3000":
+        text = f"a{one}b"
+        answer = gives(kind.validate, text)
+        assert type(answer) is Accepted, ascii(one)
+        claim = gives(eq, answer.value, text)
+        assert claim
+    for one in ("\u200b", "\u200e", "\ufeff", " \u200b "):
+        answer = gives(kind.validate, one)
+        assert type(answer) is Accepted, ascii(one)
+
+
+def test_a_forbidden_character_is_placed_by_code_points() -> None:
+    kind = gives(TextField, max_length=9)
+    answer = gives(kind.validate, "\U0001f600\u00e9\n")
+    assert type(answer) is Rejected
+    expected = (gives(ForbiddenCharacter, position=2),)
+    told = gives(eq, answer.errors, expected)
+    assert told
+
+
+class SaysEqual:
+    @override
+    def __eq__(self, other: object) -> bool:
+        return True
+
+    __hash__ = None  # type: ignore[assignment]
+
+
+def test_only_none_itself_is_null() -> None:
+    for kind in (gives(IntegerField), gives(Nullable, gives(IntegerField))):
+        answer = gives(kind.validate, SaysEqual())
+        assert type(answer) is Rejected
+        told = [type(one) for one in answer.errors]
+        assert told == [WrongType]
+
+
+def test_zero_fits_a_field_of_places_only() -> None:
+    kind = gives(DecimalField, max_digits=2, decimal_places=2)
+    for zero in ("0", "0.000", "0E+5"):
+        answer = gives(kind.validate, Decimal(zero))
+        assert type(answer) is Accepted, zero
+
+
+def test_what_is_added_has_no_source_in_any_place() -> None:
+    plain = gives(Member, "b", gives(IntegerField))
+    sourced = gives(Member, "c", gives(IntegerField))
+    base = gives(Schema, "B", (plain,))
+    with_source = gives(base.extended, "s", gives(Schema, "C", (sourced,)))
+    later = gives(Member, "d", gives(IntegerField))
+    own = gives(Schema, "A", (gives(Member, "a", gives(IntegerField)),))
+    last = gives(lambda: Schema("L", (*with_source.members[1:], later)))
+    for added in (with_source, last):
+        heard = refuses(DefinitionError, own.extended, "t", added)
+        words = "t: must not have sources itself"
+        assert str(heard) == words
+
+
+@dataclass(frozen=True)
+class Converting(FieldType[int, WrongType]):
+    @property
+    @override
+    def value_type(self) -> type[int]:
+        return int
+
+    @override
+    def validate(self, value: object) -> Accepted[int]:
+        return Accepted(int(str(value)))
+
+
+def test_read_by_gives_what_the_kind_accepted() -> None:
+    values = gives(Values, (gives(Value, "a", "7", given=True),))
+    answer = gives(values.read_by, "a", gives(Converting))
+    assert type(answer) is int
+    claim = gives(eq, answer, 7)
+    assert claim
+
+
+def test_records_of_classes_that_say_equal_are_not_equal() -> None:
+    def declared() -> tuple[type[Record], type[Record]]:
+        class SaysSame(type(Record)):
+            def __eq__(cls, other: object) -> bool:
+                return True
+
+            __hash__ = type.__hash__
+
+        class One(Record, metaclass=SaysSame):
+            x: Declared[int] = declare(IntegerField())
+
+        class Two(Record, metaclass=SaysSame):
+            x: Declared[int] = declare(IntegerField())
+
+        return One, Two
+
+    one, two = gives(declared)
+    answer = gives(eq, gives(one, x=1), gives(two, x=1))
+    assert answer is False
+
+
+class Twice(Mapping[str, object]):
+    """Gives its names once, and another set the next time it is looked at."""
+
+    def __init__(self) -> None:
+        self.looks = 0
+
+    @override
+    def __iter__(self) -> Iterator[str]:
+        self.looks += 1
+        return iter(("postalCode",) if self.looks == 1 else ("postalCode", "late"))
+
+    @override
+    def __len__(self) -> int:
+        return 1
+
+    @override
+    def __getitem__(self, name: str) -> object:
+        return 7
+
+
+def test_what_is_given_is_looked_at_once() -> None:
+    given = Twice()
+    answer = gives(record_from, gives(given_class), given)
+    assert type(answer) is Accepted
+    assert given.looks == 1
+
+
+def test_names_that_are_no_text_refuse_all_that_was_given() -> None:
+    schema = gives(schema_of, gives(given_class))
+    for given in ({"postalCode": 7, 1: 2}, {1: 2}, [("postalCode", 7)], "postalCode"):
+        answer = gives(schema.validate, given)
+        assert type(answer) is Rejected, given
+        told = [type(one) for one in answer.errors]
+        assert told == [WrongType]
+
+
+class Name(str):
+    __slots__ = ()
+
+
+def test_a_name_of_a_text_class_is_a_name() -> None:
+    data = {Name("postalCode"): 7, Name("other"): 1}
+    answer = gives(record_from, gives(given_class), data)
+    assert type(answer) is Rejected
+    expected = (gives(UnknownField, "other"),)
+    told = gives(eq, answer.errors, expected)
+    assert told

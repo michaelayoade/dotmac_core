@@ -44,6 +44,9 @@ ROWS = {
         "test_schema_extension.py",
         "test_carried.py",
         "test_self_holding.py",
+        "test_boolean_field.py",
+        "test_uuid_field.py",
+        "test_k051b_promises.py",
         "row_k05_data.py",
     ),
     "K05.1c": (
