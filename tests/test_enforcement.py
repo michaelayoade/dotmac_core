@@ -273,3 +273,47 @@ def test_the_faults_that_reviewers_found_by_hand() -> None:
         }
         & made
     )
+
+
+#: A module, and a test file that declares from it while it loads.
+MODULE = "LIMIT = 1\n\n\ndef limit():\n    return LIMIT\n"
+STOPS = "import thing\n\nassert thing.LIMIT == 1\n\n\ndef test_nothing():\n    pass\n"
+FAILS = "def test_limit():\n    import thing\n\n    assert thing.limit() == 1\n"
+PASSES = "def test_nothing():\n    pass\n"
+
+
+@pytest.mark.parametrize(
+    ("suite", "fault", "expected"),
+    [
+        ((STOPS,), MODULE.replace("= 1", "= 2"), "did not load"),
+        ((STOPS, PASSES), MODULE.replace("= 1", "= 2"), "did not load"),
+        ((STOPS, FAILS), MODULE.replace("= 1", "= 2"), faults.NOTICED),
+        ((FAILS,), MODULE.replace("= 1", "= 2"), faults.NOTICED),
+        ((FAILS,), MODULE, "not noticed"),
+        ((STOPS,), MODULE, "not noticed"),
+    ],
+    ids=[
+        "only loading stops",
+        "loading stops and the rest passes",
+        "another file fails a test",
+        "a test fails",
+        "no fault",
+        "no fault, and it loads",
+    ],
+)
+def test_only_a_test_that_failed_counts(
+    suite: tuple[str, ...],
+    fault: str,
+    expected: str,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    source, units = tmp_path / "src", tmp_path / "tests" / "units"
+    source.mkdir()
+    units.mkdir(parents=True)
+    (source / "thing.py").write_text(MODULE, "utf-8")
+    for number, text in enumerate(suite):
+        (units / f"test_{number}.py").write_text(text, "utf-8")
+    monkeypatch.setattr(faults, "ROOT", tmp_path)
+    monkeypatch.setattr(faults, "SOURCE", source)
+    assert faults.outcome(source / "thing.py", fault) == expected
