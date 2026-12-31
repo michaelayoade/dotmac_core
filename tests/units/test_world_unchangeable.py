@@ -308,6 +308,8 @@ def test_only_the_class_that_python_puts_there_is_passed_over() -> None:
         ("__objclass_x", "itself", False),
         ("_owner", "itself", False),
         ("_sort_order_", "list", False),
+        # Python's own name on a flag; what a program puts there is judged.
+        ("_inverted_", "list", False),
     ):
 
         class Marked(Enum):
