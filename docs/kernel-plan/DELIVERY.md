@@ -80,6 +80,7 @@ Classify the cause separately from severity. Record the owner, affected guarante
 | Contract ambiguity or change | Pause work that assumes the disputed behaviour. The coordinator and reviewer settle the example, update the contract and reconcile provisional work against the new revision. |
 | Test or verification defect | Identify every result that depended on the faulty check. Reopen affected guarantees. Prove the repaired check with valid, deliberately wrong and unavailable inputs before repeating the invalidated checks. |
 | Infrastructure or scheduling failure | Keep the missing result open. Restore the runner or capacity and retry only the missing work when the remaining evidence still matches and the gate supports it. |
+| Inconsistent results | Preserve each outcome and its inputs. Hold the affected proof, isolate the cause and demonstrate reliable behaviour with an independent check. A successful retry alone cannot clear a failure. |
 | Evidence or coordination mismatch | Quarantine the disputed evidence or overlapping change. Establish ownership, reconcile the base and inputs and repeat affected checks. Never transfer an approval to a different candidate. |
 
 For a shared failure, trace transitive consumers with [configuration control](../assurance/CONFIGURATION.md). Review the prevention measure at the next comparable handoff. Preserve independent results and continue work outside the affected scope.

@@ -30,7 +30,9 @@ ancestor is flagged for impact review. Occupied rows warn against a second worke
 The coordinator review shortlist contains only Open rows with an explicit
 `design accepted` revision at the start of their state detail. Drafts, historical
 acceptance links and unpinned claims do not qualify. Qualified or unrecognised
-wording requires human reconciliation. A later wording revision is not assumed
+wording requires coordinator reconciliation. Include every explicitly accepted
+amendment alongside the original pin. An unresolved amendment prevents
+shortlisting. A later wording revision is not assumed
 to be another accepted design. A shortlisted contract with missing prerequisites
 needs coordinator review to scope independent provisional work after QA.
 Upstream holds still block integration and acceptance. The shortlist itself

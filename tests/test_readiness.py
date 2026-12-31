@@ -54,6 +54,15 @@ def test_design_reference_is_only_read_from_current_state_cell(tmp_path: Path) -
     assert "Accepted design references: none" in result
 
 
+def test_pin_accepted_amendment_with_original_design(tmp_path: Path) -> None:
+    queue = QUEUE.replace(
+        "design accepted `def5678`",
+        "design accepted `def5678` (DEC-010), amendment `ea29a00` accepted (DEC-020)",
+    )
+    result = readiness.report(workspace(tmp_path, queue))
+    assert "Accepted design references: def5678, ea29a00\n" in result
+
+
 def test_wording_revision_is_not_invented_as_an_accepted_design(tmp_path: Path) -> None:
     queue = QUEUE.replace(
         "design accepted `def5678`",
@@ -76,6 +85,7 @@ def test_wording_revision_is_not_invented_as_an_accepted_design(tmp_path: Path) 
         "Open, design accepted `not-a-revision`",
         "Open, before [accepted](evidence/K06a.md)",
         "Open, design accepted `def5678`, withdrawn",
+        "Open, design accepted `def5678`, amendment `ea29a00` under review",
     ],
 )
 def test_misleading_or_historical_text_does_not_offer_a_contract(

@@ -9,6 +9,7 @@ from tools import assurance
 
 ROOT = Path(__file__).resolve().parents[1]
 DESIGN = re.compile(r"^[^,]+, design accepted `([a-f0-9]{7,40})`(?=$|[, (])")
+AMENDMENT = re.compile(r", amendment `([a-f0-9]{7,40})` accepted(?=$|[, (])")
 UNCERTAIN = re.compile(
     r"\b(?:withdrawn|superseded|draft|rejected|pending|historical|obsolete)\b"
     r"|\b(?:not|no longer) (?:accepted|approved|current)\b",
@@ -32,7 +33,10 @@ def design_references(row: assurance.Entry) -> tuple[str, ...]:
     if UNCERTAIN.search(row.detail):
         return ()
     match = DESIGN.match(row.detail)
-    return (match[1],) if match else ()
+    amendments = AMENDMENT.findall(row.detail)
+    if not match or len(amendments) != row.detail.lower().count("amendment"):
+        return ()
+    return (match[1], *amendments)
 
 
 def describe(
