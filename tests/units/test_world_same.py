@@ -4,20 +4,23 @@ A case is built from a description, and two cases are the same exactly if their
 descriptions are equal. The descriptions are plain tuples of labels.
 """
 
-from collections.abc import Callable
+import signal
+from collections.abc import Callable, Iterator
 from dataclasses import dataclass, field
 from datetime import timedelta, timezone
 from decimal import Decimal
 from enum import StrEnum
 from itertools import permutations, product
-from typing import Any, Literal, Union, override
+from types import FrameType
+from typing import Annotated, Any, Literal, Union, override
 
+import pytest
 from apart import authored, gives, namesake
 
 #: The two large worlds ask once; the others ask a refusal twice.
 from fixed import gives as once
 
-from dotmac_core.same import is_same, is_same_type
+from dotmac_core.same import is_data, is_same, is_same_type
 
 
 class _Every(type):
@@ -135,6 +138,7 @@ def test_every_pair_of_values() -> None:
     assert not wrong, wrong[:3]
 
 
+@pytest.mark.usefixtures("time_limit")
 def test_a_value_that_holds_itself_and_one_that_changes() -> None:
     wrong = []
     for at, label in product(range(3), ("True", "a", "1")):
@@ -321,7 +325,8 @@ def test_a_part_that_is_not_compared_may_be_all_there_is() -> None:
     class Unseen:
         unseen: int = field(default=0, compare=False)
 
-    assert gives(is_same, Unseen(1), Unseen(2)) is True
+    claim = gives(is_same, Unseen(1), Unseen(2))
+    assert claim is True
 
 
 def test_written_types_of_classes_that_only_have_the_name() -> None:
@@ -381,8 +386,10 @@ class Secret(StrEnum):
 
 def test_what_differs_in_case_alone_differs() -> None:
     hour = timedelta(hours=1)
-    assert gives(is_same, timezone(hour, "A"), timezone(hour, "a")) is False
-    assert gives(is_same, Secret.LOW, Secret.HIGH) is False
+    claim = gives(is_same, timezone(hour, "A"), timezone(hour, "a"))
+    assert claim is False
+    claim_2 = gives(is_same, Secret.LOW, Secret.HIGH)
+    assert claim_2 is False
 
 
 class Marked(tuple[object, ...]):
@@ -429,3 +436,56 @@ def test_a_subclass_is_judged_by_what_it_says_itself() -> None:
         if gives(is_same_type, one, two):
             wrong.append("a class and its subclass")
     assert not wrong, wrong
+
+
+def test_a_class_is_no_value_of_a_data_class() -> None:
+    @dataclass
+    class Plain:
+        part: int = 0
+
+    claim = gives(is_data, Plain())
+    assert claim is True
+    claim_2 = gives(is_data, Plain)
+    assert claim_2 is False
+
+
+def test_very_long_whole_numbers_are_compared_without_being_shown() -> None:
+    digits = 5000
+    one, other = 10**digits, 10**digits
+    claim = gives(is_same, one, other)
+    assert claim is True
+    claim_2 = gives(is_same, one, other + 1)
+    assert claim_2 is False
+
+
+def test_a_note_that_is_one_object_is_itself_though_it_equals_nothing() -> None:
+    none = float("nan")
+    written_ = Annotated[int, none]
+    claim = gives(is_same_type, written_, written_)
+    assert claim is True
+    claim_2 = gives(is_same_type, none, none)
+    assert claim_2 is True
+
+
+def test_a_choice_of_texts_is_not_another_type_with_the_same_parts() -> None:
+    for one, other in ((Literal[int], list[int]), (list[int], Literal[int])):
+        claim_1_8 = gives(is_same_type, one, other)
+        assert claim_1_8 is False, (one, other)
+
+
+class TooLongError(Exception):
+    pass
+
+
+def _stop(_number: int, _frame: FrameType | None) -> None:
+    raise TooLongError
+
+
+@pytest.fixture
+def time_limit() -> Iterator[None]:
+    """Fail a comparison that has no end, so that it can't hang the run."""
+    before = signal.signal(signal.SIGALRM, _stop)
+    signal.alarm(2)
+    yield
+    signal.alarm(0)
+    signal.signal(signal.SIGALRM, before)

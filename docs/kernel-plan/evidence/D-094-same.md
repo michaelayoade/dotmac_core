@@ -64,3 +64,12 @@ Not noticed:
 | `same.py:121` | An equality or a lookup of values that ignores case | `both in seen` | What was seen is a pair of `id` numbers. |
 
 Outside the world: Cycles other than a data class holding itself; values deeper than three; other classes inside brackets; `Annotated`.
+
+## Further faults that no test notices
+
+Found by the renewed fault tool; to be judged by somebody else.
+
+| Line | Fault | Why a user of public names can't see it |
+|---|---|---|
+| 46, 48, 98 | one of the two `is_tuple`, `is_set` or `_is_list` left out | `is_same` and `is_same_type` have already found both of one class, so the two questions always answer alike |
+| 88 | one of the two `is_class` left out | a class and what is none never have one class, and no union or `Literal` is a class, so the next steps answer the same |

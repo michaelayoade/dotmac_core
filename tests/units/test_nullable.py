@@ -1,5 +1,9 @@
+from functools import cache
+from operator import eq, ne
+from typing import override
+
 import pytest
-from fixed import assert_fixed
+from fixed import assert_fixed, gives, read, refuses
 
 from dotmac_core.boolean_field import BooleanField
 from dotmac_core.fields import (
@@ -13,25 +17,40 @@ from dotmac_core.fields import (
 from dotmac_core.nullable import Nullable
 from dotmac_core.text_field import IsEmpty, TextField, TooLong
 
-NAME = TextField(max_length=3)
+
+@cache
+def the_name() -> object:
+    return TextField(max_length=3)
 
 
 @pytest.mark.parametrize(
     ("value", "outcome"),
     [
-        (None, Accepted(None)),
-        (MISSING, Rejected((IsMissing(),))),
-        ("abc", Accepted("abc")),
-        ("", Rejected((IsEmpty(),))),
-        ("abcd", Rejected((TooLong(maximum=3, actual=4),))),
-        (0, Rejected((WrongType(),))),
-        (False, Rejected((WrongType(),))),
+        (None, lambda: gives(Accepted, None)),
+        (MISSING, lambda: gives(Rejected, (gives(IsMissing),))),
+        ("abc", lambda: gives(Accepted, "abc")),
+        ("", lambda: gives(Rejected, (gives(IsEmpty),))),
+        ("abcd", lambda: gives(Rejected, (gives(TooLong, maximum=3, actual=4),))),
+        (0, lambda: gives(Rejected, (gives(WrongType),))),
+        (False, lambda: gives(Rejected, (gives(WrongType),))),
+    ],
+    ids=[
+        "None-outcome0",
+        "Missing.MISSING-outcome1",
+        "abc-outcome2",
+        "-outcome3",
+        "abcd-outcome4",
+        "0-outcome5",
+        "False-outcome6",
     ],
 )
 def test_null_is_an_answer_and_the_field_decides_the_rest(
     value: object, outcome: object
 ) -> None:
-    assert Nullable(NAME).validate(value) == outcome
+    outcome = gives(outcome)
+    NAME = gives(the_name)  # noqa: N806
+    claim = gives(eq, gives(gives(Nullable, NAME).validate, value), outcome)
+    assert claim
 
 
 class Disguised:
@@ -39,6 +58,7 @@ class Disguised:
 
 
 class Alike:
+    @override
     def validate(self, value: object) -> object:
         return value
 
@@ -47,9 +67,8 @@ class Alike:
     "field", [None, 5, "text", str, BooleanField, Alike(), Disguised()]
 )
 def test_something_that_is_no_field_is_refused(field: object) -> None:
-    with pytest.raises(DefinitionError) as refused:
-        Nullable(field)
-    assert str(refused.value) == "field: must be a field"
+    refused = refuses(DefinitionError, Nullable, field)
+    assert str(refused) == "field: must be a field"
 
 
 class Under(Nullable):
@@ -58,19 +77,30 @@ class Under(Nullable):
 
 @pytest.mark.parametrize("around", [Nullable, Under])
 def test_null_is_allowed_once(around: type) -> None:
+    NAME = gives(the_name)  # noqa: N806
     wrapped = around(NAME)
-    with pytest.raises(DefinitionError) as refused:
-        Nullable(wrapped)
-    assert str(refused.value) == "field: already accepts null"
+    refused = refuses(DefinitionError, Nullable, wrapped)
+    assert str(refused) == "field: already accepts null"
 
 
 def test_it_can_be_looked_into() -> None:
-    assert Nullable(NAME).value_type is str
-    assert Nullable(NAME).basic is NAME
-    assert NAME.basic is NAME
+    NAME = gives(the_name)  # noqa: N806
+    claim = read(gives(Nullable, NAME), "value_type")
+    assert claim is str
+    claim_2 = read(gives(Nullable, NAME), "basic")
+    assert claim_2 is NAME
+    claim_3 = read(NAME, "basic")
+    assert claim_3 is NAME
 
 
 def test_a_definition_cannot_be_changed_and_equal_ones_are_equal() -> None:
-    assert_fixed(Nullable(NAME))
-    assert Nullable(NAME) == Nullable(TextField(max_length=3))
-    assert Nullable(NAME) != Nullable(TextField(max_length=4))
+    NAME = gives(the_name)  # noqa: N806
+    assert_fixed(gives(Nullable, NAME))
+    claim = gives(
+        eq, gives(Nullable, NAME), gives(Nullable, gives(TextField, max_length=3))
+    )
+    assert claim
+    claim_2 = gives(
+        ne, gives(Nullable, NAME), gives(Nullable, gives(TextField, max_length=4))
+    )
+    assert claim_2

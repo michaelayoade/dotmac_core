@@ -4,15 +4,18 @@ Something can be gone between the brackets when the type is made, or go later.
 Every entrance that reads a written type is tried with each position.
 """
 
+import re
 import typing
 import weakref
 from collections.abc import Callable
 from dataclasses import dataclass
-from functools import partial
+from functools import cache, partial
+from operator import eq
 from types import GenericAlias
 from typing import Annotated, override
 
 import pytest
+from fixed import gives, refuses
 
 from dotmac_core.conformance import problems
 from dotmac_core.declared import Declared, field
@@ -27,6 +30,7 @@ from dotmac_core.integer_field import IntegerField
 from dotmac_core.kinds import Kinds, KindWithSettings, ReadyKind
 from dotmac_core.nullable import Nullable
 from dotmac_core.schema import Member, Record, check_kind
+from dotmac_core.text_field import TextField
 from dotmac_core.values import Value, Values
 
 
@@ -34,8 +38,12 @@ class Thing:
     """Something that can go away."""
 
 
-class Nothing(Record):
-    part: Declared[int] = field(IntegerField())
+@cache
+def nothing_class() -> type[Record]:
+    class Nothing(Record):
+        part: Declared[int] = field(IntegerField())
+
+    return Nothing
 
 
 type Shape = Callable[[object], object]
@@ -96,9 +104,8 @@ def kind_of(written: object, value_type: type[object]) -> FieldType[object, Abse
 
 
 def refused(entrance: Callable[[], object]) -> str:
-    with pytest.raises(DefinitionError) as error:
-        entrance()
-    return str(error.value)
+    error = refuses(DefinitionError, entrance)
+    return str(error)
 
 
 def record(kind: FieldType[object, Absence]) -> None:
@@ -108,7 +115,7 @@ def record(kind: FieldType[object, Absence]) -> None:
 
 def record_with_null(kind: FieldType[object, Absence]) -> None:
     class Row(Record):
-        x: Declared[int | None] = field(Nullable(kind))
+        x: Declared[int | None] = field(gives(Nullable, kind))
 
 
 type Entrance = Callable[[FieldType[object, Absence]], Callable[[], object]]
@@ -122,7 +129,7 @@ ENTRANCES: dict[str, tuple[Entrance, str]] = {
     "ReadyKind": (lambda kind: partial(ReadyKind, "a.b", kind), "a.b"),
     "KindWithSettings": (
         lambda kind: partial(
-            KindWithSettings("a.b", Nothing, lambda _: kind).build,
+            gives(KindWithSettings, "a.b", gives(nothing_class), lambda _: kind).build,
             {"part": 1},
             null=False,
         ),
@@ -130,7 +137,10 @@ ENTRANCES: dict[str, tuple[Entrance, str]] = {
     ),
     "Kinds": (
         lambda kind: partial(
-            Kinds((KindWithSettings("a.b", Nothing, lambda _: kind),)).build,
+            gives(
+                Kinds,
+                (gives(KindWithSettings, "a.b", gives(nothing_class), lambda _: kind),),
+            ).build,
             "a.b",
             {"part": 1},
         ),
@@ -152,16 +162,19 @@ def test_a_type_holding_something_gone_is_refused(
 
 @pytest.mark.parametrize(("shape", "when"), CASES)
 def test_problems_says_so(shape: str, when: str) -> None:
-    said = problems(kind_of(*made(shape, when)), good=(), wrong=())
-    assert said == ("value: must be written as its own type",)
+    said = gives(problems, kind_of(*made(shape, when)), good=(), wrong=())
+    claim = gives(eq, said, ("value: must be written as its own type",))
+    assert claim
 
 
 @pytest.mark.parametrize(("shape", "when"), CASES)
 def test_a_value_is_not_read_as_such_a_type(shape: str, when: str) -> None:
     written, value_type = made(shape, when)
-    values = Values((Value("x", value_type(), True),))  # noqa: FBT003
-    with pytest.raises(TypeError, match="doesn't say what is inside"):
-        values.read("x", written)
+    values = gives(Values, (gives(Value, "x", value_type(), True),))  # noqa: FBT003
+    refused = refuses(TypeError, values.read, "x", written)
+    words = str(refused)
+    claim_found = re.search("doesn't say what is inside", words)
+    assert claim_found
 
 
 #: What a kind may say between ``FieldType[...]``, null beside it too.
@@ -191,14 +204,14 @@ def test_an_inherited_written_type_that_goes_later_is_refused(shape: str) -> Non
 
     del thing
     inherits = Inherits()
-    assert refused(lambda: Member("x", inherits)) == (
-        "x: must be written as its own type"
-    )
+    claim = refused(partial(Member, "x", inherits))
+    assert claim == ("x: must be written as its own type")
 
 
 def test_a_proxy_for_a_class_of_python_says_no_type() -> None:
     kind = kind_of(weakref.proxy(GenericAlias), tuple)
-    assert refused(lambda: Member("x", kind)) == "x: must be written as its own type"
+    claim = refused(partial(Member, "x", kind))
+    assert claim == "x: must be written as its own type"
 
 
 def test_what_is_still_there_is_judged_as_before() -> None:
@@ -207,7 +220,7 @@ def test_what_is_still_there_is_judged_as_before() -> None:
         (frozenset[tuple[int, str]], frozenset),
         (tuple[Annotated[int, Thing()], int], tuple),
     ):
-        check_kind("x", kind_of(written, value_type))
+        gives(check_kind, "x", kind_of(written, value_type))
 
 
 class Counting:
@@ -224,5 +237,16 @@ class Counting:
 
 def test_a_part_that_stands_in_many_places_is_read_once() -> None:
     part = Counting()
-    assert not needs_brackets(GenericAlias(tuple, (part, GenericAlias(list, (part,)))))
+    claim = not gives(
+        needs_brackets, GenericAlias(tuple, (part, GenericAlias(list, (part,))))
+    )
+    assert claim
     assert part.reads == 1
+
+
+def test_the_declarations_of_the_entrances_take_an_honest_kind() -> None:
+    kind = gives(TextField, max_length=9)
+    claim = str(refuses(DefinitionError, record, kind))
+    assert "must have its type written as" in claim
+    claim_2 = str(refuses(DefinitionError, record_with_null, kind))
+    assert "must have its type written as" in claim_2

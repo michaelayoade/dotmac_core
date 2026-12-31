@@ -216,7 +216,15 @@ def test_it_keeps_the_rules_of_every_kind(which: str) -> None:
     w = gives(declared)
     link = getattr(gives(declared), which)
     answer = gives(
-        eq, gives(problems, link, good=(w.ONE,), wrong=(w.OTHER, w.SEVEN)), ()
+        eq,
+        gives(
+            problems,
+            link,
+            good=(w.ONE,),
+            wrong=(w.OTHER, w.SEVEN),
+            not_made_again=(Ref,),
+        ),
+        (),
     )
     assert answer
 

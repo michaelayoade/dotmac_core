@@ -1,7 +1,8 @@
 from datetime import UTC, date, datetime
+from operator import eq, ne
 
 import pytest
-from fixed import assert_fixed
+from fixed import assert_fixed, gives, refuses
 
 from dotmac_core.date_field import DateField
 from dotmac_core.fields import (
@@ -22,12 +23,12 @@ LAST = date(2026, 12, 31)
 
 def field() -> DateField:
     """Made inside each test, so that a fault fails a test and not the loading."""
-    return DateField(minimum=FIRST, maximum=LAST)
+    return gives(DateField, minimum=FIRST, maximum=LAST)
 
 
 @pytest.mark.parametrize("value", [FIRST, date(2026, 6, 30), LAST])
 def test_a_value_within_the_limits_is_accepted_unchanged(value: date) -> None:
-    outcome = field().validate(value)
+    outcome = gives(field().validate, value)
     assert isinstance(outcome, Accepted)
     assert outcome.value is value
 
@@ -35,25 +36,28 @@ def test_a_value_within_the_limits_is_accepted_unchanged(value: date) -> None:
 @pytest.mark.parametrize(
     ("value", "error"),
     [
-        (MISSING, IsMissing()),
-        (None, IsNull()),
-        ("2026-06-30", WrongType()),
-        (20260630, WrongType()),
-        (datetime(2026, 6, 30, tzinfo=UTC), WrongType()),
-        (date(2025, 12, 31), TooSmall(minimum=FIRST)),
-        (date(2027, 1, 1), TooLarge(maximum=LAST)),
+        (MISSING, lambda: gives(IsMissing)),
+        (None, lambda: gives(IsNull)),
+        ("2026-06-30", lambda: gives(WrongType)),
+        (20260630, lambda: gives(WrongType)),
+        (datetime(2026, 6, 30, tzinfo=UTC), lambda: gives(WrongType)),
+        (date(2025, 12, 31), lambda: gives(TooSmall, minimum=FIRST)),
+        (date(2027, 1, 1), lambda: gives(TooLarge, maximum=LAST)),
     ],
-    ids=str,
+    ids=lambda one: str(gives(one) if callable(one) else one),
 )
 def test_other_values_are_refused_with_their_reason(
     value: object, error: object
 ) -> None:
-    assert field().validate(value) == Rejected((error,))
+    error = gives(error)
+    claim = gives(eq, gives(field().validate, value), gives(Rejected, (error,)))
+    assert claim
 
 
 @pytest.mark.parametrize("value", [date.min, date.max])
 def test_without_limits_every_value_is_accepted(value: date) -> None:
-    assert DateField().validate(value) == Accepted(value)
+    claim = gives(eq, gives(gives(DateField).validate, value), gives(Accepted, value))
+    assert claim
 
 
 @pytest.mark.parametrize(
@@ -70,24 +74,25 @@ def test_without_limits_every_value_is_accepted(value: date) -> None:
 def test_a_wrong_definition_is_refused(
     rules: dict[str, object], setting: str, rule: str
 ) -> None:
-    with pytest.raises(DefinitionError) as refused:
-        DateField(**rules)
-    assert refused.value.setting == setting
-    assert str(refused.value) == f"{setting}: {rule}"
+    refused = refuses(DefinitionError, DateField, **rules)
+    assert refused.setting == setting
+    assert str(refused) == f"{setting}: {rule}"
 
 
 def test_the_first_and_last_may_be_the_same() -> None:
-    exact = DateField(minimum=FIRST, maximum=FIRST)
-    assert exact.validate(FIRST) == Accepted(FIRST)
+    exact = gives(DateField, minimum=FIRST, maximum=FIRST)
+    claim = gives(eq, gives(exact.validate, FIRST), gives(Accepted, FIRST))
+    assert claim
 
 
 def test_settings_are_always_named() -> None:
     day = date(2026, 1, 1)
-    with pytest.raises(TypeError):
-        DateField(day)
+    refuses(TypeError, DateField, day)
 
 
 def test_a_definition_cannot_be_changed_and_equal_ones_are_equal() -> None:
     assert_fixed(field())
-    assert DateField(minimum=FIRST, maximum=LAST) == field()
-    assert DateField(minimum=FIRST) != field()
+    claim = gives(eq, gives(DateField, minimum=FIRST, maximum=LAST), field())
+    assert claim
+    claim_2 = gives(ne, gives(DateField, minimum=FIRST), field())
+    assert claim_2

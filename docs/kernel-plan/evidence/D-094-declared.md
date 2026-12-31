@@ -52,3 +52,12 @@ Each was planted by a script that reads the module's syntax tree, one place at a
 | An exact class asked with `isinstance`, so a subclass counts | 3 | 3 |
 
 Outside the world: Frames of other Python implementations; a class statement run again (`test_first_use.py`).
+
+## Further faults that no test notices
+
+Found by the renewed fault tool; to be judged by somebody else.
+
+| Line | Fault | Why a user of public names can't see it |
+|---|---|---|
+| 116 | `running and` left out | reached only when Python calls `field` with no code around it, which leaves nothing to assert on |
+| 135 | `here and` left out | `currentframe` gives a frame on every Python that the package supports |

@@ -97,3 +97,27 @@ Not noticed:
 | `kinds.py:111` | Only the first of a sequence looked at | `_OURS` | The module fails while it is read, so no test is reached to fail by an assertion. |
 
 Outside the world: The settings of each of our own kinds one at a time (`test_kinds.py`); sets larger than five.
+
+## Against the shared list (DEC-026)
+
+| Operation or rule | Lists and counts | Test, or why it cannot occur |
+|---|---|---|
+| `ReadyKind(code, ready)` and `build` | kinds, states, field names | `test_every_kind_ready_for_use`, `test_a_choice_is_offered_ready` |
+| `KindWithSettings`, settings judged by its schema | every value | `test_every_value_wherever_data_says_something` |
+| a setting of one of our own kinds only | kinds from outside: plain, default, null, built on another | `test_a_setting_of_a_kind_from_outside` |
+| unknown code; no code that is a name | every value, keys alike | `test_every_value_wherever_data_says_something`, `test_no_value_of_these_is_a_code` |
+| settings no plain dictionary; null not yes or no | every value | `test_every_value_wherever_data_says_something` |
+| a code twice | keys, keys alike; first, apart, last | `test_a_code_twice_wherever_it_stands` |
+| only our own codes without a source | field names, both ways to allow | `test_a_code_without_a_source_is_our_own` |
+| a set of kinds | none, one, two, three; our own beside others | `test_none_one_two_and_three_kinds`, `test_our_own_beside_every_code_from_outside` |
+| what is no kind | gone reference, another class of the name | `test_what_is_no_kind_in_a_set` |
+| DocTypes, actors, contexts, tenants | - | cannot occur: `kinds` takes none of them |
+
+## The shared check of calls (D-094)
+
+The row's test files are in `test_calls_inside.py`; its tables of public calls are
+`row_k05_kinds.py` and `row_k05_conformance.py`. Three faults, each noticed by an
+assertion in every failing test: `Kinds.codes` raising (10 tests), an `__eq__` of
+`UnknownKind` raising (9), `TypeError` instead of the refusal of settings that are no
+record (6).
+

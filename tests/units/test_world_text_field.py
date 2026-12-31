@@ -3,10 +3,11 @@
 from decimal import Decimal
 from functools import partial
 from itertools import product
+from operator import ne
 from typing import Any
 
 from apart import apart, gives, namesake, said, several, twice
-from fixed import again, told_apart
+from fixed import again, read, told_apart
 
 from dotmac_core.fields import (
     MISSING,
@@ -66,17 +67,17 @@ def test_every_pair_of_limits_and_every_text() -> None:
         answer = said(TextField, **limits)
         if most < least:
             refusal = "DefinitionError: max_length: is below min_length"
-            if answer != refusal:
+            if gives(ne, answer, refusal):
                 wrong.append((least_said, most, answer))
             continue
-        if answer != "made":
+        if gives(ne, answer, "made"):
             wrong.append((least_said, most, answer))
             continue
         one = gives(TextField, **limits)
         if apart(one) != (TextField, apart(most), apart(least)):
             wrong.append((least, most, "what was made"))
-        if one.value_type is not str:
-            wrong.append((least, most, one.value_type))
+        if read(one, "value_type") is not str:
+            wrong.append((least, most, read(one, "value_type")))
         wrong += [
             (least, most, text)
             for text in [*TEXTS, *BLANK, *BAD_PLACES]
@@ -114,28 +115,39 @@ def test_every_limit_that_is_no_length() -> None:
 def test_limits_and_faults_told_apart_and_refused_again() -> None:
     wrong: list[object] = []
     told_apart(
-        *twice(
+        *gives(
+            twice,
             partial(TextField, max_length=5, min_length=2),
             partial(TextField, max_length=6, min_length=2),
             partial(TextField, max_length=5, min_length=1),
         )
     )
     told_apart(
-        *twice(
-            partial(TooShort, 1, 2), partial(TooShort, 2, 2), partial(TooShort, 1, 3)
+        *gives(
+            twice,
+            partial(TooShort, 1, 2),
+            partial(TooShort, 2, 2),
+            partial(TooShort, 1, 3),
         )
     )
     told_apart(
-        *twice(partial(TooLong, 1, 2), partial(TooLong, 2, 2), partial(TooLong, 1, 3))
+        *gives(
+            twice,
+            partial(TooLong, 1, 2),
+            partial(TooLong, 2, 2),
+            partial(TooLong, 1, 3),
+        )
     )
-    told_apart(*twice(partial(ForbiddenCharacter, 1), partial(ForbiddenCharacter, 2)))
-    told_apart(*twice(IsEmpty, IsNull))
+    told_apart(
+        *gives(twice, partial(ForbiddenCharacter, 1), partial(ForbiddenCharacter, 2))
+    )
+    told_apart(*gives(twice, IsEmpty, IsNull))
     again(
         "DefinitionError: max_length: is below min_length",
         partial(TextField, max_length=1, min_length=2),
         partial(TextField, max_length=2, min_length=1),
     )
-    one = TextField(max_length=2)
+    one = gives(TextField, max_length=2)
     for _ in range(3):
         answer = apart(gives(one.validate, "abc"))
         if answer != (Rejected, several((TooLong, apart(2), apart(3)))):
@@ -156,4 +168,5 @@ def test_a_length_of_nothing_is_said_and_refused() -> None:
             again(words, partial(TextField, **(GOOD_LIMITS | {setting: bad})), good)
     one = gives(TextField, max_length=3)
     for bad in (0, False, (), Decimal(0), namesake(str)("a")):
-        assert apart(gives(one.validate, bad)) == (Rejected, several((WrongType,)))
+        claim_1_8 = apart(gives(one.validate, bad))
+        assert claim_1_8 == (Rejected, several((WrongType,)))

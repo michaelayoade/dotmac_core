@@ -5,6 +5,9 @@ from operator import eq
 from types import ModuleType
 
 import pytest
+import row_k05_conformance
+import row_k05_data
+import row_k05_kinds
 import row_k06a
 import row_k06b
 import row_k07a
@@ -17,6 +20,9 @@ from rows import heard, how, public
 
 #: A row adds its table here.
 ROWS = (
+    row_k05_conformance,
+    row_k05_kinds,
+    *row_k05_data.ROWS,
     row_k06a,
     row_k06b,
     row_k07a,
