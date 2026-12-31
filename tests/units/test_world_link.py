@@ -194,9 +194,7 @@ def namesakes() -> None:
     Namesake.__name__ = "Ref"
     # An alias of its own class that has the name of Python's.
     alias = type(Ref[gives(records).Node])
-    look_alike = type(alias.__name__, (alias,), {}, _root=True)(
-        Ref, gives(records).Node
-    )
+    look_alike = type(alias.__name__, (alias,), {})(Ref, (gives(records).Node,))
 
     class Later:
         __forward_arg__ = "Node"
@@ -206,7 +204,6 @@ def namesakes() -> None:
             pass
 
     Later.__name__ = type(ForwardRef("Node")).__name__
-    # Python keeps this form for the whole program: a name that no other test writes.
     text = type("str", (str,), {})("HandMadeInTheWorld")
     for written in (
         Namesake[gives(records).Node],
@@ -312,9 +309,13 @@ def never_hashed() -> None:
     assert answer is True
     answer = gives(hash, registry)
     assert type(answer) is int
-    record = gives(record_from, gives(records).Held, {}).value
+    made = gives(record_from, gives(records).Held, {})
+    assert type(made) is Accepted
+    record = made.value
     ref = gives(Ref, held, UUID(int=1))
-    link_holder = gives(record_from, Holder, {"one": ref, "maybe": ref}).value
+    held_links = gives(record_from, Holder, {"one": ref, "maybe": ref})
+    assert type(held_links) is Accepted
+    link_holder = held_links.value
     for doctype, value in ((held, record), (holder, link_holder)):
         own = gives(Ref, doctype, UUID(int=2))
         one, two = (gives(own.at, doctype, 1, value) for _ in range(2))
@@ -606,7 +607,8 @@ def links() -> list[tuple[str, int, object]]:
     made = []
     for key, form, rule in product(KEYS, range(3), ({}, {"on_delete": "said"})):
         how = dict.fromkeys(rule, OnDelete.RESTRICT)
-        link = gives(Link, key, forms()[form], **how)
+        given = forms()[form]
+        link = gives(Link, key, given, **how)
         assert type(link) is Link, (key, form)
         answer = gives(
             eq, (type(read(link, "target")), read(link, "target")), (str, key)
@@ -624,7 +626,7 @@ def links() -> list[tuple[str, int, object]]:
         answer = read(link, "on_delete")
         assert answer is OnDelete.RESTRICT, (key, form)
         answer = read(link, "written_type")
-        assert answer is forms()[form], (key, form)
+        assert answer is given, (key, form)
         answer = read(link, "value_type")
         assert answer is Ref, (key, form)
         made.append((key, form, link))

@@ -14,7 +14,7 @@ from weakref import proxy
 
 import pytest
 from apart import authored
-from fixed import anew, assert_fixed, gives, read, said
+from fixed import anew, assert_fixed, gives, is_key, neighbours, read, said
 
 from dotmac_core.declared import Declared, field
 from dotmac_core.doctype import (
@@ -606,3 +606,85 @@ def test_a_kind_of_an_unhashable_class_has_a_hash() -> None:
     assert hashed[0] == hashed[1]
     held = gives(set, (first, second))
     assert len(held) == 1
+
+
+def test_a_key_one_character_away_is_another_kind_or_none() -> None:
+    right = "s01.node_01"
+    kind = gives(define, right, 1, own().Node).doctype
+    wrong = []
+    for near in neighbours(right):
+        if not is_key(near):
+            answer = said(define, near, 1, own().Node)
+            if not answer.startswith("DefinitionError: "):
+                wrong.append((near, answer))
+            continue
+        other = gives(define, near, 1, own().Node).doctype
+        same = gives(eq, other, kind) or gives(eq, kind, other)
+        if read(other, "key") != near or same:
+            wrong.append((near, read(other, "key")))
+    assert wrong == []
+
+
+def near_names() -> type[Record]:
+    """Declare the fields that are near the two kept names."""
+
+    class Near(Record):
+        """One character added, replaced or removed at each place of the two names."""
+
+        enant: Declared[str] = field(TextField(max_length=9))
+        xenant: Declared[str] = field(TextField(max_length=9))
+        tnant: Declared[str] = field(TextField(max_length=9))
+        txnant: Declared[str] = field(TextField(max_length=9))
+        teant: Declared[str] = field(TextField(max_length=9))
+        texant: Declared[str] = field(TextField(max_length=9))
+        tennt: Declared[str] = field(TextField(max_length=9))
+        tenxnt: Declared[str] = field(TextField(max_length=9))
+        tenat: Declared[str] = field(TextField(max_length=9))
+        tenaxt: Declared[str] = field(TextField(max_length=9))
+        tenan: Declared[str] = field(TextField(max_length=9))
+        tenanx: Declared[str] = field(TextField(max_length=9))
+        xtenant: Declared[str] = field(TextField(max_length=9))
+        txenant: Declared[str] = field(TextField(max_length=9))
+        texnant: Declared[str] = field(TextField(max_length=9))
+        tenxant: Declared[str] = field(TextField(max_length=9))
+        tenaxnt: Declared[str] = field(TextField(max_length=9))
+        tenanxt: Declared[str] = field(TextField(max_length=9))
+        tenantx: Declared[str] = field(TextField(max_length=9))
+        Tenant: Declared[str] = field(TextField(max_length=9))
+        tenant_: Declared[str] = field(TextField(max_length=9))
+        tenant0: Declared[str] = field(TextField(max_length=9))
+        ersion: Declared[str] = field(TextField(max_length=9))
+        xersion: Declared[str] = field(TextField(max_length=9))
+        vrsion: Declared[str] = field(TextField(max_length=9))
+        vxrsion: Declared[str] = field(TextField(max_length=9))
+        vesion: Declared[str] = field(TextField(max_length=9))
+        vexsion: Declared[str] = field(TextField(max_length=9))
+        verion: Declared[str] = field(TextField(max_length=9))
+        verxion: Declared[str] = field(TextField(max_length=9))
+        verson: Declared[str] = field(TextField(max_length=9))
+        versxon: Declared[str] = field(TextField(max_length=9))
+        versin: Declared[str] = field(TextField(max_length=9))
+        versixn: Declared[str] = field(TextField(max_length=9))
+        versio: Declared[str] = field(TextField(max_length=9))
+        versiox: Declared[str] = field(TextField(max_length=9))
+        xversion: Declared[str] = field(TextField(max_length=9))
+        vxersion: Declared[str] = field(TextField(max_length=9))
+        vexrsion: Declared[str] = field(TextField(max_length=9))
+        verxsion: Declared[str] = field(TextField(max_length=9))
+        versxion: Declared[str] = field(TextField(max_length=9))
+        versixon: Declared[str] = field(TextField(max_length=9))
+        versioxn: Declared[str] = field(TextField(max_length=9))
+        versionx: Declared[str] = field(TextField(max_length=9))
+        Version: Declared[str] = field(TextField(max_length=9))
+        version_: Declared[str] = field(TextField(max_length=9))
+        version0: Declared[str] = field(TextField(max_length=9))
+
+    return Near
+
+
+def test_only_the_very_name_is_kept_for_the_application() -> None:
+    near = gives(near_names)
+    members = gives(schema_of, near).members
+    assert len(members) == 47
+    answer = said(define, "sample.named", 1, near)
+    assert answer == "made"

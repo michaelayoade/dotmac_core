@@ -1,5 +1,6 @@
 """One question for every definition and answer: does it stay as it was made?"""
 
+import re
 from collections.abc import Callable
 from dataclasses import FrozenInstanceError, fields
 from itertools import product
@@ -121,3 +122,29 @@ def read(one: object, name: str) -> object:
     """Give a property of an object; that reading it raises is a failed claim."""
     __tracebackhide__ = True
     return gives(getattr, one, name)
+
+
+#: Letters, digits and marks that look like ASCII ones, or show as nothing.
+_ODD = "\u00e9\u0430\u0660\u2010\u200b\u212a\uff0e\uff4e"
+_NAME = r"[A-Za-z][A-Za-z0-9_]*"
+
+
+def neighbours(right: str) -> list[str]:
+    """Every text one character away: added, replaced or removed, at each place."""
+    chars = [*map(chr, range(128)), *_ODD]
+    places = range(len(right) + 1)
+    near = {right[:at] + one + right[at:] for at in places for one in chars}
+    near |= {right[:at] + one + right[at + 1 :] for at in places for one in chars}
+    near |= {right[:at] + right[at + 1 :] for at in places}
+    near.discard(right)
+    return sorted(near)
+
+
+def is_name(text: str) -> bool:
+    """A name of K04, said by the paper and not asked of the program."""
+    return re.fullmatch(_NAME, text) is not None
+
+
+def is_key(text: str) -> bool:
+    """An owner and a name, as K06a says it."""
+    return re.fullmatch(f"{_NAME}[.]{_NAME}", text) is not None

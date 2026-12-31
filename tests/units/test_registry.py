@@ -13,7 +13,17 @@ from typing import ClassVar, final, override
 from uuid import UUID
 
 import pytest
-from fixed import anew, assert_fixed, gives, read, refuses, said
+from fixed import (
+    anew,
+    assert_fixed,
+    gives,
+    is_key,
+    is_name,
+    neighbours,
+    read,
+    refuses,
+    said,
+)
 
 from dotmac_core.choice_field import ChoiceField
 from dotmac_core.decimal_field import DecimalField
@@ -1087,3 +1097,48 @@ def test_a_name_near_that_of_an_owner_is_refused(name: str) -> None:
     refused = refuses(DefinitionError, Owner, name, ())
     words = "must be ASCII letters, digits and _, starting with a letter"
     assert str(refused) == f"{name}: {words}"
+
+
+def test_a_key_one_character_away_is_unknown_or_another() -> None:
+    w = gives(declared)
+    right = "s01.node_01"
+    mine = kind_of(right, 1, w.Node)
+    alone = registry_of(owner_of("s01", mine))
+    wrong = []
+    for near in neighbours(right):
+        found = gives(alone.find, near)
+        if gives(ne, found, unknown(near)):
+            wrong.append((near, "found"))
+        if not is_key(near):
+            continue
+        other = kind_of(near, 1, w.Item)
+        owner = near.partition(".")[0]
+        if owner == "s01":
+            both = registry_of(owner_of("s01", mine, other))
+        else:
+            both = registry_of(owner_of("s01", mine), owner_of(owner, other))
+        first = gives(both.find, right)
+        second = gives(both.find, near)
+        if gives(ne, first, accepted(mine)) or gives(ne, second, accepted(other)):
+            wrong.append((near, "mixed up"))
+    assert wrong == []
+
+
+def test_an_owner_one_character_away_owns_nothing_of_it() -> None:
+    w = gives(declared)
+    mine = kind_of("s01.node_01", 1, w.Node)
+    wrong = []
+    for near in neighbours("s01"):
+        answer = said(Owner, near, (mine,))
+        if is_name(near):
+            owner = owner_of(near, mine)
+            answer = said(Registry, (owner,))
+            if answer != refusal(f"{near}: must not own s01.node_01"):
+                wrong.append((near, answer))
+            # Two owners that far apart are two.
+            answer = said(Registry, (gives(Owner, "s01"), gives(Owner, near)))
+            if answer != "made":
+                wrong.append((near, answer))
+        elif not answer.startswith("DefinitionError: "):
+            wrong.append((near, answer))
+    assert wrong == []

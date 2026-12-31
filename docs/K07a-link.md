@@ -80,12 +80,9 @@ is told first isn't promised.
 | a reference to another DocType | `WrongTarget("sample.node")`: it holds nothing of the value |
 | left out, null, a bare UUID, a snapshot | `IsMissing`, `IsNull`, `WrongType` |
 
-- **A name is a plain `str`.** `Ref[...]` itself refuses a subclass (D-095, K06b): Python
-  keeps one `Ref["Node"]` for the whole program, by equality, and would hand one
-  module's way of writing to every other. Three forms aren't judged there, `Ref["Node",]`
-  with a comma, `Ref[T]["Node"]` and a `Ref[ForwardRef("Node")]` made by hand: written
-  first with a subclass, the later writer of the same form is refused by `Link`, and
-  nothing wrong is accepted (K06b).
+- **A name is a plain `str`.** `Ref[...]` refuses a subclass (D-095, K06b); what
+  `Ref` does not look into, `Ref[T][Word("Node")]` or a `ForwardRef` made by hand, `Link`
+  refuses to its writer.
 - **Between quotes** is for a class that comes later in the same file, or the class itself.
   Nothing is looked up here; K08b holds the class to it. Write both places alike:
   `Ref[Node]` isn't `Ref["Node"]`.
@@ -178,7 +175,7 @@ A link never leaves its tenant: K12b and K07c see to that, the link says nothing
 - New: `tests/units/test_link.py`, `tests/typing_link.py`, `tests/refused/link_wrong.py`.
 - One expectation of an existing test changes with D-095: `Ref` itself now refuses the
   subclass of `str` that `test_a_name_between_quotes_is_exactly_a_text` wrote.
-- D-095 changes `snapshot.py` (K06b) and `fields.py` (K05).
+- D-095 changes `snapshot.py` (K06b).
 - Gates: one module in `tools/architecture.py`, one file in `TYPED`. Nothing is weakened.
 
 ## Accepted when

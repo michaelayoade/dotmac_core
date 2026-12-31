@@ -23,7 +23,16 @@ from typing import (
 from uuid import UUID
 
 import pytest
-from fixed import anew, assert_fixed, gives, read, refuses, said
+from fixed import (
+    anew,
+    assert_fixed,
+    gives,
+    is_key,
+    neighbours,
+    read,
+    refuses,
+    said,
+)
 
 from dotmac_core.conformance import problems
 from dotmac_core.declared import Declared, field
@@ -169,15 +178,18 @@ def test_a_link_to_itself_may_be_left_empty() -> None:
     w = gives(declared)
     assert w.Node().parent is None
     assert w.Node(parent=None).parent is None
-    assert w.Node(parent=w.ONE).parent is w.ONE
+    answer = gives(w.Node, parent=w.ONE)
+    assert answer.parent is w.ONE
 
 
 def test_two_classes_may_point_to_each_other() -> None:
     w = gives(declared)
     husband = gives(Ref, w.HUSBAND, w.SEVEN)
     wife = gives(Ref, w.WIFE, w.SEVEN)
-    assert w.Wife(husband=husband).husband is husband
-    assert w.Husband(wife=wife).wife is wife
+    married = gives(w.Wife, husband=husband)
+    assert married.husband is husband
+    wed = gives(w.Husband, wife=wife)
+    assert wed.wife is wife
 
 
 def test_it_takes_data_and_fields_from_elsewhere() -> None:
@@ -429,6 +441,7 @@ ODD: dict[str, Callable[[], object]] = {
             gives(declared).ONE.at, gives(declared).NODE, 1, gives(gives(declared).Node)
         ),
         lambda: StandIn(gives(declared).ONE),
+        lambda: Ref,
         lambda: "",
         lambda: 0,
         lambda: False,
@@ -442,6 +455,7 @@ ODD: dict[str, Callable[[], object]] = {
         "schema",
         "snapshot",
         "stand-in",
+        "the class Ref itself",
         "empty text",
         "nought",
         "false",
@@ -539,6 +553,9 @@ def equal_to_ref() -> Any:  # noqa: ANN401 - a class that only says it is Ref
         lambda: None,
         lambda: StandIn(Ref[gives(declared).Node]),
         lambda: equal_to_ref()[gives(declared).Node],
+        # The same, as an alias of the class that ``Ref[...]`` itself has.
+        lambda: gives(alias_of(), equal_to_ref(), (gives(declared).Node,)),
+        lambda: Ref[[gives(declared).Node]],
         lambda: Ref["Node "],
         lambda: Ref["Node\n"],
         lambda: Ref["(Node)"],
@@ -558,6 +575,8 @@ def equal_to_ref() -> Any:  # noqa: ANN401 - a class that only says it is Ref
         "none",
         "stand-in",
         "equal to Ref, but not it",
+        "equal to Ref, in its own kind of alias",
+        "a list in the brackets",
         "a space after",
         "a line after",
         "a name in round brackets",
@@ -654,7 +673,7 @@ def test_what_python_makes_into_the_plain_ref_is_taken(
 def test_a_link_to_any_class_still_asks_the_key(which: str) -> None:
     w = gives(declared)
     value = w.OTHER if which == "other" else gives(Ref, w.WIFE, w.SEVEN)
-    answer = read(w.Open(to=w.ONE), "to")
+    answer = read(gives(w.Open, to=w.ONE), "to")
     assert answer is w.ONE
     fault = gives(Refused, "to", (gives(WrongTarget, "sample.node"),))
     built = refuses(RecordError, w.Open, to=value)
@@ -801,22 +820,27 @@ def innocent(name: str) -> None:
     assert answer
 
 
-def test_the_forms_that_python_keeps_apart_refuse_only_the_later_writer() -> None:
-    """A known limit of D-095: nothing wrong is accepted."""
-    comma = gives(getitem, Ref, (Word("CommaName"),))
+def test_no_form_of_a_name_disturbs_a_later_writer() -> None:
+    """``Ref["X",]``, ``Ref[T]["X"]`` and a ``ForwardRef`` made by hand."""
+    words = "DefinitionError: Ref: must be written with a record class or its name"
     generic = gives(getitem, Ref, TypeVar("T"))
-    applied = gives(getitem, generic, Word("GenericName"))
+    answer = said(getitem, Ref, (Word("CommaName"),))
+    assert answer == words
+    # A name made by hand, and one that Python fills in: the writer alone is refused.
+    refused_link = "DefinitionError: sample.node: must be written as Ref[...]"
+    for mine in (
+        gives(getitem, Ref, gives(ForwardRef, Word("HandName"))),
+        gives(getitem, generic, Word("GenericName")),
+    ):
+        answer = said(Link, "sample.node", mine)
+        assert answer == refused_link
     later = (
-        (comma, gives(getitem, Ref, ("CommaName",))),
-        (applied, gives(getitem, generic, "GenericName")),
+        ("CommaName", gives(getitem, Ref, ("CommaName",))),
+        ("GenericName", gives(getitem, generic, "GenericName")),
+        ("HandName", gives(getitem, Ref, gives(ForwardRef, "HandName"))),
     )
-    for first, second in later:
-        assert second is first
-        words = "DefinitionError: sample.node: must be written as Ref[...]"
-        answer = said(Link, "sample.node", second)
-        assert answer == words
-    for name in ("CommaName", "GenericName"):
-        link = gives(Link, "sample.node", gives(getitem, Ref, name))
+    for name, written in later:
+        link = gives(Link, "sample.node", written)
         answer = gives(eq, (type(read(link, "to")), read(link, "to")), (str, name))
         assert answer
 
@@ -893,7 +917,20 @@ def test_a_key_made_at_runtime_is_the_same_target() -> None:
     assert answer
 
 
-@pytest.mark.parametrize("name", ["Étage", "名", "match", "type", "case", "_", "N1"])
+@pytest.mark.parametrize(
+    "name",
+    [
+        "Étage",
+        "名",
+        "match",
+        "type",
+        "case",
+        "_",
+        "N1",
+        "\uff49\uff46",
+        "if\u00e9",
+    ],
+)
 def test_every_name_a_class_may_have_is_taken(name: str) -> None:
     """Between quotes stands a class name of Python, not one of K04."""
     written = gives(getitem, Ref, name)
@@ -1004,3 +1041,25 @@ def test_a_kind_is_not_known_by_its_name(name: str) -> None:
     assert found is None
     answer = gives(may_be_null, member)
     assert answer is False
+
+
+def test_a_target_one_character_away_is_another_or_none() -> None:
+    w = gives(declared)
+    right = "s01.node_01"
+    written = gives(getitem, Ref, w.Node)
+    link = gives(Link, right, written)
+    fault = gives(Rejected, (gives(WrongTarget, right),))
+    wrong = []
+    for near in neighbours(right):
+        if not is_key(near):
+            answer = said(Link, near, written)
+            if not answer.startswith("DefinitionError: "):
+                wrong.append((near, answer))
+            continue
+        kind = gives(define, near, 1, w.Node).doctype
+        judged = gives(link.validate, gives(Ref, kind, w.SEVEN))
+        other = gives(Link, near, written)
+        same = gives(eq, other, link)
+        if gives(ne, judged, fault) or same or read(other, "target") != near:
+            wrong.append((near, "taken for it"))
+    assert wrong == []
