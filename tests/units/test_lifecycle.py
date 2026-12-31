@@ -14,7 +14,7 @@ from types import SimpleNamespace
 from typing import ClassVar, final, override
 
 import pytest
-from fixed import anew, assert_fixed, gives, read, refuses
+from fixed import anew, assert_fixed, gives, read, refuses, said
 
 from dotmac_core.choice_field import ChoiceField
 from dotmac_core.declared import Declaration, Declared, field
@@ -1121,3 +1121,57 @@ def test_a_code_read_from_data_finds_its_move() -> None:
         gives(Accepted, State.READY),
     )
     assert same
+
+
+@final
+@dataclass(frozen=True)
+class Unasked(FieldType[State, Absence]):
+    """A kind from outside that is no choice and fails once it is told to."""
+
+    armed: ClassVar[list[bool]] = []
+
+    @property
+    @override
+    def value_type(self) -> type[State]:
+        return State
+
+    @override
+    def validate(self, value: object) -> Accepted[State] | Rejected[Absence]:
+        if self.armed:
+            raise RuntimeError
+        return Accepted(value) if type(value) is State else absence(value)
+
+
+def test_nothing_is_asked_of_a_kind_to_find_the_state() -> None:
+    def declare_custom() -> type[Record]:
+        class Custom(Record):
+            state: Declared[State] = field(Unasked(), default=State.NEW)
+
+        return Custom
+
+    record = gives(declare_custom)
+    kind = gives(define, "sample.custom", 1, record).doctype
+    Unasked.armed.append(True)
+    heard = said(Lifecycle, kind, record.state, start=State.NEW, moves=(the().READY,))
+    Unasked.armed.clear()
+    words = "sample.custom: must have a choice of its own as its state"
+    assert heard == f"DefinitionError: {words}"
+
+
+def test_an_unhashable_record_class_has_a_lifecycle_with_a_hash() -> None:
+    def declare_unhashed() -> type[Record]:
+        class Meta(type(Record)):
+            __hash__ = None
+
+        class Unhashed(Record, metaclass=Meta):
+            state: Declared[State] = field(
+                ChoiceField(choices=State), default=State.NEW
+            )
+
+        return Unhashed
+
+    record = gives(declare_unhashed)
+    kind = gives(define, "sample.unhashed", 1, record).doctype
+    life = gives(Lifecycle, kind, record.state, start=State.NEW, moves=(the().READY,))
+    number = gives(hash, life)
+    assert type(number) is int

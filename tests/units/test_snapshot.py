@@ -12,7 +12,7 @@ from uuid import UUID
 from weakref import proxy
 
 import pytest
-from fixed import again, anew, assert_fixed, gives, read, refuses
+from fixed import again, anew, assert_fixed, gives, read, refuses, said
 
 from dotmac_core.decimal_field import DecimalField
 from dotmac_core.declared import Declared, field
@@ -28,6 +28,7 @@ from dotmac_core.fields import (
     absence,
 )
 from dotmac_core.integer_field import HIGHEST, IntegerField
+from dotmac_core.lifecycle import Lifecycle, NoLifecycle
 from dotmac_core.record import record_from
 from dotmac_core.schema import (
     Member,
@@ -519,3 +520,45 @@ def test_any_other_class_of_text_is_refused(first: str, name: str) -> None:
     for plain in (name, first):
         (part,) = gives(getitem, Ref, plain).__args__
         assert (type(part.__forward_arg__), part.__forward_arg__) == (str, plain)
+
+
+def test_a_class_known_only_at_runtime_stands_between_the_brackets() -> None:
+    written = gives(getitem, Ref, Record)
+    assert written is not None
+
+
+def test_what_define_gives_is_no_doctype() -> None:
+    """A caller passes its ``.doctype`` (K06a)."""
+    defined = gives(define, "sample.node", 1, the().Node)
+    words = "DefinitionError: doctype: must be a DocType"
+    ref = the().ONE
+    node = gives(the().Node, name="a")
+    for make in (
+        partial(Ref, defined, SEVEN),
+        partial(ref.expect, defined),
+        partial(ref.at, defined, 1, node),
+        partial(Lifecycle, defined, the().Node.name, start="a", moves=()),
+        partial(NoLifecycle, defined),
+    ):
+        heard = said(make)
+        assert heard == words
+
+
+def test_a_record_class_without_a_hash_has_one_in_every_answer() -> None:
+    def declare_unhashed() -> type[Record]:
+        class Meta(type(Record)):
+            __hash__ = None
+
+        class Unhashed(Record, metaclass=Meta):
+            name: Declared[str] = field(TextField(max_length=9), default="a")
+
+        return Unhashed
+
+    record = gives(declare_unhashed)
+    doctype = gives(define, "sample.unhashed", 1, record).doctype
+    ref = gives(Ref, doctype, SEVEN)
+    value = gives(record)
+    shot = gives(ref.at, doctype, 1, value)
+    for one in (doctype, ref, shot, gives(NoLifecycle, doctype)):
+        number = gives(hash, one)
+        assert type(number) is int
