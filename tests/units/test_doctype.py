@@ -395,6 +395,56 @@ def test_nothing_of_it_can_be_replaced() -> None:
         assert answer.startswith(("TypeError: ", "ValueError: ")), answer
 
 
+@pytest.mark.parametrize(
+    "key",
+    [
+        "sample.tenant",
+        "sample.version",
+        "tenant.node",
+        "version.node",
+        "sample." + "x" * 56,
+        "sample." + "x" * 57,
+        "s." + "x" * 200,
+        "x" * 200 + ".node",
+    ],
+)
+def test_the_rule_of_a_key_keeps_no_word_and_no_length(key: str) -> None:
+    """The two kept names are names of fields, and the paper gives no length."""
+    made = gives(define, key, 1, own().Node)
+    got = read(made.doctype, "key")
+    assert got == key
+    answer = said(check_key, key)
+    assert answer == "made", answer
+
+
+@pytest.mark.parametrize("source", ["tenant", "version"])
+def test_a_source_may_be_called_by_a_kept_name(source: str) -> None:
+    node = own().Node
+    more = gives(schema_of, own().Other)
+    schema = gives(gives(schema_of, node).extended, source, more)
+    made = gives(define, "sample.node", 1, node, schema=schema)
+    got = gives(eq, made.doctype.schema, schema)
+    assert got
+
+
+def _as_copy_replace(made: object, /, **changes: object) -> object:
+    """Do what ``copy.replace`` of Python 3.13 does; 3.12 has none."""
+    how = getattr(type(made), "__replace__", None)
+    if how is None:
+        msg = "replacement isn't supported"
+        raise TypeError(msg)
+    return how(made, **changes)
+
+
+def test_copy_replace_makes_no_kind() -> None:
+    """3.13 has ``copy.replace``; on 3.12 its rule is asked by hand."""
+    node = gives(define, "sample.node", 1, own().Node).doctype
+    for replacing in (_as_copy_replace, getattr(copy, "replace", _as_copy_replace)):
+        for changes in ({}, {"key": "sample.other"}, {"revision": 2}):
+            answer = said(replacing, node, **changes)
+            assert answer.startswith(("TypeError: ",)), answer
+
+
 def test_a_kind_is_read_from_what_define_gives() -> None:
     made = gives(define, "sample.node", 1, own().Node)
     got = gives(eq, made.doctype, gives(define, "sample.node", 1, own().Node).doctype)
