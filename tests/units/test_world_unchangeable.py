@@ -11,13 +11,15 @@ from decimal import Decimal
 from enum import Enum
 from functools import cached_property, partial
 from itertools import product
-from typing import Self, override
+from typing import ForwardRef, Self, cast, get_type_hints, override
 from uuid import UUID
 
-from apart import authored, gives, namesake, said
+from apart import apart, authored, gives, namesake, said
 from fixed import again
 
 from dotmac_core.choice_field import ChoiceField
+from dotmac_core.link import Link, Ref
+from dotmac_core.schema import Record
 from dotmac_core.unchangeable import (
     Spelling,
     cannot_change,
@@ -347,3 +349,24 @@ def test_a_frozen_data_class_without_a_part_is_fixed() -> None:
         pass
 
     assert gives(cannot_change, Bare()) is True
+
+
+def _link_to_a_name(read_as: type[object]) -> Link[Record]:
+    """Make a link to ``"Node"``, after the program read that name as a class."""
+    named = ForwardRef("Node")
+
+    def reader() -> None:
+        pass
+
+    reader.__annotations__ = {"x": named}
+    get_type_hints(reader, localns={"Node": read_as})
+    return Link("sample.node", cast("type[Ref[Record]]", Ref[named]))
+
+
+def test_two_links_differ_by_what_was_written_alone() -> None:
+    one, again_, other = (gives(_link_to_a_name, x) for x in (int, int, str))
+    assert [apart(link.to) for link in (one, other)] == [apart("Node")] * 2
+    assert (one == again_, one != again_) == (True, False)
+    assert hash(one) == hash(again_)
+    assert (one == other, one != other) == (False, True)
+    assert len({one, again_, other}) == 2

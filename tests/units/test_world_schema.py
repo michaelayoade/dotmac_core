@@ -35,7 +35,7 @@ from dotmac_core.nullable import Nullable
 from dotmac_core.record import record_from, values_of
 from dotmac_core.schema import Member, Record, Refused, Schema, UnknownField, schema_of
 from dotmac_core.text_field import TextField, TooLong
-from dotmac_core.values import Value, Values
+from dotmac_core.values import Holder, Value, Values
 
 
 @final
@@ -1008,3 +1008,39 @@ def test_classes_named_like_the_value_or_like_null() -> None:
     )
     text = TextField(max_length=3)
     again(words, partial(Member, "a", text, source=empty), partial(Member, "a", text))
+
+
+def test_a_schema_name_that_ends_like_the_right_one() -> None:
+    class Made(Record):
+        a: Declared[str] = field(TextField(max_length=3))
+
+    own = (Member("a", TextField(max_length=3)),)
+    good = partial(record_from, Made, {"a": "x"}, Schema("Made", own))
+    for name in ("AMade", "xMade"):
+        words = f"DefinitionError: {name}: must be the schema of Made, extended"
+        again(words, partial(record_from, Made, {"a": "x"}, Schema(name, own)), good)
+
+
+def _author_of_twin() -> type[Record]:
+    class Twin(Record):
+        a: Declared[str] = field(TextField(max_length=3))
+
+    return Twin
+
+
+def test_records_of_two_classes_of_one_name_are_unequal() -> None:
+    one, other = _author_of_twin(), _author_of_twin()
+    wrong = alike(partial(one, a="x"), partial(other, a="x"))
+    assert not wrong, wrong
+
+
+def test_only_the_one_name_is_taken_before_a_record_is_finished() -> None:
+    # A class that is made as a record class is, and was never told to the checkers.
+    told = "__dataclass_transform__"
+    bare = gives(type(Record), "Bare", (Holder,), {})
+    good = partial(type(Record), "Other", (Holder,), {})
+    words = "AttributeError: a finished record stays as it is"
+    for name in (f"{told}x", told[:-1], f"x{told}", told.upper()):
+        again(words, partial(setattr, bare, name, 1), good)
+    gives(setattr, bare, told, 1)
+    again(words, partial(setattr, bare, told, 2), good)

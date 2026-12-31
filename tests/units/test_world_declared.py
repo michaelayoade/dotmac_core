@@ -195,3 +195,19 @@ def test_names_of_classes_that_only_look_like_python() -> None:
         partial(check_name, bad),
         partial(check_name, "a"),
     )
+
+
+def test_one_declaration_in_each_of_two_classes_is_two() -> None:
+    one = gives(field, KIND)
+    assert gives(field, KIND) == one
+
+    class First(Record):
+        a: Declared[str] = field(KIND)
+
+    class Second(Record):
+        a: Declared[str] = field(KIND)
+
+    first, second = gives(getattr, First, "a"), gives(getattr, Second, "a")
+    assert first == gives(getattr, First, "a")
+    assert first != second
+    assert len({first, second}) == 2
