@@ -1119,7 +1119,8 @@ host's own methods run beyond those of the small world.
 
 The lines were written by somebody who didn't know the earlier misses. Each has at least one planted
 mistake that does what it forbids, in a copy of `src/`, on 3.12 and 3.13; every one is noticed by an
-assertion. All 25 lines were held by the tests as they stood at `4459b2f`.
+assertion. All 25 lines of that time were held by the tests as they stood at `4459b2f`. Lines 10, 12 and 13
+are since named anew: the program of withdrawal judges more, and the tests named before decided them no more, or only in part.
 Planted for this row: 53. A file without a name before `::` stands in `tests/units/`.
 Lines 2 and 18 say what the entry itself holds. That a verifier makes no `Verified` of a bare ID or a word
 stays its duty ("What a verifier must do"). A verifier that makes one with an extended schema (K05) can give
@@ -1140,10 +1141,10 @@ where a row raises inside `find`.
 | 7 | `test_actor.py::test_the_first_fault_is_the_one` |
 | 8 | `test_actor.py::test_unknown` |
 | 9 | `test_actor_neighbours.py` (three tests); `test_actor_crossing.py::test_the_stored_pair_on_both_sides` |
-| 10 | `test_actor.py::test_an_old_badge_never_becomes_somebody_else` |
+| 10 | `test_actor_many.py::test_however_many_identities_and_wherever_the_fault_stands` |
 | 11 | `test_actor.py::test_one_identity_listed_twice` |
-| 12 | `test_actor.py::test_every_pair_of_an_answer_is_judged` |
-| 13 | `test_actor.py::test_unknown`; `test_actor.py::test_the_order_in_the_directory` |
+| 12 | `test_actor_many.py::test_however_many_identities_and_wherever_the_fault_stands` |
+| 13 | `test_actor_many.py::test_however_many_identities_and_wherever_the_one_judged_stands`; `test_actor_many.py::test_however_many_identities_and_wherever_the_fault_stands` |
 | 14 | `test_actor_promises.py::test_each_moment_with_each_kind_and_state` |
 | 15 | `test_actor.py::test_the_subject` |
 | 16 | `test_actor.py::test_the_first_fault_is_the_one`; `test_actor.py::test_the_order_in_the_directory`; `test_world_actor.py::test_every_sign_in_of_the_small_world` (more than one reason) |
