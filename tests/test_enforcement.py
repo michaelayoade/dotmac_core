@@ -402,6 +402,7 @@ def test_once():
         seen.write_text("")
         raise ValueError
 """
+WEAK = "def test_limit():\n    import thing\n\n    assert thing.limit()\n"
 
 
 def _made_up(
@@ -450,6 +451,7 @@ def _said(seen: object) -> object:
         ((VANISHES,), WRONG, "no tests"),
         ((FAILS, RAISES), WRONG, "noticed"),
         ((ONCE,), WRONG, "no report"),
+        ((WEAK,), WRONG, "not noticed"),
     ],
     ids=[
         "a wrong result",
@@ -476,6 +478,7 @@ def _said(seen: object) -> object:
         "the only test vanishes",
         "an assertion before an exception",
         "an earlier report is left",
+        "a test that asks too little",
     ],
 )
 def test_only_a_failed_assertion_of_a_test_counts(
