@@ -34,6 +34,8 @@ foreign -= {"dotmac_core", "__main__"}
 foreign = {m for m in foreign if not m.startswith("_")}
 assert installed == ["dotmac-core"], installed
 assert not foreign, foreign
+ours = sorted(m for m in sys.modules if m.partition(".")[0] == "dotmac_core")
+print("loaded", "%d.%d.%d" % sys.version_info[:3], *ours)
 print(f"installed alone, {len(names) + 1} modules load")
 """
 

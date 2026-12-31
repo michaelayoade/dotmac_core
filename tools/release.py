@@ -3,21 +3,28 @@
 ``docs/releases/0.1.md``, lines 3 to 5 of "Ready when". Run per candidate only;
 this is no part of the gate.
 
-    uv run --locked --group release python tools/release.py build <folder>
-    uv run --locked python tools/release.py check <wheel>
+    uv sync --locked --group release --no-install-project   # once, fills the cache
+    uv run --offline --isolated --locked --only-group release \
+        python tools/release.py build <folder>
+    uv run --offline --isolated --locked --only-group release \
+        python tools/release.py check <wheel>
 
-``check`` judges the wheel against the commit that is checked out, then proves it on
-each Python. It never builds it again.
+``check`` clones the commit that is checked out and takes everything from the clone:
+this tool, its tests, the consumers and the start page. It judges a private copy of
+the wheel and never builds it again. It believes only what a step says it did.
+
+A consumer ``tests/outside/walks`` says what it shows: ``app.py`` prints one line
+``shown <row>`` for each row of section 2 of the paper, and ``fault <name>`` for
+each promised fault and refusal.
 """
 
 from __future__ import annotations
 
 import base64
-import csv
 import hashlib
 import importlib.metadata
 import io
-import os
+import json
 import platform
 import re
 import shutil
@@ -26,27 +33,107 @@ import sys
 import tarfile
 import tempfile
 import zipfile
+from collections import Counter
 from email.parser import Parser
-from functools import partial
 from pathlib import Path
-from typing import TYPE_CHECKING, Final, cast
+from typing import TYPE_CHECKING, Final, NamedTuple, cast
 
 from declarations import refusals
-from outside import CLEAN, SETTINGS, WrongError, digest, prove, run
+from outside import CLEAN, SETTINGS, WrongError, digest, prove, run, success
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Sequence
 
 ROOT: Final = Path(__file__).resolve().parent.parent
 WALKS: Final = ROOT / "tests" / "outside" / "walks"
+RESULT: Final = "RESULT"
 GIT: Final = shutil.which("git") or "git"
 BUILD: Final = "build"
 PAGE: Final = "the page"
 CONSUMER: Final = "walks"
+FROZEN: Final = "the wheel"
+TESTS_OF_IT: Final = "the tests of the tool"
 VERSION: Final = "0.1.0"
 WHEEL: Final = f"dotmac_core-{VERSION}-py3-none-any.whl"
 INFO: Final = f"dotmac_core-{VERSION}.dist-info"
 PYTHONS: Final = ("3.12", "3.13")
+#: The tests of ``points`` and ``pairs``, which ``tests/outside/prove.py`` holds.
+PROOFS: Final = sorted(
+    [
+        "test_it_is_the_installed_package",
+        "test_the_kind_has_no_problems",
+        "test_good_values_from_every_source",
+        "test_the_same_fault_from_every_source",
+        "test_a_default_that_is_said_counts_as_given",
+        "test_null_only_where_it_is_allowed",
+        "test_a_record_is_like_every_other",
+        "test_what_is_needed_cannot_be_left_out",
+        "test_what_an_application_does_not_allow_does_not_exist",
+    ]
+)
+#: The headings of the start page under which an example stands.
+EXAMPLES: Final = [
+    "Describe a record and make one",
+    "Values from outside: a typed answer, no exception",
+    "Fields that others add",
+    "Fields made from data",
+    "A kind of your own",
+]
+#: What the consumer says: the rows of section 2, and each fault and refusal.
+WALKS_SHOW: Final = frozenset(
+    f"shown {row}"
+    for row in ["records", "refusals", "defaults", "own-kind", "strangers", "from-data"]
+) | frozenset(
+    f"fault {name}"
+    for name in [
+        "IsMissing",
+        "IsNull",
+        "WrongType",
+        "TooSmall",
+        "TooLarge",
+        "IsEmpty",
+        "ForbiddenCharacter",
+        "TooShort",
+        "TooLong",
+        "NotFinite",
+        "TooManyWholeDigits",
+        "TooManyPlaces",
+        "NotUtc",
+        "Refused",
+        "UnknownField",
+        "UnknownKind",
+        "WrongSetting",
+        "RecordError",
+        "DefinitionError",
+    ]
+)
+#: The tests of this tool, each of which has to pass for a candidate.
+TOOL_TESTS: Final = (
+    "test_the_good_one_passes_and_is_built_twice_alike",
+    "test_a_wrong_wheel_is_refused",
+    "test_the_examples_of_the_page_run_and_are_typed",
+    "test_an_example_that_fails_is_refused",
+    "test_a_page_without_examples_is_refused",
+    "test_every_promised_name_is_there",
+    "test_a_promised_name_that_is_not_there_is_refused",
+    "test_a_missing_consumer_is_refused",
+    "test_a_consumer_that_does_nothing_is_refused",
+    "test_what_a_consumer_shows_is_read",
+    "test_a_whole_result_lacks_nothing",
+    "test_a_step_that_is_missing_or_short_is_refused",
+    "test_a_proof_that_says_nothing_is_refused",
+    "test_a_type_checker_that_says_nothing_is_refused",
+    "test_the_consumers_come_from_the_commit_alone",
+    "test_a_wheel_that_was_replaced_is_refused",
+    "test_a_wheel_replaced_between_installations_fails",
+    "test_a_changed_installed_tree_is_refused",
+    "test_the_papers_of_the_wheel_are_exact",
+    "test_a_doubled_line_in_record_is_refused",
+    "test_bytes_outside_the_listed_files_are_refused",
+    "test_a_wheel_that_is_there_already_is_not_built_over",
+    "test_the_tests_of_the_tool_are_these",
+    "test_every_test_of_the_tool_must_have_passed",
+)
 #: What the one build is made with.
 BUILT_WITH: Final = {"python": "3.12.15", "uv": "0.12.23", "hatchling": "1.27.0"}
 
@@ -79,6 +166,20 @@ PROMISED: Final = {
 MODULES: Final = tuple(
     "dotmac_core" if one == "__init__" else f"dotmac_core.{one}" for one in PROMISED
 )
+NAMES: Final = [
+    f"dotmac_core.{module}.{name}"
+    for module, said in PROMISED.items()
+    for name in said.split()
+]
+#: What each step of a proof has to say that it saw, on each Python.
+MUST_SHOW: Final = {
+    "alone": sorted(MODULES),
+    "walks": sorted(WALKS_SHOW),
+    "points": PROOFS,
+    "pairs": PROOFS,
+    "examples": EXAMPLES,
+    "names": sorted(NAMES),
+}
 #: What the metadata may say, besides the page.
 METADATA: Final = {
     "Metadata-Version": "2.4",
@@ -91,29 +192,64 @@ METADATA: Final = {
     "Requires-Python": "<3.14,>=3.12",
     "Description-Content-Type": "text/markdown",
 }
-#: Runs in the empty environment: every promised name is where the paper says.
+#: Runs in the empty environment: each promised name that is where the paper says.
 THERE: Final = """
 import importlib, sys
-missing = [
-    f"missing: {module}.{name}"
-    for module, _, names in (one.partition(":") for one in sys.argv[1:])
-    for name in names.split()
-    if not hasattr(importlib.import_module(module), name)
-]
-sys.exit("\\n".join(missing) or None)
+print("python", "%d.%d.%d" % sys.version_info[:3])
+for one in sys.argv[1:]:
+    module, _, names = one.partition(":")
+    for name in names.split():
+        if hasattr(importlib.import_module(module), name):
+            print(f"there {module}.{name}")
+        else:
+            print(f"missing: {module}.{name}", file=sys.stderr)
+            sys.exit(1)
+"""
+#: Runs the consumer, then says on which Python and whether its package was loaded.
+WALK: Final = """
+import runpy, sys
+try:
+    runpy.run_path("app.py", run_name="__main__")
+except SystemExit as done:
+    if done.code:
+        raise
+package = sys.modules.get("outside_walks")
+if package is not None and "site-packages" in str(package.__file__):
+    print("loaded outside_walks")
+print("python", "%d.%d.%d" % sys.version_info[:3])
 """
 
 
-def git(*words: str) -> bytes:
+class Seen(NamedTuple):
+    """What a step saw, and on which Python."""
+
+    python: str
+    found: list[str]
+
+
+def git(*words: str, at: Path = ROOT) -> bytes:
     """Ask the repository; anything but success stops."""
-    done = subprocess.run((GIT, *words), cwd=ROOT, capture_output=True, check=False)
+    done = subprocess.run((GIT, *words), cwd=at, capture_output=True, check=False)
     if done.returncode:
         raise WrongError(words, done.stderr.decode())
     return done.stdout
 
 
+def offline() -> dict[str, str]:
+    """Give an environment in which ``uv`` takes only what the lock put in its cache."""
+    keep = {"UV_CACHE_DIR", "UV_PYTHON_INSTALL_DIR"}
+    env = {
+        name: value
+        for name, value in CLEAN.items()
+        if name in keep or not name.startswith(("UV_", "PYTHON", "VIRTUAL_ENV"))
+    }
+    return env | {"UV_OFFLINE": "1", "UV_NO_CONFIG": "1"}
+
+
 def build(out: Path, commit: str = "HEAD") -> Path:
     """Build the wheel from a commit alone, with the build tool of ``uv.lock``."""
+    if (out / WHEEL).exists():
+        raise WrongError(BUILD, f"{out / WHEEL} is already there")
     with_these = {
         "python": platform.python_version(),
         "uv": run("uv", "--version", cwd=ROOT)[0].split()[1],
@@ -123,7 +259,7 @@ def build(out: Path, commit: str = "HEAD") -> Path:
         raise WrongError(BUILD, f"with {with_these}, not {BUILT_WITH}")
     env = {
         name: value
-        for name, value in CLEAN.items()
+        for name, value in offline().items()
         if name != "SOURCE_DATE_EPOCH" and not name.startswith("HATCH")
     }
     with tempfile.TemporaryDirectory() as made:
@@ -169,38 +305,71 @@ def _metadata(text: str, page: str) -> list[str]:
     found = sorted(one for one in headers if one[0] not in skip)
     wanted = sorted(one for one in METADATA.items() if one[0] not in skip)
     if found != wanted:
-        wrong.append(f"other metadata: {sorted(set(found) ^ set(wanted))}")
+        other = Counter(found) - Counter(wanted) + (Counter(wanted) - Counter(found))
+        wrong.append(f"other metadata: {sorted(other)}")
     if said != page:
         wrong.append("the page in the metadata differs from release/README.md")
     return wrong
 
 
-def _record(held: dict[str, bytes]) -> list[str]:
+def _record(text: str, held: dict[str, bytes]) -> list[str]:
     listed = f"{INFO}/RECORD"
-    said = {
-        row[0]: row[1:]
-        for row in csv.reader(held.get(listed, b"").decode().splitlines())
+    wanted = [f"{listed},,"]
+    for name, data in held.items():
+        number = base64.urlsafe_b64encode(hashlib.sha256(data).digest())
+        if name != listed:
+            line = f"{name},sha256={number.rstrip(b'=').decode()},{len(data)}"
+            wanted.append(line)
+    if sorted(text.split("\n")) != sorted([*wanted, ""]):
+        return ["RECORD does not list each file once and rightly"]
+    return []
+
+
+def _beside(wheel: Path) -> list[str]:
+    """Say whether the file holds anything but its listed files, one after another."""
+    data = wheel.read_bytes()
+    with zipfile.ZipFile(wheel) as made:
+        listed, directory = made.infolist(), made.start_dir
+    end = 0
+    for one in listed:
+        head = data[end : end + 30]
+        if one.header_offset != end or head[:4] != b"PK\x03\x04" or one.flag_bits & 8:
+            return ["bytes beside the listed files"]
+        name_length, extra = (
+            int.from_bytes(head[at : at + 2], "little") for at in (26, 28)
+        )
+        name = data[end + 30 : end + 30 + name_length]
+        if name != one.filename.encode() or extra:
+            return ["a file is named two ways"]
+        end += 30 + name_length + one.compress_size
+    tail = data[-22:]
+    if end != directory or tail[:4] != b"PK\x05\x06" or tail[-2:] != b"\0\0":
+        return ["bytes beside the listed files"]
+    return []
+
+
+def _exact(page: str) -> dict[str, str]:
+    """Give the papers of the wheel as they have to be, to the letter."""
+    headers = "".join(f"{name}: {value}\n" for name, value in METADATA.items())
+    tool = f"hatchling {BUILT_WITH['hatchling']}"
+    return {
+        "METADATA": f"{headers}\n{page}",
+        "WHEEL": f"Wheel-Version: 1.0\nGenerator: {tool}\n"
+        "Root-Is-Purelib: true\nTag: py3-none-any\n",
     }
-    wanted = {
-        name: [
-            "sha256="
-            + base64.urlsafe_b64encode(hashlib.sha256(data).digest())
-            .rstrip(b"=")
-            .decode(),
-            str(len(data)),
-        ]
-        for name, data in held.items()
-        if name != listed
-    } | {listed: ["", ""]}
-    return [] if said == wanted else ["RECORD does not list what the wheel holds"]
 
 
 def judge(wheel: Path, commit: str) -> list[str]:
     """Line 3: say everything that is in the wheel and should not be, or is not."""
+    try:
+        beside = _beside(wheel)
+    except (zipfile.BadZipFile, OSError) as why:
+        return [f"not a wheel: {why}"]
     found = members(wheel)
     held = dict(found)
     wrong = [] if wheel.name == WHEEL else [f"the file is not named {WHEEL}"]
     wrong += ["a file stands twice"] if len(held) != len(found) else []
+    wrong += beside
     sources = {f"dotmac_core/{one}.py": f"src/dotmac_core/{one}.py" for one in PROMISED}
     sources["dotmac_core/py.typed"] = "src/dotmac_core/py.typed"
     licence = f"{INFO}/licenses/LICENSE"
@@ -216,14 +385,60 @@ def judge(wheel: Path, commit: str) -> list[str]:
     if held.get(licence, b"") != git("cat-file", "blob", f"{commit}:LICENSE"):
         wrong.append("the licence differs from LICENSE")
     page = git("cat-file", "blob", f"{commit}:release/README.md").decode()
-    wrong += _metadata(held.get(f"{INFO}/METADATA", b"").decode(), page)
-    about = read_metadata(held.get(f"{INFO}/WHEEL", b"").decode())[0]
-    tool = f"hatchling {BUILT_WITH['hatchling']}"
-    pure = sorted(one for one in about if one[0] != "Wheel-Version")
-    tags = [("Root-Is-Purelib", "true"), ("Tag", "py3-none-any")]
-    if pure != [("Generator", tool), *tags]:
-        wrong.append(f"not a pure wheel built by {tool}: {pure}")
-    return wrong + _record(held)
+    papers = {
+        name: held.get(f"{INFO}/{name}", b"").decode()
+        for name in ("METADATA", "WHEEL", "RECORD")
+    }
+    said = _metadata(papers["METADATA"], page)
+    exact = _exact(page)
+    wrong += said
+    wrong += [
+        f"{name} is not written as expected"
+        for name, text in exact.items()
+        if papers[name] != text and not (name == "METADATA" and said)
+    ]
+    return wrong + _record(papers["RECORD"], held)
+
+
+def freeze(wheel: Path, into: Path) -> tuple[Path, str]:
+    """Take one private copy of the wheel, and its number."""
+    data = wheel.read_bytes()
+    copy = into / "frozen" / wheel.name
+    copy.parent.mkdir()
+    copy.write_bytes(data)
+    copy.chmod(0o400)
+    return copy, hashlib.sha256(data).hexdigest()
+
+
+def frozen(copy: Path, number: str) -> None:
+    """Stop unless the private copy still has its number."""
+    if hashlib.sha256(copy.read_bytes()).hexdigest() != number:
+        raise WrongError(FROZEN, "the wheel changed")
+
+
+def tree_of(wheel: Path, into: Path) -> str:
+    """Give the number that the installed package has to have."""
+    for name, data in members(wheel):
+        if name.startswith("dotmac_core/"):
+            (into / name).parent.mkdir(parents=True, exist_ok=True)
+            (into / name).write_bytes(data)
+    return digest(into / "dotmac_core")
+
+
+def installed_tree(python: Path) -> str:
+    """Give the number of the package as it is installed."""
+    (tree,) = python.parent.parent.glob("lib/python*/site-packages/dotmac_core")
+    return digest(tree)
+
+
+def as_in_wheel(python: Path, wheel: Path) -> str:
+    """Stop unless what is installed is what the wheel holds."""
+    with tempfile.TemporaryDirectory() as made:
+        wanted = tree_of(wheel, Path(made))
+    found = installed_tree(python)
+    if found != wanted:
+        raise WrongError(FROZEN, f"installed differs: {found}, wanted {wanted}")
+    return found
 
 
 def install(made: Path, wheel: Path) -> Path:
@@ -235,32 +450,65 @@ def install(made: Path, wheel: Path) -> Path:
     return python
 
 
-def _typed(python: Path, work: Path, *files: str | Path) -> None:
-    (work / "pyrightconfig.json").write_text(
-        f'{{"typeCheckingMode": "strict", '
-        f'"pythonVersion": "{SETTINGS["pythonVersion"]}"}}'
-    )
+def _typed(python: Path, work: Path, files: Sequence[str | Path]) -> None:
+    """Both checkers accept these files, and say that they saw them."""
+    (work / "pyrightconfig.json").write_text(json.dumps(SETTINGS))
     mypy = (sys.executable, "-m", "mypy", "--strict", "--cache-dir=/dev/null")
-    run(*mypy, "--python-executable", python, *files, cwd=work)
+    judge = (*mypy, "--config-file=/dev/null", "--python-executable", python)
+    one = "file" if len(files) == 1 else "files"
+    success(
+        (*judge, *files), f"Success: no issues found in {len(files)} source {one}", work
+    )
     pyright = (sys.executable, "-m", "pyright", "-p", work, "--pythonpath", python)
-    run(*pyright, *files, cwd=work)
+    said = run(*pyright, "--outputjson", *files, cwd=work)[0]
+    load: Callable[[str], dict[str, dict[str, int]]] = json.loads
+    summary = load(said)["summary"]
+    if summary["errorCount"] or summary["filesAnalyzed"] < len(files):
+        raise WrongError(pyright, f"not every file was judged: {summary}")
 
 
-def examples(python: Path, page: str, work: Path) -> None:
-    """Line 5: run and type-check the examples of the page, as the one program."""
+def _python(said: str) -> str:
     # One group in the pattern: each find is its text.
     find: Callable[[str], list[str]] = re.compile(
-        r"^```python\n(.*?)^```$", re.MULTILINE | re.DOTALL
+        r"^python (\S+)$", re.MULTILINE
     ).findall
-    blocks = find(page)
+    found = find(said)
+    return found[-1] if found else ""
+
+
+def _lines(said: str, start: str) -> list[str]:
+    return sorted(line for line in said.splitlines() if line.startswith(start))
+
+
+def examples(python: Path, page: str, work: Path) -> Seen:
+    """Line 5: run and type-check the examples of the page, as the one program."""
+    # Two groups in the pattern: a heading, or an example.
+    find: Callable[[str], list[tuple[str, str]]] = re.compile(
+        r"^## ([^\n]+)$|^```python\n(.*?)^```$", re.MULTILINE | re.DOTALL
+    ).findall
+    heading = ""
+    blocks: list[str] = []
+    headings: list[str] = []
+    for title, block in find(page):
+        if title:
+            heading = title
+        else:
+            headings.append(heading)
+            blocks.append(f"{block}print('example', {len(blocks)})\n")
     if not blocks:
         raise WrongError(PAGE, "no example")
+    start = 'import sys\nprint("python", "%d.%d.%d" % sys.version_info[:3])\n'
     (work / "page.py").write_text("\n".join(blocks), "utf-8")
-    run(python, "-I", "page.py", cwd=work)
-    _typed(python, work, "page.py")
+    (work / "run.py").write_text(start + "\n".join(blocks), "utf-8")
+    said = run(python, "-I", "run.py", cwd=work)[0]
+    _typed(python, work, ["page.py"])
+    ran = [
+        headings[at] for at in range(len(blocks)) if f"example {at}" in said.split("\n")
+    ]
+    return Seen(_python(said), ran)
 
 
-def names(python: Path, work: Path) -> None:
+def names(python: Path, work: Path) -> Seen:
     """Line 5: every promised name is there, also for the type checkers."""
     pairs = [
         (f"dotmac_core.{module}", said.split())
@@ -268,96 +516,248 @@ def names(python: Path, work: Path) -> None:
         if said
     ]
     asked = (f"{module}:{' '.join(said)}" for module, said in pairs)
-    run(python, "-I", "-c", THERE, *asked, cwd=work)
-    lines = [f"from {module} import {', '.join(said)}" for module, said in pairs]
-    all_names = ", ".join(name for _, said in pairs for name in said)
+    said = run(python, "-I", "-c", THERE, *asked, cwd=work)[0]
+    lines = [f"from {module} import {', '.join(each)}" for module, each in pairs]
+    all_names = ", ".join(name for _, each in pairs for name in each)
     (work / "names.py").write_text("\n".join([*lines, f"_ = ({all_names})", ""]))
-    _typed(python, work, "names.py")
+    _typed(python, work, ["names.py"])
+    found = sorted(line.removeprefix("there ") for line in _lines(said, "there "))
+    return Seen(_python(said), found)
 
 
-def consumer(python: Path, made: Path, source: Path = WALKS) -> None:
+def consumer(python: Path, made: Path, source: Path = WALKS) -> Seen:
     """Line 4: the consumer of the release installs, runs and passes the checkers."""
     if not source.is_dir():
         raise WrongError(CONSUMER, f"{source.name}: the consumer is not there")
-    work, theirs = made / "walks-work", made / "theirs"
+    work, theirs = made / "walks-work", made / "theirs-walks"
     work.mkdir()
     copied = made / "walks-source"
     shutil.copytree(source, copied)
-    run("uv", "build", "-q", "--wheel", "-o", theirs, copied, cwd=made)
+    run(*consumer_build(), "-o", theirs, copied, cwd=made)
     where = ("--python", python, "--no-index", "--find-links", theirs)
     run("uv", "pip", "install", "-q", *where, "outside-walks", cwd=made)
     shutil.copy(source / "app.py", work)
-    run(python, "-I", "app.py", cwd=work)
-    (installed,) = python.parent.parent.glob("lib/python*/site-packages/outside_walks")
-    _typed(python, work, "app.py", installed)
+    said = run(python, "-I", "-c", WALK, cwd=work)[0]
+    if "loaded outside_walks" not in said.split("\n"):
+        raise WrongError(CONSUMER, "outside_walks was not loaded")
+    (package,) = python.parent.parent.glob("lib/python*/site-packages/outside_walks")
+    _typed(python, work, ["app.py", *sorted(package.rglob("*.py"))])
     for one in (source / "app.py", *sorted((source / "src").rglob("*.py"))):
         if refused := refusals(one.read_text("utf-8")):
             raise WrongError(one.name, f"declarations: {refused}")
+    found = sorted({*_lines(said, "shown "), *_lines(said, "fault ")})
+    return Seen(_python(said), found)
 
 
-def proof(wheel: Path) -> int:
-    """Lines 4 and 5 on the Python that runs this; say every failure."""
-    wheel = wheel.resolve()
-    failed = 0
-    with tempfile.TemporaryDirectory() as made:
-        place = Path(made).resolve()
-        python = install(place, wheel)
-        (tree,) = (place / "env").glob("lib/python*/site-packages/dotmac_core")
-        print(f"Python {platform.python_version()}, installed tree {digest(tree)}")
+def consumer_build() -> tuple[str | Path, ...]:
+    """Build a consumer with the locked build tool that runs this, and no other."""
+    command = ("uv", "build", "-q", "--wheel", "--offline", "--no-build-isolation")
+    return (*command, "--python", sys.executable)
+
+
+class _Proof:
+    """One Python's steps; each installation is of the frozen copy."""
+
+    def __init__(self, copy: Path, number: str, place: Path) -> None:
+        self.copy, self.number, self.place = copy, number, place
+        self.seen: dict[str, Seen] = {}
         for folder in ("points", "page", "names"):
             (place / folder).mkdir()
-        alone: tuple[str | Path, ...]
-        alone = (sys.executable, ROOT / "tools" / "install.py", wheel, *MODULES)
-        steps: list[tuple[str, Callable[[], object]]] = [
-            ("installs alone", partial(run, *alone, cwd=ROOT)),
-            ("points, pairs", partial(prove, place / "points", wheel, MODULES)),
-            ("walks", partial(consumer, python, place)),
-            ("examples", partial(examples, python, page_of(wheel), place / "page")),
-            ("names", partial(names, python, place / "names")),
-        ]
-        for what, step in steps:
+
+    def installed(self) -> Path:
+        """Give the Python of one installation, seen to hold what the wheel holds."""
+        frozen(self.copy, self.number)
+        where = self.place / "first"
+        if not where.exists():
+            where.mkdir()
+            install(where, self.copy)
+        python = where / "env" / "bin" / "python"
+        as_in_wheel(python, self.copy)
+        return python
+
+    def walks(self) -> None:
+        self.seen["walks"] = consumer(self.installed(), self.place)
+        self.installed()
+
+    def alone(self) -> None:
+        frozen(self.copy, self.number)
+        tool = ROOT / "tools" / "install.py"
+        said = run(sys.executable, tool, self.copy, *MODULES, cwd=ROOT)[0]
+        (line,) = _lines(said, "loaded ")
+        _, version, *loaded = line.split()
+        self.seen["alone"] = Seen(version, loaded)
+
+    def others(self) -> None:
+        frozen(self.copy, self.number)
+        found: dict[str, tuple[str, list[str]]] = {}
+        place = self.place / "points"
+        said = prove(place, self.copy, MODULES, consumer_build(), found)
+        frozen(self.copy, self.number)
+        wanted = tree_of(self.copy, self.place / "wheel-tree")
+        if f"installed {wanted}" not in said.split("\n"):
+            raise WrongError(FROZEN, f"installed differs from the wheel: {said}")
+        self.seen.update({name: Seen(*one) for name, one in found.items()})
+
+    def examples(self) -> None:
+        page = page_of(self.copy)
+        self.seen["examples"] = examples(self.installed(), page, self.place / "page")
+
+    def names(self) -> None:
+        self.seen["names"] = names(self.installed(), self.place / "names")
+
+
+def observe(copy: Path, number: str) -> dict[str, Seen]:
+    """Lines 4 and 5 on the Python that runs this: give what each step saw."""
+    with tempfile.TemporaryDirectory() as made:
+        work = _Proof(copy, number, Path(made).resolve())
+        steps = (work.walks, work.alone, work.others, work.examples, work.names)
+        for step in (*steps, work.installed):
             try:
                 step()
-            except WrongError as why:
-                failed = 1
-                print(f"FAIL  {what}\n{why}")
+            except (WrongError, OSError, ValueError) as why:
+                print(f"FAIL  {step.__name__}\n{why}")
+                if step == work.installed:  # the last look: nothing stands
+                    return {}
+    return work.seen
+
+
+def lacking(output: str, version: str) -> list[str]:
+    """Say what a proof did not show to have seen; its exit code is not asked."""
+    lines = [one for one in output.split("\n") if one.startswith(f"{RESULT} ")]
+    if len(lines) != 1:
+        return ["no result"]
+    load: Callable[[str], dict[str, dict[str, object]]] = json.loads
+    result = load(lines[0].removeprefix(f"{RESULT} "))
+    wrong: list[str] = []
+    for step, wanted in MUST_SHOW.items():
+        one = result.get(step)
+        if one is None:
+            wrong.append(f"{step}: nothing")
+        elif not str(one.get("python")).startswith(f"{version}."):
+            wrong.append(f"{step}: not on Python {version} but {one.get('python')}")
+        elif one.get("found") != list(wanted):
+            found = cast("list[str]", one.get("found"))
+            gone = sorted(set(wanted) - set(found))
+            more = sorted(set(found) - set(wanted))
+            wrong.append(f"{step}: missing {gone}, more {more}, or out of order")
+    return wrong
+
+
+def proof(wheel: Path, number: str) -> int:
+    """Run the steps and print what they saw, for ``check`` to compare."""
+    seen = observe(wheel.resolve(), number)
+    result = {step: one._asdict() for step, one in seen.items()}
+    print(f"{RESULT} {json.dumps(result)}")
+    return 0
+
+
+def tests_ran(output: str) -> list[str]:
+    """Give the tests of this tool that passed; each has to, and none be skipped."""
+    # Two groups in the pattern: a name with its case, and how it ended.
+    find: Callable[[str], list[tuple[str, str]]] = re.compile(
+        r"^tests/test_release\.py::(test_\w+(?:\[.*\])?) (\w+)", re.MULTILINE
+    ).findall
+    ran = find(output)
+    passed = [name for name, how in ran if how == "PASSED"]
+    missing = set(TOOL_TESTS) - {name.partition("[")[0] for name in passed}
+    other = [f"{name} {how}" for name, how in ran if how != "PASSED"]
+    if missing or other:
+        raise WrongError(TESTS_OF_IT, f"missing {sorted(missing)}, not passed {other}")
+    return passed
+
+
+def _uv(python: str, *words: str | Path) -> subprocess.CompletedProcess[str]:
+    """Run under a Python with the locked tools, without the project and offline."""
+    command = ("uv", "run", "-q", "--locked", "--isolated", "--no-install-project")
+    return subprocess.run(
+        (*command, "--group", "release", "--python", python, *words),
+        cwd=ROOT,
+        env=offline(),
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+
+
+def _tool_tests() -> bool:
+    """Run the tests of this tool and print each that passed."""
+    words = ("python", "-m", "pytest", "-v", "-p", "no:cacheprovider")
+    tested = _uv(BUILT_WITH["python"], *words, "tests/test_release.py")
+    try:
+        passed = tests_ran(tested.stdout)
+    except WrongError as why:
+        print(f"FAIL  the tests of the tool\n{why}")
+        passed = []
+    if tested.returncode or not passed:
+        print("FAIL  the tests of the tool")
+        print(tested.stdout[-3000:], tested.stderr[-2000:], sep="\n")
+        return False
+    print(f"pass  the tests of the tool: {len(passed)}")
+    print("\n".join(f"  {name}" for name in passed))
+    return True
+
+
+def judged(wheel: Path) -> int:
+    """Lines 3 to 5 for one file and the commit of this clone."""
+    commit = git("rev-parse", "HEAD").decode().strip()
+    with tempfile.TemporaryDirectory() as made:
+        copy, number = freeze(wheel, Path(made).resolve())
+        print(f"commit {commit}\nwheel sha256 {number}")
+        held = {"uv.lock": ROOT / "uv.lock", "tools": ROOT / "tools"}
+        for what, place in held.items():
+            print(f"{what} {digest(place)}")
+        print(f"installed tree {tree_of(copy, Path(made) / 'wheel-tree')}")
+        wrong = judge(copy, commit)
+        print("\n".join(["FAIL  line 3", *wrong] if wrong else ["pass  line 3"]))
+        failed = bool(wrong)
+        failed |= not _tool_tests()
+        for version in PYTHONS:
+            proved = _uv(version, "python", "tools/release.py", "proof", copy, number)
+            missing = lacking(proved.stdout, version)
+            if proved.returncode or missing:
+                failed = True
+                print(f"FAIL  Python {version}", *missing, sep="\n")
+                print(proved.stdout[-4000:], proved.stderr[-4000:], sep="\n")
             else:
-                print(f"pass  {what}")
-    return failed
+                print(f"pass  Python {version}")
+                print(
+                    "\n".join(
+                        f"  {step}: {len(wanted)} seen"
+                        for step, wanted in MUST_SHOW.items()
+                    )
+                )
+        try:
+            frozen(copy, number)
+        except WrongError as why:
+            print(why)
+            return 1
+    return int(failed)
+
+
+def checkout(into: Path, commit: str, repository: Path = ROOT) -> None:
+    """Make a clone that holds what the commit holds, and nothing beside."""
+    how = ("-c", "core.autocrlf=false")
+    git(*how, "clone", "-q", "--no-checkout", str(repository), str(into))
+    git(*how, "checkout", "-q", "--detach", commit, at=into)
 
 
 def check(wheel: Path) -> int:
-    """Lines 3 to 5 for one file and the commit that is checked out."""
+    """Judge and prove the wheel with what the checked-out commit holds."""
     if git("status", "--porcelain"):
         print("FAIL  the tree has changes: the evidence is for one commit")
         return 1
     commit = git("rev-parse", "HEAD").decode().strip()
-    before = digest(wheel)
-    one = hashlib.sha256(wheel.read_bytes()).hexdigest()
-    held = {"uv.lock": ROOT / "uv.lock", "tools": ROOT / "tools"}
-    print(f"commit {commit}\nwheel sha256 {one}")
-    for what, place in held.items():
-        print(f"{what} {digest(place)}")
-    wrong = judge(wheel, commit)
-    print("\n".join(["FAIL  line 3", *wrong] if wrong else ["pass  line 3"]))
-    failed = bool(wrong)
-    env = {name: value for name, value in os.environ.items() if name != "VIRTUAL_ENV"}
-    for version in PYTHONS:
-        command = ("uv", "run", "-q", "--locked", "--isolated", "--python", version)
-        proved = subprocess.run(
-            (*command, "python", __file__, "proof", str(wheel.resolve())),
-            cwd=ROOT,
-            env=env,
-            capture_output=True,
-            text=True,
+    with tempfile.TemporaryDirectory() as made:
+        clone = Path(made).resolve() / "clone"
+        checkout(clone, commit)
+        tool = clone / "tools" / "release.py"
+        done = subprocess.run(
+            (sys.executable, tool, "judged", wheel.resolve()),
+            cwd=clone,
+            env=offline(),
             check=False,
         )
-        print(f"Python {version}\n{proved.stdout}{proved.stderr}")
-        failed |= bool(proved.returncode)
-    if digest(wheel) != before:
-        print("FAIL  the wheel changed")
-        return 1
-    return int(failed)
+    return done.returncode
 
 
 def main(argv: Sequence[str]) -> int:
@@ -369,8 +769,10 @@ def main(argv: Sequence[str]) -> int:
             return 0
         case ["check", wheel]:
             return check(Path(wheel))
-        case ["proof", wheel]:
-            return proof(Path(wheel))
+        case ["judged", wheel]:
+            return judged(Path(wheel))
+        case ["proof", wheel, number]:
+            return proof(Path(wheel), number)
         case _:
             print("usage: release.py build <folder> | check <wheel>; nothing ran")
             return 2

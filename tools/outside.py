@@ -30,6 +30,11 @@ OUTSIDE: Final = ROOT / "tests" / "outside"
 PACKAGES: Final = ("points", "pairs")
 PROVED: Final = re.compile(r"Ran (\d+) tests? in .*\n\nOK\n$")
 TESTS: Final = 9
+#: One line of ``unittest -v``: a test that ran and passed.
+RAN: Final = re.compile(r"^(test_\w+) \(__main__\.Proof\.\1\) \.\.\. ok$", re.MULTILINE)
+SAID_BY: Final = re.compile(r"^python (\S+)$", re.MULTILINE)
+#: How a package from outside is built.
+BUILD: Final = ("uv", "build", "-q", "--wheel")
 #: What Pyright is told for a package from outside: judge for the Python that runs.
 SETTINGS: Final = {
     "typeCheckingMode": "strict",
@@ -59,6 +64,13 @@ def run(*command: str | Path, cwd: Path, code: int = 0) -> tuple[str, str]:
     if done.returncode != code:
         raise WrongError(command, done.stdout + done.stderr)
     return done.stdout, done.stderr
+
+
+def success(command: Sequence[str | Path], words: str, cwd: Path) -> None:
+    """Run a checker and see it say that it passed; its exit code alone isn't it."""
+    said = run(*command, cwd=cwd)[0]
+    if words not in said:
+        raise WrongError(command, f"no {words!r} in: {said!r}")
 
 
 def digest(place: Path) -> str:
@@ -97,7 +109,8 @@ def read(text: str) -> object:
 
 def check_types(name: str, python: Path, work: Path) -> None:
     """Both accept the package and ``app.py``, and refuse ``wrong.py`` by line."""
-    mypy = (sys.executable, "-m", "mypy", "--strict", "--cache-dir=/dev/null")
+    alone = ("--cache-dir=/dev/null", "--config-file=/dev/null")
+    mypy = (sys.executable, "-m", "mypy", "--strict", *alone)
     judge = (*mypy, "--python-executable", python)
     pyright = (sys.executable, "-m", "pyright", "-p", work, "--pythonpath", python)
     wrong = work / "wrong.py"
@@ -105,20 +118,25 @@ def check_types(name: str, python: Path, work: Path) -> None:
     (installed,) = python.parent.parent.glob(f"lib/python*/site-packages/{package}")
     with ThreadPoolExecutor() as pool:
         steps = [
-            pool.submit(run, *judge, "app.py", cwd=work),
-            pool.submit(run, *pyright, "app.py", cwd=work),
             pool.submit(run, *judge, "-O", "json", "wrong.py", cwd=work, code=1),
             pool.submit(run, *pyright, "--outputjson", "wrong.py", cwd=work, code=1),
         ]
-        steps += [
-            pool.submit(run, *judge, "-p", package, cwd=work),
-            pool.submit(run, *pyright, installed / "__init__.py", cwd=work),
+        clean = [
+            pool.submit(success, command, words, work)
+            for command, words in (
+                ((*judge, "app.py"), "Success: no issues found"),
+                ((*pyright, "app.py"), "0 errors, 0 warnings"),
+                ((*judge, "-p", package), "Success: no issues found"),
+                ((*pyright, installed / "__init__.py"), "0 errors, 0 warnings"),
+            )
         ]
+        for one in clean:
+            one.result()
         said = [step.result()[0] for step in steps]
     # Both print these shapes; another one stops the step with an error.
-    lines = [cast("dict[str, object]", read(line)) for line in said[2].splitlines()]
+    lines = [cast("dict[str, object]", read(line)) for line in said[0].splitlines()]
     same("mypy", {(d["line"], d["code"]) for d in lines}, expected("mypy", wrong))
-    printed = cast("dict[str, list[dict[str, object]]]", read(said[3]))
+    printed = cast("dict[str, list[dict[str, object]]]", read(said[1]))
     found = {
         (
             cast("dict[str, dict[str, int]]", one["range"])["start"]["line"] + 1,
@@ -129,8 +147,11 @@ def check_types(name: str, python: Path, work: Path) -> None:
     same("pyright", found, expected("pyright", wrong))
 
 
-def check_package(name: str, python: Path, made: Path) -> None:
-    """Let one package from outside prove itself, away from every source."""
+def check_package(name: str, python: Path, made: Path) -> tuple[str, list[str]]:
+    """Let one package from outside prove itself, away from every source.
+
+    Give the Python that ran its tests, and their names.
+    """
     work = made / f"work-{name}"
     work.mkdir()
     for file in ("app.py", "wrong.py"):
@@ -152,10 +173,19 @@ def check_package(name: str, python: Path, made: Path) -> None:
     wrong = work / "wrong.py"
     wanted = expected("declarations", wrong)
     same("declarations", refusals(wrong.read_text("utf-8")), wanted)
+    # One group in each pattern: each find is its text.
+    by: Callable[[str], list[str]] = SAID_BY.findall
+    passed: Callable[[str], list[str]] = RAN.findall
+    (version,) = by(said)
+    return version, sorted(passed(said))
 
 
 def prove(
-    made: Path, given: Path | None = None, modules: Sequence[str] = tuple(UNITS)
+    made: Path,
+    given: Path | None = None,
+    modules: Sequence[str] = tuple(UNITS),
+    build: Sequence[str | Path] = BUILD,
+    seen: dict[str, tuple[str, list[str]]] | None = None,
 ) -> str:
     """Build ours once, or take the given wheel; then add the others one by one."""
     ours, theirs = made / "ours", made / "theirs"
@@ -175,10 +205,12 @@ def prove(
     for name in PACKAGES:
         source = made / f"source-{name}"
         shutil.copytree(OUTSIDE / name, source)
-        run("uv", "build", "-q", "--wheel", "-o", theirs, source, cwd=made)
+        run(*build, "-o", theirs, source, cwd=made)
         links = ("--find-links", ours, "--find-links", theirs)
         run(*install, *links, f"outside-{name}", cwd=made)
-        check_package(name, python, made)
+        found = check_package(name, python, made)
+        if seen is not None:
+            seen[name] = found
         same("our package", (digest(wheel), digest(installed)), before)
     wheel_hash, installed_hash = before
     said = f"{len(PACKAGES)} packages from outside; ours stayed the same"

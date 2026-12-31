@@ -202,8 +202,11 @@ def test_a_consumer_that_does_nothing_is_refused(
 @pytest.mark.parametrize(
     ("app", "shown"),
     [
-        ("import outside_walks\n", []),
-        (f"import outside_walks\n{SHOWS}", sorted(release.WALKS_SHOW)),
+        ("import outside_walks\n_ = outside_walks\n", []),
+        (
+            f"import outside_walks\n_ = outside_walks\n{SHOWS}",
+            sorted(release.WALKS_SHOW),
+        ),
     ],
     ids=["nothing", "everything"],
 )
@@ -321,7 +324,7 @@ def papers(name: str, old: str, new: str) -> Callable[[dict[str, bytes]], None]:
         ),
         (
             papers("METADATA", "Name: ", "Name: dotmac-core\nName: "),
-            "METADATA is not written as expected",
+            "other metadata: [('Name', 'dotmac-core')]",
         ),
     ],
     ids=["second version", "text after", "twice"],
