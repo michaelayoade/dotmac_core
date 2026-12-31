@@ -205,12 +205,11 @@ def namesakes() -> None:
 
     Later.__name__ = type(ForwardRef("Node")).__name__
     text = type("str", (str,), {})("HandMadeInTheWorld")
-    answer = said(getitem, Ref, gives(ForwardRef, text))
-    assert answer == refusal("Ref", "must be written with a record class or its name")
     for written in (
         Namesake[gives(records).Node],
         look_alike,
         gives(getitem, Ref, Later()),
+        gives(getitem, Ref, ForwardRef(text)),
     ):
         again(words, partial(Link, "sample.node", written), good)
     rules = Enum("OnDelete", {"RESTRICT": "restrict"})

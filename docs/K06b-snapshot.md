@@ -46,8 +46,10 @@ Where several of these are broken at once, which is told first isn't promised.
 | the version is one that its member of `BESIDE` accepts, after `next` too | `sample.node: must have a version from 1` |
 | the record is of the class of the DocType, and `is_same` finds its schema that of the DocType | `sample.node: must have a record of this DocType` |
 
-- **`Ref[...]` is made anew each time, past Python's cache** (D-095), which finds by
-  equality: what one module writes between the brackets reaches no other.
+- **`Ref[...]` itself passes no cache** (D-095): it is made anew each time. `typing`'s own
+  `Optional`, `List` and `Annotated` keep theirs, and find by equality.
+- `Ref[Node] | "Later"` raises `TypeError` when it runs, though both type checkers take it.
+  Write the whole annotation between quotes: `"Ref[Node] | Later"`.
 - Nothing changes afterwards: `next` gives a new snapshot, and the first one stays.
 - Equal when they say the same: the DocType with its schema, the reference, the version
   and each value. Two records with equal values and another ID are two records.

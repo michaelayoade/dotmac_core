@@ -806,13 +806,6 @@ def test_a_ref_is_what_it_was_to_those_who_read_types() -> None:
     assert made == the().ONE
 
 
-def test_a_name_made_by_hand_is_looked_into() -> None:
-    later = gives(ForwardRef, Sly("ByHandHere"))
-    answer = said(getitem, Ref, later)
-    words = "DefinitionError: Ref: must be written with a record class or its name"
-    assert answer == words
-
-
 def test_a_reference_one_character_away_is_another() -> None:
     right = "s01.node_01"
     kind = gives(define, right, 1, the().Node).doctype
@@ -848,3 +841,58 @@ def test_a_name_between_the_brackets_one_character_away_is_another() -> None:
         elif not answer.startswith("SyntaxError: "):
             wrong.append(near)
     assert wrong == []
+
+
+#: A module that writes its own text where Python fills it in, and one that does not.
+BESIDE_TYPING = """
+import sys
+from typing import Annotated, List, Optional, TypeVar, get_type_hints
+
+from dotmac_core.snapshot import Ref
+
+
+class Word(str):
+    pass
+
+
+class Price:
+    pass
+
+
+FORMS = {
+    "Optional": lambda written: Optional[written],
+    "List": lambda written: List[written],
+    "Annotated": lambda written: Annotated[written, "a"],
+}
+form, first = sys.argv[1:]
+
+
+def stranger():
+    FORMS[form](Ref[TypeVar("T")][Word("Price")])
+    print("made")
+
+
+def ours():
+    class Ours:
+        one: FORMS[form](Ref["Price"])
+
+    hints = get_type_hints(Ours, localns={"Price": Price}, include_extras=True)
+    print(hints["one"] == FORMS[form](Ref[Price]))
+
+
+for writer in (stranger, ours) if first == "stranger" else (ours, stranger):
+    writer()
+"""
+
+
+@pytest.mark.parametrize("first", ["stranger", "ours"])
+@pytest.mark.parametrize("form", ["Optional", "List", "Annotated"])
+def test_what_typing_keeps_still_reads_for_the_next(form: str, first: str) -> None:
+    done = subprocess.run(  # noqa: S603
+        [sys.executable, "-B", "-c", BESIDE_TYPING, form, first],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    wanted = ["made", "True"] if first == "stranger" else ["True", "made"]
+    assert (done.returncode, done.stdout.splitlines()) == (0, wanted), done.stderr

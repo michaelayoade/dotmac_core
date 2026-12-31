@@ -773,10 +773,9 @@ class Word(str):
 
 def test_a_name_between_quotes_is_exactly_a_text() -> None:
     # What Python stands for a name can still be made by hand.
-    made = gives(ForwardRef, Word("ByHand"))
-    words = "DefinitionError: Ref: must be written with a record class or its name"
-    answer = said(getitem, Ref, made)
-    assert answer == words
+    later = Ref[ForwardRef(Word("ByHand"))]
+    words = wrong_link("sample.node", later, OnDelete.RESTRICT)
+    assert words == "sample.node: must be written as Ref[...]"
 
 
 def innocent(name: str) -> None:
@@ -801,12 +800,14 @@ def test_no_form_of_a_name_disturbs_a_later_writer() -> None:
     generic = gives(getitem, Ref, TypeVar("T"))
     answer = said(getitem, Ref, (Word("CommaName"),))
     assert answer == words
-    answer = said(getitem, Ref, gives(ForwardRef, Word("HandName")))
-    assert answer == words
-    # Python fills the variable in itself; the writer alone is refused.
-    applied = gives(getitem, generic, Word("GenericName"))
-    answer = said(Link, "sample.node", applied)
-    assert answer == "DefinitionError: sample.node: must be written as Ref[...]"
+    # A name made by hand, and one that Python fills in: the writer alone is refused.
+    refused_link = "DefinitionError: sample.node: must be written as Ref[...]"
+    for mine in (
+        gives(getitem, Ref, gives(ForwardRef, Word("HandName"))),
+        gives(getitem, generic, Word("GenericName")),
+    ):
+        answer = said(Link, "sample.node", mine)
+        assert answer == refused_link
     later = (
         ("CommaName", gives(getitem, Ref, ("CommaName",))),
         ("GenericName", gives(getitem, generic, "GenericName")),

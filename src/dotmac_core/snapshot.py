@@ -48,9 +48,7 @@ def _is_several(item: object) -> TypeGuard[tuple[object, ...]]:
 
 def _as_written(part: object) -> object:
     """Give one part as ``typing`` would, but no text of a class of its own."""
-    forward = type(part) is type(_forward("x"))
-    name = _held(part, "__forward_arg__") if forward else part
-    if issubclass(type(name), str) and type(name) is not str:
+    if issubclass(type(part), str) and type(part) is not str:
         setting, rule = "Ref", "must be written with a record class or its name"
         raise DefinitionError(setting, rule)
     if part is None:
