@@ -57,15 +57,18 @@ def says(kind: type) -> object:
 def test_a_wrong_object_among_the_kinds_is_refused(
     make: Callable[[], object],
 ) -> None:
+    wrong = make()
     with pytest.raises(DefinitionError) as refused:
-        Kinds((make(),))
+        Kinds((wrong,))
     assert str(refused.value) == "kinds: must be a tuple of kinds"
 
 
 @pytest.mark.parametrize("make", [gone, Raises, lambda: says(EnumType)])
 def test_a_wrong_object_as_choices_is_refused(make: Callable[[], object]) -> None:
+    given = ChoiceField[Enum]
+    wrong = make()
     with pytest.raises(DefinitionError) as refused:
-        ChoiceField[Enum](choices=make())
+        given(choices=wrong)
     assert str(refused.value) == "choices: must be an enumeration with choices"
 
 
@@ -91,12 +94,15 @@ def test_a_wrong_object_as_a_written_type_is_refused(
     assert str(refused.value) == "x: must have its type written as Declared[str]"
 
 
+OPTIONAL_NAME = Nullable(NAME)
+
+
 def test_a_gone_object_beside_null_is_refused() -> None:
     written = Declared[gone()]
     with pytest.raises(DefinitionError) as refused:
 
         class Wrong(Record):
-            x: written = field(Nullable(NAME))
+            x: written = field(OPTIONAL_NAME)
 
     assert str(refused.value) == "x: must have its type written as Declared[str | None]"
 

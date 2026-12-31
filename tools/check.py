@@ -2,11 +2,17 @@
 
 from __future__ import annotations
 
+import json
 import subprocess
 import sys
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
-from typing import Final
+from typing import TYPE_CHECKING, Final
+
+from origin import origin
+
+if TYPE_CHECKING:
+    from collections.abc import Sequence
 
 ROOT: Final = Path(__file__).resolve().parent.parent
 PYTHON: Final = (sys.executable, "-m")
@@ -15,6 +21,8 @@ ENFORCE: Final = (*PYTHON, "pytest", "-q", "tests/test_enforcement.py")
 VERSION: Final = f"{sys.version_info[0]}.{sys.version_info[1]}"
 MYPY: Final = (*PYTHON, "mypy", "--python-version", VERSION)
 PYRIGHT: Final = (*PYTHON, "pyright", "--pythonversion", VERSION)
+#: The two runs of mypy go side by side, so each has a cache of its own.
+REFUSE_MYPY: Final = (*MYPY, "--cache-dir", ".mypy_cache/refuse")
 TYPED: Final = (
     "tests/typing_accepted.py",
     "tests/typing_schema.py",
@@ -32,7 +40,7 @@ TYPED: Final = (
 CHECKS: Final[dict[str, tuple[tuple[str, ...], ...]]] = {
     "format": ((*PYTHON, "ruff", "format", "--check", "."),),
     "lint": ((*PYTHON, "ruff", "check", "."),),
-    "mypy": ((*MYPY, "src", *TYPED),),
+    "mypy": ((*MYPY, "--cache-dir", ".mypy_cache/check", "src", *TYPED),),
     "pyright": ((*PYRIGHT, "src", *TYPED),),
     "architecture": ((sys.executable, "tools/architecture.py"),),
     "declarations": (
@@ -86,17 +94,46 @@ def run(name: str) -> tuple[str, bool, str]:
     return name, True, said
 
 
-def main() -> int:
-    """Run them all and show what failed."""
+def chosen(argv: list[str]) -> list[str] | None:
+    """Give the checks to run, or nothing if an argument is no check."""
+    if argv == ["--without-faults"]:
+        return [name for name in CHECKS if name != "faults"]
+    if any(name not in CHECKS for name in argv):
+        return None
+    return list(dict.fromkeys(argv)) or list(CHECKS)
+
+
+def main(argv: Sequence[str] = ()) -> int:
+    """Run them all and show what failed.
+
+    Named checks run alone, for work in progress: that is not the gate.
+    ``--without-faults`` is for CI, which runs the faults in shards of their own.
+    """
+    args, listed = list(argv), ""
+    match args:
+        case ["--without-faults", "--passed", path] if not path.startswith("-"):
+            args, listed = args[:1], path
+    names = chosen(args)
+    if names is None:
+        print(
+            "usage: check.py [--without-faults [--passed FILE] | NAME...]; nothing ran"
+        )
+        print(f"checks: {' '.join(CHECKS)}")
+        return 2
     with ThreadPoolExecutor() as pool:
-        results = list(pool.map(run, CHECKS))
+        results = list(pool.map(run, names))
     for name, passed, said in results:
         last = said.strip().splitlines()[-1] if said.strip() else ""
         print(f"{'pass' if passed else 'FAIL'}  {name:15}{last if passed else ''}")
         if not passed:
             print(said)
+    if listed:
+        said = origin() | {"passed": [name for name, passed, _ in results if passed]}
+        Path(listed).write_text(json.dumps(said), "utf-8")
+    if args:
+        print(f"not the gate: only {' '.join(names)} ran")
     return not all(passed for _, passed, _ in results)
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    sys.exit(main(sys.argv[1:]))

@@ -49,4 +49,4 @@ switch inside a field can't be typed without a suppression. May be null
 
 ## Licence
 
-No licence is granted for now: see [LICENSE](LICENSE). Contributions from outside are not accepted for now.
+[MIT](LICENSE). Contributions from outside are not accepted for now.

@@ -72,9 +72,11 @@ def gone_from(one: object, instance: object) -> object:
     """Give a proxy for something of this kind that goes away, or ``None``."""
     if isinstance(one, type):
         try:
-            return weakref.proxy(type("Passing", (one,), {}))
+            passing = type("Passing", (one,), {})
         except Exception:  # noqa: BLE001, S110  # it can't be built on
             pass
+        else:
+            return weakref.proxy(passing)
     return proxy_of(instance)
 
 
@@ -121,7 +123,7 @@ def _answers() -> Iterator[tuple[str, str, str]]:
     for name, written in written_types():
         kind = kind_of(written, value_type_for(written))
         for entrance, (enter, _) in ENTRANCES.items():
-            call = functools.partial(enter, kind)
+            call = enter(kind)
             yield name, entrance, answer(call, DefinitionError)
         said = answer(
             functools.partial(problems, kind, good=(), wrong=()), DefinitionError
@@ -160,8 +162,9 @@ def test_the_message_of_a_value_that_is_not_read_comes_out(
 ) -> None:
     kind = make()
     gc.collect()
+    values = Values((Value("x", 1, True),))  # noqa: FBT003
     with pytest.raises(TypeError) as refused:
-        Values((Value("x", 1, True),)).read("x", kind)  # noqa: FBT003
+        values.read("x", kind)
     assert str(refused.value) == said
 
 

@@ -224,10 +224,11 @@ def test_classes_are_the_same_by_identity_only(*, hashed: bool) -> None:
 @pytest.mark.parametrize("hashed", [False, True], ids=["unhashable", "own hash"])
 def test_a_link_is_not_declared_as_one_to_another_class(*, hashed: bool) -> None:
     one, two = _twins(hashed=hashed)
+    link = Link("s.a", Ref[two])
     with pytest.raises(DefinitionError) as refused:
 
         class Wrong(Record):
-            x: Declared[Ref[one]] = declare(Link("s.a", Ref[two]))
+            x: Declared[Ref[one]] = declare(link)
 
     assert "must have its type written as" in refused.value.rule
 

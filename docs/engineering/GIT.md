@@ -38,7 +38,9 @@ Keep Docker and PostgreSQL tests on the dedicated server, with restricted access
 
 On 31 December 2026, [ruleset 30955077](https://github.com/michaelayoade/dotmac_core/rules/30955077) was activated for `refs/heads/main`. The read-back showed no bypass actors, required PRs and resolved threads, no forced updates or deletion, strict up-to-date checks and GitHub Actions as the source of `check (3.12)` and `check (3.13)`. One account could push. The required GitHub approval count was zero.
 
-Both jobs in [run 52906980099](https://github.com/michaelayoade/dotmac_core/actions/runs/52906980099) exceeded the ten-minute limit on `2098d69`. Allow up to 60 minutes for each full check while measuring the actual cost. Keep the full command and both interpreters. If the bound is insufficient, review the bottleneck and partitioning before increasing it again.
+Both jobs in [run 52906980099](https://github.com/michaelayoade/dotmac_core/actions/runs/52906980099) exceeded the ten-minute limit on `2098d69`. The [sequential PR run](https://github.com/michaelayoade/dotmac_core/actions/runs/52908416710) then timed out on Python 3.13 at 60 minutes. The [first parallel measurement](https://github.com/michaelayoade/dotmac_core/actions/runs/52911334536) finished in under 16 minutes and left three fault cases unverified on each interpreter. That failure still required a repair.
+
+The combined candidate uses the partitioned workflow from `c9a03d2`. Keep its ten-minute static jobs, nine fault shards per interpreter and both final required check names. The old 60-minute timeout applied to the sequential workflow. Recheck the workflow against the approved fixture after every integration, including clean Git merges. A branch measurement cannot clear a PR.
 
 Recheck effective rules, the source app, the candidate's checks and any bypass before claiming protection or changing the workflow. These read-only commands use the existing GitHub CLI identity.
 
@@ -48,7 +50,7 @@ gh api repos/michaelayoade/dotmac_core/rulesets/30955077
 gh pr view --json baseRefOid,headRefOid,mergeStateStatus,statusCheckRollup
 ```
 
-For a replacement workflow such as `work/ci`, keep the runner, tests and workflow together. Prove the new check on an up-to-date PR. A final `gate` must run even on failure, require successful Python matrices and account for every expected fault exactly once per version. Challenge missing, duplicate, malformed and wrong-version artifacts and failed, skipped or cancelled jobs. Check evidence independently before switching required names. Preserve compatible contexts during transition or replace requirements in one reviewed ruleset update after the new proof succeeds. Never disable protection between versions. Recheck all open PRs after a change.
+For a replacement workflow, keep the runner, tests and workflow together. Prove the new check on an up-to-date PR. A final `gate` must run even on failure, require successful Python matrices and account for every expected fault exactly once per version. Challenge missing, duplicate, malformed and wrong-version artifacts and failed, skipped or cancelled jobs. Check evidence independently before switching required names. Preserve compatible contexts during transition or replace requirements in one reviewed ruleset update after the new proof succeeds. Never disable protection between versions. Recheck all open PRs after a change.
 
 [D-029](../kernel-plan/DEFECTS.md) stays open until the required hosted proof is recorded. Retain settings, evidence of a blocked candidate, successful integration and the exact main run. Verify destructive rejection cases in an isolated test context without risking main.
 

@@ -1,0 +1,117 @@
+"""A pytest plugin for ``faults.py``: write down what happened, test by test.
+
+One line of JSON for each file that didn't load or was skipped, each test that
+passed, each step of a test that raised or wasn't run as usual, and one at the
+end, with the exit code that the process must then have. Each test that started
+and each that finished has a line too.
+"""
+
+from __future__ import annotations
+
+import json
+import os
+from pathlib import Path
+from typing import TYPE_CHECKING, Final
+
+import _pytest
+import pytest
+
+if TYPE_CHECKING:
+    from collections.abc import Generator
+
+#: The environment names the file to write, and the folder of the tests.
+REPORT: Final = "FAULT_REPORT"
+TESTS: Final = "FAULT_TESTS"
+
+
+def _write(**said: object) -> None:
+    with Path(os.environ[REPORT]).open("a", encoding="utf-8") as report:
+        report.write(json.dumps(said) + "\n")
+
+
+def pytest_collectreport(report: pytest.CollectReport) -> None:
+    """Keep each file that didn't load, or was skipped as a whole."""
+    if not report.passed:
+        kind = "error" if report.failed else "unverified"
+        _write(phase="collect", test=report.nodeid, kind=kind, said="")
+
+
+def _asserted_at(raised: pytest.ExceptionInfo[BaseException]) -> str:
+    """Give the line of the tests that raised it, or nothing if none did.
+
+    The frames of pytest are left out: what it raises for a test ends in that
+    test, and what it raises for the program ends in the program. So are the
+    frames of the tests that hide themselves, as a helper does: the line is then
+    the one that called it.
+    """
+    pytests = Path(_pytest.__file__).parent
+    tests = Path(os.environ[TESTS])
+    own = [
+        one
+        for one in raised.traceback
+        if not Path(str(one.path)).is_relative_to(pytests)
+        and not (Path(str(one.path)).is_relative_to(tests) and one.ishidden(raised))
+    ]
+    if not own or not Path(str(own[-1].path)).is_relative_to(tests):
+        return ""
+    return f"{Path(str(own[-1].path)).relative_to(tests)}:{own[-1].lineno + 1}"
+
+
+@pytest.hookimpl(wrapper=True, tryfirst=True)
+def pytest_runtest_makereport(
+    item: pytest.Item, call: pytest.CallInfo[object]
+) -> Generator[None, pytest.TestReport, pytest.TestReport]:
+    """Keep each step that raised: a failed assertion apart from anything else."""
+    # Outermost, so that skipping and expected failures are already judged.
+    report = yield
+    # A skip or an expected failure says nothing.
+    if report.skipped or hasattr(report, "wasxfail"):
+        _write(phase=report.when, test=item.nodeid, kind="unverified", said="")
+    # Nothing raised and it failed: a pass that a strict ``xfail`` forbids.
+    elif report.failed and call.excinfo is None:
+        _write(phase=report.when, test=item.nodeid, kind="xpass", said="XPASS")
+    elif call.excinfo is not None:
+        # ``pytest.fail`` is also what a ``pytest.raises`` says that saw nothing raised.
+        asserts = (AssertionError, pytest.fail.Exception)
+        at = ""
+        if call.excinfo.errisinstance(asserts):
+            at = _asserted_at(call.excinfo)
+        lines = [line for line in str(call.excinfo.value).splitlines() if line]
+        _write(
+            phase=report.when,
+            test=item.nodeid,
+            kind="assertion" if at else "exception",
+            said=lines[0] if at and lines else call.excinfo.typename,
+            at=at,
+        )
+    elif report.when == "call":
+        _write(phase="call", test=item.nodeid, kind="passed", said="")
+    return report
+
+
+def pytest_runtest_logstart(nodeid: str) -> None:
+    """Say that a test began."""
+    _write(phase="started", test=nodeid)
+
+
+def pytest_runtest_logfinish(nodeid: str) -> None:
+    """Not reached by a test that ``pytest.exit`` or an interrupt ended."""
+    _write(phase="done", test=nodeid)
+
+
+@pytest.hookimpl(wrapper=True, tryfirst=True)
+def pytest_sessionfinish(
+    session: pytest.Session, exitstatus: int
+) -> Generator[None, None, None]:
+    """Say how the run ended; without this line it didn't.
+
+    Written after the teardowns that are left for the end, and not at all if one
+    of them ends the process.
+    """
+    yield
+    _write(
+        phase="end",
+        ended=int(exitstatus),
+        collected=session.testscollected,
+        stopped=bool(session.shouldfail),
+    )

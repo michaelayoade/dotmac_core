@@ -1,14 +1,46 @@
 """One question for every definition and answer: does it stay as it was made?"""
 
-from dataclasses import FrozenInstanceError, fields
+from collections.abc import Callable
+from dataclasses import fields
 
-import pytest
+
+def gives[**P, T](call: Callable[P, T], /, *args: P.args, **kwargs: P.kwargs) -> T:
+    """Give what a valid call answers; that it raises is a failed claim about it.
+
+    An exception that is returned is no answer either. The record names the line
+    of the test that called: this frame is left out of it.
+    """
+    __tracebackhide__ = True
+    try:
+        answer = call(*args, **kwargs)
+    except Exception as raised:
+        message = f"{type(raised).__name__}: {raised}"
+        raise AssertionError(message) from raised
+    assert not isinstance(answer, BaseException), (
+        "an exception was returned, not raised"
+    )
+    return answer
+
+
+def said[**P](call: Callable[P, object], /, *args: P.args, **kwargs: P.kwargs) -> str:
+    """Name what one call raised, with its message; ``made`` if nothing was.
+
+    A returned exception is told apart from both: it was not raised.
+    """
+    try:
+        answer = call(*args, **kwargs)
+    except Exception as raised:  # noqa: BLE001  # its text is what is asserted
+        return f"{type(raised).__name__}: {raised}"
+    if isinstance(answer, BaseException):
+        return "an exception was returned, not raised"
+    return "made"
 
 
 def assert_fixed(answer: object) -> None:
+    __tracebackhide__ = True
     for name in ["extra", *(field.name for field in fields(answer))]:
-        with pytest.raises((FrozenInstanceError, TypeError)):
-            setattr(answer, name, 1)
+        refused = said(setattr, answer, name, 1).partition(":")[0]
+        assert refused in ("FrozenInstanceError", "TypeError"), refused
     assert not hasattr(answer, "__dict__")
 
 

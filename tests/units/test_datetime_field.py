@@ -112,8 +112,9 @@ def test_the_first_and_last_may_be_the_same() -> None:
 
 
 def test_settings_are_always_named() -> None:
+    moment = datetime(2026, 1, 1, tzinfo=UTC)
     with pytest.raises(TypeError):
-        DateTimeField(datetime(2026, 1, 1, tzinfo=UTC))
+        DateTimeField(moment)
 
 
 def test_a_definition_cannot_be_changed_and_equal_ones_are_equal() -> None:
@@ -132,6 +133,7 @@ class Later(datetime):
 
 @pytest.mark.parametrize("setting", ["minimum", "maximum"])
 def test_a_limit_is_exactly_a_datetime(setting: str) -> None:
+    later = Later(2026, 1, 1, tzinfo=UTC)
     with pytest.raises(DefinitionError) as wrong:
-        DateTimeField(**{setting: Later(2026, 1, 1, tzinfo=UTC)})
+        DateTimeField(**{setting: later})
     assert str(wrong.value) == f"{setting}: must be a datetime in UTC"
