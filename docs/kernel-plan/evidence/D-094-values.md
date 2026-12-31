@@ -4,8 +4,8 @@ World and size: the paper of the row. Test: `tests/units/test_world_values.py`.
 
 Each fault was planted alone in a copy of `src/`, and only the worlds of the row were run. It
 counts as noticed when a test fails by an assertion in its call. Without a fault every test
-passes. Python 3.12.15 and 3.13.16 gave the same result. The row in all: 116
-planted, 116 noticed.
+passes. Python 3.12.15 and 3.13.16 gave the same result. The row in all: 120
+planted, 120 noticed.
 
 | Faults | Planted | Noticed |
 |---|---:|---:|
@@ -42,5 +42,16 @@ Each was loosened so that names or keys that begin alike count as one.
 | `values.py:38` | a value found by the start of the asked name | `test_names_that_begin_alike_and_refusals_made_again` |
 
 `read` and `read_by` look a name up through `of`.
+
+## Closing check: each kind of fault at every place
+
+Each was planted by a script that reads the module's syntax tree, one place at a time.
+
+| Kind | Places | Noticed |
+|---|---:|---:|
+| A refusal that is made only the first time | 4 | 4 |
+| Not said asked by truth, so zero or empty counts as not said | 2 | 2 |
+| A class or an object compared by its name | 2 | 2 |
+| An equality or a lookup of values that ignores case | 1 | 1 |
 
 Outside the world: Classes outside the ten values; kinds that raise.

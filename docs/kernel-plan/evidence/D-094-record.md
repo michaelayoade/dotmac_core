@@ -4,8 +4,8 @@ World and size: the paper of the row. Test: `tests/units/test_world_record.py`.
 
 Each fault was planted alone in a copy of `src/`, and only the worlds of the row were run. It
 counts as noticed when a test fails by an assertion in its call. Without a fault every test
-passes. Python 3.12.15 and 3.13.16 gave the same result. The row in all: 116
-planted, 116 noticed.
+passes. Python 3.12.15 and 3.13.16 gave the same result. The row in all: 120
+planted, 120 noticed.
 
 | Faults | Planted | Noticed |
 |---|---:|---:|
@@ -39,8 +39,24 @@ Each was loosened so that names or keys that begin alike count as one.
 | Line | Loosened | A test that fails |
 |---|---|---|
 | `record.py:46` | a part takes a source that starts alike | `test_a_refusal_is_the_same_each_time` (and 3 more) |
-| `record.py:44` | a part name that begins the other is the same | `test_a_part_with_a_name_that_begins_alike_is_refused` (and 3 more) |
+| `record.py:44` | a part name that begins the other is the same | `test_a_part_that_python_calls_the_same_is_another` (and 4 more) |
 
 The names of a part are compared through `same.py`.
+
+## Closing check: each kind of fault at every place
+
+Each was planted by a script that reads the module's syntax tree, one place at a time.
+
+| Kind | Places | Noticed |
+|---|---:|---:|
+| A refusal that is made only the first time | 2 | 2 |
+| Not said asked by truth, so zero or empty counts as not said | 1 | 0 |
+| `==` where values must be the same | 1 | 1 |
+
+Not noticed:
+
+| Line | Kind | Code | Why |
+|---|---|---|---|
+| `record.py:25` | Not said asked by truth, so zero or empty counts as not said | `schema is None` | A schema is never taken for nothing, so both forms answer alike. |
 
 Outside the world: More than three sources; records made by code, which is `schema`.

@@ -4,8 +4,8 @@ World and size: the paper of the row. Test: `tests/units/test_world_schema.py`.
 
 Each fault was planted alone in a copy of `src/`, and only the worlds of the row were run. It
 counts as noticed when a test fails by an assertion in its call. Without a fault every test
-passes. Python 3.12.15 and 3.13.16 gave the same result. The row in all: 116
-planted, 116 noticed.
+passes. Python 3.12.15 and 3.13.16 gave the same result. The row in all: 120
+planted, 120 noticed.
 
 | Faults | Planted | Noticed |
 |---|---:|---:|
@@ -14,6 +14,7 @@ planted, 116 noticed.
 | New: remembered, handed to a constructor, two rules | 1 | 1 |
 | Second review; one part different, the same call again, names alike | 10 | 10 |
 | A line that compares or looks up a text, loosened | 18 | 18 |
+| Closing check, as the review named it | 1 | 1 |
 
 ## Each planted fault
 
@@ -64,6 +65,7 @@ given. Line breaks and indentation are written as single spaces; keep those of t
 | `schema.py:308` | the annotation of a longer name is taken | `written.get(name), member` -> `next((v for k, v in written.items() if k.startswith(name)), None), member` |
 | `schema.py:298` | the declaration of a longer name is taken | `one = body.get(name)` -> `one = body.get(name) or next((v for k, v in body.items() if k.startswith(name)), None)` |
 | `schema.py:386` | records equal if names begin each other | `and _by_name(other) == _by_name(self)` -> `and len(_by_name(other)) == len(_by_name(self)) and all(any((a.startswith(b) or b.startswith(a)) and v == w for b, w in _by_name(other).items()) for a, v in _by_name(self).items())` |
+| `schema.py:385` | record classes compared by their names | `and type(other) is type(self)` -> `and type(other).__name__ == type(self).__name__` |
 
 ## Lines that compare or look up a text
 
@@ -96,5 +98,33 @@ Each was loosened so that names or keys that begin alike count as one.
 
 Not planted: `_TOLD_TO_CHECKERS` in `__setattr__`, since a finished record refuses before that
 name is looked at.
+
+## Closing check: each kind of fault at every place
+
+Each was planted by a script that reads the module's syntax tree, one place at a time.
+
+| Kind | Places | Noticed |
+|---|---:|---:|
+| A refusal that is made only the first time | 22 | 21 |
+| Not said asked by truth, so zero or empty counts as not said | 8 | 6 |
+| A class or an object compared by its name | 17 | 14 |
+| An equality or a lookup of values that ignores case | 14 | 9 |
+| `==` where values must be the same | 2 | 2 |
+
+Not noticed:
+
+| Line | Kind | Code | Why |
+|---|---|---|---|
+| `schema.py:265` | An equality or a lookup of values that ignores case | `len(parts) != 1` | Both sides are numbers, identities or fixed texts of the program, or the other half of the line still tells. |
+| `schema.py:280` | Not said asked by truth, so zero or empty counts as not said | `before_brackets(written) is None` | It differs only for a class or object made to claim what it is not. |
+| `schema.py:408` | Not said asked by truth, so zero or empty counts as not said | `schema is None` | A schema is never taken for nothing, so both forms answer alike. |
+| `schema.py:168` | A refusal that is made only the first time | `return Rejected((IsMissing(),))` | Falling through, the field itself answers that the value is missing. |
+| `schema.py:301` | A class or an object compared by its name | `one.place is not place` | A place is a bare object, whose equality is identity. |
+| `schema.py:344` | A class or an object compared by its name | `base is not Holder` | The base is Holder or Record there, and they differ by name. |
+| `schema.py:124` | An equality or a lookup of values that ignores case | `self.source != ""` | Both sides are numbers, identities or fixed texts of the program, or the other half of the line still tells. |
+| `schema.py:272` | An equality or a lookup of values that ignores case | `len(rest) != 1` | Both sides are numbers, identities or fixed texts of the program, or the other half of the line still tells. |
+| `schema.py:332` | An equality or a lookup of values that ignores case | `len(bases) == 1` | Both sides are numbers, identities or fixed texts of the program, or the other half of the line still tells. |
+| `schema.py:349` | An equality or a lookup of values that ignores case | `name != _TOLD_TO_CHECKERS` | A finished record refuses before the name is looked at. |
+| `schema.py:304` | A class or an object compared by its name | `one is other` | Two declarations of one class differ by name, so equality tells them apart. |
 
 Outside the world: More than three fields or two sources; text annotations; hostile classes.

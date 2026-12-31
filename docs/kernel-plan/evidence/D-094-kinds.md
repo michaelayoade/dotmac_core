@@ -4,8 +4,8 @@ World and size: the paper of the row. Test: `tests/units/test_world_kinds.py`.
 
 Each fault was planted alone in a copy of `src/`, and only the worlds of the row were run. It
 counts as noticed when a test fails by an assertion in its call. Without a fault every test
-passes. Python 3.12.15 and 3.13.16 gave the same result. The row in all: 55
-planted, 55 noticed.
+passes. Python 3.12.15 and 3.13.16 gave the same result. The row in all: 57
+planted, 57 noticed.
 
 | Faults | Planted | Noticed |
 |---|---:|---:|
@@ -14,6 +14,7 @@ planted, 55 noticed.
 | New: remembered, handed to a constructor, two rules | 6 | 6 |
 | Second review; one part different, the same call again, names alike | 8 | 8 |
 | A line that compares or looks up a text, loosened | 3 | 3 |
+| Closing check, as the review named it | 2 | 2 |
 
 ## Each planted fault
 
@@ -56,6 +57,8 @@ given. Line breaks and indentation are written as single spaces; keep those of t
 | `kinds.py:310` | a code is found if the asked one begins with it | `if one.code == code:` -> `if code.startswith(one.code):` |
 | `kinds.py:286` | codes twice if one begins an earlier one | `if one.code in seen:` -> `if any(other.startswith(one.code) for other in seen):` |
 | `kinds.py:288` | a code that starts like ours needs no source | `and not any(one is ours for ours in BUILT_IN):` -> `and not any(one.code.startswith(ours.code) for ours in BUILT_IN):` |
+| `kinds.py:239` | a zero that is said counts as not said | `return IntegerField(minimum=said.minimum, maximum=said.maximum)` -> `return IntegerField(minimum=said.minimum or LOWEST, maximum=said.maximum)` |
+| `kinds.py:179` | a maker that can't be called refused only once | `if not callable(self.make):` -> `if not callable(self.make) and self.make not in _SEEN: _SEEN.add(self.make)`; inserted `_SEEN: set = set()` |
 
 ## Lines that compare or look up a text
 
@@ -64,11 +67,29 @@ Each was loosened so that names or keys that begin alike count as one.
 | Line | Loosened | A test that fails |
 |---|---|---|
 | `kinds.py:310` | a code is found by its beginning | `test_codes_that_begin_alike_and_refusals_made_again` |
-| `kinds.py:286` | codes are twice if one begins the other | `test_a_set_of_five_has_all_five_codes` (and 1 more) |
+| `kinds.py:286` | codes are twice if one begins the other | `test_a_set_of_five_has_all_five_codes` (and 2 more) |
 | `kinds.py:310` | a code is found if the asked one begins with it | `test_codes_that_begin_alike_and_refusals_made_again` |
 | `kinds.py:286` | codes twice if one begins an earlier one | `test_codes_that_begin_alike_and_refusals_made_again` |
-| `kinds.py:288` | a code that starts like ours needs no source | `test_a_code_without_a_source_from_outside_in_every_place` (and 2 more) |
+| `kinds.py:288` | a code that starts like ours needs no source | `test_a_code_without_a_source_from_outside_in_every_place` (and 3 more) |
 
 A code is split at its points before each part is judged; that compares no two texts.
+
+## Closing check: each kind of fault at every place
+
+Each was planted by a script that reads the module's syntax tree, one place at a time.
+
+| Kind | Places | Noticed |
+|---|---:|---:|
+| A refusal that is made only the first time | 15 | 15 |
+| Not said asked by truth, so zero or empty counts as not said | 1 | 1 |
+| A class or an object compared by its name | 9 | 9 |
+| An equality or a lookup of values that ignores case | 4 | 2 |
+
+Not noticed:
+
+| Line | Kind | Code | Why |
+|---|---|---|---|
+| `kinds.py:102` | An equality or a lookup of values that ignores case | `len(said) == len(settings)` | Both sides are numbers, identities or fixed texts of the program, or the other half of the line still tells. |
+| `kinds.py:288` | An equality or a lookup of values that ignores case | `"." not in one.code` | Both sides are numbers, identities or fixed texts of the program, or the other half of the line still tells. |
 
 Outside the world: The settings of each of our own kinds one at a time (`test_kinds.py`); sets larger than five.

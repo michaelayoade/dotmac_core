@@ -4,8 +4,8 @@ World and size: the paper of the row. Test: `tests/units/test_world_doctype.py`.
 
 Each fault was planted alone in a copy of `src/`, and only the worlds of the row were run. It
 counts as noticed when a test fails by an assertion in its call. Without a fault every test
-passes. Python 3.12.15 and 3.13.16 gave the same result. The row in all: 50
-planted, 50 noticed.
+passes. Python 3.12.15 and 3.13.16 gave the same result. The row in all: 52
+planted, 52 noticed.
 
 | Faults | Planted | Noticed |
 |---|---:|---:|
@@ -14,6 +14,7 @@ planted, 50 noticed.
 | New: remembered, handed to a constructor, two rules | 10 | 10 |
 | Second review; one part different, the same call again, names alike | 9 | 9 |
 | A line that compares or looks up a text, loosened | 4 | 4 |
+| Closing check, as the review named it | 2 | 2 |
 
 ## Each planted fault
 
@@ -35,6 +36,8 @@ given. Line breaks and indentation are written as single spaces; keep those of t
 | `doctype.py:149` | a field name that begins a kept one is kept | `if member.name in _KEPT:` -> `if any(kept.startswith(member.name) for kept in _KEPT):` |
 | `doctype.py:95` | schemas equal if their field names begin each other | `and is_same(self.schema, other.schema)` -> `and len(self.schema.members) == len(other.schema.members) and all(a.key.startswith(b.key) or b.key.startswith(a.key) for a, b in zip(self.schema.members, other.schema.members))` |
 | `doctype.py:82` | checked compares field names by their beginning | `if type(record) is not self.record or not is_same( record.__described__, self.schema ):` -> `if type(record) is not self.record or not all(a.key.startswith(b.key) or b.key.startswith(a.key) for a, b in zip(record.__described__.members, self.schema.members)):` |
+| `doctype.py:82` | checked compares schemas by their keys | `if type(record) is not self.record or not is_same( record.__described__, self.schema ):` -> `if type(record) is not self.record or [m.key for m in record.__described__.members] != [m.key for m in self.schema.members]:` |
+| `doctype.py:93` | keys compared without their case | `and (self.key, self.revision) == (other.key, other.revision)` -> `and (self.key.lower(), self.revision) == (other.key.lower(), other.revision)` |
 | `doctype.py:148` | tenant between ordinary fields | `for member in own.members: if member.name in _KEPT:` -> `for member in own.members[:1] + own.members[-1:]: if member.name in _KEPT:` |
 | `doctype.py:24` | malformed key a._bad | `check_name(name) # empty` -> `check_name(name.removeprefix("_")) # empty` |
 | `doctype.py:143` | Boolean revision | `if type(revision) is not int or revision < 1:` -> `if not isinstance(revision, int) or revision < 1:` |
@@ -86,10 +89,22 @@ Each was loosened so that names or keys that begin alike count as one.
 | `doctype.py:149` | a name that begins like tenant is kept | `test_every_kept_name_in_every_place` (and 1 more) |
 | `doctype.py:93` | a key equal if the other begins with it | `test_doctypes_that_differ_in_one_part_only` |
 | `doctype.py:149` | a field name that begins a kept one is kept | `test_names_of_added_fields_and_of_the_record_that_begin_alike` |
-| `doctype.py:95` | schemas equal if their field names begin each other | `test_doctypes_that_differ_in_one_part_only` (and 1 more) |
-| `doctype.py:82` | checked compares field names by their beginning | `test_every_two_doctypes_side_by_side` (and 1 more) |
+| `doctype.py:95` | schemas equal if their field names begin each other | `test_case_and_what_python_calls_equal_tell_doctypes_apart` (and 2 more) |
+| `doctype.py:82` | checked compares field names by their beginning | `test_case_and_what_python_calls_equal_tell_doctypes_apart` (and 2 more) |
 
 A key is split at its first point and each part judged; splitting at the last point gives
 the same answer. Field names of two schemas are compared in `same.py`.
+
+## Closing check: each kind of fault at every place
+
+Each was planted by a script that reads the module's syntax tree, one place at a time.
+
+| Kind | Places | Noticed |
+|---|---:|---:|
+| A refusal that is made only the first time | 9 | 9 |
+| Not said asked by truth, so zero or empty counts as not said | 1 | 1 |
+| A class or an object compared by its name | 7 | 7 |
+| An equality or a lookup of values that ignores case | 2 | 2 |
+| `==` where values must be the same | 2 | 2 |
 
 Outside the world: Forged classes and `copy.replace`.

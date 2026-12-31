@@ -4,8 +4,8 @@ World and size: the paper of the row. Test: `tests/units/test_world_text_field.p
 
 Each fault was planted alone in a copy of `src/`, and only the worlds of the row were run. It
 counts as noticed when a test fails by an assertion in its call. Without a fault every test
-passes. Python 3.12.15 and 3.13.16 gave the same result. The row in all: 116
-planted, 116 noticed.
+passes. Python 3.12.15 and 3.13.16 gave the same result. The row in all: 120
+planted, 120 noticed.
 
 | Faults | Planted | Noticed |
 |---|---:|---:|
@@ -34,5 +34,21 @@ Each was loosened so that names or keys that begin alike count as one.
 | Line | Loosened | A test that fails |
 |---|---|---|
 | `text_field.py:96` | every separator and other character is forbidden | `test_every_pair_of_limits_and_every_text` |
+
+## Closing check: each kind of fault at every place
+
+Each was planted by a script that reads the module's syntax tree, one place at a time.
+
+| Kind | Places | Noticed |
+|---|---:|---:|
+| A refusal that is made only the first time | 4 | 4 |
+| A class or an object compared by its name | 1 | 1 |
+| An equality or a lookup of values that ignores case | 1 | 0 |
+
+Not noticed:
+
+| Line | Kind | Code | Why |
+|---|---|---|---|
+| `text_field.py:96` | An equality or a lookup of values that ignores case | `category(character) in _FORBIDDEN` | Both sides are numbers, identities or fixed texts of the program, or the other half of the line still tells. |
 
 Outside the world: Other characters than those listed; very long text.

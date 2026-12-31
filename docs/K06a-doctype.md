@@ -92,7 +92,9 @@ The expected members are written out from the field objects and defaults that th
 puts into its classes. Also: DocTypes that differ in exactly one part (key, revision,
 class of another author, source, added field, its setting or default); `checked` with a
 record of another source or author with as many members; each refused definition made
-again after a good one; keys that begin alike.
+again after a good one; keys that begin alike. Zero, empty and `False` are said; classes
+that only have the name of another, schemas that Python calls equal and names that differ
+in case are each another one. The evidence counts each such kind of fault at every place.
 
 ## Outside
 

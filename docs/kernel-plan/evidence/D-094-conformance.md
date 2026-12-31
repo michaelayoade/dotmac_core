@@ -4,8 +4,8 @@ World and size: the paper of the row. Test: `tests/units/test_world_conformance.
 
 Each fault was planted alone in a copy of `src/`, and only the worlds of the row were run. It
 counts as noticed when a test fails by an assertion in its call. Without a fault every test
-passes. Python 3.12.15 and 3.13.16 gave the same result. The row in all: 55
-planted, 55 noticed.
+passes. Python 3.12.15 and 3.13.16 gave the same result. The row in all: 57
+planted, 57 noticed.
 
 | Faults | Planted | Noticed |
 |---|---:|---:|
@@ -51,5 +51,23 @@ Each was loosened so that names or keys that begin alike count as one.
 | Line | Loosened | A test that fails |
 |---|---|---|
 | `conformance.py:165` | lines with the same head told once | `test_every_three_good_values` (and 1 more) |
+
+## Closing check: each kind of fault at every place
+
+Each was planted by a script that reads the module's syntax tree, one place at a time.
+
+| Kind | Places | Noticed |
+|---|---:|---:|
+| A class or an object compared by its name | 2 | 2 |
+| An equality or a lookup of values that ignores case | 3 | 0 |
+| `==` where values must be the same | 1 | 1 |
+
+Not noticed:
+
+| Line | Kind | Code | Why |
+|---|---|---|---|
+| `conformance.py:152` | An equality or a lookup of values that ignores case | `kind.validate(value) != Rejected((fault,))` | Both sides are numbers, identities or fixed texts of the program, or the other half of the line still tells. |
+| `conformance.py:158` | An equality or a lookup of values that ignores case | `kind.validate(value) != Rejected((WrongType(),))` | Both sides are numbers, identities or fixed texts of the program, or the other half of the line still tells. |
+| `conformance.py:165` | An equality or a lookup of values that ignores case | `one not in found[:at]` | Both sides are numbers, identities or fixed texts of the program, or the other half of the line still tells. |
 
 Outside the world: Values nested deeper than one part; sets as value types (`test_conformance.py`).
