@@ -53,6 +53,8 @@ KINDS = {
         # In case only, and alike at the end.
         "CRM.point",
         "crm.checkpoint",
+        # One key that ends in another whole one.
+        "xsample.node",
     )
 }
 IDS = (UUID(int=0), UUID(int=1), UUID(int=2**128 - 1))

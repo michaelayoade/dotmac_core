@@ -5,6 +5,7 @@ from enum import Enum
 from functools import partial
 from itertools import product
 from operator import getitem
+from typing import ForwardRef, get_type_hints
 from uuid import UUID
 
 from fixed import again, anew, gives, said, told_apart
@@ -69,6 +70,52 @@ def rejected(answer: object, fault: type) -> object:
 def accepted(answer: object, value: object) -> None:
     assert type(answer) is Accepted
     assert answer.value is value
+
+
+def read_as(kind: type) -> object:
+    """Make a link to a name after the program has read that name as a class."""
+    named = ForwardRef("ReadTwoWays")
+
+    def reader() -> None:
+        pass
+
+    reader.__annotations__ = {"x": named}
+    gives(get_type_hints, reader, localns={"ReadTwoWays": kind})
+    return gives(Link, "sample.node", gives(getitem, Ref, named))
+
+
+class SaysItIsItsName(type(Record)):
+    """A class of records that calls itself equal to what stands for its name."""
+
+    def __eq__(cls, other: object) -> bool:
+        if type(other) is ForwardRef:
+            return other.__forward_arg__ == cls.__name__
+        return other is cls
+
+    def __hash__(cls) -> int:
+        return hash(ForwardRef(cls.__name__))
+
+
+class Claimed(Record, metaclass=SaysItIsItsName):
+    name: Declared[str] = field(TextField(max_length=9))
+
+
+def one_part_of_the_writing() -> None:
+    """Links with one target that differ by ``to`` alone, or by what was written."""
+    pairs = tuple((read_as(kind), read_as(kind)) for kind in (int, str))
+    for link in (one for pair in pairs for one in pair):
+        assert (type(link.to), link.to) == (str, "ReadTwoWays")
+    told_apart(*pairs)
+
+    def claimed(written: object) -> object:
+        return gives(Link, "sample.node", written)
+
+    forms = (Ref[Claimed], Ref["Claimed"])
+    by_class, by_name = (claimed(one) for one in forms)
+    assert gives(operator.eq, by_class.written_type, by_name.written_type) is True
+    assert by_class.to is Claimed
+    assert (type(by_name.to), by_name.to) == (str, "Claimed")
+    told_apart(*((claimed(one), claimed(one)) for one in forms))
 
 
 def two_wrong() -> None:
@@ -267,6 +314,7 @@ def parts() -> None:
 
 def test_the_world_of_links() -> None:
     made = links()
+    one_part_of_the_writing()
     refusals()
     keywords()
     two_wrong()
