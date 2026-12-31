@@ -2,7 +2,8 @@
 
 ``gate.py <shards> <folder>`` wants every job passed, every check of ``check.py``
 but the faults listed as passed, and the shards' lists to be the full list made
-here again. Each list says which run made it. ``NEEDS`` holds the job results.
+here again: each module's control once and not noticed, each fault once and
+noticed. Each list says which run made it. ``NEEDS`` holds the job results.
 """
 
 from __future__ import annotations
@@ -27,13 +28,14 @@ STATIC: Final = sorted(set(check.CHECKS) - {"faults"})
 UNREADABLE: Final = (OSError, ValueError, KeyError, TypeError, AttributeError)
 
 
-#: The keys that our own programs write: of the checks list, and of a row.
+#: The keys that our own programs write: of the checks list, and of the two rows.
 CHECKS_KEYS: Final = {*origin(), "passed"}
 ROW_KEYS: Final = {
     *("file", "fault", "index", "of", "code", "part", "parts"),
     *(one.name for one in fields(faults.Seen)),
     *origin(),
 }
+CONTROL_KEYS: Final = ROW_KEYS - {"fault"} | {"control"}
 
 
 def _once(pairs: list[tuple[str, object]]) -> dict[str, object]:
@@ -106,28 +108,41 @@ def _check_problems(folder: Path, own: dict[str, str]) -> list[str]:
 def _row_problems(
     row: dict[str, object],
     shard: tuple[int, int],
-    full: list[tuple[str, str, str]],
+    lists: dict[bool, list[tuple[object, ...]]],
     own: dict[str, str],
-) -> tuple[int | None, list[str]]:
-    """Give the place in the full list that a row proves, and what is wrong."""
+) -> tuple[bool, int | None, list[str]]:
+    """Say whether a row is a control, which place it proves and what is wrong."""
     part, shards = shard
-    if set(row) != ROW_KEYS:
-        return None, ["other keys than ours"]
+    control = "control" in row
+    if set(row) != (CONTROL_KEYS if control else ROW_KEYS):
+        return control, None, ["other keys than ours"]
     numbers = [row[key] for key in ("index", "of", "part", "parts")]
     if any(type(number) is not int for number in numbers):
-        return None, [f"not a whole number: {numbers}"]
+        return control, None, [f"not a whole number: {numbers}"]
     at, of, its, parts = numbers
     problems = []
     if (its, parts) != shard or at % shards != part - 1:
         problems.append(f"not of this part: {at}")
-    said = (row["file"], row["fault"], row["code"])
-    if not 0 <= at < len(full) or (full[at], len(full)) != (said, of):
-        problems.append(f"not of this list: {row['fault']}")
+    full = lists[control]
+    if control:
+        right = row["control"] is True
+        said = (row["file"], row["code"])
+        unlike = f"not a control of this list: {row['file']}"
+        wanted = faults.UNNOTICED
+        failed = f"the control of {row['file']}: {row['outcome']}"
+    else:
+        right = True
+        said = (row["file"], row["fault"], row["code"])
+        unlike = f"not of this list: {row['fault']}"
+        wanted = faults.NOTICED
+        failed = f"{row['outcome']}: {row['file']} {row['fault']}"
+    if not (right and 0 <= at < len(full) and (full[at], len(full)) == (said, of)):
+        problems.append(unlike)
     if not _same_run(row, own):
         problems.append(f"of another run or Python: {at}")
-    if row["outcome"] != faults.NOTICED:
-        problems.append(f"{row['outcome']}: {row['file']} {row['fault']}")
-    return at, problems
+    if row["outcome"] != wanted:
+        problems.append(failed)
+    return control, at, problems
 
 
 def list_problems(folder: Path, shards: int) -> list[str]:
@@ -135,11 +150,14 @@ def list_problems(folder: Path, shards: int) -> list[str]:
     own = origin()
     if not (all(own.values()) and own["attempt"].isdecimal()):
         return [f"can't tell which run this is: {own}"]
-    full = [
-        (path.name, said, faults.code(wrong)) for path, said, wrong in faults.every()
-    ]
+    lists: dict[bool, list[tuple[object, ...]]] = {
+        False: [
+            (one.name, said, faults.code(text)) for one, said, text in faults.every()
+        ],
+        True: [(one.name, faults.code(text)) for one, _, text in faults.controls()],
+    }
     problems = _layout_problems(folder, shards) + _check_problems(folder, own)
-    tried: list[int] = []
+    seen: dict[bool, list[int]] = {False: [], True: []}
     for part in range(1, shards + 1):
         one = name(part)
         try:
@@ -149,16 +167,17 @@ def list_problems(folder: Path, shards: int) -> list[str]:
             if not rows:
                 problems.append(f"empty: {one}")
             for row in rows:
-                at, wrong = _row_problems(row, (part, shards), full, own)
+                control, at, wrong = _row_problems(row, (part, shards), lists, own)
                 problems += [f"{one}: {said}" for said in wrong]
                 if at is not None:
-                    tried.append(at)
+                    seen[control].append(at)
         except UNREADABLE as error:
             problems.append(f"unreadable: {one} {type(error).__name__}: {error}")
-    if not full or sorted(tried) != list(range(len(full))):
-        problems.append(
-            f"tried {len(tried)}, {len(set(tried))} different, of {len(full)}"
-        )
+    for control, word in ((False, "tried"), (True, "controls")):
+        found, total = seen[control], len(lists[control])
+        if not total or sorted(found) != list(range(total)):
+            count = f"{len(found)}, {len(set(found))} different, of {total}"
+            problems.append(f"{word} {count}")
     return problems
 
 
@@ -171,9 +190,9 @@ def main(shards: str, folder: str) -> int:
     if problems:
         print(f"gate: refused for Python {VERSION}, {len(problems)} problems")
         return 1
-    total = len(faults.every())
-    print(f"gate: Python {VERSION}, {len(STATIC)} checks passed, and each of")
-    print(f"{total} faults was tried once and noticed")
+    total, held = len(faults.every()), len(faults.controls())
+    print(f"gate: Python {VERSION}, {len(STATIC)} checks passed, {held} controls")
+    print(f"were not noticed, and each of {total} faults was tried once and noticed")
     return 0
 
 

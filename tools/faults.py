@@ -3,6 +3,10 @@
 A fault that no test notices is reported. It means that a test is missing, or
 that the code does something nobody asked for.
 
+Each module is also written back without a fault, by the same road and in the
+same pool: a test that reads a comment or a line number would notice every fault
+(D-088). Unless each such control is not noticed, the run is no evidence.
+
 Three faults are mistakes that reviewers found by hand:
 
 - ``==`` becomes ``is`` and ``!=`` becomes ``is not``, between two values: not
@@ -320,10 +324,19 @@ def _unfinished(end: dict[str, object] | None, returned: int) -> str:
     return ""
 
 
-def _whole(end: dict[str, object]) -> bool:
-    """Say whether tests were collected and the run says how they ended."""
+def _whole(report: list[dict[str, object]], end: dict[str, object]) -> bool:
+    """Say whether every collected test ended, or pytest stopped at a failure."""
+    of = {
+        phase: {one["test"] for one in report if one["phase"] == phase}
+        for phase in ("started", "done")
+    }
     finished = (pytest.ExitCode.OK, pytest.ExitCode.TESTS_FAILED)
-    return bool(end["collected"]) and end["ended"] in finished
+    return (
+        bool(end["collected"])
+        and end["ended"] in finished
+        and of["started"] <= of["done"]
+        and (end["stopped"] is True or len(of["done"]) == end["collected"])
+    )
 
 
 def judged(report: list[dict[str, object]], returned: int, base: Baseline) -> Seen:
@@ -344,11 +357,16 @@ def judged(report: list[dict[str, object]], returned: int, base: Baseline) -> Se
             # A skip is only what its own row says.
             fits = kind == one.get("kind") if kind else one.get("kind") != "unverified"
             if phase in ("", one["phase"]) and fits:
-                if name == NOTICED and not _whole(end):
-                    return Seen("no tests")
+                if name == NOTICED and not _whole(report, end):
+                    return Seen(_broken(end))
                 test, at = str(one["test"]), str(one.get("at", ""))
                 return Seen(name, test, str(one["phase"]), str(one["said"]), at)
-    return Seen(UNNOTICED if _whole(end) else "no tests")
+    return Seen(UNNOTICED if _whole(report, end) else _broken(end))
+
+
+def _broken(end: dict[str, object]) -> str:
+    collected = end["collected"] and end["ended"] != pytest.ExitCode.NO_TESTS_COLLECTED
+    return "cut short" if collected else "no tests"
 
 
 def _run(
@@ -407,7 +425,7 @@ def baseline() -> Baseline:
     )
     if failed is not None:
         why = f"a failure in {failed['test']}"
-    elif not (_whole(end) and of["passed"] and returned == pytest.ExitCode.OK):
+    elif not (_whole(report, end) and of["passed"] and returned == pytest.ExitCode.OK):
         why = "no test passed, or the run didn't end well"
     return Baseline(why, of["unverified"], of["passed"])
 
@@ -444,6 +462,14 @@ def every() -> list[tuple[Path, str, str]]:
     ]
 
 
+def controls() -> list[tuple[Path, str, str]]:
+    """Give each module written back without a fault, as a fault would be."""
+    return [
+        (path, "control", ast.unparse(ast.parse(path.read_text(encoding="utf-8"))))
+        for path in sorted(SOURCE.rglob("*.py"))
+    ]
+
+
 def code(faulty: str) -> str:
     """Name a faulty module, so that two lists can be compared."""
     return hashlib.sha256(faulty.encode()).hexdigest()
@@ -456,14 +482,20 @@ def workers(parts: int) -> int:
 
 
 def _line(
-    full: list[tuple[Path, str, str]], at: int, what: Seen, shard: tuple[int, int]
+    of: list[tuple[Path, str, str]], at: int, what: Seen, shard: tuple[int, int]
 ) -> str:
-    """Give one row of the record; a shard's row says which of the full list."""
-    path, said, faulty = full[at]
-    row = {"file": path.name, "fault": said, **asdict(what)}
+    """Give one row of the record, of a fault or of a module's control.
+
+    A shard's row says which it was of its own list, the faults or the controls.
+    """
+    path, said, faulty = of[at]
+    kind: dict[str, object] = (
+        {"control": True} if said == "control" else {"fault": said}
+    )
+    row = {"file": path.name, **kind, **asdict(what)}
     part, parts = shard
     if parts > 1:
-        row |= {"index": at, "of": len(full), "code": code(faulty)}
+        row |= {"index": at, "of": len(of), "code": code(faulty)}
         row |= {"part": part, "parts": parts} | origin()
     return f"{json.dumps(row)}\n"
 
@@ -471,45 +503,66 @@ def _line(
 def main(record: str = "", part: int = 1, parts: int = 1) -> int:
     """Try every fault in every module; write each result to ``record``, if given.
 
-    With ``parts`` over one, try only the faults of shard ``part``, and say in
-    each row which of the full list it was.
+    With ``parts`` over one, try only the faults and controls of shard ``part``,
+    and say in each row which of the full list it was.
     """
     base = baseline()
     if base.why:
         print(f"no passing baseline: {base.why}")
         return 1
-    full = every()
-    places = range(part - 1, len(full), parts)
-    tried = [full[at] for at in places]
+    shard = (part, parts)
+    wanted = [
+        (of, at)
+        for of in (controls(), every())
+        for at in range(part - 1, len(of), parts)
+    ]
     # A shard writes each row as it has it: stopped, it shows how far it came.
     listed = Path(record) if record and parts > 1 else None
     lock = threading.Lock()
     if listed:
         listed.write_text("", "utf-8")
 
-    def attempt(at: int) -> Seen:
-        what = outcome(full[at][0], full[at][2], base)
+    def attempt(one: tuple[list[tuple[Path, str, str]], int]) -> Seen:
+        of, at = one
+        what = outcome(of[at][0], of[at][2], base)
         if listed:
             with lock, listed.open("a", encoding="utf-8") as kept:
-                kept.write(_line(full, at, what, (part, parts)))
+                kept.write(_line(of, at, what, shard))
         return what
 
     with ThreadPoolExecutor(max_workers=workers(parts)) as pool:
-        seen = list(pool.map(attempt, places))
-    rows = list(zip(tried, seen, strict=True))
-    for (path, said, _), what in rows:
-        if what.outcome != NOTICED:
-            print(f"{what.outcome}: {path.name} {said} {what.test} {what.at}")
+        seen = list(pool.map(attempt, wanted))
     if record:
         lines = (
-            _line(full, at, what, (part, parts))
-            for at, what in zip(places, seen, strict=True)
+            _line(of, at, what, shard)
+            for (of, at), what in zip(wanted, seen, strict=True)
         )
         Path(record).write_text("".join(lines), "utf-8")
-    counts = Counter(what.outcome for what in seen)
+    return _verdict(
+        [(of[at], what) for (of, at), what in zip(wanted, seen, strict=True)]
+    )
+
+
+def _verdict(rows: list[tuple[tuple[Path, str, str], Seen]]) -> int:
+    """Say what the run showed; without clean controls it shows nothing."""
+    spoiled = [
+        (path, what)
+        for (path, said, _), what in rows
+        if said == "control" and what.outcome != UNNOTICED
+    ]
+    for path, what in spoiled:
+        why = f"{what.outcome} {what.test} {what.at} {what.said}"
+        print(f"no evidence: the control of {path.name}: {why}")
+    if spoiled:
+        return 1
+    tried = [(one, what) for one, what in rows if one[1] != "control"]
+    for (path, said, _), what in tried:
+        if what.outcome != NOTICED:
+            print(f"{what.outcome}: {path.name} {said} {what.test} {what.at}")
+    counts = Counter(what.outcome for _, what in tried)
     others = ", ".join(f"{n} {one}" for one, n in counts.items() if one != NOTICED)
-    print(f"faults: {counts[NOTICED]} of {len(seen)} noticed by a test; {others}")
-    return counts[NOTICED] != len(seen)
+    print(f"faults: {counts[NOTICED]} of {len(tried)} noticed by a test; {others}")
+    return counts[NOTICED] != len(tried)
 
 
 def run(argv: list[str]) -> int:

@@ -176,9 +176,16 @@ def wider_type_with_default() -> None:
         name: Declared[str | None] = field(NAME, default="x")
 
 
+OPTIONAL_NAME = Nullable(NAME)
+NUMBER = IntegerField()
+CUSTOM = Custom()
+OPTIONAL_CUSTOM = Nullable(Custom())
+SHORT_TEXT = TextField(max_length=9)
+
+
 def narrower_type() -> None:
     class Wrong(Record):
-        name: Declared[str] = field(Nullable(NAME))
+        name: Declared[str] = field(OPTIONAL_NAME)
 
 
 def bare_type() -> None:
@@ -308,17 +315,17 @@ def null_default() -> None:
 
 def truth_as_number() -> None:
     class Wrong(Record):
-        name: Declared[int] = field(IntegerField(), default=True)
+        name: Declared[int] = field(NUMBER, default=True)
 
 
 def unknown_kind() -> None:
     class Wrong(Record):
-        name: Declared[str] = field(Custom())
+        name: Declared[str] = field(CUSTOM)
 
 
 def unknown_kind_inside() -> None:
     class Wrong(Record):
-        name: Declared[str | None] = field(Nullable(Custom()))
+        name: Declared[str | None] = field(OPTIONAL_CUSTOM)
 
 
 def no_kind() -> None:
@@ -795,11 +802,14 @@ def test_a_schema_takes_exact_classes(
     assert str(wrong.value) == said
 
 
+WORDS = Words(name=Declared[str])
+
+
 def test_the_written_types_are_exactly_a_dictionary() -> None:
     def make() -> None:
         class Odd(Record):
-            __annotations__ = Words(name=Declared[str])
-            name = field(TextField(max_length=9))
+            __annotations__ = WORDS
+            name = field(SHORT_TEXT)
 
     with pytest.raises(DefinitionError) as wrong:
         make()

@@ -118,29 +118,33 @@ def test_f07_a_wrong_default_is_refused(default: object) -> None:
         Member("size", pair_field, default=default)
 
 
+PAIR = PairField()
+OPTIONAL_PAIR = Nullable(PairField())
+
+
 def wider() -> None:
     class Wrong(Record):
-        size: Declared[tuple[int, ...]] = field(PairField())
+        size: Declared[tuple[int, ...]] = field(PAIR)
 
 
 def other_inside() -> None:
     class Wrong(Record):
-        size: Declared[tuple[str, str]] = field(PairField())
+        size: Declared[tuple[str, str]] = field(PAIR)
 
 
 def longer() -> None:
     class Wrong(Record):
-        size: Declared[tuple[int, int, int]] = field(PairField())
+        size: Declared[tuple[int, int, int]] = field(PAIR)
 
 
 def without_brackets() -> None:
     class Wrong(Record):
-        size: Declared[tuple] = field(PairField())
+        size: Declared[tuple] = field(PAIR)
 
 
 def null_not_said() -> None:
     class Wrong(Record):
-        size: Declared[tuple[int, int]] = field(Nullable(PairField()))
+        size: Declared[tuple[int, int]] = field(OPTIONAL_PAIR)
 
 
 @pytest.mark.parametrize(
@@ -577,7 +581,8 @@ def test_a_null_of_another_class_that_python_remembers_is_not_taken() -> None:
     kind = written(Box, Box[One])
     forget()
 
+    optional = Nullable(kind)
     with pytest.raises(DefinitionError):
 
         class Wrong(Record):
-            x: Declared[other] = field(Nullable(kind))
+            x: Declared[other] = field(optional)

@@ -94,12 +94,15 @@ def test_a_wrong_object_as_a_written_type_is_refused(
     assert str(refused.value) == "x: must have its type written as Declared[str]"
 
 
+OPTIONAL_NAME = Nullable(NAME)
+
+
 def test_a_gone_object_beside_null_is_refused() -> None:
     written = Declared[gone()]
     with pytest.raises(DefinitionError) as refused:
 
         class Wrong(Record):
-            x: written = field(Nullable(NAME))
+            x: written = field(OPTIONAL_NAME)
 
     assert str(refused.value) == "x: must have its type written as Declared[str | None]"
 

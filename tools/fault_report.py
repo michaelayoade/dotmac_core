@@ -2,7 +2,8 @@
 
 One line of JSON for each file that didn't load or was skipped, each test that
 passed, each step of a test that raised or wasn't run as usual, and one at the
-end, with the exit code that the process must then have.
+end, with the exit code that the process must then have. Each test that started
+and each that finished has a line too.
 """
 
 from __future__ import annotations
@@ -39,15 +40,18 @@ def _asserted_at(raised: pytest.ExceptionInfo[BaseException]) -> str:
     """Give the line of the tests that raised it, or nothing if none did.
 
     The frames of pytest are left out: what it raises for a test ends in that
-    test, and what it raises for the program ends in the program.
+    test, and what it raises for the program ends in the program. So are the
+    frames of the tests that hide themselves, as a helper does: the line is then
+    the one that called it.
     """
     pytests = Path(_pytest.__file__).parent
+    tests = Path(os.environ[TESTS])
     own = [
         one
         for one in raised.traceback
         if not Path(str(one.path)).is_relative_to(pytests)
+        and not (Path(str(one.path)).is_relative_to(tests) and one.ishidden(raised))
     ]
-    tests = Path(os.environ[TESTS])
     if not own or not Path(str(own[-1].path)).is_relative_to(tests):
         return ""
     return f"{Path(str(own[-1].path)).relative_to(tests)}:{own[-1].lineno + 1}"
@@ -85,6 +89,29 @@ def pytest_runtest_makereport(
     return report
 
 
-def pytest_sessionfinish(session: pytest.Session, exitstatus: int) -> None:
-    """Say how the run ended; without this line it didn't."""
-    _write(phase="end", ended=int(exitstatus), collected=session.testscollected)
+def pytest_runtest_logstart(nodeid: str) -> None:
+    """Say that a test began."""
+    _write(phase="started", test=nodeid)
+
+
+def pytest_runtest_logfinish(nodeid: str) -> None:
+    """Not reached by a test that ``pytest.exit`` or an interrupt ended."""
+    _write(phase="done", test=nodeid)
+
+
+@pytest.hookimpl(wrapper=True, tryfirst=True)
+def pytest_sessionfinish(
+    session: pytest.Session, exitstatus: int
+) -> Generator[None, None, None]:
+    """Say how the run ended; without this line it didn't.
+
+    Written after the teardowns that are left for the end, and not at all if one
+    of them ends the process.
+    """
+    yield
+    _write(
+        phase="end",
+        ended=int(exitstatus),
+        collected=session.testscollected,
+        stopped=bool(session.shouldfail),
+    )
