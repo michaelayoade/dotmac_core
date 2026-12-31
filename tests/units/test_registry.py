@@ -656,3 +656,70 @@ def test_a_key_read_from_data_is_found() -> None:
     w = gives(declared)
     answer = gives(eq, gives(w.HERE.find, anew("sample.node")), accepted(w.NODE))
     assert answer
+
+
+def test_the_order_is_that_of_the_texts() -> None:
+    """Not of numbers in them, nor of their parts at ``_``: as Python orders text."""
+    w = gives(declared)
+
+    def kinds(owner: str) -> tuple[DocType[Record], ...]:
+        def record() -> type[Record]:
+            class Page(Record):
+                name: Declared[str] = field(TextField(max_length=9))
+
+            return Page
+
+        keys = ("x_b", "x2", "xB", "x10")
+        return tuple(kind_of(f"{owner}.{key}", 1, gives(record)) for key in keys)
+
+    owners = [owner_of(name, *kinds(name)) for name in ("a_b", "a2", "aB", "a10")]
+    here = registry_of(*owners, w.MEASURE)
+    names = [one.name for one in here.owners]
+    assert names == ["a10", "a2", "aB", "a_b", "measure"]
+    keys = [read(one, "key") for one in read(owners[0], "doctypes")]
+    assert keys == ["a_b.x10", "a_b.x2", "a_b.xB", "a_b.x_b"]
+    keys = [read(one, "key") for one in read(here, "doctypes")]
+    ends = ("x10", "x2", "xB", "x_b")
+    wanted = [f"{name}.{end}" for name in names[:4] for end in ends]
+    assert keys == [*wanted, "measure.point"]
+
+
+def test_a_record_with_a_field_called_id_is_owned_like_any_other() -> None:
+    def numbered() -> type[Record]:
+        class Page(Record):
+            id: Declared[str] = field(TextField(max_length=9))
+
+        return Page
+
+    record = gives(numbered)
+    kind = kind_of("sample.page", 1, record)
+    here = registry_of(owner_of("sample", kind))
+    held = gives(getitem, here, record)
+    assert held.doctype is kind
+
+
+def test_the_name_of_a_class_is_not_a_class() -> None:
+    w = gives(declared)
+    answer = said(getitem, w.HERE, "Node")
+    assert answer == refusal("Node: must be in the registry")
+    found = gives(w.HERE.find, "Node")
+    wanted = unknown("Node")
+    same = gives(eq, found, wanted)
+    assert same is True
+
+
+def test_a_class_inside_a_class_is_named_by_its_own_name() -> None:
+    def inside() -> type[Record]:
+        class Area:
+            class Inside(Record):
+                name: Declared[str] = field(TextField(max_length=9))
+
+        return Area.Inside
+
+    record = gives(inside)
+    pair = (kind_of("sample.a", 1, record), kind_of("sample.b", 1, record))
+    answer = said(Registry, (owner_of("sample", *pair),))
+    rule = "Inside: must have one key, not sample.a and sample.b"
+    assert answer == refusal(rule)
+    answer = said(getitem, registry_of(), record)
+    assert answer == refusal("Inside: must be in the registry")

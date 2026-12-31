@@ -21,7 +21,7 @@ from typing import (
 from uuid import UUID
 
 import pytest
-from fixed import anew, assert_fixed, gives, said
+from fixed import anew, assert_fixed, gives, read, said
 
 from dotmac_core.conformance import problems
 from dotmac_core.declared import Declared, field
@@ -703,3 +703,25 @@ def test_a_key_made_at_runtime_is_the_same_target() -> None:
     other = define(anew("sample.node"), 1, Node).doctype
     ref = Ref(other, SEVEN)
     assert LINK.validate(ref) == Accepted(ref)
+
+
+@pytest.mark.parametrize("name", ["Étage", "名", "match", "type", "case", "_", "N1"])
+def test_every_name_a_class_may_have_is_taken(name: str) -> None:
+    """Between quotes stands a class name of Python, not one of K04."""
+    written = gives(getitem, Ref, name)
+    link = gives(Link, "sample.node", written)
+    held = read(link, "to")
+    assert (type(held), held) == (str, name)
+
+
+def test_a_bare_link_refuses_null() -> None:
+    link = gives(Link, "sample.node", gives(getitem, Ref, "Node"))
+    answer = gives(link.validate, None)
+    assert type(answer) is Rejected
+    assert [type(one) for one in answer.errors] == [IsNull]
+
+
+def test_the_rule_for_deleting_is_said_by_name_only() -> None:
+    written = gives(getitem, Ref, "Node")
+    answer = said(Link, "sample.node", written, OnDelete.RESTRICT)
+    assert answer.startswith("TypeError: ")
