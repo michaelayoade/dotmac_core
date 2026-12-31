@@ -9,7 +9,7 @@ from typing import ClassVar, override
 from weakref import proxy
 
 import pytest
-from fixed import anew, assert_fixed
+from fixed import anew, assert_fixed, is_key, neighbours, said
 
 from dotmac_core.declared import Declared, field
 from dotmac_core.doctype import (
@@ -383,3 +383,76 @@ def test_the_schema_is_exactly_one() -> None:
 def test_a_schema_made_again_from_data_is_the_same() -> None:
     again = Schema(anew(OWN.name), OWN.members)
     assert define("sample.node", 1, Node, schema=again).doctype.schema is again
+
+
+def test_a_key_one_character_away_is_another_kind_or_none() -> None:
+    right = "s01.node_01"
+    kind = define(right, 1, Node).doctype
+    wrong = []
+    for near in neighbours(right):
+        if not is_key(near):
+            answer = said(define, near, 1, Node)
+            if not answer.startswith("DefinitionError: "):
+                wrong.append((near, answer))
+            continue
+        other = define(near, 1, Node).doctype
+        if other.key != near or other == kind or kind == other:
+            wrong.append((near, other.key))
+    assert wrong == []
+
+
+class Near(Record):
+    """One character added, replaced or removed at each place of the two names."""
+
+    enant: Declared[str] = field(TextField(max_length=9))
+    xenant: Declared[str] = field(TextField(max_length=9))
+    tnant: Declared[str] = field(TextField(max_length=9))
+    txnant: Declared[str] = field(TextField(max_length=9))
+    teant: Declared[str] = field(TextField(max_length=9))
+    texant: Declared[str] = field(TextField(max_length=9))
+    tennt: Declared[str] = field(TextField(max_length=9))
+    tenxnt: Declared[str] = field(TextField(max_length=9))
+    tenat: Declared[str] = field(TextField(max_length=9))
+    tenaxt: Declared[str] = field(TextField(max_length=9))
+    tenan: Declared[str] = field(TextField(max_length=9))
+    tenanx: Declared[str] = field(TextField(max_length=9))
+    xtenant: Declared[str] = field(TextField(max_length=9))
+    txenant: Declared[str] = field(TextField(max_length=9))
+    texnant: Declared[str] = field(TextField(max_length=9))
+    tenxant: Declared[str] = field(TextField(max_length=9))
+    tenaxnt: Declared[str] = field(TextField(max_length=9))
+    tenanxt: Declared[str] = field(TextField(max_length=9))
+    tenantx: Declared[str] = field(TextField(max_length=9))
+    Tenant: Declared[str] = field(TextField(max_length=9))
+    tenant_: Declared[str] = field(TextField(max_length=9))
+    tenant0: Declared[str] = field(TextField(max_length=9))
+    ersion: Declared[str] = field(TextField(max_length=9))
+    xersion: Declared[str] = field(TextField(max_length=9))
+    vrsion: Declared[str] = field(TextField(max_length=9))
+    vxrsion: Declared[str] = field(TextField(max_length=9))
+    vesion: Declared[str] = field(TextField(max_length=9))
+    vexsion: Declared[str] = field(TextField(max_length=9))
+    verion: Declared[str] = field(TextField(max_length=9))
+    verxion: Declared[str] = field(TextField(max_length=9))
+    verson: Declared[str] = field(TextField(max_length=9))
+    versxon: Declared[str] = field(TextField(max_length=9))
+    versin: Declared[str] = field(TextField(max_length=9))
+    versixn: Declared[str] = field(TextField(max_length=9))
+    versio: Declared[str] = field(TextField(max_length=9))
+    versiox: Declared[str] = field(TextField(max_length=9))
+    xversion: Declared[str] = field(TextField(max_length=9))
+    vxersion: Declared[str] = field(TextField(max_length=9))
+    vexrsion: Declared[str] = field(TextField(max_length=9))
+    verxsion: Declared[str] = field(TextField(max_length=9))
+    versxion: Declared[str] = field(TextField(max_length=9))
+    versixon: Declared[str] = field(TextField(max_length=9))
+    versioxn: Declared[str] = field(TextField(max_length=9))
+    versionx: Declared[str] = field(TextField(max_length=9))
+    Version: Declared[str] = field(TextField(max_length=9))
+    version_: Declared[str] = field(TextField(max_length=9))
+    version0: Declared[str] = field(TextField(max_length=9))
+
+
+def test_only_the_very_name_is_kept_for_the_application() -> None:
+    assert len(schema_of(Near).members) == 47
+    assert said(define, "sample.named", 1, Near) == "made"

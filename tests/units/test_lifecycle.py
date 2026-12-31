@@ -14,7 +14,16 @@ from types import SimpleNamespace
 from typing import ClassVar, final, override
 
 import pytest
-from fixed import anew, assert_fixed, gives, read, refuses, said
+from fixed import (
+    anew,
+    assert_fixed,
+    gives,
+    is_name,
+    neighbours,
+    read,
+    refuses,
+    said,
+)
 
 from dotmac_core.choice_field import ChoiceField
 from dotmac_core.declared import Declaration, Declared, field
@@ -1175,3 +1184,52 @@ def test_an_unhashable_record_class_has_a_lifecycle_with_a_hash() -> None:
     life = gives(Lifecycle, kind, record.state, start=State.NEW, moves=(the().READY,))
     number = gives(hash, life)
     assert type(number) is int
+
+
+def test_a_code_one_character_away_is_another_move_or_none() -> None:
+    mine = gives(Move, "approve_01", State.NEW, State.READY)
+    life = of(mine)
+    none = gives(Rejected, (gives(UnknownMove),))
+    wrong = []
+    for near in neighbours("approve_01"):
+        if gives(ne, gives(life.after, near, State.NEW), none):
+            wrong.append((near, "taken for it"))
+        if not is_name(near):
+            answer = said(Move, near, State.NEW, State.DONE)
+            if not answer.startswith("DefinitionError: "):
+                wrong.append((near, answer))
+            continue
+        other = gives(Move, near, State.NEW, State.DONE)
+        both = of(mine, other)
+        first = gives(both.after, "approve_01", State.NEW)
+        second = gives(both.after, near, State.NEW)
+        if gives(ne, first, gives(Accepted, State.READY)) or gives(
+            ne, second, gives(Accepted, State.DONE)
+        ):
+            wrong.append((near, "mixed up"))
+        if gives(eq, of(other), of(gives(Move, "approve_01", State.NEW, State.DONE))):
+            wrong.append((near, "equal"))
+    assert wrong == []
+
+
+def test_a_need_one_character_away_does_not_meet_it() -> None:
+    mine = gives(Move, "go", State.NEW, State.READY, ("paid_01",))
+    life = of(mine)
+    blocked = gives(Rejected, (gives(Blocked, ("paid_01",)),))
+    wrong = []
+    for near in neighbours("paid_01"):
+        if gives(ne, gives(life.after, "go", State.NEW, frozenset({near})), blocked):
+            wrong.append((near, "met"))
+        needs = ("paid_01", near)
+        if not is_name(near):
+            answer = said(Move, "go", State.NEW, State.READY, needs)
+            if not answer.startswith("DefinitionError: "):
+                wrong.append((near, answer))
+            continue
+        both = of(gives(Move, "go", State.NEW, State.READY, needs))
+        judged = gives(both.after, "go", State.NEW)
+        if gives(ne, judged, gives(Rejected, (gives(Blocked, needs),))):
+            wrong.append((near, "one of the two"))
+        if gives(eq, of(gives(Move, "go", State.NEW, State.READY, (near,))), life):
+            wrong.append((near, "equal"))
+    assert wrong == []

@@ -23,7 +23,16 @@ from typing import (
 from uuid import UUID
 
 import pytest
-from fixed import anew, assert_fixed, gives, read, refuses, said
+from fixed import (
+    anew,
+    assert_fixed,
+    gives,
+    is_key,
+    neighbours,
+    read,
+    refuses,
+    said,
+)
 
 from dotmac_core.conformance import problems
 from dotmac_core.declared import Declared, field
@@ -992,3 +1001,25 @@ def test_a_kind_is_not_known_by_its_name(name: str) -> None:
     assert found is None
     answer = gives(may_be_null, member)
     assert answer is False
+
+
+def test_a_target_one_character_away_is_another_or_none() -> None:
+    w = gives(declared)
+    right = "s01.node_01"
+    written = gives(getitem, Ref, w.Node)
+    link = gives(Link, right, written)
+    fault = gives(Rejected, (gives(WrongTarget, right),))
+    wrong = []
+    for near in neighbours(right):
+        if not is_key(near):
+            answer = said(Link, near, written)
+            if not answer.startswith("DefinitionError: "):
+                wrong.append((near, answer))
+            continue
+        kind = gives(define, near, 1, w.Node).doctype
+        judged = gives(link.validate, gives(Ref, kind, w.SEVEN))
+        other = gives(Link, near, written)
+        same = gives(eq, other, link)
+        if gives(ne, judged, fault) or same or read(other, "target") != near:
+            wrong.append((near, "taken for it"))
+    assert wrong == []

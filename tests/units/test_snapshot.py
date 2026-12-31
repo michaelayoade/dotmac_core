@@ -28,7 +28,17 @@ from uuid import UUID
 from weakref import proxy
 
 import pytest
-from fixed import again, anew, assert_fixed, gives, read, refuses, said
+from fixed import (
+    again,
+    anew,
+    assert_fixed,
+    gives,
+    is_key,
+    neighbours,
+    read,
+    refuses,
+    said,
+)
 
 from dotmac_core.decimal_field import DecimalField
 from dotmac_core.declared import Declared, field
@@ -801,3 +811,40 @@ def test_a_name_made_by_hand_is_looked_into() -> None:
     answer = said(getitem, Ref, later)
     words = "DefinitionError: Ref: must be written with a record class or its name"
     assert answer == words
+
+
+def test_a_reference_one_character_away_is_another() -> None:
+    right = "s01.node_01"
+    kind = gives(define, right, 1, the().Node).doctype
+    ref = gives(Ref, kind, SEVEN)
+    node = gives(the().Node, name="a")
+    mine = gives(ref.at, kind, 1, node)
+    wrong = []
+    for near in filter(is_key, neighbours(right)):
+        other = gives(define, near, 1, the().Node).doctype
+        theirs = gives(Ref, other, SEVEN)
+        answers = (
+            said(ref.expect, other),
+            said(ref.at, other, 1, node),
+            said(theirs.expect, kind),
+        )
+        if not all(answer.startswith("DefinitionError: ") for answer in answers):
+            wrong.append((near, "taken for it", answers))
+        same = gives(eq, theirs, ref)
+        both = gives(eq, gives(theirs.at, other, 1, node), mine)
+        if same or both or read(theirs, "target") != near:
+            wrong.append((near, "equal"))
+    assert wrong == []
+
+
+def test_a_name_between_the_brackets_one_character_away_is_another() -> None:
+    right = gives(getitem, Ref, "Node_01")
+    wrong = []
+    for near in neighbours("Node_01"):
+        answer = said(getitem, Ref, near)
+        if answer == "made":
+            if gives(eq, gives(getitem, Ref, near), right):
+                wrong.append(near)
+        elif not answer.startswith("SyntaxError: "):
+            wrong.append(near)
+    assert wrong == []
