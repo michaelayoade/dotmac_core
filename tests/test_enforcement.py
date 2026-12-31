@@ -2512,6 +2512,15 @@ SPELLING = "`# type: ignore[code]  # the reason`"
         ("tools/made.py", 'SAID = "# type: ignore"\n', ""),
         ("tests/units/made.py", IGNORED + "# type: ignore\n", ""),
         ("tests/refused/made.py", IGNORED + "# type: ignore\n", ""),
+        ("tools/made.py", "x = 1  # subtype: ignored by callers\n", ""),
+        ("tools/made.py", "x = 1  # subtype: ignore it\n", ""),
+        ("tools/made.py", "x = 1  # the type: ignored here\n", ""),
+        ("tools/made.py", "x = 1  # type: ignore_it\n", SPELLING),
+        (
+            "tools/made.py",
+            "# why\nx = 1  # type: ignore[misc, assignment, attr-defined]\n",
+            "",
+        ),
         ("tests/typing_schema.py", IGNORED + "# type: ignore\n", SPELLING),
         ("tests/typing_actor.py", IGNORED + "# type: ignore[misc]\n", SPELLING),
         ("tests/typing_schema.py", IGNORED + "# type: ignore[misc]  # why\n", ""),
@@ -2577,3 +2586,7 @@ def test_the_source_check_takes_the_typed_files_from_the_checks(
     assert not sources.main()
     monkeypatch.setattr(check, "TYPED", ("tests/another.py",))
     assert sources.main()
+
+
+def test_the_message_of_the_source_check_says_how_codes_are_written() -> None:
+    assert "codes separated by `, `" in sources.SAID
