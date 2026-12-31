@@ -73,3 +73,17 @@ Not noticed:
 | `conformance.py:165` | An equality or a lookup of values that ignores case | `one not in found[:at]` | Each line is made here; no two of them differ in case alone. |
 
 Outside the world: Values nested deeper than one part; sets as value types (`test_conformance.py`).
+
+## Against the shared list (DEC-026)
+
+| Operation or rule | Lists and counts | Test, or why it cannot occur |
+|---|---|---|
+| a good value is accepted unchanged, an unknown object inside refused | every value but null | `test_every_value_as_a_good_one` |
+| null as a good value | null | cannot occur: a kind that takes null breaks the rule for null |
+| every wrong value refused | every value, every kind of the list | `test_every_value_as_a_wrong_one` |
+| a good value that holds itself | one and two steps, tuple, two parts | `test_a_good_value_that_holds_itself_is_answered` |
+| a part at two places | shared and equal parts | `test_a_part_that_stands_at_two_places_is_broken_at_each` |
+| exactly one fault for nothing, null and other classes | two faults in both orders | `test_exactly_that_one_fault` |
+| honest kinds give nothing | every group of choices, every ID, the kinds | `test_every_group_of_choices_is_honest`, `test_every_id_is_a_good_one` |
+| how many examples | none, one, two, three good and wrong | `test_world_conformance.py`, every small set |
+| DocTypes, actors, contexts, tenants | - | cannot occur: no value of a kind is one of them (K05.1a) |
