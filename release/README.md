@@ -120,7 +120,7 @@ assert problems(EvenField(), good=(0, 4), wrong=(3,)) == ()
 
 Use it as `field(EvenField())`. A setting is one more line in the class, such as `most: int = 100`; refuse a wrong one in `__post_init__` with `DefinitionError(setting, rule)`, two texts, kept as `.setting` and `.rule`. Settings and values can't change. `validate` takes any object: declaring a field already asks it about `None` and the default. A record takes only the exact `value_type`, and null only for null. All else is `WrongType`, also if the kind raises an `Exception` or gives no proper answer; `problems` names both. It gives a tuple of texts, empty if all is well, but misses a fault that holds the refused value: avoid it.
 
-To let data choose it, add to `Kinds((*BUILT_IN, ...))` `ReadyKind("garden.even", EvenField())`, or `KindWithSettings("garden.even", record=EvenSettings, make=make_even)`: a record of settings and a function that makes the kind from it. A `DefinitionError(setting, rule)` raised there reaches data as that `WrongSetting`; any other `Exception` as one whose `setting` is `"settings"`. Read a value with `values_of(record).read_by("own.count", EvenField())`. K05.1b: `tuple[int, int]`.
+To let data choose it, add to `Kinds((*BUILT_IN, ...))` `ReadyKind("garden.even", EvenField())`, or `KindWithSettings("garden.even", record=EvenSettings, make=make_even)`: a record of settings and a function that makes the kind from it. A `DefinitionError(setting, rule)` raised there reaches data as that `WrongSetting`; any other `Exception` as one whose `setting` is `"settings"`. If it gives no field, that raises `DefinitionError`. Read a value with `values_of(record).read_by("own.count", EvenField())`. K05.1b: `tuple[int, int]`.
 
 ## Limits
 
