@@ -218,6 +218,14 @@ Decided. (1) New blind samples of at least 15 likely mistakes for each row are w
 
 Principles: DP13, DP29 to DP38. No check is loosened for the pace.
 
+**DEC-028 · 31 December 2026 · Acceptance comes before new work (P1, changes DEC-027, 5 and 6).** The owner's concern: much work, no new acceptance; 3 of 49 rows are accepted, and nine need only their proof. A look at each row showed two causes of the coordinator's own making: K05.1b, the first in the queue and the longest, held up rows that were further on; and the findings of the renewed fault tool were gathered but not given to the builders, so that they would have stopped every row at its last step.
+
+Decided. (1) Until the nine are accepted, no further assignment starts and no other work takes a builder, a reviewer or computer time from them. K17a stops where it is; the papers of K19a and K19b are finished, since they need neither. (2) A row that was accepted before and is held only for the strength of its tests is accepted again as soon as its own proof is complete, also while a predecessor is held for the same reason alone. Its own proof is its modules, its sample and its part of the full run; the behaviour that it relies on was accepted and hasn't changed. If a sample shows a fault in the behaviour of a predecessor, the rows that rely on it wait. K06c and K11.0 already stand accepted in this way. (3) A finished row goes to its sample at once, not with its neighbours. (4) The open findings of the tool go to each builder with the row. (5) Three counts are kept in each report: rows accepted, rows with a clean sample, rows whose builder is done.
+
+Sealed samples, SHA-256, before any was planted: K06b and K15a `df7065c7…1e31`, K07a and K08a `921add43…27e7`, K08b `10565c82…3d95`, K11a and K11b `16f0ea70…c466`.
+
+Principles: DP13, DP29 to DP38. Every requirement for acceptance stays as it was.
+
 ## Recording a material choice
 
 The coordinator adds an entry when a decision affects multiple assignments, changes a shared contract or priority, introduces significant cost or risk, or needs an authorised decision. Link an existing decision record instead of repeating it. Give new entries the next unused DEC number. Preserve earlier entries and cross-link superseding decisions. Record a pending recommendation as pending. Do not treat it as permission to proceed.
