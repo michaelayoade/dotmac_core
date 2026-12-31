@@ -13,6 +13,22 @@ ROWS = {
     "K06b": ("test_snapshot.py", "test_world_snapshot.py", "row_k06b.py"),
     "K07a": ("test_link.py", "test_world_link.py", "row_k07a.py"),
     "K08a": ("test_registry.py", "test_world_registry.py", "row_k08a.py"),
+    "K11a": (
+        "row_k11a.py",
+        "lets_in_access.py",
+        "pickled.py",
+        "test_actor.py",
+        "test_actor_crossing.py",
+        "test_actor_paper.py",
+        "test_world_actor.py",
+    ),
+    "K11b": (
+        "row_k11b.py",
+        "test_context.py",
+        "test_context_crossing.py",
+        "test_context_paper.py",
+        "test_world_context.py",
+    ),
     "K15a": ("test_lifecycle.py", "test_world_lifecycle.py", "row_k15a.py"),
 }
 
