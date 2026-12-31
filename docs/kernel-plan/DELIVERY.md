@@ -4,6 +4,8 @@
 
 ## Assign one piece of work
 
+Select the applicable [P1 checks](../assurance/README.md) at assignment. Include the strongest abuse case for a changed trust boundary. Record the result in the existing evidence below. If a shared check is unreliable, suspend the affected claims and trace prior uses before relying on it again.
+
 The coordinator owns [WORK.md](WORK.md), shared integration files and the final decision record. The builder owns one row's implementation, tests and specification. An independent reviewer reads the exact candidate and challenges its guarantees. No builder accepts their own work.
 
 1. Read the repository [ledger](../../README.md), [trust boundary](../TRUST.md), [architecture](ARCHITECTURE.md), assigned row, predecessor evidence and [cases](TESTS.md). Follow the applicable workspace instructions, including scoped knowledge search. Check the current branch, revision and uncommitted changes. Preserve other agents' work.
@@ -18,7 +20,7 @@ The coordinator owns [WORK.md](WORK.md), shared integration files and the final 
 ```text
 Take row <ID> from docs/kernel-plan/WORK.md at <revision>.
 Your owned files are <paths>. Other agents are active. Preserve their work.
-Read docs/TRUST.md, the row's dependencies and linked case IDs.
+Read docs/TRUST.md, docs/assurance/README.md, the row's dependencies and linked case IDs.
 Deliver its contract, failing evidence, smallest implementation and tests.
 Follow docs/kernel-plan/DELIVERY.md. Report each finding with its contract,
 reproduction, severity, affected rows and whether it blocks acceptance.
@@ -119,6 +121,7 @@ Work ID and scope
 Base revision / integrated candidate / wheel hashes where relevant
 Owner / independent reviewer / decision date
 Owned files / changed contracts / affected consumers
+P1 IDs / risks and exclusions / evidence references / status and next trigger
 Specification and case IDs / tests collected
 Before — command, intended failed assertion and observed result
 After — command, Python version, suite outcome, coverage, faults detected/total

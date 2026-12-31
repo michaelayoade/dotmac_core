@@ -2,6 +2,8 @@
 
 Use this after the [decision brief](BRIEF.md). Match the rigour of the [Kernel workflow](../kernel-plan/DELIVERY.md) while keeping the library's checks, evidence and versioning independent. No Kernel installation, repository checkout or running service may be needed to build, type-check or exercise the library. This is a specification for future checks. The Kernel runner does not enforce them.
 
+Select applicable [P1 quality and security checks](../assurance/README.md) before implementation. Put the risk, source permissions, exclusions and results in the existing domain record. A discovery-only decision needs its source and review evidence. Package and release checks apply when those decisions are due. Keep the library and its runner independent of this checkout.
+
 ## T · Prove the tests can reject a mistake
 
 1. Before implementation, map the approved provisions and named policies to observable outcomes and typed refusals. Derive fresh tests from primary sources and hand calculations. Include an independently derived boundary case beyond the published examples. Keep earlier application code, tests, fixtures and outputs out of the exercise.
@@ -43,6 +45,7 @@ Keep a versioned evidence report and a defect register in the assigned domain wo
 
 ```text
 ID / phase / approved brief revision / decision authority / reviewer
+P1 IDs / risks and exclusions / evidence references / status and next trigger
 Source and candidate revisions / lock and wheel hashes / supported versions
 Source, edition and clause or approved policy ID -> rule -> case -> test -> result
 Claimed scope, effective dates, justified exclusions and independent verification

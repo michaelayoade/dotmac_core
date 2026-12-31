@@ -59,6 +59,8 @@ This checkpoint records the planning baseline. Consult the live queues and exact
 
 ## P1 · Evidence and engineering
 
+Apply the [quality and security checks](docs/assurance/README.md) at assignment, review and handoff. Use the [standards register](docs/assurance/STANDARDS.md) to distinguish the organisational baseline, engineering guidance and conditional requirements. The [initial evidence review](docs/assurance/REVIEW.md) identifies gaps, including the D-073 exception to the earlier Kernel checkpoint. Use the live queue for reacceptance. Review quality trends, security risks and action effectiveness at programme milestones.
+
 1. **Establish authority.** Follow the [domain hierarchy](docs/domain-plan/README.md#where-a-rule-comes-from). Check the issuer, edition, applicable clauses, scope, dates, changes and source permissions. Record missing text, unsettled interpretation or licence restrictions. Stop the affected claim while independent work proceeds. Never load restricted material into an agent.
 2. **Specify one guarantee.** Name its owner, typed inputs and outcomes, invariants, exclusions and strongest counterexample. Record the test impact before code. Separate compulsory behaviour from explicitly approved choices. When no rule governs, document the gap.
 3. **Prove the checks.** Obtain a failing assertion or decisive negative control, implement the minimum change, then qualify the integrated candidate. Apply [Kernel gates](docs/kernel-plan/DELIVERY.md) or [domain gates](docs/domain-plan/ACCEPTANCE.md). Keep both strict type checkers, 100% statement and branch coverage, and detection of every meaningful deliberate fault. Missing tests, suppressed diagnostics, crashes and timeouts provide no evidence of detection.
