@@ -618,6 +618,48 @@ def test_a_run_that_takes_too_long_is_no_evidence(
 
 
 @pytest.mark.parametrize(
+    ("took", "quick"),
+    [
+        (0.0, 30),
+        (7.5, 30),
+        # The slow runner of run 52968306013: 30 seconds weren't enough there.
+        (20.0, 80),
+        (20.1, 81),
+        (30.0, 120),
+        (90.0, 120),
+    ],
+)
+def test_a_run_may_take_what_the_same_tests_took_without_a_fault(
+    took: float, quick: int, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    given: list[int] = []
+    raised = [
+        row | {"kind": "exception"} if "kind" in row else row
+        for row in _report("t", ended=1)
+    ]
+
+    def run(*asked: object) -> tuple[list[dict[str, object]], int]:
+        given.append(asked[-1])
+        return raised, 1
+
+    monkeypatch.setattr(faults, "_run", run)
+    base = faults.Baseline("", frozenset({"t"}), took)
+    assert faults.outcome(Path("thing.py"), WRONG, base).outcome == "raised"
+    # The second run, of all tests, has the time that it had.
+    assert given == [quick, 120]
+
+
+def test_the_baseline_says_how_long_it_took(monkeypatch: pytest.MonkeyPatch) -> None:
+    clock = iter([100.0, 117.5])
+    monkeypatch.setattr(faults, "monotonic", lambda: next(clock))
+    monkeypatch.setattr(faults, "_run", lambda *_: (_report("t"), 0))
+    base = faults.baseline()
+    assert (base.why, base.seconds) == ("", 17.5)
+    # Two runs that passed the same tests say the same, however long they took.
+    assert base == faults.Baseline("", frozenset({"t"}))
+
+
+@pytest.mark.parametrize(
     "suite",
     [
         (),
