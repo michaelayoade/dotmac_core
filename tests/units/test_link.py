@@ -6,6 +6,7 @@ import weakref
 from collections.abc import Callable
 from dataclasses import FrozenInstanceError, dataclass, replace
 from enum import Enum
+from operator import getitem
 from typing import (
     Annotated,
     Any,
@@ -20,7 +21,7 @@ from typing import (
 from uuid import UUID
 
 import pytest
-from fixed import anew, assert_fixed
+from fixed import anew, assert_fixed, gives, said
 
 from dotmac_core.conformance import problems
 from dotmac_core.declared import Declared, field
@@ -609,8 +610,62 @@ class MoreNullable(Nullable[Ref[Node], LinkFault]):
 
 
 def test_a_name_between_quotes_is_exactly_a_text() -> None:
-    said = wrong_link("sample.node", Ref[Word("Node")], OnDelete.RESTRICT)
-    assert said == "sample.node: must be written as Ref[...]"
+    # What Python stands for a name can still be made by hand.
+    later = Ref[ForwardRef(Word("ByHand"))]
+    words = wrong_link("sample.node", later, OnDelete.RESTRICT)
+    assert words == "sample.node: must be written as Ref[...]"
+
+
+class SubclassFirst(Record):
+    """Its name is written by nothing but the test below."""
+
+    name: Declared[str] = field(TextField(max_length=9))
+
+
+class PlainFirst(Record):
+    """Its name is written by nothing but the test below."""
+
+    name: Declared[str] = field(TextField(max_length=9))
+
+
+def innocent(name: str) -> None:
+    """Write ``Ref["..."]`` as a module that knows nothing of the other does."""
+    written = gives(getitem, Ref, name)
+    plain = gives(Link, "sample.node", written)
+    assert (type(plain.to), plain.to) == (str, name)
+    optional = gives(Nullable, plain)
+    assert optional.field is plain
+    one = gives(Member, "one", plain)
+    two = gives(Member, "two", optional, default=None)
+    assert gives(link_of, two) is plain
+    assert gives(Schema, "Innocent", (one, two)).members == (one, two)
+
+
+def test_another_way_of_writing_a_name_disturbs_no_innocent_one() -> None:
+    words = "DefinitionError: Ref: must be written with a record class or its name"
+    assert said(getitem, Ref, Word("SubclassFirst")) == words
+    innocent("SubclassFirst")
+
+    class First(Record):
+        one: Declared[Ref["SubclassFirst"]] = field(
+            Link("sample.node", Ref["SubclassFirst"])
+        )
+        two: Declared[Ref["SubclassFirst"] | None] = field(
+            Nullable(Link("sample.node", Ref["SubclassFirst"])), default=None
+        )
+
+    innocent("PlainFirst")
+    assert said(getitem, Ref, Word("PlainFirst")) == words
+    innocent("PlainFirst")
+
+    class Second(Record):
+        one: Declared[Ref["PlainFirst"]] = field(Link("sample.node", Ref["PlainFirst"]))
+        two: Declared[Ref["PlainFirst"] | None] = field(
+            Nullable(Link("sample.node", Ref["PlainFirst"])), default=None
+        )
+
+    assert [member.name for member in schema_of(First).members] == ["one", "two"]
+    assert [member.name for member in schema_of(Second).members] == ["one", "two"]
 
 
 @pytest.mark.parametrize(

@@ -3,12 +3,13 @@
 from collections.abc import Callable
 from dataclasses import dataclass
 from decimal import Decimal
+from operator import getitem
 from typing import ClassVar, final, override
 from uuid import UUID
 from weakref import proxy
 
 import pytest
-from fixed import anew, assert_fixed
+from fixed import anew, assert_fixed, gives, said
 
 from dotmac_core.decimal_field import DecimalField
 from dotmac_core.declared import Declared, field
@@ -396,3 +397,24 @@ def test_equal_versions_in_objects_of_their_own() -> None:
 def test_a_reference_fits_a_kind_with_an_equal_key() -> None:
     again = define(anew("sample.node"), 1, Node).doctype
     assert ONE.expect(again) is again
+
+
+class Sly(str):
+    """A name of another class than ``str``."""
+
+    __slots__ = ()
+
+
+@pytest.mark.parametrize("name", ["FirstSly", "FirstPlain"])
+def test_only_a_plain_text_is_kept_between_the_brackets(name: str) -> None:
+    words = "DefinitionError: Ref: must be written with a record class or its name"
+    before = gives(getitem, Ref, name) if name == "FirstPlain" else None
+    assert said(getitem, Ref, Sly(name)) == words
+    after = gives(getitem, Ref, name)
+    assert before is None or after == before
+    (part,) = after.__args__
+    assert (type(part.__forward_arg__), part.__forward_arg__) == (str, name)
+    # A tuple of one is another key to what Python keeps.
+    assert said(getitem, Ref, (Sly(name),)) == words
+    (part,) = gives(getitem, Ref, (name,)).__args__
+    assert type(part.__forward_arg__) is str
