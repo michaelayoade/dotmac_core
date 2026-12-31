@@ -21,7 +21,7 @@ import pytest
 from test_gone_types import ENTRANCES, kind_of
 
 from dotmac_core.conformance import problems
-from dotmac_core.fields import DefinitionError
+from dotmac_core.fields import DefinitionError, needs_brackets
 from dotmac_core.unchangeable import makes_unchangeable
 from dotmac_core.values import Value, Values
 
@@ -159,3 +159,17 @@ def test_the_message_of_a_value_that_is_not_read_comes_out(
     with pytest.raises(TypeError) as refused:
         Values((Value("x", 1, True),)).read("x", kind)  # noqa: FBT003
     assert str(refused.value) == said
+
+
+class Named(tuple[object, ...]):
+    """A tuple of another class."""
+
+    __slots__ = ()
+
+
+@pytest.mark.parametrize("held", [[], {}, "", Named()])
+def test_only_an_exact_tuple_is_between_brackets(held: object) -> None:
+    class Part:
+        __args__ = held
+
+    assert needs_brackets(types.GenericAlias(tuple, (Part(),)))
