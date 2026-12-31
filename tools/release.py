@@ -73,14 +73,9 @@ PROOFS: Final = sorted(
         "test_what_an_application_does_not_allow_does_not_exist",
     ]
 )
-#: The headings of the start page under which an example stands.
-EXAMPLES: Final = [
-    "Describe a record and make one",
-    "Values from outside: a typed answer, no exception",
-    "Fields that others add",
-    "Fields made from data",
-    "A kind of your own",
-]
+#: Section 2 of the paper has six rows, and the page an example for each; defaults
+#: and null are shown by the first one. The headings are the page's own.
+EXAMPLES_AT_LEAST: Final = 5
 #: What the consumer says: the rows of section 2, and each fault and refusal.
 WALKS_SHOW: Final = frozenset(
     f"shown {row}"
@@ -135,6 +130,8 @@ TOOL_TESTS: Final = (
     "test_a_wheel_that_is_there_already_is_not_built_over",
     "test_the_tests_of_the_tool_are_these",
     "test_every_test_of_the_tool_must_have_passed",
+    "test_the_headings_are_those_of_the_page",
+    "test_a_page_whose_examples_can_not_be_counted_is_refused",
 )
 #: What the one build is made with.
 BUILT_WITH: Final = {"python": "3.12.15", "uv": "0.12.23", "hatchling": "1.27.0"}
@@ -173,15 +170,20 @@ NAMES: Final = [
     for module, said in PROMISED.items()
     for name in said.split()
 ]
-#: What each step of a proof has to say that it saw, on each Python.
-MUST_SHOW: Final = {
-    "alone": sorted(MODULES),
-    "walks": sorted(WALKS_SHOW),
-    "points": PROOFS,
-    "pairs": PROOFS,
-    "examples": EXAMPLES,
-    "names": sorted(NAMES),
-}
+
+
+def must_show(examples: Sequence[str]) -> dict[str, list[str]]:
+    """Give what each step of a proof has to say that it saw, on each Python."""
+    return {
+        "alone": sorted(MODULES),
+        "walks": sorted(WALKS_SHOW),
+        "points": PROOFS,
+        "pairs": PROOFS,
+        "examples": list(examples),
+        "names": sorted(NAMES),
+    }
+
+
 #: What the metadata may say, besides the page.
 METADATA: Final = {
     "Metadata-Version": "2.4",
@@ -482,21 +484,39 @@ def _lines(said: str, start: str) -> list[str]:
     return sorted(line for line in said.splitlines() if line.startswith(start))
 
 
-def examples(python: Path, page: str, work: Path) -> Seen:
-    """Line 5: run and type-check the examples of the page, as the one program."""
+def _blocks(page: str) -> list[tuple[str, str]]:
+    """Give each example of the page under its heading; no other block may stand."""
     # Two groups in the pattern: a heading, or an example.
     find: Callable[[str], list[tuple[str, str]]] = re.compile(
         r"^## ([^\n]+)$|^```python\n(.*?)^```$", re.MULTILINE | re.DOTALL
     ).findall
     heading = ""
-    blocks: list[str] = []
-    headings: list[str] = []
+    found: list[tuple[str, str]] = []
     for title, block in find(page):
         if title:
             heading = title
         else:
-            headings.append(heading)
-            blocks.append(f"{block}print('example', {len(blocks)})\n")
+            found.append((heading, block))
+    fences = [
+        one for one in page.split("\n") if one.lstrip().startswith(("```", "~~~"))
+    ]
+    if len(fences) != 2 * len(found):
+        raise WrongError(PAGE, f"a block that is not a python example: {fences}")
+    return found
+
+
+def headings(page: str) -> list[str]:
+    """Give the heading of every example, as ``check`` expects each to have run."""
+    found = [heading for heading, _ in _blocks(page)]
+    if len(found) < EXAMPLES_AT_LEAST:
+        raise WrongError(PAGE, f"{len(found)} examples, at least {EXAMPLES_AT_LEAST}")
+    return found
+
+
+def examples(python: Path, page: str, work: Path) -> Seen:
+    """Line 5: run and type-check the examples of the page, as the one program."""
+    found = _blocks(page)
+    blocks = [f"{block}print('example', {at})\n" for at, (_, block) in enumerate(found)]
     if not blocks:
         raise WrongError(PAGE, "no example")
     start = 'import sys\nprint("python", "%d.%d.%d" % sys.version_info[:3])\n'
@@ -504,9 +524,8 @@ def examples(python: Path, page: str, work: Path) -> Seen:
     (work / "run.py").write_text(start + "\n".join(blocks), "utf-8")
     said = run(python, "-I", "run.py", cwd=work)[0]
     _typed(python, work, ["page.py"])
-    ran = [
-        headings[at] for at in range(len(blocks)) if f"example {at}" in said.split("\n")
-    ]
+    lines = said.split("\n")
+    ran = [title for at, (title, _) in enumerate(found) if f"example {at}" in lines]
     return Seen(_python(said), ran)
 
 
@@ -624,7 +643,7 @@ def observe(copy: Path, number: str) -> dict[str, Seen]:
     return work.seen
 
 
-def lacking(output: str, version: str) -> list[str]:
+def lacking(output: str, version: str, examples: Sequence[str]) -> list[str]:
     """Say what a proof did not show to have seen; its exit code is not asked."""
     lines = [one for one in output.split("\n") if one.startswith(f"{RESULT} ")]
     if len(lines) != 1:
@@ -632,7 +651,7 @@ def lacking(output: str, version: str) -> list[str]:
     load: Callable[[str], dict[str, dict[str, object]]] = json.loads
     result = load(lines[0].removeprefix(f"{RESULT} "))
     wrong: list[str] = []
-    for step, wanted in MUST_SHOW.items():
+    for step, wanted in must_show(examples).items():
         one = result.get(step)
         if one is None:
             wrong.append(f"{step}: nothing")
@@ -714,9 +733,14 @@ def judged(wheel: Path) -> int:
         print("\n".join(["FAIL  line 3", *wrong] if wrong else ["pass  line 3"]))
         failed = bool(wrong)
         failed |= not _tool_tests()
+        try:
+            shown = headings(page_of(copy))
+        except WrongError as why:
+            print(why)
+            return 1
         for version in PYTHONS:
             proved = _uv(version, "python", "tools/release.py", "proof", copy, number)
-            missing = lacking(proved.stdout, version)
+            missing = lacking(proved.stdout, version, shown)
             if proved.returncode or missing:
                 failed = True
                 print(f"FAIL  Python {version}", *missing, sep="\n")
@@ -726,7 +750,7 @@ def judged(wheel: Path) -> int:
                 print(
                     "\n".join(
                         f"  {step}: {len(wanted)} seen"
-                        for step, wanted in MUST_SHOW.items()
+                        for step, wanted in must_show(shown).items()
                     )
                 )
         try:
