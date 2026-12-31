@@ -8,7 +8,6 @@ and takes its names as a line of the evidence.
 import base64
 import hashlib
 import json
-import subprocess
 import sys
 import zipfile
 from collections.abc import Callable
@@ -258,9 +257,9 @@ def test_the_consumers_come_from_the_commit_alone(tmp_path: Path) -> None:
     repo, into = tmp_path / "repo", tmp_path / "clone"
     repo.mkdir()
     (repo / ".gitignore").write_text("walks/\n")
-    git = ["git", "-C", str(repo), "-c", "user.name=t", "-c", "user.email=t@t"]
-    for words in (["init", "-q"], ["add", "."], ["commit", "-qm", "one"]):
-        subprocess.run([*git, *words], check=True)
+    who = ("-c", "user.name=t", "-c", "user.email=t@t")
+    for words in (("init", "-q"), ("add", "."), ("commit", "-qm", "one")):
+        release.git(*who, *words, at=repo)
     (repo / "walks").mkdir()
     (repo / "walks" / "app.py").write_text("")
     release.checkout(into, "HEAD", repo)
