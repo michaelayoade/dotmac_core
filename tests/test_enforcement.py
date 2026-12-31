@@ -275,45 +275,168 @@ def test_the_faults_that_reviewers_found_by_hand() -> None:
     )
 
 
-#: A module, and a test file that declares from it while it loads.
+#: A made-up module, and made-up test files against it.
 MODULE = "LIMIT = 1\n\n\ndef limit():\n    return LIMIT\n"
+WRONG = MODULE.replace("= 1", "= 2")
 STOPS = "import thing\n\nassert thing.LIMIT == 1\n\n\ndef test_nothing():\n    pass\n"
 FAILS = "def test_limit():\n    import thing\n\n    assert thing.limit() == 1\n"
 PASSES = "def test_nothing():\n    pass\n"
+NOT_RAISED = """
+import pytest
+
+def test_refused():
+    import thing
+
+    if thing.limit() == 1:
+        with pytest.raises(ValueError):
+            int("x")
+    else:
+        with pytest.raises(ValueError):
+            int("1")
+"""
+RAISES = """
+def test_raises():
+    import thing
+
+    if thing.limit() != 1:
+        raise ValueError("odd")
+"""
+SETUP = """
+import pytest
+
+@pytest.fixture
+def one():
+    import thing
+
+    assert thing.limit() == 1
+
+def test_one(one):
+    pass
+"""
+TEARDOWN = SETUP.replace("    import thing", "    yield\n    import thing")
+STOPPED = """
+def test_stopped():
+    import thing
+
+    if thing.limit() != 1:
+        raise KeyboardInterrupt
+"""
+GONE = """
+import os
+
+def test_gone():
+    import thing
+
+    if thing.limit() != 1:
+        os._exit(1)
+"""
+SLOW = """
+import time
+
+def test_slow():
+    import thing
+
+    if thing.limit() != 1:
+        time.sleep(60)
+"""
+
+
+def _made_up(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, suite: tuple[str, ...]
+) -> Path:
+    source, units = tmp_path / "src", tmp_path / "tests" / "units"
+    (source / "dotmac_core").mkdir(parents=True)
+    units.mkdir(parents=True)
+    (source / "dotmac_core" / "__init__.py").write_text("", "utf-8")
+    (source / "thing.py").write_text(MODULE, "utf-8")
+    for number, text in enumerate(suite):
+        (units / f"test_{number}.py").write_text(text, "utf-8")
+    monkeypatch.setattr(faults, "ROOT", tmp_path)
+    monkeypatch.setattr(faults, "SOURCE", source)
+    return source / "thing.py"
+
+
+def _said(seen: object) -> object:
+    return getattr(seen, "outcome", seen)
 
 
 @pytest.mark.parametrize(
     ("suite", "fault", "expected"),
     [
-        ((STOPS,), MODULE.replace("= 1", "= 2"), "did not load"),
-        ((STOPS, PASSES), MODULE.replace("= 1", "= 2"), "did not load"),
-        ((STOPS, FAILS), MODULE.replace("= 1", "= 2"), faults.NOTICED),
-        ((FAILS,), MODULE.replace("= 1", "= 2"), faults.NOTICED),
+        ((FAILS,), WRONG, "noticed"),
+        ((NOT_RAISED,), WRONG, "noticed"),
+        ((STOPS, FAILS), WRONG, "noticed"),
+        ((RAISES, FAILS), WRONG, "noticed"),
         ((FAILS,), MODULE, "not noticed"),
         ((STOPS,), MODULE, "not noticed"),
+        ((STOPS,), WRONG, "did not load"),
+        ((STOPS, PASSES), WRONG, "did not load"),
+        ((RAISES,), WRONG, "raised"),
+        ((SETUP,), WRONG, "broke around a test"),
+        ((TEARDOWN,), WRONG, "broke around a test"),
+        ((), WRONG, "no tests"),
+        ((STOPPED,), WRONG, "cut short"),
+        ((GONE,), WRONG, "no report"),
     ],
     ids=[
-        "only loading stops",
-        "loading stops and the rest passes",
+        "a wrong result",
+        "nothing raised where it must",
         "another file fails a test",
-        "a test fails",
+        "an assertion behind an exception",
         "no fault",
         "no fault, and it loads",
+        "only loading stops",
+        "loading stops and the rest passes",
+        "an exception and no assertion",
+        "setup fails",
+        "teardown fails",
+        "nothing is collected",
+        "interrupted",
+        "no report",
     ],
 )
-def test_only_a_test_that_failed_counts(
+def test_only_a_failed_assertion_of_a_test_counts(
     suite: tuple[str, ...],
     fault: str,
     expected: str,
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    source, units = tmp_path / "src", tmp_path / "tests" / "units"
-    source.mkdir()
-    units.mkdir(parents=True)
-    (source / "thing.py").write_text(MODULE, "utf-8")
-    for number, text in enumerate(suite):
-        (units / f"test_{number}.py").write_text(text, "utf-8")
-    monkeypatch.setattr(faults, "ROOT", tmp_path)
-    monkeypatch.setattr(faults, "SOURCE", source)
-    assert faults.outcome(source / "thing.py", fault) == expected
+    path = _made_up(tmp_path, monkeypatch, suite)
+    assert _said(faults.outcome(path, fault)) == expected
+
+
+def test_what_is_noticed_names_its_test_and_assertion(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    path = _made_up(tmp_path, monkeypatch, (PASSES, FAILS))
+    seen = faults.outcome(path, WRONG)
+    assert (seen.test, seen.phase, seen.said) == (
+        "tests/units/test_1.py::test_limit",
+        "call",
+        "assert 2 == 1",
+    )
+
+
+def test_a_run_that_takes_too_long_is_no_evidence(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    path = _made_up(tmp_path, monkeypatch, (SLOW,))
+    monkeypatch.setattr(faults, "RUNS", ((("-qx",), 5),))
+    assert _said(faults.outcome(path, WRONG)) == "ran too long"
+
+
+@pytest.mark.parametrize(
+    "suite",
+    [(), (STOPS.replace("== 1", "== 2"),), (FAILS.replace("== 1", "== 2"),)],
+    ids=["no tests", "a file that doesn't load", "a test that fails"],
+)
+def test_without_a_passing_baseline_nothing_is_tried(
+    suite: tuple[str, ...],
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    _made_up(tmp_path, monkeypatch, suite)
+    assert faults.main() == 1
+    assert capsys.readouterr().out.startswith("no passing baseline: ")
