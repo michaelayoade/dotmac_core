@@ -3,7 +3,7 @@
 A typed, composable application framework without a business domain.
 It grows one accepted unit at a time.
 
-[Master roadmap](ROADMAP.md) · [Product line engineering](docs/product-line/README.md) · [Kernel delivery plan](docs/kernel-plan/README.md) · [Kernel work queue](docs/kernel-plan/WORK.md)
+[Master roadmap](ROADMAP.md) · [Quality and security](docs/assurance/README.md) · [Product line engineering](docs/product-line/README.md) · [Kernel delivery plan](docs/kernel-plan/README.md) · [Kernel work queue](docs/kernel-plan/WORK.md)
 
 [Independent domain libraries · agent guide](docs/domain-plan/README.md) · [Domain assignments](docs/domain-plan/WORK.md#the-next-four) · [Capability proof](docs/capability-plan/README.md)
 

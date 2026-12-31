@@ -27,6 +27,8 @@ A and B share the same decision module, Kernel and CAL-01 artifacts. A binds BAC
 
 ### Build receipt
 
+Apply the [P1 checks](../assurance/README.md) due for this assembly. Link the applicable security review, component inventory, provenance, recovery and release decisions to the exact artifact digests in the execution record. Keep pending release decisions visible when testing a synthetic assembly.
+
 Keep the deterministic plan separate from run-specific evidence. Compare canonical plans, artifact hashes and the resolved graph across builders. Sort unordered sets by stable ID and preserve meaningful order such as migration dependencies. Exclude timestamps of execution, temporary paths and job IDs from the reproducible portion. An intentionally changed input creates a new plan.
 
 ```text
