@@ -116,13 +116,19 @@ class _Untried:
     of: type[object]  # the class whose value can't be made again
 
 
-def _can_be_made_again(part: object, put: Callable[[object], object]) -> bool:
-    """Say whether the whole can be made as it is: with the part that stands there."""
+def _can_be_made_again(
+    whole: object, part: object, put: Callable[[object], object]
+) -> bool:
+    """Say whether putting the part that stands there back gives the same whole.
+
+    Only a data class can fail: a tuple or a set is made of its parts alone.
+    """
+    if not is_data(whole):
+        return True
     try:
-        put(part)
+        return is_same(put(part), whole)
     except _ORDINARY:
         return False
-    return True
 
 
 def _broken(value: object) -> Iterator[object]:
@@ -140,7 +146,7 @@ def _broken(value: object) -> Iterator[object]:
         whole, around, wholes = waiting.pop()
         for part, put in _places(whole):
             puts = (put, *around)
-            if not _can_be_made_again(part, put):
+            if not _can_be_made_again(whole, part, put):
                 yield _Untried(type(whole))
             # A whole around it was entered already; the place is still broken.
             if not any(part is one for one in wholes):
@@ -180,7 +186,9 @@ def _needless(
         ones = [one for one in held if type(one) is of]
         if not ones:
             why = "no good value holds one"
-        elif all(_can_be_made_again(*place) for one in ones for place in _places(one)):
+        elif all(
+            _can_be_made_again(one, *place) for one in ones for place in _places(one)
+        ):
             why = "every place of it can be made again"
         else:
             continue

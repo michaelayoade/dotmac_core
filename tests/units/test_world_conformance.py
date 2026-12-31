@@ -1197,3 +1197,109 @@ def test_what_one_kind_names_says_nothing_of_the_kind_beside_it() -> None:
         assert once(
             problems, second, good=two, wrong=(1,), not_made_again=(ReckonedNothing,)
         ) == (())
+
+
+class Measure:
+    """A host that changes what is taken for granted."""
+
+    units: ClassVar[str] = "mm"
+
+
+@dataclass(frozen=True)
+class Reading:
+    """Its units are asked of the host when it is made, and it is given none."""
+
+    value: object
+    units: str = field(init=False, default_factory=lambda: Measure.units)
+
+
+@dataclass(frozen=True)
+class Stamped:
+    """The host's units are written over whatever is given."""
+
+    value: object
+    units: str = ""
+
+    def __post_init__(self) -> None:
+        object.__setattr__(self, "units", Measure.units)
+
+
+@dataclass(frozen=True)
+class Scaled:
+    """Keeps what it was made by, which it isn't given again."""
+
+    x: object
+    shown: object = None
+    factor: InitVar[int] = 1
+
+    def __post_init__(self, factor: int) -> None:
+        object.__setattr__(self, "shown", (self.x, factor))
+
+
+@dataclass(frozen=True)
+class Doubled:
+    """One part is reckoned from the other, and is the same when made again."""
+
+    x: object
+    double: object = field(init=False)
+
+    def __post_init__(self) -> None:
+        object.__setattr__(self, "double", (self.x, self.x))
+
+
+RULES |= {
+    "read in mm": lambda v: v.units == "mm",
+    "stamped in mm": lambda v: type(v) is Stamped and v.units == "mm",
+    "scaled by ten": lambda v: type(v) is Scaled and v.shown[1] == 10,
+    "any doubled": lambda v: type(v) is Doubled,
+}
+
+
+@pytest.mark.parametrize(
+    ("of", "rule", "given"),
+    [(Reading, "read in mm", {}), (Stamped, "stamped in mm", {})],
+    ids=["a part it isn't given", "a part written over"],
+)
+def test_a_host_that_has_changed_leaves_the_place_untried(
+    of: type, rule: str, given: dict[str, object], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(Measure, "units", "mm")
+    good = once(of, 1, **given)
+    monkeypatch.setattr(Measure, "units", "cm")
+    wrong = once(of, 1, **given)
+    kind = Judging(of, rule)
+    said_ = once(problems, kind, good=(good,), wrong=(wrong,))
+    assert said_ == (untried(of.__name__),)
+    named = once(problems, kind, good=(good,), wrong=(wrong,), not_made_again=(of,))
+    assert named == ()
+
+
+def test_what_an_init_variable_left_behind_is_not_made_again() -> None:
+    kind = Judging(Scaled, "scaled by ten")
+    good = once(Scaled, 2, factor=10)
+    said_ = once(problems, kind, good=(good,), wrong=(1,))
+    assert said_ == (untried("Scaled"),)
+    named = once(problems, kind, good=(good,), wrong=(1,), not_made_again=(Scaled,))
+    assert named == ()
+
+
+def test_the_part_that_another_is_reckoned_from_is_tried() -> None:
+    kind = Judging(Doubled, "any doubled")
+    good = once(Doubled, 1)
+    said_ = once(problems, kind, good=(good,), wrong=(1,))
+    assert same(said_, {untried("Doubled"), MORE[0]}), said_
+    named = once(problems, kind, good=(good,), wrong=(1,), not_made_again=(Doubled,))
+    assert named == MORE
+
+
+def test_a_number_that_is_none_is_the_same_when_put_back() -> None:
+    kind = Judging(HasSetup, "any has setup")
+    said_ = once(problems, kind, good=(HasSetup(float("nan")),), wrong=(1,))
+    assert said_ == MORE
+
+
+def test_a_value_that_holds_itself_is_the_same_when_made_again() -> None:
+    good = Numbered(1, Loop())
+    kind = Judging(Numbered, "number only")
+    said_ = once(problems, kind, good=(good,), wrong=(1,))
+    assert same(said_, {MORE[0]}), said_
