@@ -109,16 +109,16 @@ def check(
         assert answer == Rejected((fault,)), case
         return
     after, needs = table[code, now]
-    missing = sorted(set(needs) - met)
+    missing = list(needs)
+    for name in met:
+        if name in missing:
+            missing.remove(name)
     if not missing:
         assert type(answer) is Accepted, case
         assert answer.value is after, case
         return
-    assert type(answer) is Rejected, case
-    assert [type(error) for error in answer.errors] == [Blocked], case
-    # All that is missing, each once; the paper names no order.
-    assert type(answer.errors[0].needs) is tuple, case
-    assert sorted(answer.errors[0].needs) == missing, case
+    # All that is missing, each once, in the order in which the move says its needs.
+    assert answer == Rejected((Blocked(tuple(missing)),)), case
 
 
 def one_move() -> None:

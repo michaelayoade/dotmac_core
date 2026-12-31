@@ -64,7 +64,7 @@ may follow; it changes nothing itself.
 | `now` isn't one of the states | `UnknownState()` |
 | no move has this code | `UnknownMove()` |
 | it has, but not from this state | `NotFromHere()` |
-| something it needs isn't in `met` | `Blocked(needs)`, all that is missing |
+| something it needs isn't in `met` | `Blocked(needs)`, all that is missing, in the order in which the move says its needs |
 
 - **What isn't said to be met, isn't met.** The lifecycle knows only names of needs. Who
   makes the move finds out whether they are so, and forgetting one blocks the move.
@@ -137,8 +137,8 @@ K06c, K06b (`check_doctype`), K06a (`AnyDocType`), K01.8, `shown` of `fields.py`
   2,646 questions. Three choice fields with three defaults, and each other field, as the
   state. A wrong move first, in the middle and last; a code twice from one state at each
   pair of places.
-- **Outside:** the order in which `Blocked` names what is missing: the paper names none,
-  so the test compares which names, each once. A class built on `Lifecycle`.
+- **Order:** `Blocked` is compared as it is, in the order in which the move says its needs.
+- **Outside:** a class built on `Lifecycle`.
 
 ## Accepted when
 
