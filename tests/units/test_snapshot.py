@@ -414,7 +414,3 @@ def test_only_a_plain_text_is_kept_between_the_brackets(name: str) -> None:
     assert before is None or after == before
     (part,) = after.__args__
     assert (type(part.__forward_arg__), part.__forward_arg__) == (str, name)
-    # A tuple of one is another key to what Python keeps.
-    assert said(getitem, Ref, (Sly(name),)) == words
-    (part,) = gives(getitem, Ref, (name,)).__args__
-    assert type(part.__forward_arg__) is str

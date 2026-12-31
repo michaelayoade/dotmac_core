@@ -36,6 +36,7 @@ which is there without its underscore, and `check_doctype(doctype: object) -> No
 
 | Rule | Otherwise `DefinitionError` |
 |---|---|
+| a text between the brackets of `Ref[...]` is a `str`, of no class of its own (D-095) | `Ref: must be written with a record class or its name` |
 | the first is a `DocType` | `doctype: must be a DocType` |
 | a snapshot is made by `Ref.at`, not by its class | `snapshot: must be made by Ref.at` |
 | `ID.validate` accepts the ID | `sample.node: must have a UUID as its ID` |
