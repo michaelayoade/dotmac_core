@@ -127,3 +127,13 @@ measure had missed nothing:
 
 The six left change nothing that can be seen, or the papers said nothing; for those the papers now get a sentence. So a sample without a miss doesn't show that a
 whole class is covered: looking for one class in every row found more than 50 mixed mistakes in one.
+
+**K05.1b, finders and known faults on `01208eb`, the same on both versions; before its last measure.** Own tests only, since its modules go out in Core 0.1 without the
+later rows.
+
+| | Planted | Noticed by its own tests | Only by another row's | Only a crash | By nothing |
+|---|---|---|---|---|---|
+| finders, three sealed samples | 75 | 63 | 5 | 3 | 4 |
+| known faults, two of them controls | 59 | 49 | 6 | 0 | 4 |
+
+One known fault had been marked as changing nothing that can be seen; that was wrong. All are being repaired, and every fault with that mark is tried again.
