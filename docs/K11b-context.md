@@ -121,13 +121,28 @@ the public hooks of `pickle`, the mark in `origin` could be put on another objec
 - Code inside the process can find a live, genuine context in memory and use it. That is for the review of
   installed modules ([K11.0](K11.0-access.md), section 1).
 - Code that holds two contexts can hand on the wrong one, until K16a.
-- A context says what held when it was made, not that it still does. `delegation.withdrawn` is always
-  `False` in one: **never ask it there.** K16b asks storage again, by the IDs in `actor` and `delegation`.
+- A context says only this, by the clock as the call that made it read it, before asking storage: an
+  entry of this gate had made its actor, and the actor's `valid_until` hadn't come; its delegation, if
+  any, was stored as given to this service by an active person, not withdrawn, and before its own
+  `valid_until`. Either end can pass during that call. The actor's identity, subject and evidence were
+  judged at sign-in and aren't asked again here; nor are the giver's identities.
+- `delegation.withdrawn` is always `False` in a context: **never ask it there.** K16b asks storage
+  again, by the IDs in `actor` and `delegation`.
 - The gate judges both ends by its own clock, and each entry by its own. If those differ, nobody gets a
   context whose evidence has ended by the gate's clock, or an actor by the entry's. But an actor made before the
   end can still get one for as long as the gate's clock is behind. The host gives all of them the same clock.
 - "Not wider than the original" means here: than what is stored. That it is cut by what the giver has now
   is for K13a, and until then no line gives a right.
+
+## What the host promises
+
+No test of the core can show these.
+
+- Each part answers or raises within a limit, and puts no evidence or private data into what it raises,
+  cancellation included. All use one trusted UTC clock, which raises when it can't be trusted. No error
+  report keeps the local variables of these calls.
+- The host makes the correlation ID itself, and never offers refused delegated work again as the
+  service's own.
 
 ## A wrong program
 
@@ -150,6 +165,41 @@ the public hooks of `pickle`, the mark in `origin` could be put on another objec
 - `Context()`, `replace(context, ...)` and `copy.replace` of 3.13 end in Python's own `TypeError`.
 - If the clock raises an `Exception`, `EntryError` says `clock: gave no answer`; if `find` does,
   `delegations: gave no answer`. There is no context, and nothing of what was raised is kept, as in K11a.
+
+## What it must never do
+
+Each line is an effect, held by a test of the row
+([which](kernel-plan/evidence/D-094-context.md#what-it-must-never-do-dec-034)).
+"Step" is a row of the table under "How a context is made".
+S and R are the lines under "Tests".
+
+| | Never | Follows from |
+|---|---|---|
+| 1 | `None`, a bare ID, a `Subject` or a text in the place of the actor never gives a context. | There is no third way, R1 |
+| 2 | An actor that is equal in every part, but was made by an entry that isn't one of this gate's, never gets a context. | How a context is made, R1 |
+| 3 | An actor whose evidence ends exactly now, by the gate's clock, never gets a context, for himself or for another. | step 1, R2 |
+| 4 | A stored answer about another delegation than the one asked for is never used, also when everything else in it fits. | step 2, R2a |
+| 5 | A delegation whose giver is also its service, or that comes with another subject than its giver, never gives a context. | step 2, R2a |
+| 6 | A person never gets a context with a delegation, not even the one who gave it. | step 3, R2 |
+| 7 | A service never gets a context by a delegation that names another service. | step 3 |
+| 8 | A withdrawn delegation never gives a context, also when its end is still far away. | step 4 |
+| 9 | A delegation never gives a context exactly at its own `valid_until` or later, also when the service's evidence is still good. | step 5, R2 |
+| 10 | A giver who is inactive, or who is a service, never lends anybody a context. | step 6, R2 |
+| 11 | A refused `delegated` never gives a context of the service for itself instead. | A service says which it does |
+| 12 | A `Delegation` handed over by the caller, or a wider copy with the same ID, never brings its lines into a context. | A caller hands over the ID, R4 |
+| 13 | A delegation without lines, `*` as an action, or "all" as fields is never accepted as "everything". | A wrong program, R8 |
+| 14 | Another correlation ID never changes whether a context is given or refused, or whose it is. | `correlation_id` is no evidence |
+| 15 | An operation called without a context never finds a current, earlier or default one. | The nested call |
+| 16 | The actor, the correlation ID and the delegation of a context can never be changed or replaced after it is made. | The nested call, R4 |
+| 17 | `own` never asks storage, and `delegated` never asks it more than once, or before step 1 holds. | S8, R3 |
+| 18 | When several things are wrong, the answer never gives a later reason than the first. | How a context is made, R3 |
+| 19 | When the clock or the storage of delegations raises an `Exception`, there is never a context, and what was raised is never kept in the error. | A wrong program, last bullet, R9 |
+| 20 | A stored delegation of a wrong form, such as `0` for `withdrawn`, a list of lines or an end without a zone, is never repaired or converted. | A wrong program |
+| 21 | `made` never says yes to a context of another gate, also when that gate has the same entries, storage and clock. | The nested call, R5 |
+| 22 | Neither the class, `replace`, a copy with a prepared `memo`, pickling nor a class built on `Context` or `Gate` ever gives a context that this gate takes for its own. | The nested call, R5 to R7 |
+| 23 | A delegation withdrawn after one good call never gives a context at the next call. | S8, The gate changes nothing |
+| 24 | Of two calls that overlap at one gate, neither ever gets the actor, delegation or correlation ID of the other. | Calls at one gate don't disturb each other |
+| 25 | The `repr` of a gate never shows a part of it, and that of a delegation never its lines. | Signatures |
 
 ## For the type checkers
 

@@ -17,6 +17,7 @@ from typing import Any, NamedTuple, override
 from uuid import UUID
 
 from fixed import assert_fixed, gives, read, refuses, said
+from lets_in_access import whole_claims, whole_identity
 
 from dotmac_core import context as context_module
 from dotmac_core.actor import (
@@ -74,6 +75,7 @@ class Names(Verifier[str], Directory):
         return record_from(
             Verified,
             {
+                **whole_claims(),
                 "issuer": self.issuer,
                 "outside_id": evidence,
                 "kind": ActorKind.SERVICE if evidence == "bot" else ActorKind.USER,
@@ -84,15 +86,21 @@ class Names(Verifier[str], Directory):
         )
 
     @override
+    def ended(self, issuer: str, evidence_id: str) -> bool:
+        return False
+
+    @override
     def find(self, issuer: str, outside_id: str) -> tuple[Known, ...]:
         number = BOT if outside_id == "bot" else ADA
         kind = ActorKind.SERVICE if outside_id == "bot" else ActorKind.USER
         identity = Identity(
-            id=UUID(int=10 + number.int),
-            issuer=issuer,
-            outside_id=outside_id,
-            subject_id=number,
-            withdrawn=False,
+            **whole_identity(
+                id=UUID(int=10 + number.int),
+                issuer=issuer,
+                outside_id=outside_id,
+                subject_id=number,
+                withdrawn=False,
+            )
         )
         return ((identity, Subject(id=number, kind=kind, active=True)),)
 

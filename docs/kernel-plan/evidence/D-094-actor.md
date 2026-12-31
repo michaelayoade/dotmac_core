@@ -1046,3 +1046,121 @@ each abstract part is left out once; each text is refused when empty; each store
 same in every state. The sealed sample and both earlier blind ones, 126 entries, are all noticed by
 assertion on 3.12 and 3.13 (before: 123). The issuer of a verifier is read, unguarded, when the host makes
 an entry; the paper promises nothing there, and no test says either way.
+
+## Every text and ID in every near form (D-102)
+
+`tests/units/test_actor_texts.py`, `test_context_texts.py` and `near_texts.py`. Each part of a class and
+argument of a public call is read from the module; each must stand in the test's table, so that a new one
+fails until it has a rule (tried by adding one to a copy of each module). Every text, ID and key is given
+with space, tab, line end and an invisible character before, after and inside it, in another case, full
+width, composed and decomposed, empty, and of another class; the answer says refused, different or the
+same. One bad line or identity, first, middle or last among good ones, refuses the whole answer. The 226
+entries of all samples of K11a and K11b are noticed by assertion on 3.12 and 3.13.
+
+## The review after the last measure (D-102)
+
+**Figures.** The samples are 226 entries for K11a and K11b together: 126 in the sealed sample and the two
+earlier blind ones, and 100 in the last measure, 50 for each row. The last measure missed 0 of 50 for K11a
+and 1 of 50 for K11b, that one of access (D-102). All 226 are noticed by assertion now, on 3.12 and 3.13.
+An independent access review then found that of 101 mistakes of its own that change something 47
+passed at `c596018`, 28 of them of access. Its planting scripts hold 107 entries: 53 of them passed there,
+100 are noticed at `4459b2f` on 3.12 and 3.13. The 7 that pass: 6 change nothing (a replacement that is
+the same text; an f-string without a field; a condition that the order of the checks makes always true,
+twice; a trim of a line end that no line can hold; a trim of leading zeros, which keeps different IDs
+different), and 1 drops `from None` from the refusal of a stored DocType key, which the paper doesn't
+promise.
+
+**The re-review** of `4459b2f` planted 28 new mistakes for each row, and found that 13 of each passed.
+These 26 were found by the re-review, not by the row's own tests, which had been called complete. All 26
+are noticed by assertion now, on 3.12 and 3.13. Of the other two of its entries that pass, one asks the
+directory again after a `KeyboardInterrupt`, for which the paper promises nothing, and one changes the end
+of an actor only where the evidence is refused before an actor is made.
+
+**Given up (DEC-035).** No proof that each small mistake of the kinds of the fault tool's extension would
+be noticed, and the last measure is easier than the one before, since repeats count. No further sample.
+
+**D-096** (an identity listed twice let the live one sign in) is repaired and held, at every two places
+among up to nine identities.
+
+### Each access promise and what decides it
+
+| Promise | Decided by | Crossed |
+|---|---|---|
+| only the right pair signs in | text of issuer and outside ID; in the evidence, the entry and each stored row | every text one character away, on a name, a number, a mail address and URLs with and without a port, on each side; longer differences listed; number of rows 1 to 9 with each fault at each place, beside the live one at each place |
+| only one subject, active and of the right kind | state, kind, number, position | number × position × fault; kind × state × moment |
+| only inside the interval | moment (microseconds, first, last, epoch), type and zone of clock and claims | moment × interval × kind × state; each thing that isn't a `datetime` in UTC at clock, start and end |
+| nothing is missing that was stored | each part of `Subject`, `Identity`, `Verified` | each left out once |
+| a failed part signs nobody in and says nothing | each built-in exception class, each place | class × place; asked once; nothing returned, printed or logged |
+| only the own entry says `made` | which parts two entries share | verifier, directory, clock, none, all × an end at the last moment and before it |
+
+**Not crossed here, and why.** Reach and tenant don't exist for an actor. Text × moment is in the small
+world (another issuer at each tick); text × state too (near texts in withdrawn and live rows), and the
+number test holds another text in both. More than nine rows, two calls on threads, and exceptions that
+aren't an `Exception` (the paper promises nothing for them). The issuer of a verifier that raises when the
+entry is made (nothing promised).
+
+## The re-review, by cause
+
+### What closes them, by cause (K11a)
+
+| Cause | Covers | Where |
+|---|---|---|
+| part of an ID read | each of the 128 bits of the subject's and the identities' IDs, where they are compared and in the actor; an identity's ID in place of its subject's | `test_actor_promises.py` |
+| a pair taken for another | issuer and outside ID exchanged, doubled or cut elsewhere | `test_actor_neighbours.py` |
+| a foreign sign folded to an ordinary one | look-alikes, full width, two foreign signs for each other at each place, entities and escapes | `test_actor_neighbours.py`, `foreign_signs.py` |
+| state read only in a short answer | inactive and other kind with 1 to 12 identities, the live one at each place | `test_actor_promises.py` |
+| two live identities taken for one | the very same subject object beside both, every two places up to nine | `test_actor_promises.py` |
+| calls that overlap | a whole second call between every two instructions of two right sign-ins, and between every two lines of a right one and each refusal, at one entry and at two; two moments; `made` while another is asked | `test_actor_interleaved.py`, `interleaved.py` |
+
+Not covered: a stop inside one line beside a refused sign-in; three calls at once; calls made while the
+host's own methods run beyond those of the small world.
+
+## What it must never do (DEC-034)
+
+The lines were written by somebody who didn't know the earlier misses. Each has at least one planted
+mistake that does what it forbids, in a copy of `src/`, on 3.12 and 3.13; every one is noticed by an
+assertion. All 25 lines of that time were held by the tests as they stood at `4459b2f`. Lines 10, 12 and 13
+are since named anew: the program of withdrawal judges more, and the tests named before decided them no more, or only in part.
+Planted for this row: 53. A file without a name before `::` stands in `tests/units/`.
+Lines 2 and 18 say what the entry itself holds. That a verifier makes no `Verified` of a bare ID or a word
+stays its duty ("What a verifier must do"). A verifier that makes one with an extended schema (K05) can give
+it added fields of any name; the core reads none of them.
+
+How line 18 is said, as the program does it: when something is made, `DefinitionError`; during a call,
+`REFUSED` for wrong claims, `DefinitionError` for a directory's answer of a wrong shape, and `EntryError`
+where a row raises inside `find`.
+
+| Line | Test that decides it |
+|---:|---|
+| 1 | `test_actor.py::test_no_evidence_asks_nobody` |
+| 2 | `test_actor_promises.py::test_only_an_exact_verified_gives_an_actor` |
+| 3 | `test_actor.py::test_a_good_badge_of_another_issuer` |
+| 4 | `test_actor.py::test_outside_the_interval` |
+| 5 | `test_actor.py::test_an_interval_that_is_handed_on_in_another_zone` |
+| 6 | `test_actor.py::test_the_clock_is_read_once_for_each_call`; `test_actor_promises.py::test_each_moment_with_each_kind_and_state` |
+| 7 | `test_actor.py::test_the_first_fault_is_the_one` |
+| 8 | `test_actor.py::test_unknown` |
+| 9 | `test_actor_neighbours.py` (three tests); `test_actor_crossing.py::test_the_stored_pair_on_both_sides` |
+| 10 | `test_actor_many.py::test_however_many_identities_and_wherever_the_fault_stands` |
+| 11 | `test_actor.py::test_one_identity_listed_twice` |
+| 12 | `test_actor_many.py::test_however_many_identities_and_wherever_the_fault_stands` |
+| 13 | `test_actor_many.py::test_however_many_identities_and_wherever_the_one_judged_stands`; `test_actor_many.py::test_however_many_identities_and_wherever_the_fault_stands` |
+| 14 | `test_actor_promises.py::test_each_moment_with_each_kind_and_state` |
+| 15 | `test_actor.py::test_the_subject` |
+| 16 | `test_actor.py::test_the_first_fault_is_the_one`; `test_actor.py::test_the_order_in_the_directory`; `test_world_actor.py::test_every_sign_in_of_the_small_world` (more than one reason) |
+| 17 | `test_actor_host.py::test_no_exception_of_a_host_reaches_the_caller` |
+| 18 | `test_actor_promises.py::test_a_wrong_form_is_never_converted_or_read_as_true`; `test_actor_promises.py::test_a_wrong_part_in_a_stored_row_ends_the_call` |
+| 19 | `test_actor.py::test_an_actor_is_not_made_by_its_class`; `test_actor.py::test_r9e_no_road_of_pickle`; `test_actor.py::test_a_copy_of_an_actor_is_the_actor` |
+| 20 | `test_actor.py::test_whose_actor` |
+| 21 | `test_actor.py::test_only_an_entry_itself_makes_or_knows_actors` |
+| 22 | `test_actor.py::test_no_repr_shows_evidence` |
+| 23 | `test_actor.py::test_the_entry_keeps_the_issuer_that_it_read` |
+| 24 | `test_actor_crossing.py::test_subject_ids_on_both_sides`; `test_actor_withdrawal.py::test_the_moment_is_asked_of_each_call_and_the_ending_each_time` |
+| 25 | `test_world_actor.py::test_every_sign_in_of_the_small_world` |
+| 26 | `test_actor_withdrawal.py::test_proof_from_before_the_moment_is_too_old` |
+| 27 | `test_actor_withdrawal.py::test_a_late_moment_of_a_withdrawn_identity_counts_for_nothing` |
+| 28 | `test_actor_withdrawal.py::test_no_moment_beside_a_withdrawn_identity_is_unknown` |
+| 29 | `test_actor_withdrawal.py::test_proof_later_than_now_is_not_yet_valid` |
+| 30 | `test_actor_withdrawal.py::test_ended_evidence_signs_nobody_in` |
+| 31 | `test_actor_withdrawal.py::test_an_answer_about_ending_is_a_bool` |
+| 32 | `test_actor_withdrawal.py::test_the_first_reason_is_the_one_whatever_else_is_wrong` |

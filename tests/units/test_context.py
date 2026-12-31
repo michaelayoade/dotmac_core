@@ -24,6 +24,7 @@ from weakref import proxy
 
 import pytest
 from fixed import assert_fixed, gives, read, refuses, said
+from lets_in_access import whole_claims, whole_identity
 from pickled import assert_not_pickled, assert_refused
 
 from dotmac_core import actor as actor_module
@@ -107,6 +108,7 @@ class Name(Verifier[str]):
             record_from,
             Verified,
             {
+                **whole_claims(),
                 "issuer": self.name,
                 "outside_id": evidence,
                 "kind": PEOPLE[evidence][1],
@@ -119,16 +121,22 @@ class Name(Verifier[str]):
 
 class Everybody(Directory):
     @override
+    def ended(self, issuer: str, evidence_id: str) -> bool:
+        return False
+
+    @override
     def find(self, issuer: str, outside_id: str) -> tuple[Known, ...]:
         one, kind = PEOPLE[outside_id]
         identity = gives(
             Identity,
             # No identity has the ID of a subject or of anything else.
-            id=UUID(int=100 + one.int),
-            issuer=issuer,
-            outside_id=outside_id,
-            subject_id=anew(one),
-            withdrawn=False,
+            **whole_identity(
+                id=UUID(int=100 + one.int),
+                issuer=issuer,
+                outside_id=outside_id,
+                subject_id=anew(one),
+                withdrawn=False,
+            ),
         )
         return ((identity, gives(Subject, id=anew(one), kind=kind, active=True)),)
 

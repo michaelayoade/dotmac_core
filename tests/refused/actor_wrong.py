@@ -36,6 +36,10 @@ class BadgeVerifier(Verifier[Badge]):
 
 class Records(Directory):
     @override
+    def ended(self, issuer: str, evidence_id: str) -> bool:
+        return False
+
+    @override
     def find(self, issuer: str, outside_id: str) -> tuple[Known, ...]:
         return ()
 

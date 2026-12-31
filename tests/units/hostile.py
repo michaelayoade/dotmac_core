@@ -4,6 +4,7 @@ The secret stands for what a host's text may hold, such as another tenant's data
 (DEC-035). The parts here carry only what a test says.
 """
 
+import builtins
 import traceback
 from functools import partial
 from typing import Final, override
@@ -26,8 +27,30 @@ def noted() -> Own:
     return one
 
 
+def of_python(one: type[Exception]) -> Exception:
+    """Make an exception of one of Python's classes, with the secret in it."""
+    if one is UnicodeDecodeError:
+        return UnicodeDecodeError("utf-8", HELD.encode(), 0, 1, HELD)
+    if one is UnicodeEncodeError:
+        return UnicodeEncodeError("utf-8", HELD, 0, 1, HELD)
+    if one is UnicodeTranslateError:
+        return UnicodeTranslateError(HELD, 0, 1, HELD)
+    if issubclass(one, BaseExceptionGroup):
+        return one(HELD, [ValueError(HELD)])
+    return one(HELD)
+
+
+#: Every class of exception that Python has built in, found and not listed.
+OF_PYTHON: Final = tuple(
+    dict.fromkeys(
+        one
+        for one in vars(builtins).values()
+        if isinstance(one, type) and issubclass(one, Exception)
+    )
+)
 #: Every kind that a later builder might treat apart from the others.
 RAISED: Final = {
+    **{f"python {one.__name__}": partial(of_python, one) for one in OF_PYTHON},
     "runtime": lambda: RuntimeError(HELD),
     "key": lambda: KeyError(HELD),
     "attribute": lambda: AttributeError(HELD),

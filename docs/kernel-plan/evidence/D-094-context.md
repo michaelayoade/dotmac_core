@@ -1007,3 +1007,102 @@ each abstract part is left out once; each text is refused when empty; each store
 same in every state. The sealed sample and both earlier blind ones, 126 entries, are all noticed by
 assertion on 3.12 and 3.13 (before: 123). The issuer of a verifier is read, unguarded, when the host makes
 an entry; the paper promises nothing there, and no test says either way.
+
+## Every text and ID in every near form (D-102)
+
+`tests/units/test_actor_texts.py`, `test_context_texts.py` and `near_texts.py`. Each part of a class and
+argument of a public call is read from the module; each must stand in the test's table, so that a new one
+fails until it has a rule (tried by adding one to a copy of each module). Every text, ID and key is given
+with space, tab, line end and an invisible character before, after and inside it, in another case, full
+width, composed and decomposed, empty, and of another class; the answer says refused, different or the
+same. One bad line or identity, first, middle or last among good ones, refuses the whole answer. The 226
+entries of all samples of K11a and K11b are noticed by assertion on 3.12 and 3.13.
+
+## The review after the last measure (D-102)
+
+**Figures.** The samples are 226 entries for K11a and K11b together: 126 in the sealed sample and the two
+earlier blind ones, and 100 in the last measure, 50 for each row. The last measure missed 0 of 50 for K11a
+and 1 of 50 for K11b, that one of access (D-102). All 226 are noticed by assertion now, on 3.12 and 3.13.
+An independent access review then found that of 101 mistakes of its own that change something 47
+passed at `c596018`, 28 of them of access. Its planting scripts hold 107 entries: 53 of them passed there,
+100 are noticed at `4459b2f` on 3.12 and 3.13. The 7 that pass: 6 change nothing (a replacement that is
+the same text; an f-string without a field; a condition that the order of the checks makes always true,
+twice; a trim of a line end that no line can hold; a trim of leading zeros, which keeps different IDs
+different), and 1 drops `from None` from the refusal of a stored DocType key, which the paper doesn't
+promise.
+
+**The re-review** of `4459b2f` planted 28 new mistakes for each row, and found that 13 of each passed.
+These 26 were found by the re-review, not by the row's own tests, which had been called complete. All 26
+are noticed by assertion now, on 3.12 and 3.13. Of the other two of its entries that pass, one asks the
+directory again after a `KeyboardInterrupt`, for which the paper promises nothing, and one changes the end
+of an actor only where the evidence is refused before an actor is made.
+
+**Given up (DEC-035).** No proof that each small mistake of the kinds of the fault tool's extension would
+be noticed, and the last measure is easier than the one before, since repeats count. No further sample.
+
+### Each access promise and what decides it
+
+| Promise | Decided by | Crossed |
+|---|---|---|
+| a line gives only what is stored | text of DocType, action and field names | every text one character away, long ones to 4096, in one of several names |
+| no context after an end or a withdrawal | moment, state, reach, fields, number of lines | end × withdrawn × lines (each reach, mixed, 1 to 6, fields or none) × giver × actor × tenant; the actor's end × reach × withdrawn; end long past and far ahead × lines |
+| only the named service, for an active person | actor, giver's state and kind | in the same product |
+| time is the gate's, in UTC | type and zone of clock and end | each thing that isn't a `datetime` in UTC × reach × withdrawn |
+| every entry, line and name is judged, and an actor of no other entry is taken | number, position | 1 to 9, a wrong one at each place |
+| nothing is missing that was stored | each part of `Line` and `Delegation` | each left out once |
+| a failed part gives no context and says nothing | each built-in exception class, each place | class × place; asked once; nothing returned, printed or logged |
+| only the own gate says `made` | which parts two gates share | entries, storage, clock, none, all |
+
+**Not crossed, and why.** Text × state, moment or tenant: a line is judged when it is made, before any of
+them is looked at. Order of lines × reach beyond the shapes above. Tenant is only carried (K12a judges it).
+More than nine entries, lines or names; two calls on threads; exceptions that aren't an `Exception`.
+
+## The re-review, by cause
+
+### What closes them, by cause (K11b)
+
+| Cause | Covers | Where |
+|---|---|---|
+| part of an ID read | each of the 128 bits of the delegation's, giver's and service's IDs | `test_context_promises.py` |
+| another ID of the question stands for one | the actor's identity, the delegation, tenant, correlation ID, nil and highest ID as service, delegation, giver or giver's subject | `test_context_promises.py` |
+| a state read only for small delegations | 1 to 12, 16, 32 and 64 lines of different kinds, 0 to 64 field names, both reaches, every refusal | `test_context_promises.py` |
+| `OWN` becomes `ALL` | the reach and names of a line as given, and the very lines in the context | `test_context_promises.py` |
+| a foreign sign in a key or name | look-alikes and full width at each place | `test_context_neighbours.py` |
+| calls that overlap and show another tenant's data | as for K11a: right calls between every two instructions, a right one and each other between every two lines; two gates that hold other tenants under the same IDs; two moments | `test_context_interleaved.py` |
+
+Not covered: as for K11a; what storage holds under one ID is its own.
+
+## What it must never do (DEC-034)
+
+The lines were written by somebody who didn't know the earlier misses. Each has at least one planted
+mistake that does what it forbids, in a copy of `src/`, on 3.12 and 3.13; every one is noticed by an
+assertion. 24 lines were held by the tests as they stood at `4459b2f`; line 14 wasn't for one of its two planted mistakes (the nil correlation ID let a refused delegation through), and has a new test.
+Planted for this row: 54. A file without a name before `::` stands in `tests/units/`.
+
+| Line | Test that decides it |
+|---:|---|
+| 1 | `test_context.py::test_r1_no_actor_of_this_gate` |
+| 2 | `test_context.py::test_r1_no_actor_of_this_gate` |
+| 3 | `test_context.py::test_r2_evidence_that_has_ended` |
+| 4 | `test_context.py::test_r2a_answers_that_contradict_themselves` |
+| 5 | `test_context.py::test_r2a_answers_that_contradict_themselves` |
+| 6 | `test_context.py::test_r2_every_reason` |
+| 7 | `test_context.py::test_r2_every_reason` |
+| 8 | `test_context_promises.py::test_each_state_end_reach_giver_and_actor_together` |
+| 9 | `test_context.py::test_r2_every_reason` |
+| 10 | `test_context.py::test_r2_every_reason` |
+| 11 | `test_context.py::test_r2_every_reason` |
+| 12 | `test_context_paper.py::test_a_delegation_is_handed_over_by_its_id` |
+| 13 | `test_context.py::test_r8_a_line`; `test_context.py::test_r8_a_delegation_has_lines` |
+| 14 | `test_context_promises.py::test_a_correlation_id_of_any_value_changes_no_answer` (new) |
+| 15 | `test_rows.py::test_the_public_names[row_k11b]`; `test_context_paper.py::test_the_core_keeps_no_current_context` |
+| 16 | `test_context.py::test_r4_no_part_is_changed`; `test_context.py::test_s7_all_stay_as_they_are` |
+| 17 | `test_context.py::test_s8_the_clock_once_and_storage_each_time`; `test_world_context.py::test_every_context_of_the_small_world` (twice when storage holds nothing) |
+| 18 | `test_context.py::test_r3_the_first_fault_is_the_one` |
+| 19 | `test_context_host.py::test_no_exception_of_a_host_reaches_the_caller` |
+| 20 | `test_context.py::test_r8_its_withdrawal`; `test_context.py::test_r8_a_delegation_has_lines`; `test_context.py::test_r8_the_end_of_a_delegation` |
+| 21 | `test_context.py::test_r5_whose_context`; `test_world_context.py::test_every_context_of_the_small_world` (the entries as mark) |
+| 22 | `test_context.py::test_r5_no_road_of_pickle`; `test_context.py::test_r7_a_context_built_beside_is_not_made`; `test_context.py::test_r7_a_gate_built_beside_does_nothing` |
+| 23 | `test_context.py::test_s8_the_clock_once_and_storage_each_time` |
+| 24 | `test_world_context.py::test_every_context_of_the_small_world` |
+| 25 | `test_context.py::test_what_is_shown` |
