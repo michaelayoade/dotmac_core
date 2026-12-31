@@ -100,6 +100,14 @@ Declined: crediting any failure of a test as noticed, since the run without a fa
 
 Reconsider if the code of K08b differs from its accepted design in `may_be_absent` or in the order of its rules.
 
+**DEC-020 · 31 December 2026 · A way back carries the name of the module that gives it (D-084).** Two modules, each right by itself, could both call their way back to `sample.node` "notes", and could then never be installed together, not even with one of them off. That breaks CP05 and CP10: independent authors can't know of each other. An added field already avoids it by carrying its source (`Member.key`), and one rule serves both (CP03, DP03).
+
+1. In the whole, a way back is called by its plain name if its link belongs to the module of the DocType it points to, and otherwise by `module.name`, as an added field is: `sample.node.alpha.notes`. The module is the first part of the key of the DocType with the link; nobody types it.
+2. "There once" and "must not be a field too" are judged on that whole name. So a field that `sample` adds later never breaks a module that points to it (CP08).
+3. K07b judges what it can see: the structures it's given and the DocType's own fields. K08b judges the whole name against the fields of the DocType as it is in the registry, those of other sources included.
+
+Declined: refusing with a better message, since the installer can't repair it; and a name of the host's choice, since it's a second road. Reconsider if a program outside must read a way back by a name that doesn't show the module.
+
 ## Recording a material choice
 
 The coordinator adds an entry when a decision affects multiple assignments, changes a shared contract or priority, introduces significant cost or risk, or needs an authorised decision. Link an existing decision record instead of repeating it. Give new entries the next unused DEC number. Preserve earlier entries and cross-link superseding decisions. Record a pending recommendation as pending. Do not treat it as permission to proceed.
