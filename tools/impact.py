@@ -11,8 +11,39 @@ import subprocess
 import sys
 from dataclasses import dataclass, fields
 from pathlib import Path
+from typing import TYPE_CHECKING, Final, Protocol, cast
+
+if TYPE_CHECKING:
+    from collections.abc import Callable
 
 RAW_FIELDS = 5
+
+
+class _Load(Protocol):
+    def __call__(
+        self,
+        text: bytes,
+        /,
+        *,
+        object_pairs_hook: Callable[[list[tuple[str, object]]], object],
+    ) -> object: ...
+
+
+#: ``json.loads``, which gives Any: here it gives an object, to be checked.
+_load: Final[_Load] = json.loads
+#: ``getattr`` gives Any; this says it gives an object.
+_attribute: Final[Callable[[object, str], object]] = getattr
+
+
+class Arguments(argparse.Namespace):
+    """Typed destinations filled by the argument parser."""
+
+    command: str
+    base: str
+    root: Path
+    expected: Path
+    evidence: Path
+    trusted_evidence_sha256: str
 
 
 def require(*, condition: bool, message: str) -> None:
@@ -148,7 +179,7 @@ def raw_changes(raw: bytes) -> tuple[tuple[str, bool], ...]:
         condition=bool(parts) and parts[-1] == b"" and not (len(parts) - 1) % 2,
         message="Malformed Git diff",
     )
-    result = []
+    result: list[tuple[str, bool]] = []
     for offset in range(0, len(parts) - 1, 2):
         header = parts[offset].split()
         require(
@@ -178,27 +209,34 @@ def documentation(target: Path, name: str) -> bool:
     return not any(marker in body for marker in ("#!", "```", "~~~", ">>>", ".. code"))
 
 
+def _identity_fields() -> list[str]:
+    # ``Field`` is generic, and ``fields`` gives it with Any; only names are read.
+    return [one.name for one in fields(Identity)]  # type: ignore[misc]
+
+
 def identity_problems(identity: Identity) -> tuple[str, ...]:
     """Reject absent, mutable or ambiguous identity components."""
     problems = [
         name
         for name in ("revision", "base")
-        if not re.fullmatch(r"(?:[0-9a-f]{40}|[0-9a-f]{64})", getattr(identity, name))
+        if not re.fullmatch(
+            r"(?:[0-9a-f]{40}|[0-9a-f]{64})", cast("str", _attribute(identity, name))
+        )
     ]
     problems.extend(
         name
         for name in ("lock", "tool", "environment", "configuration")
-        if not re.fullmatch(r"[0-9a-f]{64}", getattr(identity, name))
+        if not re.fullmatch(r"[0-9a-f]{64}", cast("str", _attribute(identity, name)))
     )
     if not re.fullmatch(r"\d+\.\d+\.\d+(?:[a-zA-Z0-9.+-]*)", identity.python):
         problems.append("python")
     problems.extend(
         name
         for name in ("python", "guarantee", "scope")
-        if not getattr(identity, name).strip()
+        if not cast("str", _attribute(identity, name)).strip()
     )
     for name in ("cases", "artifacts"):
-        values = getattr(identity, name)
+        values = cast("tuple[str, ...]", _attribute(identity, name))
         if (
             not values
             or len(set(values)) != len(values)
@@ -223,20 +261,21 @@ def compare(
     if not evidence.complete or not evidence.passed:
         problems.append("incomplete or failed evidence")
     problems.extend(
-        field.name
-        for field in fields(Identity)
-        if getattr(expected, field.name) != getattr(evidence.identity, field.name)
+        name
+        for name in _identity_fields()
+        if _attribute(expected, name) != _attribute(evidence.identity, name)
     )
-    return tuple(dict.fromkeys(problems))
+    return tuple(sorted(set(problems), key=problems.index))
 
 
 def mapping(value: object, keys: set[str]) -> dict[str, object]:
     """Require exactly the documented manifest fields."""
     require(
-        condition=isinstance(value, dict) and set(value) == keys,
+        condition=isinstance(value, dict)
+        and set(cast("dict[object, object]", value)) == keys,
         message="Manifest fields missing or unknown",
     )
-    return value
+    return cast("dict[str, object]", value)
 
 
 def text_field(value: dict[str, object], key: str) -> str:
@@ -253,15 +292,15 @@ def sequence_field(value: dict[str, object], key: str) -> tuple[str, ...]:
     item = value[key]
     require(
         condition=isinstance(item, list)
-        and all(isinstance(entry, str) for entry in item),
+        and all(isinstance(entry, str) for entry in cast("list[object]", item)),
         message="Invalid manifest sequence",
     )
-    return tuple(item)
+    return tuple(cast("list[str]", item))
 
 
 def read_identity(value: object) -> Identity:
     """Decode an identity without silently defaulting missing inputs."""
-    data = mapping(value, {field.name for field in fields(Identity)})
+    data = mapping(value, set(_identity_fields()))
     return Identity(
         revision=text_field(data, "revision"),
         base=text_field(data, "base"),
@@ -288,9 +327,9 @@ def read_evidence(value: object) -> Evidence:
     )
     return Evidence(
         read_identity(data["identity"]),
-        complete=data["complete"],
-        passed=data["passed"],
-        dirty=data["dirty"],
+        complete=cast("bool", data["complete"]),
+        passed=cast("bool", data["passed"]),
+        dirty=cast("bool", data["dirty"]),
     )
 
 
@@ -315,7 +354,8 @@ def main(argv: list[str] | None = None) -> int:
     reuse.add_argument("evidence", type=Path)
     reuse.add_argument("--root", type=Path, default=Path.cwd())
     reuse.add_argument("--trusted-evidence-sha256", required=True)
-    args = parser.parse_args(argv)
+    args = Arguments()
+    parser.parse_args(argv, namespace=args)
     try:
         if args.command == "recommend":
             report = inspect(args.root, args.base)
@@ -327,10 +367,10 @@ def main(argv: list[str] | None = None) -> int:
             print("No check or authority is waived.")
             return 0
         expected = read_identity(
-            json.loads(args.expected.read_bytes(), object_pairs_hook=unique_object)
+            _load(args.expected.read_bytes(), object_pairs_hook=unique_object)
         )
         payload = args.evidence.read_bytes()
-        evidence = read_evidence(json.loads(payload, object_pairs_hook=unique_object))
+        evidence = read_evidence(_load(payload, object_pairs_hook=unique_object))
         trusted = hashlib.sha256(payload).hexdigest() == args.trusted_evidence_sha256
         dirty = bool(
             git(

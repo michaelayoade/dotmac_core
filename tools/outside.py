@@ -16,11 +16,14 @@ import sys
 import tempfile
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
-from typing import Final
+from typing import TYPE_CHECKING, Final, cast
 
 from architecture import UNITS
 from declarations import refusals
 from install import LOAD
+
+if TYPE_CHECKING:
+    from collections.abc import Callable
 
 ROOT: Final = Path(__file__).resolve().parent.parent
 OUTSIDE: Final = ROOT / "tests" / "outside"
@@ -71,10 +74,12 @@ def digest(place: Path) -> str:
 
 def expected(tool: str, path: Path) -> set[tuple[int, str]]:
     """Give the line and the code that each wrong example names itself."""
+    # One group in the pattern: each find is its text.
+    codes: Callable[[str], list[str]] = re.compile(rf"expect-{tool}: ([\w-]+)").findall
     return {
         (number, code)
         for number, line in enumerate(path.read_text("utf-8").splitlines(), 1)
-        for code in re.findall(rf"expect-{tool}: ([\w-]+)", line)
+        for code in codes(line)
     }
 
 
@@ -84,31 +89,42 @@ def same(what: str, found: object, wanted: object) -> None:
         raise WrongError(what, f"found:  {found}\nwanted: {wanted}")
 
 
+def read(text: str) -> object:
+    """Read what a type checker printed."""
+    load: Callable[[str], object] = json.loads
+    return load(text)
+
+
 def check_types(name: str, python: Path, work: Path) -> None:
     """Both accept the package and ``app.py``, and refuse ``wrong.py`` by line."""
     mypy = (sys.executable, "-m", "mypy", "--strict", "--cache-dir=/dev/null")
-    mypy = (*mypy, "--python-executable", python)
+    judge = (*mypy, "--python-executable", python)
     pyright = (sys.executable, "-m", "pyright", "-p", work, "--pythonpath", python)
     wrong = work / "wrong.py"
     package = f"outside_{name}"
     (installed,) = python.parent.parent.glob(f"lib/python*/site-packages/{package}")
     with ThreadPoolExecutor() as pool:
         steps = [
-            pool.submit(run, *mypy, "app.py", cwd=work),
+            pool.submit(run, *judge, "app.py", cwd=work),
             pool.submit(run, *pyright, "app.py", cwd=work),
-            pool.submit(run, *mypy, "-O", "json", "wrong.py", cwd=work, code=1),
+            pool.submit(run, *judge, "-O", "json", "wrong.py", cwd=work, code=1),
             pool.submit(run, *pyright, "--outputjson", "wrong.py", cwd=work, code=1),
         ]
         steps += [
-            pool.submit(run, *mypy, "-p", package, cwd=work),
+            pool.submit(run, *judge, "-p", package, cwd=work),
             pool.submit(run, *pyright, installed / "__init__.py", cwd=work),
         ]
         said = [step.result()[0] for step in steps]
-    lines = [json.loads(line) for line in said[2].splitlines()]
+    # Both print these shapes; another one stops the step with an error.
+    lines = [cast("dict[str, object]", read(line)) for line in said[2].splitlines()]
     same("mypy", {(d["line"], d["code"]) for d in lines}, expected("mypy", wrong))
+    printed = cast("dict[str, list[dict[str, object]]]", read(said[3]))
     found = {
-        (d["range"]["start"]["line"] + 1, d["rule"])
-        for d in json.loads(said[3])["generalDiagnostics"]
+        (
+            cast("dict[str, dict[str, int]]", one["range"])["start"]["line"] + 1,
+            one["rule"],
+        )
+        for one in printed["generalDiagnostics"]
     }
     same("pyright", found, expected("pyright", wrong))
 
@@ -128,7 +144,11 @@ def check_package(name: str, python: Path, made: Path) -> None:
     check_types(name, python, work)
     source = OUTSIDE / name / "src" / f"outside_{name}" / "__init__.py"
     for right in (source, work / "app.py"):
-        same(f"declarations in {right.name}", refusals(right.read_text("utf-8")), set())
+        same(
+            f"declarations in {right.name}",
+            refusals(right.read_text("utf-8")),
+            set[object](),
+        )
     wrong = work / "wrong.py"
     wanted = expected("declarations", wrong)
     same("declarations", refusals(wrong.read_text("utf-8")), wanted)

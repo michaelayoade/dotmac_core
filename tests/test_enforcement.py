@@ -24,6 +24,7 @@ import declarations  # noqa: E402
 import faults  # noqa: E402
 import fixed  # noqa: E402
 import gate  # noqa: E402
+import sources  # noqa: E402
 
 REFUSED = sorted((ROOT / "tests" / "refused").glob("*.py"))
 PROJECT = (ROOT / "pyproject.toml").read_text(encoding="utf-8")
@@ -1810,7 +1811,7 @@ def test_one_call():
 
     @dataclass(frozen=thing.LIMIT == 1, slots=True)
     class Answer:
-        pass
+        extra: int = 0
 
     assert_fixed(Answer())
 """
@@ -2218,3 +2219,374 @@ def test_a_fixed_answer_refuses_by_the_class_itself(
 @pytest.mark.parametrize("error", [TypeError, FrozenInstanceError])
 def test_a_fixed_answer_is_accepted(error: type[Exception]) -> None:
     fixed.assert_fixed(_refusing(error))
+
+
+TYPED_TOOL = "def double(value: int) -> int:\n    return value * 2\n"
+BARE_TOOL = "def double(value):\n    return value * 2\n"
+ANY_TOOL = """import json
+
+
+def read(text: str) -> object:
+    return json.loads(text)
+"""
+
+
+@pytest.mark.parametrize(
+    ("file", "text", "passed"),
+    [
+        ("made.py", TYPED_TOOL, True),
+        ("made.py", BARE_TOOL, False),
+        ("below/made.py", BARE_TOOL, False),
+        ("readiness.py", BARE_TOOL, False),
+        ("made.py", ANY_TOOL, False),
+    ],
+    ids=["typed", "no types", "in a folder", "imported as a package", "an Any"],
+)
+def test_a_tool_without_types_fails_its_check(
+    file: str,
+    text: str,
+    passed: bool,  # noqa: FBT001
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    tools = tmp_path / "tools"
+    (tools / "below").mkdir(parents=True)
+    shutil.copy(ROOT / "pyproject.toml", tmp_path)
+    for name in ("assurance.py", "impact.py", "readiness.py", "other.py"):
+        (tools / name).write_text(TYPED_TOOL, "utf-8")
+    (tools / file).write_text(text, "utf-8")
+    monkeypatch.setattr(check, "ROOT", tmp_path)
+    _, held, said = check.run("tool-types")
+    assert held is passed, said
+    assert passed or Path(file).name in said
+
+
+TWICE = "the same faulty text twice"
+
+
+def _the_same_twice(text: str) -> Iterator[tuple[str, str]]:
+    if text:
+        yield "one", WRONG
+        yield "another", WRONG
+
+
+@pytest.mark.parametrize("part", [0, 1, 2], ids=["the whole run", "shard 1", "shard 2"])
+def test_a_run_refuses_the_same_faulty_text_twice(
+    part: int,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    _made_up(tmp_path, monkeypatch, (ONLY_PASSES,))
+    monkeypatch.setattr(faults, "faults", _the_same_twice)
+    assert _run_as(tmp_path / "record", part) == 1
+    assert f"no evidence: {TWICE}: thing.py another" in capsys.readouterr().out
+
+
+def test_two_files_may_hold_the_same_faulty_text(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    path = _made_up(tmp_path, monkeypatch, (ONLY_PASSES,))
+    path.with_name("other.py").write_text(MODULE, "utf-8")
+    full = faults.every()
+    assert len({faulty for _, _, faulty in full}) < len(full)
+    assert faults.repeated(full) == []
+
+
+def test_the_gate_refuses_one_fault_put_in_the_place_of_another(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    folder = _made_up_shards(tmp_path, monkeypatch)
+    full = faults.every()
+    full[1] = (full[0][0], full[0][1], full[0][2])
+    first = next(one for one in _rows(gate.where(folder, 1)) if "fault" in one)
+    path = gate.where(folder, 2)
+    rows = [
+        row | {"fault": first["fault"], "code": first["code"]}
+        if row.get("index") == 1 and "fault" in row
+        else row
+        for row in _rows(path)
+    ]
+    path.write_text("".join(f"{json.dumps(row)}\n" for row in rows), "utf-8")
+    monkeypatch.setattr(faults, "every", lambda: full)
+    said = gate.list_problems(folder, 2)
+    _refused_for(said, TWICE)
+
+
+#: A small module with one place for each kind of fault.
+FIXTURE = """from dataclasses import dataclass
+
+
+@dataclass
+class FixturePair:
+    left: str
+    right: str
+
+
+def pick(pair: FixturePair, number: int) -> str:
+    if not number > 1: raise ValueError("low")
+    for _ in (True,):
+        print(type(pair) is FixturePair)
+        print(pair.left != pair.right)
+        print(number < 2 <= number)
+        print(number >= 3)
+        print(pair is None)
+        print(pair is not None)
+        print(number in (4,))
+        print(number not in (5,))
+        print(type(pair) is not FixturePair)
+        print(pair.left == pair.right)
+        break
+    return pair.left if number == 2 else pair.right
+"""
+
+IF = 'if not number > 1: raise ValueError("low")'
+KIND = "type(pair) is FixturePair"
+NOT_KIND = "type(pair) is not FixturePair"
+EITHER = "pair.left if number == 2 else pair.right"
+
+
+def _printed(line: int, was: str) -> tuple[str, int, str, str, str]:
+    """Give the fault that leaves out a line which only prints."""
+    return "call left out", line, f"print({was})", "pass", f"print({was}) left out"
+
+
+#: Every fault of ``FIXTURE``, written out by hand: its kind, the line, what
+#: stands there, what stands there instead, and how the list calls it. The
+#: generator is checked by this and not by itself.
+BY_HAND = (
+    ("if left out", 11, IF, "pass", "if not number > 1: left out"),
+    ("not removed", 11, "not number", "number", "not number > 1 -> number > 1"),
+    ("> to >=", 11, "> 1", ">= 1", "number > 1 -> number >= 1"),
+    ("int up", 11, "> 1", "> 2", "1 -> 2"),
+    ("int down", 11, "> 1", "> 0", "1 -> 0"),
+    (
+        "raise left out",
+        11,
+        'raise ValueError("low")',
+        "pass",
+        "raise ValueError('low') left out",
+    ),
+    ("str changed", 11, '"low"', '"low?"', "'low' -> 'low?'"),
+    ("bool flipped", 12, "True", "False", "True -> False"),
+    _printed(13, KIND),
+    ("is to is not", 13, " is ", " is not ", f"{KIND} -> {NOT_KIND}"),
+    (
+        "type is to isinstance",
+        13,
+        KIND,
+        "isinstance(pair, FixturePair)",
+        f"{KIND} -> isinstance(pair, FixturePair)",
+    ),
+    _printed(14, "pair.left != pair.right"),
+    ("!= to ==", 14, "!=", "==", "pair.left != pair.right -> pair.left == pair.right"),
+    (
+        "!= to is not",
+        14,
+        "!=",
+        "is not",
+        "pair.left != pair.right -> pair.left is not pair.right",
+    ),
+    ("other attribute", 14, "pair.left", "pair.right", "pair.left -> pair.right"),
+    ("other attribute", 14, "pair.right", "pair.left", "pair.right -> pair.left"),
+    _printed(15, "number < 2 <= number"),
+    ("< to <=", 15, "< 2", "<= 2", "number < 2 <= number -> number <= 2 <= number"),
+    ("<= to <", 15, "<=", "<", "number < 2 <= number -> number < 2 < number"),
+    ("int up", 15, "< 2", "< 3", "2 -> 3"),
+    ("int down", 15, "< 2", "< 1", "2 -> 1"),
+    _printed(16, "number >= 3"),
+    (">= to >", 16, ">=", ">", "number >= 3 -> number > 3"),
+    ("int up", 16, "3", "4", "3 -> 4"),
+    ("int down", 16, "3", "2", "3 -> 2"),
+    _printed(17, "pair is None"),
+    ("is to is not", 17, " is ", " is not ", "pair is None -> pair is not None"),
+    _printed(18, "pair is not None"),
+    ("is not to is", 18, "is not", "is", "pair is not None -> pair is None"),
+    _printed(19, "number in (4,)"),
+    ("in to not in", 19, " in ", " not in ", "number in (4,) -> number not in (4,)"),
+    ("int up", 19, "4", "5", "4 -> 5"),
+    ("int down", 19, "4", "3", "4 -> 3"),
+    _printed(20, "number not in (5,)"),
+    ("not in to in", 20, "not in", "in", "number not in (5,) -> number in (5,)"),
+    ("int up", 20, "5", "6", "5 -> 6"),
+    ("int down", 20, "5", "4", "5 -> 4"),
+    _printed(21, NOT_KIND),
+    ("is not to is", 21, "is not", "is", f"{NOT_KIND} -> {KIND}"),
+    (
+        "type is not to not isinstance",
+        21,
+        NOT_KIND,
+        "not isinstance(pair, FixturePair)",
+        f"{NOT_KIND} -> not isinstance(pair, FixturePair)",
+    ),
+    _printed(22, "pair.left == pair.right"),
+    ("== to !=", 22, "==", "!=", "pair.left == pair.right -> pair.left != pair.right"),
+    ("== to is", 22, "==", "is", "pair.left == pair.right -> pair.left is pair.right"),
+    ("other attribute", 22, "pair.left", "pair.right", "pair.left -> pair.right"),
+    ("other attribute", 22, "pair.right", "pair.left", "pair.right -> pair.left"),
+    ("break left out", 23, "break", "pass", "break left out"),
+    ("body of a choice", 24, EITHER, "pair.left", f"{EITHER} -> pair.left"),
+    ("other of a choice", 24, EITHER, "pair.right", f"{EITHER} -> pair.right"),
+    ("== to !=", 24, "==", "!=", "number == 2 -> number != 2"),
+    ("int up", 24, "== 2", "== 3", "2 -> 3"),
+    ("int down", 24, "== 2", "== 1", "2 -> 1"),
+    ("other attribute", 24, "pair.left", "pair.right", "pair.left -> pair.right"),
+    ("other attribute", 24, "pair.right", "pair.left", "pair.right -> pair.left"),
+)
+
+#: The kinds of fault there are.
+KINDS = {
+    *("< to <=", "<= to <", "> to >=", ">= to >", "== to !=", "!= to =="),
+    *("is to is not", "is not to is", "in to not in", "not in to in"),
+    *("== to is", "!= to is not", "other attribute"),
+    *("type is to isinstance", "type is not to not isinstance"),
+    *("not removed", "bool flipped", "int up", "int down", "str changed"),
+    *("body of a choice", "other of a choice"),
+    *("call left out", "if left out", "raise left out", "break left out"),
+}
+
+
+def test_the_faults_of_a_small_module_are_these() -> None:
+    wanted = []
+    for _, line, was, instead, said in BY_HAND:
+        lines = FIXTURE.splitlines()
+        assert was in lines[line - 1]
+        lines[line - 1] = lines[line - 1].replace(was, instead, 1)
+        changed = ast.unparse(ast.parse("\n".join(lines)))
+        wanted.append((f"line {line}: {said}", changed))
+    assert sorted(faults.faults(FIXTURE)) == sorted(wanted)
+    assert {kind for kind, *_ in BY_HAND} == KINDS
+
+
+@pytest.mark.parametrize(
+    ("text", "name"),
+    [
+        ("from math import MissingClassXYZ", "MissingClassXYZ"),
+        ("from dataclasses import MissingClassXYZ", "MissingClassXYZ"),
+    ],
+)
+def test_a_class_the_library_does_not_have_stops_the_list(text: str, name: str) -> None:
+    with pytest.raises(AttributeError):
+        faults._takes_a_subclass(name, ast.parse(text))  # noqa: SLF001
+
+
+IGNORED = "def double(value: int) -> int:\n    return value * 2  "
+#: Every refusal of a comment shows the one spelling that is allowed.
+SPELLING = "`# type: ignore[code]  # the reason`"
+
+
+@pytest.mark.parametrize(
+    ("file", "text", "refused"),
+    [
+        ("tools/made.pyi", "def double(value: int) -> int: ...\n", "a stub"),
+        ("tools/below/made.pyi", "", "a stub"),
+        ("src/dotmac_core/made.pyi", "", "a stub"),
+        ("tests/units/made.pyi", "", "a stub"),
+        ("tools/made.py", IGNORED + "# type: ignore\n", SPELLING),
+        ("tools/made.py", IGNORED + "# type: ignore  # because\n", SPELLING),
+        ("tools/made.py", IGNORED + "# type: ignore[misc]\n", SPELLING),
+        ("tools/made.py", IGNORED + "# type: ignore[misc]  #\n", SPELLING),
+        ("tools/made.py", IGNORED + "#type:ignore[misc]\n", SPELLING),
+        ("tools/made.py", "# why\n\n" + IGNORED + "# type: ignore[misc]\n", SPELLING),
+        (
+            "tools/made.py",
+            "x = 1  # why\ny = x  # type: ignore[misc]\n",
+            SPELLING,
+        ),
+        (
+            "tools/made.py",
+            "x = 1  # type: ignore[misc]  # why\ny = x  # type: ignore[misc]\n",
+            SPELLING,
+        ),
+        ("src/dotmac_core/made.py", IGNORED + "# type: ignore[misc]\n", SPELLING),
+        ("tools/made.py", IGNORED + "# pyright: ignore[reportAny]\n", SPELLING),
+        ("tools/made.py", "# mypy: ignore-errors\n", SPELLING),
+        ("tools/made.py", "# pyright: basic\n", SPELLING),
+        ("tools/made.py", IGNORED + "# type: ignore[misc]  # the library\n", ""),
+        (
+            "tools/made.py",
+            "def one() -> None:\n    # the library\n    x = 1  # type: ignore[misc]\n",
+            "",
+        ),
+        ("tools/made.py", "# ``it`` says\nx = 1  # type: ignore[misc]\n", ""),
+        ("tools/made.py", 'SAID = "# type: ignore"\n', ""),
+        ("tests/units/made.py", IGNORED + "# type: ignore\n", ""),
+        ("tests/refused/made.py", IGNORED + "# type: ignore\n", ""),
+        ("tools/made.py", "x = 1  # subtype: ignored by callers\n", ""),
+        ("tools/made.py", "x = 1  # subtype: ignore it\n", ""),
+        ("tools/made.py", "x = 1  # the type: ignored here\n", ""),
+        ("tools/made.py", "x = 1  # type: ignore_it\n", SPELLING),
+        (
+            "tools/made.py",
+            "# why\nx = 1  # type: ignore[misc, assignment, attr-defined]\n",
+            "",
+        ),
+        ("tests/typing_schema.py", IGNORED + "# type: ignore\n", SPELLING),
+        ("tests/typing_actor.py", IGNORED + "# type: ignore[misc]\n", SPELLING),
+        ("tests/typing_schema.py", IGNORED + "# type: ignore[misc]  # why\n", ""),
+        ("tools/made.py", "# why\nx = 1  # type: ignore[misc, assignment]\n", ""),
+        (
+            "tools/made.py",
+            "x: int = ''  # type: ignore[assignment]  # pyright: ignore[reportAny]\n",
+            SPELLING,
+        ),
+        (
+            "tools/made.py",
+            "x = 1  # type: ignore[misc]  # as mypy: wants\n",
+            SPELLING,
+        ),
+        (
+            "tools/made.py",
+            "# pyright: ignore is meant\nx = 1  # type: ignore[misc]\n",
+            SPELLING,
+        ),
+        ("tools/made.py", "# why\nx = 1  # type: ignore [misc]\n", SPELLING),
+        ("tools/made.py", "x = 1  # type: ignore[misc] # one space\n", SPELLING),
+        ("tools/made.py", "x = 1  # why  # type: ignore[misc]  # why\n", SPELLING),
+        ("tools/made.py", "x = 1  # type: ignore[misc]  # 12\n", SPELLING),
+        ("tools/made.py", "# why\n# type: ignore[misc]\nx = 1\n", SPELLING),
+        ("tools/made.py", 'S = """\n# why"""  # type: ignore[misc]\n', SPELLING),
+        ("tools/made.py", "x = 1  # an earlier type: ignore stood here\n", SPELLING),
+        ("tools/made.py", "x = 1  # TYPE : IGNORE\n", SPELLING),
+        ("tools/made.py", '"""Words.\n\n# mypy: ignore-errors\n"""\n', SPELLING),
+        ("tools/made.py", 'S = """\n  #pyright: basic\n"""\n', SPELLING),
+    ],
+)
+def test_the_source_holds_no_stub_and_no_bare_ignore(  # noqa: PLR0913, PLR0917
+    file: str,
+    text: str,
+    refused: str,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    for folder in ("tools", "src", "tests"):
+        (tmp_path / folder).mkdir()
+    path = tmp_path / file
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(text, "utf-8")
+    monkeypatch.chdir(tmp_path)
+    assert sources.main() == bool(refused)
+    said = capsys.readouterr().out
+    assert not refused or (refused in said and file in said)
+
+
+def test_the_check_of_the_tools_reads_the_source_first() -> None:
+    first, *_ = check.CHECKS["tool-types"]
+    assert Path(first[-1]).name == "sources.py"
+
+
+def test_the_source_check_takes_the_typed_files_from_the_checks(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    path = tmp_path / "tests" / "another.py"
+    path.parent.mkdir()
+    path.write_text("x = 1  # type: ignore\n", "utf-8")
+    monkeypatch.chdir(tmp_path)
+    assert not sources.main()
+    monkeypatch.setattr(check, "TYPED", ("tests/another.py",))
+    assert sources.main()
+
+
+def test_the_message_of_the_source_check_says_how_codes_are_written() -> None:
+    assert "codes separated by `, `" in sources.SAID
