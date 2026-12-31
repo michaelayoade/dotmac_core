@@ -952,3 +952,26 @@ other test.
 | actor.py:409 | `if not isinstance(value, Entry):` | `test_actor.py::test_only_an_entry_itself_makes_or_knows_actors[beside_by_statement]` |
 | actor.py:404 | `return getattr(actor, "origin", None) is self._mark` | `test_actor.py::test_only_an_actor_itself_was_made[beside_by_statement]` |
 | actor.py:359 | `pass` | `test_actor.py::test_the_issuer_is_one_line[]` |
+
+## Sentences of the paper that had no test
+
+Each promise of the paper was broken on purpose, one at a time. These are the ones for which at `9f617ba`
+no test of the row failed by an assertion ("none": all passed; "crash": a test only raised). Each now has
+one, in `tests/units/test_actor_paper.py`, on Python 3.12.15 and 3.13.16.
+The `copy.replace` one exists on 3.13 only.
+
+- crash: `Actor()` and `Actor(subject_id=...)` end in Python's own `TypeError`
+- crash (3.13): `copy.replace` of an actor with nothing changed ends in `TypeError`
+- crash: a copy of an entry, deep or not, is the entry; the same for an actor
+- crash: `Subject` and `Identity` are made by name only
+- crash: a text of 512 characters is accepted
+- none: `evidence_id` is at most 512 characters
+- none: the members of `Reason` are those listed
+- none: a refusal of the verifier is `REFUSED`, whether it holds no fault or several
+- none: `verify` answers with `Accepted` and a `Verified`: claims, or a `Verified` alone, are a wrong program
+- none: the time never comes from the caller
+- crash: a state can't be set on an entry
+- none: no class is built on `Actor`, also beside a second base
+- none: `Verifier` and `Directory` are abstract
+
+The promises about the type checkers are proven by `tools/check.py`, not by these tests.

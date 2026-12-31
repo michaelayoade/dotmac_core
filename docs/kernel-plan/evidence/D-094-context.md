@@ -934,3 +934,28 @@ other test.
 | context.py:45 | `pass` | `test_world_context.py`, `test_context.py::test_r8_a_line[action-*-must be a name]` |
 | context.py:53 | `pass` | `test_world_context.py`, `test_context.py::test_r8_a_line[doctype-node-must be the key of a DocType]` |
 | context.py:354 | `return getattr(context, "origin", None) is self._mark` | `test_context.py::test_r7_a_context_built_beside_is_not_made[by_statement]` |
+
+## Sentences of the paper that had no test
+
+Each promise of the paper was broken on purpose, one at a time. These are the ones for which at `9f617ba`
+no test of the row failed by an assertion ("none": all passed; "crash": a test only raised). Each now has
+one, in `tests/units/test_context_paper.py`, on Python 3.12.15 and 3.13.16.
+The `copy.replace` one exists on 3.13 only.
+
+- none: a delegation given where its ID is asked is refused
+- none: a context given where a correlation ID is asked is refused
+- none: nothing is decided by the correlation ID
+- crash: a line's fields may be empty (one line in a parameter list of `test_context.py` also stopped every
+  test; it now names a field)
+- none: every part of a line is said, there is no default
+- crash: a delegation has one, two, three or more lines
+- crash: `Line` is made by name only
+- none: `Delegations` is abstract
+- crash: a gate and a context, copied deep, are themselves
+- crash: `Context()` ends in Python's own `TypeError`
+- crash (3.13): `copy.replace` of a context with nothing changed ends in `TypeError`
+- crash: a state can't be set on a gate
+- none: no class is built on `Gate`, also beside a second base
+- none: the core keeps no current context
+
+The promises about the type checkers are proven by `tools/check.py`, not by these tests.
