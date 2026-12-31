@@ -16,6 +16,7 @@ import architecture  # noqa: E402
 import check  # noqa: E402
 import declarations  # noqa: E402
 import faults  # noqa: E402
+import guarded  # noqa: E402
 
 REFUSED = sorted((ROOT / "tests" / "refused").glob("*.py"))
 PROJECT = (ROOT / "pyproject.toml").read_text(encoding="utf-8")
@@ -775,3 +776,83 @@ def test_a_first_use_case_hands_its_helper_one_ready_call() -> None:
         for one in handed
         if isinstance(one, ast.Lambda) or (isinstance(one, ast.Name) and one.id in own)
     ] == []
+
+
+def test_the_unit_tests_catch_one_ready_call_only() -> None:
+    units = faults.ROOT / "tests" / "units"
+    files = {path.name: path.read_text("utf-8") for path in units.rglob("*.py")}
+    assert files
+    assert guarded.problems(files) == []
+
+
+CATCHING_HELPER = """
+def caught(call):
+    with pytest.raises(TypeError):
+        call()
+
+def through(word, make):
+    caught(make)
+"""
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "with pytest.raises(E):\n    f(g())\n",
+        "with pytest.raises(E):\n    f().g()\n",
+        "with pytest.raises(E):\n    a = make()\n    f(a)\n",
+        "with pytest.raises(E):\n    f(x + 1)\n",
+        "with contextlib.suppress(E):\n    f(g())\n",
+        "try:\n    f(g())\nexcept E:\n    pass\n",
+        "pytest.raises(E, f, g())\n",
+        "from pytest import raises\n",
+        "def test(request):\n    request.getfixturevalue('one')\n",
+        "with pytest.raises(E):\n    class A(g()):\n        pass\n",
+        CATCHING_HELPER + "def test():\n    def make():\n        a = g()\n"
+        "        class A:\n            x: int = a\n    caught(make)\n",
+        CATCHING_HELPER + "caught(lambda: f(g()))\n",
+        CATCHING_HELPER + "def make():\n    a = g()\n    return f(a)\n"
+        "TABLE = [make()]\ncaught(make)\n",
+        CATCHING_HELPER + "through('a', lambda: f(g()))\n",
+        CATCHING_HELPER
+        + "def test():\n    def make():\n        a = g()\n        f(a)\n"
+        "    caught(make)\n",
+        CATCHING_HELPER + "def test():\n    for make in (lambda: f(g()),):\n"
+        "        caught(make)\n",
+        CATCHING_HELPER + "@pytest.mark.parametrize('make', [lambda: f(g())])\n"
+        "def test(make):\n    caught(make)\n",
+        CATCHING_HELPER + "def table():\n    return [lambda: f(g())]\n"
+        "@pytest.mark.parametrize('make', table())\n"
+        "def test(make):\n    caught(make)\n",
+        (
+            "def test():\n    for make in (lambda: f(g()),):\n"
+            "        with pytest.raises(E):\n            make()\n"
+        ),
+    ],
+)
+def test_more_than_the_one_call_is_refused(text: str) -> None:
+    assert guarded.problems({"test_made_up.py": text})
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "with pytest.raises(E):\n    f(a, b.c, (d, -1), {**e, 'k': g}, lambda: h())\n",
+        "with pytest.raises(E):\n    a.b = 1\n",
+        "with pytest.raises(E):\n    del a[b]\n",
+        "with pytest.raises(E):\n    class A(B):\n        x: C[D] = field(e)\n",
+        CATCHING_HELPER + "def test():\n    def make():\n        for _ in (1, 2):\n"
+        "            class A:\n                x: int = field(e)\n"
+        "    caught(make)\n",
+        CATCHING_HELPER + "caught(lambda: f(a))\n",
+        CATCHING_HELPER + "caught(pickle.dumps)\n",
+        "def test():\n    value = g()\n    with pytest.raises(E):\n        f(value)\n",
+        # A table that no guard runs may make what it likes.
+        (
+            "@pytest.mark.parametrize('make', [lambda: f(g())])\n"
+            "def test(make):\n    make()\n"
+        ),
+    ],
+)
+def test_one_ready_call_is_accepted(text: str) -> None:
+    assert guarded.problems({"test_made_up.py": text}) == []

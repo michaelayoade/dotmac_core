@@ -11,15 +11,11 @@ is no list of exceptions.
 from __future__ import annotations
 
 import ast
-from pathlib import Path
 from typing import TYPE_CHECKING, Final
-
-import pytest
 
 if TYPE_CHECKING:
     from collections.abc import Iterator, Sequence
 
-UNITS: Final = Path(__file__).resolve().parent / "units"
 NOT_READY: Final = "what is caught must be one call with its arguments ready"
 
 type Function = ast.FunctionDef | ast.AsyncFunctionDef
@@ -142,11 +138,11 @@ def _one_call(function: ast.FunctionDef) -> bool:
 
 
 def _is_raises(node: ast.expr) -> bool:
-    if not isinstance(node, ast.Call):
-        return False
-    name = node.func
-    last = name.attr if isinstance(name, ast.Attribute) else getattr(name, "id", "")
-    return last in ("raises", "suppress")
+    match node:
+        case ast.Call(func=ast.Attribute(attr=name) | ast.Name(id=name)):
+            return name in ("raises", "suppress")
+        case _:
+            return False
 
 
 def _guarded(node: ast.AST) -> list[ast.stmt]:
@@ -405,81 +401,3 @@ def problems(files: dict[str, str]) -> list[str]:
         for name, unit in units.items()
         for line in sorted(_Check(unit, helpers).run())
     ]
-
-
-def test_the_unit_tests_catch_one_ready_call_only() -> None:
-    files = {path.name: path.read_text("utf-8") for path in UNITS.rglob("*.py")}
-    assert files
-    assert problems(files) == []
-
-
-HELPER = """
-def caught(call):
-    with pytest.raises(TypeError):
-        call()
-
-def through(word, make):
-    caught(make)
-"""
-
-
-@pytest.mark.parametrize(
-    "text",
-    [
-        "with pytest.raises(E):\n    f(g())\n",
-        "with pytest.raises(E):\n    f().g()\n",
-        "with pytest.raises(E):\n    a = make()\n    f(a)\n",
-        "with pytest.raises(E):\n    f(x + 1)\n",
-        "with contextlib.suppress(E):\n    f(g())\n",
-        "try:\n    f(g())\nexcept E:\n    pass\n",
-        "pytest.raises(E, f, g())\n",
-        "from pytest import raises\n",
-        "def test(request):\n    request.getfixturevalue('one')\n",
-        "with pytest.raises(E):\n    class A(g()):\n        pass\n",
-        HELPER + "def test():\n    def make():\n        a = g()\n"
-        "        class A:\n            x: int = a\n    caught(make)\n",
-        HELPER + "caught(lambda: f(g()))\n",
-        HELPER + "def make():\n    a = g()\n    return f(a)\n"
-        "TABLE = [make()]\ncaught(make)\n",
-        HELPER + "through('a', lambda: f(g()))\n",
-        HELPER + "def test():\n    def make():\n        a = g()\n        f(a)\n"
-        "    caught(make)\n",
-        HELPER + "def test():\n    for make in (lambda: f(g()),):\n"
-        "        caught(make)\n",
-        HELPER + "@pytest.mark.parametrize('make', [lambda: f(g())])\n"
-        "def test(make):\n    caught(make)\n",
-        HELPER + "def table():\n    return [lambda: f(g())]\n"
-        "@pytest.mark.parametrize('make', table())\n"
-        "def test(make):\n    caught(make)\n",
-        (
-            "def test():\n    for make in (lambda: f(g()),):\n"
-            "        with pytest.raises(E):\n            make()\n"
-        ),
-    ],
-)
-def test_more_than_the_one_call_is_refused(text: str) -> None:
-    assert problems({"test_made_up.py": text})
-
-
-@pytest.mark.parametrize(
-    "text",
-    [
-        "with pytest.raises(E):\n    f(a, b.c, (d, -1), {**e, 'k': g}, lambda: h())\n",
-        "with pytest.raises(E):\n    a.b = 1\n",
-        "with pytest.raises(E):\n    del a[b]\n",
-        "with pytest.raises(E):\n    class A(B):\n        x: C[D] = field(e)\n",
-        HELPER + "def test():\n    def make():\n        for _ in (1, 2):\n"
-        "            class A:\n                x: int = field(e)\n"
-        "    caught(make)\n",
-        HELPER + "caught(lambda: f(a))\n",
-        HELPER + "caught(pickle.dumps)\n",
-        "def test():\n    value = g()\n    with pytest.raises(E):\n        f(value)\n",
-        # A table that no guard runs may make what it likes.
-        (
-            "@pytest.mark.parametrize('make', [lambda: f(g())])\n"
-            "def test(make):\n    make()\n"
-        ),
-    ],
-)
-def test_one_ready_call_is_accepted(text: str) -> None:
-    assert problems({"test_made_up.py": text}) == []
