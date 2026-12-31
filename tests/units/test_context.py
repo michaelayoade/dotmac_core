@@ -16,12 +16,14 @@ from asyncio import AbstractChildWatcher
 from collections.abc import Callable
 from datetime import UTC, datetime, timedelta, timezone
 from functools import partial
+from operator import eq, getitem, mul, ne
+from types import FunctionType
 from typing import Any, NamedTuple, override
 from uuid import UUID, uuid4
 from weakref import proxy
 
 import pytest
-from fixed import assert_fixed
+from fixed import assert_fixed, gives, read, refuses, said
 from pickled import assert_not_pickled, assert_refused
 
 from dotmac_core import actor as actor_module
@@ -54,7 +56,7 @@ from dotmac_core.context import (
     NotDelegated,
     Reach,
 )
-from dotmac_core.fields import Accepted, DefinitionError, Rejected
+from dotmac_core.fields import Accepted, Rejected
 from dotmac_core.record import record_from
 
 NOW = datetime(2026, 12, 30, 12, 0, tzinfo=UTC)
@@ -101,7 +103,8 @@ class Name(Verifier[str]):
     def verify(
         self, evidence: str, now: datetime
     ) -> Accepted[Verified] | Rejected[EvidenceFault]:
-        return record_from(
+        return gives(
+            record_from,
             Verified,
             {
                 "issuer": self.name,
@@ -118,7 +121,8 @@ class Everybody(Directory):
     @override
     def find(self, issuer: str, outside_id: str) -> tuple[Known, ...]:
         one, kind = PEOPLE[outside_id]
-        identity = Identity(
+        identity = gives(
+            Identity,
             # No identity has the ID of a subject or of anything else.
             id=UUID(int=100 + one.int),
             issuer=issuer,
@@ -126,7 +130,7 @@ class Everybody(Directory):
             subject_id=anew(one),
             withdrawn=False,
         )
-        return ((identity, Subject(id=anew(one), kind=kind, active=True)),)
+        return ((identity, gives(Subject, id=anew(one), kind=kind, active=True)),)
 
 
 class Clock:
@@ -139,6 +143,11 @@ class Clock:
         return self.now
 
 
+def built(case: object) -> object:
+    """Make what a case needs inside its test; anything else is given as it is."""
+    return case() if type(case) is FunctionType else case
+
+
 def early() -> datetime:
     """The clock of an entry: a moment at which all evidence still holds."""
     return NOW - HOUR
@@ -147,7 +156,7 @@ def early() -> datetime:
 def person(
     one: UUID = ADA, kind: ActorKind = ActorKind.USER, *, active: bool = True
 ) -> Subject:
-    return Subject(id=anew(one), kind=kind, active=active)
+    return gives(Subject, id=anew(one), kind=kind, active=active)
 
 
 def line_parts(**other: object) -> dict[str, Any]:
@@ -161,7 +170,7 @@ def line_parts(**other: object) -> dict[str, Any]:
 
 
 def line(**other: object) -> Line:
-    return Line(**line_parts(**other))
+    return gives(Line, **line_parts(**other))
 
 
 def both_lines() -> tuple[Line, ...]:
@@ -190,7 +199,7 @@ def delegation_parts(**other: object) -> dict[str, Any]:
 
 
 def delegation(**other: object) -> Delegation:
-    return Delegation(**delegation_parts(**other))
+    return gives(Delegation, **delegation_parts(**other))
 
 
 class Store(Delegations):
@@ -217,39 +226,33 @@ class Desk:
 
     def __init__(self, store: Delegations | None = None, now: object = NOW) -> None:
         self.verifier = Name()
-        self.entry = Entry(self.verifier, Everybody(), early)
+        self.entry = gives(Entry, self.verifier, Everybody(), early)
         self.store = Store() if store is None else store
         self.clock = Clock(now)
-        self.gate = Gate((self.entry,), self.store, self.clock)
+        self.gate = gives(Gate, (self.entry,), self.store, self.clock)
 
     def actor(self, name: str = "ada") -> Actor:
-        answer = self.entry.actor(name)
+        answer = gives(self.entry.actor, name)
         assert isinstance(answer, Accepted), answer
         return answer.value
 
     def own(self, name: str = "ada") -> Context:
-        answer = self.gate.own(self.actor(name), FLOW)
+        answer = gives(self.gate.own, gives(self.actor, name), FLOW)
         assert isinstance(answer, Accepted), answer
         return answer.value
 
     def given(self, name: str = "bot") -> Context:
-        answer = self.gate.delegated(self.actor(name), FLOW, anew(SAME))
+        answer = gives(self.gate.delegated, gives(self.actor, name), FLOW, anew(SAME))
         assert isinstance(answer, Accepted), answer
         return answer.value
 
 
 def not_signed_in() -> Rejected[NotSignedIn]:
-    return Rejected((NotSignedIn(Reason.EXPIRED),))
+    return gives(Rejected, (gives(NotSignedIn, Reason.EXPIRED),))
 
 
 def refusal(why: DelegationReason) -> Rejected[NotDelegated]:
-    return Rejected((NotDelegated(why),))
-
-
-def said(make: Callable[[], object]) -> str:
-    with pytest.raises(DefinitionError) as wrong:
-        make()
-    return str(wrong.value)
+    return gives(Rejected, (gives(NotDelegated, why),))
 
 
 def test_the_words_of_reach_and_of_the_reasons() -> None:
@@ -273,28 +276,33 @@ def test_the_helpers_are_offered_by_neither_module(module: types.ModuleType) -> 
 @pytest.mark.parametrize("name", ["ada", "bot"])
 def test_s1_own(name: str) -> None:
     desk = Desk()
-    actor = desk.actor(name)
-    answer = desk.gate.own(actor, FLOW)
+    actor = gives(desk.actor, name)
+    answer = gives(desk.gate.own, actor, FLOW)
     assert isinstance(answer, Accepted)
     context = answer.value
     assert context.actor is actor
     assert context.correlation_id is FLOW
     assert context.delegation is None
-    assert desk.gate.made(context)
+    got = gives(desk.gate.made, context)
+    assert got
 
 
 def test_s2_delegated() -> None:
     desk = Desk()
-    actor = desk.actor("bot")
-    answer = desk.gate.delegated(actor, FLOW, anew(SAME))
+    actor = gives(desk.actor, "bot")
+    answer = gives(desk.gate.delegated, actor, FLOW, anew(SAME))
     assert isinstance(answer, Accepted)
     context = answer.value
     assert context.actor is actor
-    assert context.actor.subject_id == BOT
+    got = gives(eq, context.actor.subject_id, BOT)
+    assert got
     assert context.correlation_id is FLOW
-    assert context.delegation == delegation()
-    assert context.delegation.lines == both_lines()
-    assert desk.gate.made(context)
+    got = gives(eq, context.delegation, delegation())
+    assert got
+    got = gives(eq, context.delegation.lines, both_lines())
+    assert got
+    got = gives(desk.gate.made, context)
+    assert got
 
 
 def third(context: Context) -> Context:
@@ -317,12 +325,13 @@ def test_s3_three_calls_deep(make: Callable[[Desk], Context]) -> None:
 
 def test_s4_threads_and_tasks_keep_their_own() -> None:
     desk = Desk()
-    one, other = desk.own(), desk.given()
+    one, other = gives(desk.own), desk.given()
     seen: list[Context] = []
     thread = threading.Thread(target=lambda: seen.append(first(one)))
     thread.start()
     thread.join()
-    assert seen == [one]
+    got = gives(eq, seen, [one])
+    assert got
 
     async def turns(context: Context, order: list[Context]) -> Context:
         for _ in range(3):
@@ -336,29 +345,33 @@ def test_s4_threads_and_tasks_keep_their_own() -> None:
         results = await asyncio.gather(turns(one, order), turns(other, order))
         assert results[0] is one
         assert results[1] is other
-        assert order == [one, other] * 3
+        got = gives(mul, [one, other], 3)
+        assert order == got
 
     asyncio.run(both())
 
 
 def test_s5_one_correlation_and_two_entries() -> None:
     desk = Desk()
-    machines = Entry(Name("machines.example"), Everybody(), early)
-    gate = Gate((desk.entry, machines), desk.store, desk.clock)
-    machine = machines.actor("bot")
+    machines = gives(Entry, Name("machines.example"), Everybody(), early)
+    gate = gives(Gate, (desk.entry, machines), desk.store, desk.clock)
+    machine = gives(machines.actor, "bot")
     assert isinstance(machine, Accepted)
-    one = gate.own(desk.actor(), FLOW)
-    other = gate.own(machine.value, FLOW)
+    one = gives(gate.own, gives(desk.actor), FLOW)
+    other = gives(gate.own, machine.value, FLOW)
     assert isinstance(one, Accepted)
     assert isinstance(other, Accepted)
-    assert one.value.correlation_id == other.value.correlation_id
-    assert one.value != other.value
+    got = gives(eq, one.value.correlation_id, other.value.correlation_id)
+    assert got
+    got = gives(ne, one.value, other.value)
+    assert got
 
 
 def test_s6_just_before_the_end_of_the_evidence() -> None:
     desk = Desk()
     desk.verifier.until = NOW + TICK
-    assert desk.own().actor.valid_until == NOW + TICK
+    got = gives(eq, gives(desk.own).actor.valid_until, NOW + TICK)
+    assert got
     context = desk.given()
     assert context.delegation is not None
     assert context.delegation.valid_until == NOW + 2 * HOUR
@@ -376,7 +389,7 @@ def test_s7_all_stay_as_they_are() -> None:
     desk = Desk()
     assert_fixed(line())
     assert_fixed(delegation())
-    assert_fixed(NotDelegated(DelegationReason.GIVER))
+    assert_fixed(gives(NotDelegated, DelegationReason.GIVER))
     assert_fixed(desk.given())
     assert_fixed(desk.gate)
 
@@ -385,15 +398,16 @@ def test_s8_the_clock_once_and_storage_each_time() -> None:
     desk = Desk()
     store = desk.store
     assert isinstance(store, Store)
-    actor = desk.actor("bot")
+    actor = gives(desk.actor, "bot")
     assert desk.clock.reads == 0
-    desk.gate.own(actor, FLOW)
+    gives(desk.gate.own, actor, FLOW)
     assert (desk.clock.reads, store.asked) == (1, [])
-    desk.gate.delegated(actor, FLOW, anew(SAME))
+    gives(desk.gate.delegated, actor, FLOW, anew(SAME))
     assert (desk.clock.reads, store.asked) == (2, [SAME])
     store.answer = (delegation(withdrawn=True), person())
-    answer = desk.gate.delegated(actor, FLOW, anew(SAME))
-    assert answer == refusal(DelegationReason.WITHDRAWN)
+    answer = gives(desk.gate.delegated, actor, FLOW, anew(SAME))
+    got = gives(eq, answer, refusal(DelegationReason.WITHDRAWN))
+    assert got
     assert (desk.clock.reads, store.asked) == (3, [SAME, SAME])
 
 
@@ -403,7 +417,7 @@ def test_s8_the_clock_once_and_storage_each_time() -> None:
         lambda _: None,
         lambda _: BOT,
         lambda _: person(),
-        lambda _: Desk().actor(),
+        lambda _: gives(Desk().actor),
         lambda _: proxy(Name()),
         lambda _: 10**5000,
     ],
@@ -414,10 +428,11 @@ def test_r1_no_actor_of_this_gate(make: Callable[[Desk], object]) -> None:
     actor = make(desk)
     same_id = anew(SAME)
     for call in (
-        lambda: desk.gate.own(actor, FLOW),
-        lambda: desk.gate.delegated(actor, FLOW, same_id),
+        partial(desk.gate.own, actor, FLOW),
+        partial(desk.gate.delegated, actor, FLOW, same_id),
     ):
-        assert said(call) == "actor: must be made by an entry of this gate"
+        got = said(call)
+        assert got == "DefinitionError: actor: must be made by an entry of this gate"
     assert desk.clock.reads == 0
 
 
@@ -426,33 +441,46 @@ def test_r2_evidence_that_has_ended(until: datetime) -> None:
     desk = Desk()
     desk.verifier.until = until
     for answer in (
-        desk.gate.own(desk.actor("bot"), FLOW),
-        desk.gate.delegated(desk.actor("bot"), FLOW, anew(SAME)),
+        gives(desk.gate.own, gives(desk.actor, "bot"), FLOW),
+        gives(desk.gate.delegated, gives(desk.actor, "bot"), FLOW, anew(SAME)),
     ):
-        assert answer == not_signed_in()
+        got = gives(eq, answer, not_signed_in())
+        assert got
 
 
 @pytest.mark.parametrize(
     ("answer", "name", "why"),
     [
         (None, "bot", DelegationReason.UNKNOWN),
-        ((delegation(), person()), "bob", DelegationReason.OTHER_SERVICE),
-        ((delegation(), person()), "ada", DelegationReason.OTHER_SERVICE),
-        ((delegation(), person()), "eve", DelegationReason.OTHER_SERVICE),
+        (lambda: (delegation(), person()), "bob", DelegationReason.OTHER_SERVICE),
+        (lambda: (delegation(), person()), "ada", DelegationReason.OTHER_SERVICE),
+        (lambda: (delegation(), person()), "eve", DelegationReason.OTHER_SERVICE),
         (
-            (delegation(service_id=EVE), person()),
+            lambda: (delegation(service_id=EVE), person()),
             "eve",
             DelegationReason.OTHER_SERVICE,
         ),
-        ((delegation(withdrawn=True), person()), "bot", DelegationReason.WITHDRAWN),
-        ((delegation(valid_until=NOW), person()), "bot", DelegationReason.EXPIRED),
         (
-            (delegation(valid_until=NOW - TICK), person()),
+            lambda: (delegation(withdrawn=True), person()),
+            "bot",
+            DelegationReason.WITHDRAWN,
+        ),
+        (
+            lambda: (delegation(valid_until=NOW), person()),
             "bot",
             DelegationReason.EXPIRED,
         ),
-        ((delegation(), person(active=False)), "bot", DelegationReason.GIVER),
-        ((delegation(), person(kind=ActorKind.SERVICE)), "bot", DelegationReason.GIVER),
+        (
+            lambda: (delegation(valid_until=NOW - TICK), person()),
+            "bot",
+            DelegationReason.EXPIRED,
+        ),
+        (lambda: (delegation(), person(active=False)), "bot", DelegationReason.GIVER),
+        (
+            lambda: (delegation(), person(kind=ActorKind.SERVICE)),
+            "bot",
+            DelegationReason.GIVER,
+        ),
     ],
     ids=[
         "unknown",
@@ -468,9 +496,11 @@ def test_r2_evidence_that_has_ended(until: datetime) -> None:
     ],
 )
 def test_r2_every_reason(answer: object, name: str, why: DelegationReason) -> None:
+    answer = built(answer)
     desk = Desk(Nothing() if answer is None else Store(answer))
-    result = desk.gate.delegated(desk.actor(name), FLOW, anew(SAME))
-    assert result == refusal(why)
+    result = gives(desk.gate.delegated, gives(desk.actor, name), FLOW, anew(SAME))
+    got = gives(eq, result, refusal(why))
+    assert got
 
 
 THIRD = UUID(int=8)
@@ -489,34 +519,48 @@ def test_r2a_answers_that_contradict_themselves(
 ) -> None:
     one = delegation(id=anew(found), giver_id=anew(giver), service_id=anew(service))
     desk = Desk(Store((one, person(subject))))
-    answer = desk.gate.delegated(desk.actor("bot"), FLOW, anew(SAME))
+    answer = gives(desk.gate.delegated, gives(desk.actor, "bot"), FLOW, anew(SAME))
     fits = found == SAME and subject == giver and giver != service
     if not fits:
-        assert answer == refusal(DelegationReason.UNKNOWN)
+        got = gives(eq, answer, refusal(DelegationReason.UNKNOWN))
+        assert got
     elif service != BOT:
-        assert answer == refusal(DelegationReason.OTHER_SERVICE)
+        got = gives(eq, answer, refusal(DelegationReason.OTHER_SERVICE))
+        assert got
     else:
         assert isinstance(answer, Accepted)
-        assert answer.value.delegation == one
+        got = gives(eq, answer.value.delegation, one)
+        assert got
 
 
 #: Everything that can be wrong with what is stored, at once.
 ALL_WRONG: dict[str, object] = {"withdrawn": True, "valid_until": NOW}
-GONE_GIVER = person(kind=ActorKind.SERVICE, active=False)
+
+
+def gone_giver() -> Subject:
+    return person(kind=ActorKind.SERVICE, active=False)
 
 
 @pytest.mark.parametrize(
     ("answer", "name", "why"),
     [
         (
-            (delegation(id=OTHER_ID, **ALL_WRONG), GONE_GIVER),
+            lambda: (delegation(id=OTHER_ID, **ALL_WRONG), gone_giver()),
             "ada",
             DelegationReason.UNKNOWN,
         ),
-        ((delegation(**ALL_WRONG), GONE_GIVER), "bob", DelegationReason.OTHER_SERVICE),
-        ((delegation(**ALL_WRONG), GONE_GIVER), "bot", DelegationReason.WITHDRAWN),
         (
-            (delegation(valid_until=NOW), GONE_GIVER),
+            lambda: (delegation(**ALL_WRONG), gone_giver()),
+            "bob",
+            DelegationReason.OTHER_SERVICE,
+        ),
+        (
+            lambda: (delegation(**ALL_WRONG), gone_giver()),
+            "bot",
+            DelegationReason.WITHDRAWN,
+        ),
+        (
+            lambda: (delegation(valid_until=NOW), gone_giver()),
             "bot",
             DelegationReason.EXPIRED,
         ),
@@ -526,29 +570,29 @@ GONE_GIVER = person(kind=ActorKind.SERVICE, active=False)
 def test_r3_the_first_fault_is_the_one(
     answer: object, name: str, why: DelegationReason
 ) -> None:
+    answer = built(answer)
     desk = Desk(Store(answer))
-    answer = desk.gate.delegated(desk.actor(name), FLOW, anew(SAME))
-    assert answer == refusal(why)
+    answer = gives(desk.gate.delegated, gives(desk.actor, name), FLOW, anew(SAME))
+    got = gives(eq, answer, refusal(why))
+    assert got
 
 
 def test_r3_nothing_is_asked_before_its_turn() -> None:
     store = Store()
     desk = Desk(store)
     desk.verifier.until = NOW
-    answer = desk.gate.delegated(desk.actor(), FLOW, anew(SAME))
-    assert answer == not_signed_in()
-    foreign = Desk().actor()
+    answer = gives(desk.gate.delegated, gives(desk.actor), FLOW, anew(SAME))
+    got = gives(eq, answer, not_signed_in())
+    assert got
+    foreign = gives(Desk().actor)
     bad = "not an ID"
-    assert said(lambda: desk.gate.delegated(foreign, bad, bad)) == (
-        "actor: must be made by an entry of this gate"
-    )
-    actor = desk.actor()
-    assert said(lambda: desk.gate.delegated(actor, bad, bad)) == (
-        "correlation_id: must be a UUID"
-    )
-    assert said(lambda: desk.gate.delegated(actor, FLOW, bad)) == (
-        "delegation_id: must be a UUID"
-    )
+    got = said(lambda: desk.gate.delegated(foreign, bad, bad))
+    assert got == ("DefinitionError: actor: must be made by an entry of this gate")
+    actor = gives(desk.actor)
+    got = said(lambda: desk.gate.delegated(actor, bad, bad))
+    assert got == ("DefinitionError: correlation_id: must be a UUID")
+    got = said(lambda: desk.gate.delegated(actor, FLOW, bad))
+    assert got == ("DefinitionError: delegation_id: must be a UUID")
     assert store.asked == []
     assert desk.clock.reads == 1
 
@@ -579,10 +623,12 @@ def test_r3_actor_then_ids_then_clock(
         desk = Desk(now=now)
         maker = Desk() if whose == "foreign" else desk
         maker.verifier.until = until
-        actor = maker.actor("bot")
-        assert said(partial(desk.gate.delegated, actor, flow, key)) == rules[text]
+        actor = gives(maker.actor, "bot")
+        got = said(partial(desk.gate.delegated, actor, flow, key))
+        assert got == f"DefinitionError: {rules[text]}"
         if text != "delegation_id":
-            assert said(partial(desk.gate.own, actor, flow)) == rules[text]
+            got = said(partial(desk.gate.own, actor, flow))
+            assert got == f"DefinitionError: {rules[text]}"
         store = desk.store
         assert isinstance(store, Store)
         assert (desk.clock.reads, store.asked) == (0, [])
@@ -597,21 +643,17 @@ def replacers() -> list[Callable[..., object]]:
 def test_r4_no_part_is_changed(replace: Callable[..., object]) -> None:
     desk = Desk()
     context = desk.given()
-    other = desk.actor()
+    other = gives(desk.actor)
     for name, value in (
         ("actor", other),
         ("correlation_id", OTHER_ID),
         ("delegation", None),
         ("origin", context.origin),
     ):
-        with pytest.raises((AttributeError, TypeError)):
-            setattr(context, name, value)
-        with pytest.raises((AttributeError, TypeError)):
-            delattr(context, name)
-        with pytest.raises(TypeError):
-            replace(context, **{name: value})
-    with pytest.raises(TypeError):
-        replace(context)
+        refuses((AttributeError, TypeError), setattr, context, name, value)
+        refuses((AttributeError, TypeError), delattr, context, name)
+        refuses(TypeError, replace, context, **{name: value})
+    refuses(TypeError, replace, context)
 
 
 def test_r4_a_wider_copy_gets_into_no_context() -> None:
@@ -619,58 +661,74 @@ def test_r4_a_wider_copy_gets_into_no_context() -> None:
     context = desk.given()
     stored = context.delegation
     assert stored is not None
-    wider = dataclasses.replace(
-        stored, lines=(line(reach=Reach.ALL, fields=frozenset({"name", "note"})),)
+    wider = gives(
+        dataclasses.replace,
+        stored,
+        lines=(line(reach=Reach.ALL, fields=frozenset({"name", "note"})),),
     )
     assert wider.id == stored.id
-    assert context.delegation.lines == both_lines()
+    got = gives(eq, context.delegation.lines, both_lines())
+    assert got
     again = desk.given().delegation
     assert again is not None
-    assert again.lines == both_lines()
+    got = gives(eq, again.lines, both_lines())
+    assert got
 
 
 def test_r5_whose_context() -> None:
     desk = Desk()
     context = desk.given()
-    other = Gate((desk.entry,), desk.store, desk.clock)
-    theirs = other.own(context.actor, FLOW)
+    other = gives(Gate, (desk.entry,), desk.store, desk.clock)
+    theirs = gives(other.own, context.actor, FLOW)
     assert isinstance(theirs, Accepted)
-    assert other.made(theirs.value)
-    assert not desk.gate.made(theirs.value)
-    assert not other.made(context)
+    got = gives(other.made, theirs.value)
+    assert got
+    got = gives(desk.gate.made, theirs.value)
+    assert not got
+    got = gives(other.made, context)
+    assert not got
     assert_refused("context", lambda: pickle.dumps(context))
     assert_refused("gate", lambda: pickle.dumps((desk.gate, context)))
     for value in (context.actor, None, proxy(Name()), context.origin, 10**5000):
-        assert desk.gate.made(value) is False
+        got = gives(desk.gate.made, value)
+        assert got is False
 
 
 def test_r6_a_copy_is_itself() -> None:
     desk, foreign = Desk(), Desk()
-    context, theirs = desk.own(), foreign.own()
+    context, theirs = gives(desk.own), gives(foreign.own)
     for one in (context, desk.gate):
-        assert copy.copy(one) is one
-        assert copy.deepcopy(one) is one
-        assert copy.deepcopy([one])[0] is one
+        got = gives(copy.copy, one)
+        assert got is one
+        got = gives(copy.deepcopy, one)
+        assert got is one
+        got = gives(copy.deepcopy, [one])
+        got = gives(getitem, got, 0)
+        assert got is one
     memo: dict[int, object] = {id(theirs.origin): context.origin}
-    copied = copy.deepcopy(theirs, memo)
+    copied = gives(copy.deepcopy, theirs, memo)
     assert copied is theirs
-    assert not desk.gate.made(copied)
+    got = gives(desk.gate.made, copied)
+    assert not got
     memo = {id(theirs.origin): context.origin}
-    gate = copy.deepcopy(foreign.gate, memo)
+    gate = gives(copy.deepcopy, foreign.gate, memo)
     assert gate is foreign.gate
-    again = gate.own(theirs.actor, FLOW)
+    again = gives(gate.own, theirs.actor, FLOW)
     assert isinstance(again, Accepted)
-    assert not desk.gate.made(again.value)
+    got = gives(desk.gate.made, again.value)
+    assert not got
 
 
 @pytest.mark.parametrize("word", ["context", "gate"])
 def test_r5_no_road_of_pickle(word: str, monkeypatch: pytest.MonkeyPatch) -> None:
     desk, foreign = Desk(), Desk()
-    one: object = {"context": foreign.own(), "gate": foreign.gate}[word]
-    carried = foreign.own().origin
-    assert_not_pickled(word, one, carried, desk.own().origin, monkeypatch)
-    assert not desk.gate.made(one)
-    assert not desk.gate.made(foreign.own())
+    one: object = {"context": gives(foreign.own), "gate": foreign.gate}[word]
+    carried = gives(foreign.own).origin
+    assert_not_pickled(word, one, carried, gives(desk.own).origin, monkeypatch)
+    got = gives(desk.gate.made, one)
+    assert not got
+    got = gives(desk.gate.made, gives(foreign.own))
+    assert not got
 
 
 class Beside:
@@ -705,7 +763,8 @@ def test_r7_no_class_is_built_on_them(base: type, name: str) -> None:
         lambda: dataclasses.make_dataclass("Other", [], bases=(base,), frozen=True),
         lambda: types.new_class("Other", (base,), {"more": 1}),
     ):
-        assert said(make) == f"{name}: must not be built on"
+        got = said(make)
+        assert got == f"DefinitionError: {name}: must not be built on"
 
 
 @pytest.mark.parametrize("build", BUILDS)
@@ -716,9 +775,10 @@ def test_r7_a_context_built_beside_is_not_made(
     context = desk.given()
     other = object.__new__(build(Context))
     for one in dataclasses.fields(Context):
-        object.__setattr__(other, one.name, getattr(context, one.name))
+        object.__setattr__(other, one.name, read(context, one.name))
     assert isinstance(other, Context)
-    assert desk.gate.made(other) is False
+    got = gives(desk.gate.made, other)
+    assert got is False
 
 
 @pytest.mark.parametrize("build", BUILDS)
@@ -731,20 +791,21 @@ def test_r7_a_gate_built_beside_does_nothing(
     own = build(Gate)((desk.entry,), store, clock, context.origin)
     same_id = anew(SAME)
     same_again = anew(SAME)
-    stranger = Desk().actor()
-    another = Desk().actor()
+    stranger = gives(Desk().actor)
+    another = gives(Desk().actor)
     calls: list[Callable[[], object]] = [
-        lambda: own.own(context.actor, FLOW),
-        lambda: own.delegated(context.actor, FLOW, same_id),
-        lambda: own.made(context),
-        lambda: Gate.own(own, context.actor, FLOW),
-        lambda: Gate.delegated(own, context.actor, FLOW, same_again),
-        lambda: Gate.made(own, context),
-        lambda: own.own(stranger, None),
-        lambda: own.delegated(another, None, None),
+        partial(own.own, context.actor, FLOW),
+        partial(own.delegated, context.actor, FLOW, same_id),
+        partial(own.made, context),
+        partial(Gate.own, own, context.actor, FLOW),
+        partial(Gate.delegated, own, context.actor, FLOW, same_again),
+        partial(Gate.made, own, context),
+        partial(own.own, stranger, None),
+        partial(own.delegated, another, None, None),
     ]
     for call in calls:
-        assert said(call) == "gate: must be a Gate"
+        got = said(call)
+        assert got == "DefinitionError: gate: must be a Gate"
     assert (clock.reads, store.asked) == (0, [])
 
 
@@ -802,9 +863,8 @@ def test_r8_a_gate_gets_its_entries(make: Callable[[object], object]) -> None:
     entries = make(Desk().entry)
     store = Store()
     clock = Clock()
-    assert said(lambda: Gate(entries, store, clock)) == (
-        "entries: must be a tuple of Entry, not empty"
-    )
+    got = said(lambda: Gate(entries, store, clock))
+    assert got == ("DefinitionError: entries: must be a tuple of Entry, not empty")
 
 
 @pytest.mark.parametrize(
@@ -814,14 +874,12 @@ def test_r8_a_gate_gets_its_entries(make: Callable[[object], object]) -> None:
 def test_r8_a_gate_gets_delegations_and_a_clock(value: object) -> None:
     desk = Desk()
     clock = Clock()
-    assert said(lambda: Gate((desk.entry,), value, clock)) == (
-        "delegations: must be a Delegations"
-    )
+    got = said(lambda: Gate((desk.entry,), value, clock))
+    assert got == ("DefinitionError: delegations: must be a Delegations")
     if not callable(value):
         store = Store()
-        assert said(lambda: Gate((desk.entry,), store, value)) == (
-            "clock: must be a function"
-        )
+        got = said(lambda: Gate((desk.entry,), store, value))
+        assert got == ("DefinitionError: clock: must be a function")
 
 
 @pytest.mark.parametrize(
@@ -836,13 +894,14 @@ def test_r8_a_gate_gets_delegations_and_a_clock(value: object) -> None:
 )
 def test_r8_the_clock_gives_utc(now: object) -> None:
     desk = Desk(now=now)
-    actor = desk.actor("bot")
+    actor = gives(desk.actor, "bot")
     same_id = anew(SAME)
     for call in (
-        lambda: desk.gate.own(actor, FLOW),
-        lambda: desk.gate.delegated(actor, FLOW, same_id),
+        partial(desk.gate.own, actor, FLOW),
+        partial(desk.gate.delegated, actor, FLOW, same_id),
     ):
-        assert said(call) == "clock: must give a datetime in UTC"
+        got = said(call)
+        assert got == "DefinitionError: clock: must give a datetime in UTC"
     store = desk.store
     assert isinstance(store, Store)
     assert store.asked == []
@@ -863,42 +922,51 @@ class Pair(NamedTuple):
         False,
         0,
         (),
-        [delegation(), person()],
-        delegation(),
-        (delegation(),),
-        (delegation(), person(), person()),
-        (person(), delegation()),
-        (delegation(), delegation()),
-        (person(), person()),
-        (delegation(), None),
-        (delegation(), MoreSubject(id=ADA, kind=ActorKind.USER, active=True)),
-        (None, person()),
-        Pair(delegation(), person()),
+        lambda: [delegation(), person()],
+        delegation,
+        lambda: (delegation(),),
+        lambda: (delegation(), person(), person()),
+        lambda: (person(), delegation()),
+        lambda: (delegation(), delegation()),
+        lambda: (person(), person()),
+        lambda: (delegation(), None),
+        lambda: (
+            delegation(),
+            gives(MoreSubject, id=ADA, kind=ActorKind.USER, active=True),
+        ),
+        lambda: (None, person()),
+        lambda: Pair(delegation(), person()),
         pytest.param(10**5000, id="huge"),
         pytest.param(proxy(Name()), id="gone"),
     ],
 )
 def test_r8_storage_answers_with_a_pair(answer: object) -> None:
-    desk = Desk(Store(answer))
-    actor = desk.actor("bot")
+    # ``type``: a proxy of something gone can't be asked for its class.
+    desk = Desk(Store(answer() if type(answer) is FunctionType else answer))
+    actor = gives(desk.actor, "bot")
     same_id = anew(SAME)
-    assert said(lambda: desk.gate.delegated(actor, FLOW, same_id)) == (
-        "delegations: must answer with a Delegation and the Subject of its giver"
+    got = said(lambda: desk.gate.delegated(actor, FLOW, same_id))
+    assert got == (
+        "DefinitionError: delegations: must answer with "
+        "a Delegation and the Subject of its giver"
     )
 
 
 def test_r8_an_answer_of_a_built_delegation_is_refused() -> None:
-    built = MoreDelegation(
+    built = gives(
+        MoreDelegation,
         **{
-            one.name: getattr(delegation(), one.name)
+            one.name: read(delegation(), one.name)
             for one in dataclasses.fields(Delegation)
-        }
+        },
     )
     desk = Desk(Store((built, person())))
-    actor = desk.actor("bot")
+    actor = gives(desk.actor, "bot")
     same_id = anew(SAME)
-    assert said(lambda: desk.gate.delegated(actor, FLOW, same_id)) == (
-        "delegations: must answer with a Delegation and the Subject of its giver"
+    got = said(lambda: desk.gate.delegated(actor, FLOW, same_id))
+    assert got == (
+        "DefinitionError: delegations: must answer with "
+        "a Delegation and the Subject of its giver"
     )
 
 
@@ -915,23 +983,21 @@ WRONG_IDS = [
 @pytest.mark.parametrize("wrong", WRONG_IDS)
 def test_r8_the_ids_of_a_question(wrong: object) -> None:
     desk = Desk()
-    actor = desk.actor("bot")
-    assert said(lambda: desk.gate.own(actor, wrong)) == (
-        "correlation_id: must be a UUID"
-    )
-    assert said(lambda: desk.gate.delegated(actor, wrong, SAME)) == (
-        "correlation_id: must be a UUID"
-    )
-    assert said(lambda: desk.gate.delegated(actor, FLOW, wrong)) == (
-        "delegation_id: must be a UUID"
-    )
+    actor = gives(desk.actor, "bot")
+    got = said(lambda: desk.gate.own(actor, wrong))
+    assert got == ("DefinitionError: correlation_id: must be a UUID")
+    got = said(lambda: desk.gate.delegated(actor, wrong, SAME))
+    assert got == ("DefinitionError: correlation_id: must be a UUID")
+    got = said(lambda: desk.gate.delegated(actor, FLOW, wrong))
+    assert got == ("DefinitionError: delegation_id: must be a UUID")
 
 
 @pytest.mark.parametrize("wrong", WRONG_IDS)
 @pytest.mark.parametrize("name", ["id", "giver_id", "service_id", "tenant_id"])
 def test_r8_the_ids_of_a_delegation(name: str, wrong: object) -> None:
     parts = delegation_parts(**{name: wrong})
-    assert said(lambda: Delegation(**parts)) == (f"delegation.{name}: must be a UUID")
+    got = said(lambda: Delegation(**parts))
+    assert got == (f"DefinitionError: delegation.{name}: must be a UUID")
 
 
 @pytest.mark.parametrize(
@@ -974,7 +1040,8 @@ def test_r8_the_ids_of_a_delegation(name: str, wrong: object) -> None:
 )
 def test_r8_a_line(name: str, wrong: object, rule: str) -> None:
     parts = line_parts(**{name: wrong})
-    assert said(lambda: Line(**parts)) == f"line.{name}: {rule}"
+    got = said(lambda: Line(**parts))
+    assert got == f"DefinitionError: line.{name}: {rule}"
 
 
 @pytest.mark.parametrize("name", ["doctype", "action", "reach", "fields"])
@@ -987,31 +1054,42 @@ def test_r8_a_line_given_something_gone(name: str) -> None:
     }
     gone = proxy(Name())
     parts = line_parts(**{name: gone})
-    assert said(lambda: Line(**parts)) == f"line.{name}: {rules[name]}"
+    got = said(lambda: Line(**parts))
+    assert got == f"DefinitionError: line.{name}: {rules[name]}"
 
 
 def test_r8_an_action_may_need_no_field() -> None:
-    assert line(action="remove", fields=frozenset()).fields == frozenset()
+    got = read(line(action="remove", fields=frozenset()), "fields")
+    assert got == frozenset()
     assert line(reach=Reach.ALL).reach is Reach.ALL
+
+
+NAMED = frozenset({"name"})
 
 
 @pytest.mark.parametrize(
     "lines",
     [
         (),
-        [line()],
+        lambda: [line()],
         None,
         (None,),
-        (line(), "x"),
-        ("x", line()),
-        Lines((line(),)),
-        (MoreLine(doctype="a.b", action="c", reach=Reach.OWN, fields=frozenset()),),
+        lambda: (line(), "x"),
+        lambda: ("x", line()),
+        lambda: Lines((line(),)),
+        # With a field: a line made here that is refused would stop every test.
+        lambda: (
+            gives(MoreLine, doctype="a.b", action="c", reach=Reach.OWN, fields=NAMED),
+        ),
     ],
 )
 def test_r8_a_delegation_has_lines(lines: object) -> None:
+    if type(lines) is FunctionType:
+        lines = lines()
     parts = delegation_parts(lines=lines)
-    assert said(lambda: Delegation(**parts)) == (
-        "delegation.lines: must be a tuple of Line, not empty"
+    got = said(lambda: Delegation(**parts))
+    assert got == (
+        "DefinitionError: delegation.lines: must be a tuple of Line, not empty"
     )
 
 
@@ -1020,31 +1098,35 @@ def test_r8_a_delegation_has_lines(lines: object) -> None:
 )
 def test_r8_the_end_of_a_delegation(end: object) -> None:
     parts = delegation_parts(valid_until=end)
-    assert said(lambda: Delegation(**parts)) == (
-        "delegation.valid_until: must be a datetime in UTC"
-    )
+    got = said(lambda: Delegation(**parts))
+    assert got == ("DefinitionError: delegation.valid_until: must be a datetime in UTC")
 
 
 @pytest.mark.parametrize("wrong", ["false", 0, 1, None])
 def test_r8_its_withdrawal(wrong: object) -> None:
     parts = delegation_parts(withdrawn=wrong)
-    assert said(lambda: Delegation(**parts)) == ("delegation.withdrawn: must be a bool")
+    got = said(lambda: Delegation(**parts))
+    assert got == ("DefinitionError: delegation.withdrawn: must be a bool")
 
 
 @pytest.mark.parametrize(
     "make",
-    [lambda: Context("x"), lambda: Context(None), lambda: Context(HUGE)],
+    [
+        partial(Context, "x"),
+        partial(Context, None),
+        partial(Context, HUGE),
+    ],
 )
 def test_r8_a_context_is_made_by_a_gate(make: Callable[[], object]) -> None:
-    assert said(make) == "context: must be made by a Gate"
+    got = said(make)
+    assert got == "DefinitionError: context: must be made by a Gate"
 
 
 @pytest.mark.parametrize(
-    "make", [Context, lambda: Context(actor=None)], ids=["none", "parts"]
+    "make", [Context, partial(Context, actor=None)], ids=["none", "parts"]
 )
 def test_r8_nothing_else_fits_a_context(make: Callable[[], object]) -> None:
-    with pytest.raises(TypeError):
-        make()
+    refuses(TypeError, make)
 
 
 @pytest.mark.parametrize(
@@ -1054,35 +1136,38 @@ def test_r8_nothing_else_fits_a_context(make: Callable[[], object]) -> None:
 )
 def test_r8_made_by_name_only(made: Callable[[], object]) -> None:
     one = made()
-    in_order = tuple(getattr(one, each.name) for each in dataclasses.fields(one))
+    in_order = tuple(read(one, each.name) for each in dataclasses.fields(one))
     context_type = type(one)
-    with pytest.raises(TypeError):
-        context_type(*in_order)
+    refuses(TypeError, context_type, *in_order)
 
 
 def test_what_is_shown() -> None:
     desk = Desk()
-    context = desk.own()
-    assert repr(context) == (
-        f"Context(actor={context.actor!r}, correlation_id={FLOW!r}, delegation=None)"
-    )
-    assert repr(desk.gate) == "Gate()"
-    shown = repr(delegation())
+    context = gives(desk.own)
+    got = gives(repr, context)
+    got_2 = gives(repr, context.actor)
+    assert got == (f"Context(actor={got_2}, correlation_id={FLOW!r}, delegation=None)")
+    got = gives(repr, desk.gate)
+    assert got == "Gate()"
+    shown = gives(repr, delegation())
     assert "lines" not in shown
     assert "sample.node" not in shown
-    assert "session of" not in repr(desk.given())
+    got = gives(repr, desk.given())
+    assert "session of" not in got
 
 
 def test_equal_only_to_itself() -> None:
     desk = Desk()
-    actor = desk.actor()
-    one, other = desk.gate.own(actor, FLOW), desk.gate.own(actor, FLOW)
+    actor = gives(desk.actor)
+    one, other = gives(desk.gate.own, actor, FLOW), gives(desk.gate.own, actor, FLOW)
     assert isinstance(one, Accepted)
     assert isinstance(other, Accepted)
-    assert one.value != other.value
+    got = gives(ne, one.value, other.value)
+    assert got
     assert len({one.value, other.value}) == 2
-    gate = Gate((desk.entry,), desk.store, desk.clock)
-    assert gate != desk.gate
+    gate = gives(Gate, (desk.entry,), desk.store, desk.clock)
+    got = gives(ne, gate, desk.gate)
+    assert got
     assert len({gate, desk.gate}) == 2
 
 
@@ -1096,7 +1181,9 @@ class Unhashable(Store):
 
 def test_a_gate_is_itself_whatever_its_parts() -> None:
     gate = Desk(Unhashable()).gate
-    assert hash(gate) == hash(gate)
+    got = gives(hash, gate)
+    got_2 = gives(hash, gate)
+    assert got == got_2
 
 
 def failing(secret: str) -> Callable[..., object]:
@@ -1116,35 +1203,30 @@ def test_r9_a_part_that_fails_leaves_nothing(part: str, ask: str) -> None:
     if part == "delegations":
         store.find = failing(secret)
     desk = Desk(store)
-    actor = desk.actor("bot")
+    actor = gives(desk.actor, "bot")
     gate = desk.gate
     if part == "clock":
-        gate = Gate((desk.entry,), store, failing(secret))
+        gate = gives(Gate, (desk.entry,), store, failing(secret))
     same_id = anew(SAME)
     calls = {
-        "own": lambda: gate.own(actor, FLOW),
-        "delegated": lambda: gate.delegated(actor, FLOW, same_id),
+        "own": partial(gate.own, actor, FLOW),
+        "delegated": partial(gate.delegated, actor, FLOW, same_id),
     }
     written = io.StringIO()
     log = logging.getLogger("test_context")
     log.propagate = False
     handler = logging.StreamHandler(written)
     log.addHandler(handler)
-    caught: list[EntryError] = []
     ask_now = calls[ask]
-    try:
-        ask_now()
-    except EntryError as raised:
-        log.exception("refused")
-        caught.append(raised)
-    finally:
-        log.removeHandler(handler)
-    (error,) = caught
+    wrong = refuses(EntryError, ask_now)
+    error = wrong
+    log.error("refused", exc_info=error)
+    log.removeHandler(handler)
     assert error.part == part
     assert str(error) == f"{part}: gave no answer"
     assert (error.__cause__, error.__context__) == (None, None)
     assert error.__suppress_context__
-    texts = [repr(error), "".join(traceback.format_exception(error))]
+    texts = [gives(repr, error), "".join(traceback.format_exception(error))]
     texts.append(written.getvalue())
     assert "gave no answer" in texts[-1]
     assert not any(secret in one or "ValueError" in one for one in texts)
@@ -1154,9 +1236,8 @@ def test_the_helper_passes_on_what_is_no_ordinary_failure() -> None:
     def stop() -> object:
         raise KeyboardInterrupt
 
-    entry_error = EntryError("clock")
-    with pytest.raises(KeyboardInterrupt):
-        asked(stop, entry_error)
+    (entry_error,) = gives(lambda: (EntryError("clock"),))
+    refuses(KeyboardInterrupt, asked, stop, entry_error)
 
 
 def test_what_only_claims_to_be_delegations_is_refused() -> None:
@@ -1179,6 +1260,5 @@ def test_what_only_claims_to_be_delegations_is_refused() -> None:
     desk = Desk()
     plain = Plain()
     clock = Clock()
-    assert said(lambda: Gate((desk.entry,), plain, clock)) == (
-        "delegations: must be a Delegations"
-    )
+    got = said(lambda: Gate((desk.entry,), plain, clock))
+    assert got == ("DefinitionError: delegations: must be a Delegations")

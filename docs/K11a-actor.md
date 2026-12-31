@@ -92,8 +92,8 @@ first that fails is the one reason given.
 | 3 | it is of the issuer of this entry | `WRONG_ISSUER` | C01 |
 | 4 | `valid_from <= now` | `NOT_YET_VALID` | C01 |
 | 5 | `now < valid_until` | `EXPIRED` | C01 |
-| 6 | the directory gives identities with exactly this issuer and outside ID, all of one subject, and that subject | `UNKNOWN`: nobody is made on the way | C02, C07 |
-| 7 | exactly one of them isn't withdrawn | `WITHDRAWN` if there is none, `UNKNOWN` if there are more | C02 |
+| 6 | the directory gives identities with exactly this issuer and outside ID, no identity ID twice, all of one subject, and that subject, told one way: one activity and one kind | `UNKNOWN`: nobody is made on the way | C02, C07 |
+| 7 | exactly one of them isn't withdrawn (asked after 6: an ID listed twice, withdrawn or not, is already refused) | `WITHDRAWN` if there is none, `UNKNOWN` if there are more | C02 |
 | 8 | the subject is active | `INACTIVE` | C02 |
 | 9 | the subject is of the kind that the evidence says | `OTHER_KIND` | C02 |
 
@@ -103,7 +103,15 @@ first that fails is the one reason given.
   subjects, nobody gets in: Ada's old badge never becomes Ben's. Ada herself may get a new identity for
   the same pair. That storage refuses the second subject is for K12c.
 - The directory isn't asked before 1 to 5 hold, so a stranger learns nothing about who is known.
+- **One identity listed twice contradicts itself**, withdrawn and live or both the same: an identity that
+  is withdrawn stays so (K11.0, section 1), and a stale row beside the right one says nothing (D-096).
 - Texts are compared exactly: `ADA` isn't `ada`, also if the directory thinks so.
+- **Calls at one entry don't disturb each other**, also when one is made while the host answers another.
+  The entry changes nothing after it is made. The host's own parts, verifier, directory, clock and the
+  storage behind them, must bear simultaneous calls.
+- **Equality.** `Subject`, `Identity`, `Verified` and `NotSignedIn` are equal, with equal hashes, exactly
+  when every part is. `Actor` by the five things before `origin`. `Forged` is always equal to `Forged`,
+  and so `IssuedInFuture`. An `Entry` and an `EntryError` are equal only to themselves.
 - **The time comes from the host's clock**, never from a request, a module or the caller.
 - **What a verifier must do:** answer `Rejected` to all evidence that is malformed, forged or issued
   later than `now`, and give the interval exactly as it was authenticated, `[valid_from, valid_until)`,
@@ -247,12 +255,48 @@ clock is fixed.
 | R11 | clock, verifier and directory each raise with the evidence in the message: `EntryError` names the part, and neither its text, nor the text of the full traceback, nor what `logger.exception` writes holds the evidence or the first exception. The evidence is made while the test runs: a traceback shows lines of source |
 | R12 | both type checkers: other evidence, with the entry made before or in the same line, and through `enter`; `Entry[object]`, `Entry[Badge | str]` and `Verifier[object]` for a badge; `Entry[str](BadgeVerifier(), ...)`; a time given to `actor`; no clock, a moment or a function that gives text as the clock; `.value` before asking which answer it is; an ID or a `Subject` for an `Actor`; `Actor()`, `Actor("x")` and `Actor(subject_id=...)`; an assignment to `kind`; `kind="user"` for a `Subject` |
 
+## The small world
+
+`tests/units/test_world_actor.py` works out each answer, and what the host is asked in which order, from
+this page and compares all of them: **14190 sign-ins** (D-094, D-096, DEC-023). The expected answer is
+plain things; the program's answer is taken apart, its class exactly, each field by value and type.
+
+| Part | Items and how many | Cases |
+|---|---|---|
+| One answer of the directory | a pair is right, of another issuer, of another outside ID, names another subject than the one beside it, or speaks of a second subject, of the same one with other activity or another kind; each withdrawn or not: 14. Up to two of them every way, then three with at least one right pair, or all three wrong in one way (the cut). Person and program | 2550 |
+| Activity and kind | behind every answer of up to two pairs, and every good history of three: active or not, both kinds, evidence of both kinds | 1752 |
+| Four pairs | three right or withdrawn, the fourth any of the 14 | 112 |
+| One identity listed twice | two to four right or withdrawn pairs, every two or more places with one identity ID, equal or different; active or not | 424 |
+| Near texts | issuer or outside ID longer, shorter, with a blank or slash after it, composed in another way, in capitals, with a letter or blank in front: in a pair, first, middle and last of up to three and last of four; and as what the verifier says | 832 |
+| Order and time | no evidence, or a verifier that accepts, refuses, fails or says another issuer; a tick before the start, the start, now, a tick before the end, the end, a tick after; the directory empty, right or withdrawn; two people with different ends. Then clock and directory failing | 1200 |
+| No pair | eight wrong things, first, in the middle and last among one to three, and last of four | 336 |
+| Two sign-ins at one entry | 29 states of host and evidence, two sessions of one person among them, every one before every one | 1682 |
+| Two entries side by side | the same, one-other-one, the second of the same issuer and of another; `made` of each for the actors of both | 5046 |
+| Calls that overlap | while the clock, the verifier or the directory is asked, a second call of another person or session, at the same entry, another of the issuer, or of another issuer; no threads | 108 |
+| Split texts and twin IDs | issuer and outside ID that glued together are the right ones, split later or earlier; a named or a second subject whose ID differs only at its start; identity IDs that differ only there; one bad pair first, middle and last of up to three | 148 |
+| Equality, and refused calls | outside the count: every class two that differ in one part, hash and set; every refusing state and wrong program twice, after a good call twice again | – |
+
+For speed (0.23 s), one stored pair is built once for each place and reused; no case is left out.
+
+Outside it: more than four pairs, more than two sign-ins in a row or one inside another, three pairs
+wrong in different ways, threads (what is written and read with no call of the host between shows only
+there), and the wrong programs that need no list (their examples stay).
+
+`tests/units/test_actor_crossing.py` asks every place with every example of the shared lists; the table
+is in the [evidence](kernel-plan/evidence/D-094-actor.md#the-crossing-dec-026-2).
+
 ## Test impact
 
 - New: the three files above. Later, D-060 changed expectations, ordered by the access
   review: a pickled actor or entry was "not `made`"; now pickling it is refused.
 - Gates: one module in `tools/architecture.py`, one file in `TYPED`, and `actor.py` among the files of the
   declaration check, since it declares a record. Nothing is weakened.
+
+D-096 (an identity listed twice) changes one rule: a new test in `test_actor.py`, red before the code.
+No test expected such an answer to sign anybody in, and no verifier, directory or clock of the tests
+gives one. Only `actor.py` changes; `context.py` uses nothing that changes, and no other module judges
+a directory's answer. The world of D-094 gains the repeated identity, the near texts and overlapping
+calls. All protections stay.
 
 ## Accepted when
 

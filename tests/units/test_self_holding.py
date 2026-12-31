@@ -9,8 +9,10 @@ from collections.abc import Iterator
 from dataclasses import dataclass, field
 from inspect import currentframe
 from types import FrameType
+from typing import override
 
 import pytest
+from fixed import gives, read, refuses
 
 from dotmac_core.declared import Declared
 from dotmac_core.declared import field as declare
@@ -45,7 +47,7 @@ def _itself() -> object:
     frame = currentframe()
     assert frame is not None
     assert frame.f_back is not None
-    return frame.f_back.f_locals["self"]
+    return read(frame.f_back, "f_locals")["self"]
 
 
 @dataclass(frozen=True)
@@ -62,22 +64,27 @@ class Pair:
 def test_two_values_that_hold_themselves_are_the_same() -> None:
     one, other = Holding(), Holding()
     assert one.part is one
-    assert is_same(one, other)
-    assert is_same(Pair(1, one), Pair(1, other))
+    claim = gives(is_same, one, other)
+    assert claim
+    claim_2 = gives(is_same, Pair(1, one), Pair(1, other))
+    assert claim_2
 
 
 def test_what_differs_beside_them_is_still_seen() -> None:
-    assert not is_same(Pair(1, Holding()), Pair(2, Holding()))
+    claim = not gives(is_same, Pair(1, Holding()), Pair(2, Holding()))
+    assert claim
 
 
 @dataclass(frozen=True)
 class Numbered(FieldType[str, Absence]):
     pair: Pair
 
+    @override
     @property
     def value_type(self) -> type[str]:
         return str
 
+    @override
     def validate(self, value: object) -> object:
         return absence(value)
 
@@ -90,14 +97,16 @@ def numbered(number: int) -> type[Record]:
 
 
 def test_a_record_with_another_schema_is_refused() -> None:
-    own, other = numbered(1), numbered(2)
-    wrong = Schema(schema_of(own).name, schema_of(other).members)
-    with pytest.raises(DefinitionError):
-        record_from(own, {"x": "a"}, wrong)
+    own, other = gives(numbered, 1), gives(numbered, 2)
+    wrong = gives(Schema, gives(schema_of, own).name, gives(schema_of, other).members)
+    refuses(DefinitionError, record_from, own, {"x": "a"}, wrong)
 
 
 def test_a_doctype_with_another_schema_is_refused() -> None:
-    own = numbered(1)
-    wrong = Schema(schema_of(own).name, (Member("x", Numbered(Pair(2, Holding()))),))
-    with pytest.raises(DefinitionError):
-        define("a.row", 1, own, schema=wrong)
+    own = gives(numbered, 1)
+    wrong = gives(
+        Schema,
+        gives(schema_of, own).name,
+        (gives(Member, "x", Numbered(Pair(2, Holding()))),),
+    )
+    refuses(DefinitionError, define, "a.row", 1, own, schema=wrong)

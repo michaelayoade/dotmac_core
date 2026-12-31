@@ -5,7 +5,7 @@ from typing import Final, TypeGuard, final, override
 from uuid import UUID
 
 from dotmac_core.doctype import DocType, check_doctype
-from dotmac_core.fields import DefinitionError, Rejected
+from dotmac_core.fields import DefinitionError, Rejected, method_of
 from dotmac_core.integer_field import IntegerField
 from dotmac_core.record import values_of
 from dotmac_core.same import is_same
@@ -25,6 +25,13 @@ class Ref[R: Record]:
 
     target: str
     id: UUID
+
+    def __class_getitem__(cls, item: object) -> object:
+        """Refuse a text of another class before Python keeps what is written."""
+        if issubclass(type(item), str) and type(item) is not str:
+            setting, rule = "Ref", "must be written with a record class or its name"
+            raise DefinitionError(setting, rule)
+        return method_of(super(Ref, cls), "__class_getitem__")(item)
 
     def __init__(self, doctype: DocType[R], identity: UUID) -> None:
         """Refer to a record of this kind."""

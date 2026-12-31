@@ -1,7 +1,7 @@
 """What a kind of field has to prove, for the tests of the package that makes it."""
 
 from collections.abc import Callable, Iterator
-from dataclasses import Field, fields, replace
+from dataclasses import Field, dataclass, fields, replace
 from functools import partial
 from typing import Final
 
@@ -52,6 +52,10 @@ def _in_set(value: frozenset[object], part: object, other: object) -> object:
     return (value - {part}) | {other}
 
 
+def _added_to_set(value: frozenset[object], other: object) -> object:
+    return value | {other}
+
+
 def _in_data(value: Data, name: str, other: object) -> object:
     return replace(value, **{name: other})
 
@@ -61,13 +65,17 @@ type _Place = tuple[object, Callable[[object], object]]
 
 
 def _places(value: object) -> list[_Place]:
-    """Give every place in a value; ``None`` stands where something is added."""
+    """Give every place in a value, and how to make it with something else there.
+
+    Where something is added there is no part yet; ``None`` is given for it, and
+    putting that back adds ``None``.
+    """
     if is_tuple(value):
         found = enumerate((*value, None))
         return [(part, partial(_in_tuple, value, at)) for at, part in found]
     if is_set(value):
         inside = [(part, partial(_in_set, value, part)) for part in value]
-        return [*inside, (None, partial(_in_set, value, MISSING))]
+        return [*inside, (None, partial(_added_to_set, value))]
     if is_data(value):
         parts: tuple[Field[object], ...] = fields(value)
         return [
@@ -78,10 +86,15 @@ def _places(value: object) -> list[_Place]:
 
 
 def _all_in(value: object) -> Iterator[object]:
-    """Give the value and everything inside it."""
+    """Give the value and everything inside it, each once."""
     waiting = [value]
+    # Kept with the values themselves: a number is used again once one is gone.
+    seen: dict[int, object] = {}
     while waiting:
         one = waiting.pop()
+        if id(one) in seen:
+            continue
+        seen[id(one)] = one
         yield one
         waiting += [part for part, _ in _places(one)]
 
@@ -96,22 +109,51 @@ def _made(puts: tuple[Callable[[object], object], ...], unknown: object) -> obje
     return made
 
 
+@dataclass(frozen=True, slots=True, eq=False)
+class _Untried:
+    """Stands for a place where nothing else can be tried."""
+
+    of: type[object]  # the class whose value can't be made again
+
+
+def _can_be_made_again(part: object, put: Callable[[object], object]) -> bool:
+    """Say whether the whole can be made as it is: with the part that stands there."""
+    try:
+        put(part)
+    except _ORDINARY:
+        return False
+    return True
+
+
 def _broken(value: object) -> Iterator[object]:
-    """Give the value with an unknown object inside, in every place, however deep."""
+    """Give the value with an unknown object inside, in every place, however deep.
+
+    ``_Untried`` stands for a place where the whole can't even be made as it is.
+    A refusal there would say nothing about the unknown object.
+    """
     unknown = object()
-    waiting: list[tuple[object, tuple[Callable[[object], object], ...]]] = [(value, ())]
+    # Each with the places to it and the wholes around it, itself the last.
+    waiting: list[
+        tuple[object, tuple[Callable[[object], object], ...], tuple[object, ...]]
+    ] = [(value, (), (value,))]
     while waiting:
-        whole, around = waiting.pop()
+        whole, around, wholes = waiting.pop()
         for part, put in _places(whole):
             puts = (put, *around)
-            waiting.append((part, puts))
+            if not _can_be_made_again(part, put):
+                yield _Untried(type(whole))
+            # A whole around it was entered already; the place is still broken.
+            if not any(part is one for one in wholes):
+                waiting.append((part, puts, (*wholes, part)))
             made = _made(puts, unknown)
             # A class may also make something good of it.
             if any(one is unknown for one in _all_in(made)):
                 yield made
 
 
-def _good_problems[T, F](kind: FieldType[T, F], value: T) -> Iterator[str]:
+def _good_problems[T, F](
+    kind: FieldType[T, F], value: T, named: tuple[type[object], ...]
+) -> Iterator[str]:
     answer = kind.validate(value)
     if isinstance(answer, Rejected):
         yield "refused"
@@ -119,9 +161,30 @@ def _good_problems[T, F](kind: FieldType[T, F], value: T) -> Iterator[str]:
         yield "changed"
     elif not cannot_change(answer.value):
         yield "can change"
-    others = _broken(value)
-    if any(isinstance(kind.validate(one), Accepted) for one in others):
+    others = tuple(_broken(value))
+    for one in others:
+        if isinstance(one, _Untried) and not any(one.of is of for of in named):
+            said = "can't be tried with something else inside"
+            yield f"{said}: {one.of.__qualname__}"
+    made = (one for one in others if not isinstance(one, _Untried))
+    if any(isinstance(kind.validate(one), Accepted) for one in made):
         yield "accepted with something else inside"
+
+
+def _needless(
+    good: tuple[object, ...], named: tuple[type[object], ...]
+) -> Iterator[str]:
+    """Name every class that is named although no good value needs it."""
+    held = [part for value in good for part in _all_in(value)]
+    for of in named:
+        ones = [one for one in held if type(one) is of]
+        if not ones:
+            why = "no good value holds one"
+        elif all(_can_be_made_again(*place) for one in ones for place in _places(one)):
+            why = "every place of it can be made again"
+        else:
+            continue
+        yield f"named in not_made_again, but {why}: {of.__qualname__}"
 
 
 def _wrong_problem[T, F](kind: FieldType[T, F], value: object) -> str:
@@ -134,9 +197,17 @@ def _wrong_problem[T, F](kind: FieldType[T, F], value: object) -> str:
 
 
 def problems[T, F](
-    kind: FieldType[T, F], *, good: tuple[T, ...], wrong: tuple[object, ...]
+    kind: FieldType[T, F],
+    *,
+    good: tuple[T, ...],
+    wrong: tuple[object, ...],
+    not_made_again: tuple[type[object], ...] = (),
 ) -> tuple[str, ...]:
-    """Name every rule that the kind breaks; an honest one gives nothing."""
+    """Name every rule that the kind breaks; an honest one gives nothing.
+
+    ``not_made_again`` names the data classes whose values can't be made again from
+    their parts. What can go wrong inside such a value, the author shows in ``wrong``.
+    """
     try:
         check_kind("value", kind)
     except DefinitionError as refused:
@@ -158,8 +229,10 @@ def problems[T, F](
         and kind.validate(value) != Rejected((WrongType(),))
     ]
     for number, one in enumerate(good, 1):
-        found += [f"good value {number}: {said}" for said in _good_problems(kind, one)]
+        said_of = _good_problems(kind, one, not_made_again)
+        found += [f"good value {number}: {said}" for said in said_of]
     for number, bad in enumerate(wrong, 1):
         said = _wrong_problem(kind, bad)
         found += [f"wrong value {number}: {said}"] if said else []
+    found += _needless(good, not_made_again)
     return tuple(one for at, one in enumerate(found) if one not in found[:at])
