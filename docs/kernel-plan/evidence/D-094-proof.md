@@ -44,3 +44,9 @@ that is gone, given to the call.
 ## New samples for K07a and K08a (DEC-031)
 
 Sealed before the repair of the known misses was named: K07a, 25 mistakes, `f3197ad6…a33b`; K08a, 25 mistakes, `48bb4d56…4eab`.
+
+**Result on the repaired tests, both versions the same.** All 90 known mistakes of the two rows are noticed by an assertion (K08a: 40 and 25; K07a: 25).
+The new samples: K07a 20 of 25 noticed, 5 passed; K08a 16 of 22, 6 passed, 3 taken out as near variants. No crash, and no fault shown in the program. Both are
+over the limit of 4 in 25, so both rows stop (DEC-031, 4). The author of K07a's sample had seen a table of cases in the paper of K04, another row.
+Most of the misses add a rule that nobody asked for. Each author must also avoid all mistakes planted before, which makes every round harder.
+The cause and the measure are with two independent reviewers. No further sealed sample is opened until they have answered.
