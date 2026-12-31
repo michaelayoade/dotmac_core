@@ -4,20 +4,23 @@ A case is built from a description, and two cases are the same exactly if their
 descriptions are equal. The descriptions are plain tuples of labels.
 """
 
-from collections.abc import Callable
+import signal
+from collections.abc import Callable, Iterator
 from dataclasses import dataclass, field
 from datetime import timedelta, timezone
 from decimal import Decimal
 from enum import StrEnum
 from itertools import permutations, product
-from typing import Any, Literal, Union, override
+from types import FrameType
+from typing import Annotated, Any, Literal, Union, override
 
+import pytest
 from apart import authored, gives, namesake
 
 #: The two large worlds ask once; the others ask a refusal twice.
 from fixed import gives as once
 
-from dotmac_core.same import is_same, is_same_type
+from dotmac_core.same import is_data, is_same, is_same_type
 
 
 class _Every(type):
@@ -135,6 +138,7 @@ def test_every_pair_of_values() -> None:
     assert not wrong, wrong[:3]
 
 
+@pytest.mark.usefixtures("time_limit")
 def test_a_value_that_holds_itself_and_one_that_changes() -> None:
     wrong = []
     for at, label in product(range(3), ("True", "a", "1")):
@@ -429,3 +433,49 @@ def test_a_subclass_is_judged_by_what_it_says_itself() -> None:
         if gives(is_same_type, one, two):
             wrong.append("a class and its subclass")
     assert not wrong, wrong
+
+
+def test_a_class_is_no_value_of_a_data_class() -> None:
+    @dataclass
+    class Plain:
+        part: int = 0
+
+    assert gives(is_data, Plain()) is True
+    assert gives(is_data, Plain) is False
+
+
+def test_very_long_whole_numbers_are_compared_without_being_shown() -> None:
+    digits = 5000
+    one, other = 10**digits, 10**digits
+    assert gives(is_same, one, other) is True
+    assert gives(is_same, one, other + 1) is False
+
+
+def test_a_note_that_is_one_object_is_itself_though_it_equals_nothing() -> None:
+    none = float("nan")
+    written_ = Annotated[int, none]
+    assert gives(is_same_type, written_, written_) is True
+    assert gives(is_same_type, none, none) is True
+
+
+def test_a_choice_of_texts_is_not_another_type_with_the_same_parts() -> None:
+    for one, other in ((Literal[int], list[int]), (list[int], Literal[int])):
+        assert gives(is_same_type, one, other) is False, (one, other)
+
+
+class TooLongError(Exception):
+    pass
+
+
+def _stop(_number: int, _frame: FrameType | None) -> None:
+    raise TooLongError
+
+
+@pytest.fixture
+def time_limit() -> Iterator[None]:
+    """Fail a comparison that has no end, so that it can't hang the run."""
+    before = signal.signal(signal.SIGALRM, _stop)
+    signal.alarm(2)
+    yield
+    signal.alarm(0)
+    signal.signal(signal.SIGALRM, before)

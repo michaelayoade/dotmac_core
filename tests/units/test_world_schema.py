@@ -1408,3 +1408,14 @@ def test_the_default_itself_must_fit_not_only_the_answer() -> None:
     words = "DefinitionError: a: the default must be a value that the field accepts"
     good = partial(Member, "a", Converts(), default="y")
     again(words, partial(Member, "a", Converts(), default=1), good)
+
+
+class Extendable(Record):
+    a: Declared[int] = field(IntegerField())
+
+
+def test_a_record_takes_its_schema_extended() -> None:
+    added = Schema("Added", (Member("b", IntegerField()),))
+    more = schema_of(Extendable).extended("hr", added)
+    answer = gives(record_from, Extendable, {"a": 1, "hr.b": 2}, more)
+    assert type(answer) is Accepted

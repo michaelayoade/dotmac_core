@@ -14,6 +14,7 @@ from importlib import import_module
 from itertools import product
 from typing import ForwardRef, Self, get_type_hints, override
 from uuid import UUID
+from weakref import proxy
 
 from apart import apart, authored, gives, namesake, said, twice
 from fixed import again, told_apart
@@ -442,3 +443,61 @@ def test_what_a_base_holds_counts_for_its_subclass() -> None:
     assert gives(cannot_change, Recalls()) is False
     assert gives(cannot_change, Heir()) is True
     assert gives(cannot_change, Hidden()) is False
+
+
+class Lost:
+    """Something that a weak reference loses at once."""
+
+
+def test_a_reference_to_a_choice_is_no_choice() -> None:
+    class Kept(Enum):
+        ONE = 1
+
+    assert gives(cannot_change, proxy(Kept.ONE)) is False
+
+
+def test_what_hangs_on_a_class_is_not_asked_also_when_it_is_gone() -> None:
+    @dataclass(frozen=True)
+    class Holding:
+        a: int = 1
+
+    Holding.note = proxy(Lost())
+    assert gives(cannot_change, Holding()) is True
+
+    class Noted(Enum):
+        ONE = 1
+
+        def __init__(self, _: int) -> None:
+            self.note = "x"
+
+    Noted.note = proxy(Lost())
+    assert said(ChoiceField, choices=Noted) == "made"
+
+
+def test_a_part_that_was_never_filled_in() -> None:
+    @dataclass(frozen=True, slots=True)
+    class Unfilled:
+        a: int = field(init=False)
+
+    assert gives(cannot_change, Unfilled()) is False
+
+
+def test_a_result_that_a_choice_kept_is_its_own() -> None:
+    class Reckoning(Enum):
+        ONE = 1
+
+        @cached_property
+        def listed(self) -> list[int]:
+            return [self.value]
+
+    assert Reckoning.ONE.listed == [1]
+    assert said(ChoiceField, choices=Reckoning) == "made"
+
+
+def test_a_part_with_an_underscore_need_not_be_compared() -> None:
+    @dataclass(frozen=True)
+    class Quiet:
+        a: int = 1
+        _seen: int = field(default=0, compare=False)
+
+    assert gives(cannot_change, Quiet()) is True

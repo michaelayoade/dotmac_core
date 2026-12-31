@@ -127,3 +127,13 @@ Not noticed:
 | `schema.py:385` | An exact class asked with `isinstance`, so a subclass counts | `type(other) is type(self)` | No record class has a subclass: its own class refuses one. |
 
 Outside the world: More than three fields or two sources; text annotations; hostile classes.
+
+## Further faults that no test notices
+
+Found by the renewed fault tool; to be judged by somebody else.
+
+| Line | Fault | Why a user of public names can't see it |
+|---|---|---|
+| 344 | the name asked instead of the class | `__new__` lets only `Record` and its private base through, so no other class reaches this line |
+| 384 | `isinstance` left out | an object of the very class of a record is a record; only an object that lies about its class differs |
+| 385 | `isinstance` for the class | a record class is never built on, so only an object that lies about its class differs |

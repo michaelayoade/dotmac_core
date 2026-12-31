@@ -3,6 +3,7 @@
 from enum import Enum, IntEnum
 from functools import partial
 from itertools import product
+from weakref import proxy
 
 from apart import NOTHINGS, apart, gives, said, several, twice
 from fixed import again, told_apart
@@ -91,3 +92,12 @@ def test_what_only_looks_like_a_choice_is_none() -> None:
     assert apart(gives(one.validate, 1)) == (Rejected, several((WrongType,)))
     missing = Enum("Missing", [("a", 1)])
     assert said(ChoiceField, choices=missing) == "made"
+
+
+def test_a_reference_to_an_enumeration_is_none() -> None:
+    class Behind(Enum):
+        ONE = 1
+
+    answer = said(ChoiceField, choices=proxy(Behind))
+    rule = "must be an enumeration with choices"
+    assert answer == f"DefinitionError: choices: {rule}", answer

@@ -7,6 +7,7 @@ from typing import ClassVar, cast, final, override
 
 from apart import apart, gives, namesake, said, twice
 from fixed import again, told_apart
+from fixed import namesake as stranger
 
 from dotmac_core.declared import (
     Body,
@@ -17,6 +18,7 @@ from dotmac_core.declared import (
     is_declared,
 )
 from dotmac_core.fields import MISSING, Accepted, FieldType, Rejected, WrongType
+from dotmac_core.nullable import Nullable
 from dotmac_core.record import record_from, values_of
 from dotmac_core.schema import Record
 from dotmac_core.text_field import TextField
@@ -294,3 +296,18 @@ def test_a_list_that_is_empty_is_still_no_record() -> None:
 
     words = "AttributeError: only a record holds values"
     again(words, partial(getattr, Shelf(), "first"), partial(getattr, Shelf, "first"))
+
+
+class Optionally(Record):
+    a: Declared[str | None] = field(Nullable(TextField(max_length=3)))
+
+
+def test_null_is_read_like_any_value() -> None:
+    record = gives(Optionally, a=None)
+    assert gives(getattr, record, "a") is None
+
+
+def test_only_a_declaration_of_this_very_class_is_one() -> None:
+    on_it = object.__new__(namesake(Declaration))
+    for other in (stranger(Declaration), on_it):
+        assert gives(is_declared, other) is False, other
