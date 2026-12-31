@@ -586,6 +586,7 @@ class _Proof:
         tool = ROOT / "tools" / "install.py"
         said = run(sys.executable, tool, self.copy, *MODULES, cwd=ROOT)[0]
         (line,) = _lines(said, "loaded ")
+        frozen(self.copy, self.number)
         _, version, *loaded = line.split()
         self.seen["alone"] = Seen(version, loaded)
 
