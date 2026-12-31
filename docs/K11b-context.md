@@ -200,6 +200,26 @@ directory and delegations are made up, the clock is fixed.
 | R9 | clock and `find` raise, each with its own message and a secret made in the test: it is in no message, traceback or `__context__` |
 | R10 | both type checkers: what "For the type checkers" lists |
 
+## The small world
+
+`tests/units/test_world_context.py` works out each answer, and what the gate asks its host in which
+order, from this page and compares all of them: **19375 cases** (D-094, DEC-023).
+
+| Part | Items and how many | Cases |
+|---|---|---|
+| Entries | one to three of three entries in every order; the actor of each of four entries, three subjects, `own` and `delegated` | 360 |
+| No entry, no tuple | eight things that are no entry, first, in the middle and last; four that are no tuple of entries | 52 |
+| Answers that contradict themselves | every delegation ID, giver, service and giver's subject in every place, withdrawn or not, ended or not, four kinds of giver, both IDs asked for, three actors | 5184 |
+| Time and order | four moments around the end of the evidence, five ends of the delegation, withdrawn or not, four kinds of giver, three actors, `own` and `delegated`; storage that holds nothing | 984 |
+| No pair from storage | eight answers | 8 |
+| Order of the first faults | actor, correlation ID, delegation ID, clock, together | 45 |
+| Lines | what is no line first, in the middle and last among one to three; a bad field name beside none, one and two good ones | 67 |
+| Two calls on one gate | 13 states (giver, withdrawal, clock, nothing stored, storage or clock failing) times 6 calls, two stored delegations: every one before every one | 12168 |
+| Two gates side by side | the same states, one-other-one, each gate with its own storage and clock; `made` across them | 507 |
+
+Outside it: more than three entries or lines, more than two calls in a row, more than two stored
+delegations, threads and tasks, and the wrong programs that need no list (their examples stay).
+
 ## Test impact
 
 - New: the three files above.

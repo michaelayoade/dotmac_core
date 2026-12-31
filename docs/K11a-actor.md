@@ -247,6 +247,23 @@ clock is fixed.
 | R11 | clock, verifier and directory each raise with the evidence in the message: `EntryError` names the part, and neither its text, nor the text of the full traceback, nor what `logger.exception` writes holds the evidence or the first exception. The evidence is made while the test runs: a traceback shows lines of source |
 | R12 | both type checkers: other evidence, with the entry made before or in the same line, and through `enter`; `Entry[object]`, `Entry[Badge | str]` and `Verifier[object]` for a badge; `Entry[str](BadgeVerifier(), ...)`; a time given to `actor`; no clock, a moment or a function that gives text as the clock; `.value` before asking which answer it is; an ID or a `Subject` for an `Actor`; `Actor()`, `Actor("x")` and `Actor(subject_id=...)`; an assignment to `kind`; `kind="user"` for a `Subject` |
 
+## The small world
+
+`tests/units/test_world_actor.py` works out each answer, and what the host is asked in which order, from
+this page and compares all of them: **10382 sign-ins** (D-094, DEC-023).
+
+| Part | Items and how many | Cases |
+|---|---|---|
+| One answer of the directory | a pair is right, of another issuer, of another outside ID (capitals), names another subject than the one beside it, or speaks of a second subject, of the same one with other activity or another kind; each withdrawn or not: 14. Up to two of them every way, then three with at least one right pair, or all three wrong in one way (the cut). Person and program | 2550 |
+| Activity and kind | behind every answer of up to two pairs, and every good history of three: active or not, both kinds, evidence of both kinds | 1752 |
+| Order and time | no evidence, or a verifier that accepts, refuses, fails or says another issuer; a tick before the start, the start, now, a tick before the end, the end, a tick after; the directory empty, right or withdrawn; two names. Then clock and directory failing | 1200 |
+| No pair | eight wrong things, first, in the middle and last among one to three | 272 |
+| Two sign-ins at one entry | 24 states of host and evidence, every one before every one | 1152 |
+| Two entries side by side | the same, one-other-one, the second of the same issuer and of another; `made` of each for the actors of both | 3456 |
+
+Outside it: more than three pairs, more than two sign-ins in a row, three pairs wrong in different ways,
+one identity listed twice, and the wrong programs that need no list (their examples stay).
+
 ## Test impact
 
 - New: the three files above. Later, D-060 changed expectations, ordered by the access
