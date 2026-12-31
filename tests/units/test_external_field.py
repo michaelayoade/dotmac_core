@@ -645,11 +645,40 @@ class Posing(list[object]):
         return tuple
 
 
+class SaysItHolds(tuple[object, ...]):
+    """An empty tuple that says it holds a fault."""
+
+    __slots__ = ()
+
+    @override
+    def __len__(self) -> int:
+        return 1
+
+    def __bool__(self) -> bool:
+        return True
+
+
+class WontSay(tuple[object, ...]):
+    """An empty tuple that raises where it is asked how much it holds."""
+
+    __slots__ = ()
+
+    @override
+    def __len__(self) -> int:
+        raise RuntimeError
+
+    def __bool__(self) -> bool:
+        raise RuntimeError
+
+
 #: What a kind with a mistake does for text, instead of answering.
 MISTAKES: dict[str, Callable[[object], object]] = {
     "nothing": lambda _: None,
     "a pair": lambda value: (value, value),
     "the value": lambda value: value,
+    "a refusal without a fault": lambda _: Rejected(()),
+    "no fault, though it says so": lambda _: Rejected(SaysItHolds()),
+    "no fault, and it won't say": lambda _: Rejected(WontSay()),
     "a number as faults": lambda _: Rejected(cast("tuple[object]", 5)),
     "a list as faults": lambda _: Rejected(cast("tuple[object]", [WrongType()])),
     "text as faults": lambda _: Rejected(cast("tuple[object]", "no")),
@@ -718,6 +747,25 @@ def test_a_mistake_in_a_kind_is_a_wrong_type_on_every_way(mistake: str) -> None:
     assert claim
     held = gives(Values, (gives(Value, "count", "x", given=True),))
     refuses(TypeError, held.read_by, "count", kind)
+
+
+def test_a_refusal_has_a_fault_inside_nullable_and_in_an_added_source() -> None:
+    kind = Mistaken("a refusal without a fault")
+
+    class Sample(Record):
+        count: Declared[int | None] = field(gives(Nullable, kind), default=None)
+
+    class Own(Record):
+        name: Declared[str] = field(TextField(max_length=9), default="a")
+
+    added = Schema("Custom", (Member("count", kind, default=1),))
+    full = gives(gives(schema_of, Own).extended, "custom", added)
+    refused = refuses(RecordError, Sample, count="x")
+    assert refused.errors == REFUSED
+    wrong = Rejected((Refused("custom.count", (WrongType(),)),))
+    answer = gives(record_from, Own, {"custom.count": "x"}, full)
+    claim = gives(eq, answer, wrong)
+    assert claim, answer
 
 
 @dataclass(frozen=True)

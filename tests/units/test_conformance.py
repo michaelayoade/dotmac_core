@@ -203,6 +203,13 @@ INSIDE = "good value 1: accepted with something else inside"
             lambda: rather(gives(Rejected, ([1],)), lambda v: v == (-1, 2)),
             ("wrong value 1: a fault that can change",),
         ),
+        (
+            lambda: rather(
+                gives(Rejected, ()),
+                lambda v: type(v) is tuple and object in [type(one) for one in v],
+            ),
+            ("good value 1: refused without a fault with something else inside",),
+        ),
         (lambda: loose, (INSIDE, "wrong value 1: accepted")),
     ],
 )
