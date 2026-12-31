@@ -34,8 +34,11 @@ A record holds values. Which record it is, and how often it was changed, stands
 `doctype.py` gets two names that later rows need as well: `check_key(key: object) -> None`,
 which is there without its underscore, and `check_doctype(doctype: object) -> None`.
 
+Where several of these are broken at once, which is told first isn't promised.
+
 | Rule | Otherwise `DefinitionError` |
 |---|---|
+| a text between the brackets of `Ref[...]` is a `str`, of no class of its own (D-095) | `Ref: must be written with a record class or its name` |
 | the first is a `DocType` | `doctype: must be a DocType` |
 | a snapshot is made by `Ref.at`, not by its class | `snapshot: must be made by Ref.at` |
 | `ID.validate` accepts the ID | `sample.node: must have a UUID as its ID` |
@@ -43,8 +46,13 @@ which is there without its underscore, and `check_doctype(doctype: object) -> No
 | the version is one that its member of `BESIDE` accepts, after `next` too | `sample.node: must have a version from 1` |
 | the record is of the class of the DocType, and `is_same` finds its schema that of the DocType | `sample.node: must have a record of this DocType` |
 
+- **`Ref[...]` itself passes no cache** (D-095): it is made anew each time. `typing`'s own
+  `Optional`, `List` and `Annotated` keep theirs, and find by equality.
+- `Ref[Node] | "Later"` raises `TypeError` when it runs, though both type checkers take it.
+  Write the whole annotation between quotes: `"Ref[Node] | Later"`.
 - Nothing changes afterwards: `next` gives a new snapshot, and the first one stays.
-- Equal by all they say. Two records with equal values and another ID are two records.
+- Equal when they say the same: the DocType with its schema, the reference, the version
+  and each value. Two records with equal values and another ID are two records.
   The values are compared by `is_same`: `Decimal("1.0")` isn't `Decimal("1.00")`.
   Whether a value was given doesn't count.
 - A `Ref` holds the key and not the revision: it stays right after an upgrade. It can't
@@ -111,6 +119,25 @@ K06a, K05, K01.7, K01.2, and `is_same` of `same.py`. A `DocType` is exact about 
 | R5 | `id`, `version` and `tenant` in data for a record that has no such field: `UnknownField`; a record that declares `tenant` or `version` itself makes no DocType |
 | R5a | an ID in data that is text, `None`, or a UUID with a list as `is_safe`: `Rejected` by `ID`, no exception |
 | R6 | both type checkers: `load(TAG, one)`, `Ref[Record]` or `Ref[Tag]` for a `Ref[Node]`, a snapshot of `TAG` with a `Node`, also with the `Ref` made in the same line, `next(Tag(...))`, `Ref(NODE, "x")`, an assignment to `version` |
+
+## Small world
+
+`tests/units/test_world_snapshot.py` (DEC-023, D-094). No expected answer is made with a class or function of the program.
+
+- **Items:** DocTypes `sample.node`, `sample.tag`, `other.node` and `sample.node2`; the
+  IDs zero, one and the highest; the versions 1, 2 and the highest; eight triples of
+  decimals, alike but in one value or in how it is written, first, middle or last.
+- **Cases:** what stands in `BESIDE`, by value and type; 27 references, each asked of 9 DocTypes; each
+  again as two equal references with an equal DocType made apart; per DocType 4 bad IDs,
+  one equal to a good ID, 7 bad versions and 3 bad records; three records advanced in
+  all 6 orders, two steps each, the same snapshot advanced twice at each step, every
+  snapshot read again part by part; 9,216 pairs of 96 snapshots compared; a record with
+  and without an extension.
+- **Since the third review:** every refusal twice running and again after a good call;
+  keys that begin alike (`crm.point`, `crm.points`, `crmplus.point`, `sample.seek`,
+  `sample.seeker`); equality, hash and a set with exactly one part different.
+- **In case and at the end:** keys, names and needs that differ only in case, or end alike,
+  stand beside the others (DEC-024).
 
 ## Test impact
 

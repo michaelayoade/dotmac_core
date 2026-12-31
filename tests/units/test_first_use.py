@@ -582,7 +582,8 @@ def test_a_registry_of_two_owners() -> None:
     found = gives(registry.find, "sample.note")
     assert gives(eq, found, gives(Accepted, note)) is True
     assert gives(hash, sample) == hash(("sample", (note, page)))
-    assert gives(hash, registry) == hash(((other, sample), (card, note, page)))
+    again = gives(Registry, (other, sample))
+    assert gives(hash, registry) == gives(hash, again)
     assert_fixed(sample)
     assert_fixed(registry)
     missing = "DefinitionError: 7: must be in the registry"
@@ -687,7 +688,8 @@ def test_a_link_to_a_class_and_to_a_name() -> None:
 def test_what_is_no_link_is_refused() -> None:
     wrong = "DefinitionError: sample.note: must be written as Ref[...]"
     alias: Any = gives(getitem, Ref, "Later")
-    assert said(Link, "sample.note", alias.copy_with((int, int))) == wrong
+    two = gives(as_any(type(alias)), Ref, (int, int))
+    assert said(Link, "sample.note", two) == wrong
     assert said(Link, "sample.note", gives(getitem, as_any(Ref), int)) == wrong
     member = "DefinitionError: member: must be a Member"
     for ask in (link_of, may_be_null):

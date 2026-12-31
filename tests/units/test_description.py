@@ -6,11 +6,13 @@ from dataclasses import dataclass
 from datetime import UTC, date, datetime
 from decimal import Decimal
 from enum import Enum
+from functools import partial
+from operator import eq, ne
 from typing import ClassVar, final, override
 from uuid import UUID
 
 import pytest
-from fixed import anew, assert_fixed
+from fixed import anew, assert_fixed, gives, read, refuses
 
 from dotmac_core.boolean_field import BooleanField
 from dotmac_core.choice_field import ChoiceField
@@ -436,3 +438,27 @@ def test_a_constraint_is_equal_by_its_name_and_only_to_its_own_class() -> None:
     plain = Constraint("max_length", 9)
     assert plain == Constraint(anew("max_length"), 9)
     assert not Constraint.__eq__(plain, MoreConstraint("max_length", 9))
+
+
+@pytest.mark.parametrize("name", [" limit", "limit "])
+def test_space_around_the_name_of_a_constraint_is_refused(name: str) -> None:
+    refused = refuses(DefinitionError, Constraint, name, 1)
+    assert str(refused) == f"{name}: must be a name"
+
+
+def test_the_name_of_a_constraint_keeps_its_case() -> None:
+    constraint = gives(Constraint, "Limit", 1)
+    held = read(constraint, "name")
+    assert held == "Limit"
+
+
+def test_a_name_is_kept_and_compared_exactly_as_it_is_written() -> None:
+    # The same accent written as one letter, and as a letter and a mark.
+    composed, parted = "caf\u00e9", "cafe\u0301"
+    members = (gives(Member, "count", gives(IntegerField)),)
+    for make in (partial(Schema, members=members), partial(Constraint, value=1)):
+        one, other = gives(make, name=composed), gives(make, name=parted)
+        claim = gives(eq, (read(one, "name"), read(other, "name")), (composed, parted))
+        assert claim
+        claim = gives(ne, one, other)
+        assert claim

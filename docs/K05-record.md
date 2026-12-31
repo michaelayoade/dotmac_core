@@ -13,7 +13,8 @@ way to make one, so whoever has a record needs no further check.
 | `record_from(Example, given)` | data from outside | `Rejected`, the same faults, no exception |
 
 **The schema judges.** K05 has no rule of its own: required, null, defaults, unknown
-names and types are those of K04, by the same code, with the same faults.
+names and types are those of K04, by the same code, with the same faults; so data that is
+no mapping of names is a `WrongType` here too.
 
 | | |
 |---|---|
@@ -42,6 +43,9 @@ names and types are those of K04, by the same code, with the same faults.
 - `part_of` refuses with `DefinitionError` when the record has no such source, or when
   its fields are declared otherwise in the class that is asked for.
 - `part_of` keeps what was given and what was filled in.
+- Known limit: a record that holds what Python can't hash, such as a choice without a hash,
+  has no hash itself, as everywhere in Python. No call of the program hashes a record by
+  itself.
 
 ## Which class it is
 
@@ -53,10 +57,15 @@ loses which class it holds, a record, a field, a member, a declaration, a kind a
 - Python may already have lost which class it was before we get it: it remembers
   `Box[A]` and `A | None`, and can hand them out again for a class that is equal to
   `A` and has its hash.
-- `==` that Python makes, as that of a data class, follows Python.
-- A note beside a type (`Annotated`) that is itself a class, a type, or a tuple or list
-  of them, is compared as the type is; every other by Python's own `==`, and what it
-  holds inside isn't judged.
+- `==` that Python makes, as that of a data class, follows Python. So two `UUID`s that
+  differ only in `is_safe` are one: a schema whose kind differs in that alone is taken,
+  and where the kind then names another class for its values, reading refuses.
+- A note beside a type (`Annotated`) that is itself a class or a type is compared as the
+  type is, and a tuple or list part by part; every other by its class and then by
+  Python's own `==`, and what it holds inside isn't judged. So `1`, `True` and `1.0` are
+  three notes, while `{"a": 1}` and `{"a": True}` are one, as are `{1}` and `{True}` and two
+  values of a data class that Python calls equal. Python also remembers
+  `Annotated[int, (1,)]`, and hands it out again for `(True,)`.
 - Written types that are nested some hundred deep may end in Python's `RecursionError`.
 - Where Python fails before this code runs, as in `Ref[tuple[gone]]`, its error comes out.
 - Copying single parts, such as a schema or a tuple of them, may change which object is

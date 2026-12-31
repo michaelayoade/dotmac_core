@@ -23,10 +23,14 @@ Verified since last report / what remains provisional
 Active work and owners / main bottleneck / what can run safely alongside it
 Blocked claims / new risks / rework and affected IDs
 Only if a reserved decision is blocked, give the specific constraint, consequence and recommendation
-Next eligible action / pilot slots filled and deviations
+DEC-028 counts / accepted, clean independent samples, builder-complete / next eligible action / pilot slots filled and deviations
 ```
 
+During DEC-028, show accepted, clean independent sample and builder-complete counts separately, with net acceptance under [formal acceptance first](../../ROADMAP.md#formal-acceptance-first).
+
 ## Weekly planning and retrospective
+
+Apply [Deliver usable sets](../../ROADMAP.md#deliver-usable-sets) in this weekly brief. Show the current smallest usable target and its integrated qualification evidence. Measure elapsed time between independently qualified sets and, separately, between actual authorised releases, citing comparable event dates and owning evidence. Show unknown without comparable events. Activity, row counts and qualification events cannot substitute for release events. Keep individual row acceptance, integrated set qualification, release and deployment distinct.
 
 Use the [master targets](../../ROADMAP.md#readiness-and-verification-stages) as diagnostics. Show A/B/C elapsed times, queue and review waits, time to first failure and time to verified acceptance. Separate timeouts, cancellations and missing proof. Record needless repeats, evidence reused and provisional work reconciled or discarded. Report first-review successes over decided rows with pending counts and measured escapes. Investigate delay and rework together. Never relax proof to meet a time or percentage target.
 

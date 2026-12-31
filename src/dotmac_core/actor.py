@@ -258,6 +258,9 @@ def _subject_of(found: Verified, known: tuple[Known, ...]) -> Subject | None:
             return None
         if identity.subject_id != subject.id:
             return None
+    # One identity listed twice: the answer contradicts itself (D-096).
+    if len({identity.id for identity, _ in known}) != len(known):
+        return None
     # One pair never goes to a second subject, said the same way each time.
     subjects = {subject for _, subject in known}
     return subjects.pop() if len(subjects) == 1 else None

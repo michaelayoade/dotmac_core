@@ -6,6 +6,9 @@ import weakref
 from collections.abc import Callable
 from dataclasses import FrozenInstanceError, dataclass, replace
 from enum import Enum
+from functools import cache
+from operator import eq, getitem, ne
+from types import SimpleNamespace
 from typing import (
     Annotated,
     Any,
@@ -20,7 +23,16 @@ from typing import (
 from uuid import UUID
 
 import pytest
-from fixed import anew, assert_fixed
+from fixed import (
+    anew,
+    assert_fixed,
+    gives,
+    is_key,
+    neighbours,
+    read,
+    refuses,
+    said,
+)
 
 from dotmac_core.conformance import problems
 from dotmac_core.declared import Declared, field
@@ -59,91 +71,196 @@ from dotmac_core.text_field import TextField
 from dotmac_core.unchangeable import Spelling
 
 
-class Node(Record):
-    parent: Declared[Ref["Node"] | None] = field(
-        Nullable(Link("sample.node", Ref["Node"])), default=None
+@cache
+def declared() -> SimpleNamespace:
+    """The records, DocTypes and links that the tests share: ask by ``gives``."""
+
+    class Node(Record):
+        parent: Declared[Ref["Node"] | None] = field(
+            Nullable(Link("sample.node", Ref["Node"])), default=None
+        )
+
+    class Item(Record):
+        node: Declared[Ref[Node]] = field(Link("sample.node", Ref[Node]))
+
+    class Wife(Record):
+        husband: Declared[Ref["Husband"]] = field(
+            Link("sample.husband", Ref["Husband"])
+        )
+
+    class Husband(Record):
+        wife: Declared[Ref[Wife]] = field(Link("sample.wife", Ref[Wife]))
+
+    class Text(Record):
+        name: Declared[str] = field(TextField(max_length=9))
+
+    node = define("sample.node", 1, Node).doctype
+    twin = define("sample.twin", 1, Node).doctype
+    wife = define("sample.wife", 1, Wife).doctype
+    husband = define("sample.husband", 1, Husband).doctype
+    seven = UUID(int=7)
+    one = Ref(node, seven)
+    #: The same record class under another key.
+    other = Ref(twin, seven)
+    link = Link("sample.node", Ref[Node])
+    later = Link("sample.node", Ref["Node"])
+    anything = Link("sample.node", Ref[Record])
+
+    class Open(Record):
+        to: Declared[Ref[Record]] = field(anything)
+
+    optional_node_link = Nullable(Link("sample.node", Ref[Node]))
+    node_link = Link("sample.node", Ref[Node])
+    quoted_link = Link("sample.node", Ref["Node"])
+
+    class SubclassFirst(Record):
+        """Its name is written by nothing but the test below."""
+
+        name: Declared[str] = field(TextField(max_length=9))
+
+    class PlainFirst(Record):
+        """Its name is written by nothing but the test below."""
+
+        name: Declared[str] = field(TextField(max_length=9))
+
+    @dataclass(frozen=True, init=False)
+    class MoreLink(Link[Node]):
+        pass
+
+    @dataclass(frozen=True)
+    class MoreNullable(Nullable[Ref[Node], LinkFault]):
+        pass
+
+    return SimpleNamespace(
+        Node=Node,
+        Item=Item,
+        Wife=Wife,
+        Husband=Husband,
+        Text=Text,
+        Open=Open,
+        SubclassFirst=SubclassFirst,
+        PlainFirst=PlainFirst,
+        MoreLink=MoreLink,
+        MoreNullable=MoreNullable,
+        NODE=node,
+        TWIN=twin,
+        WIFE=wife,
+        HUSBAND=husband,
+        SEVEN=seven,
+        ONE=one,
+        OTHER=other,
+        LINK=link,
+        LATER=later,
+        ANY=anything,
+        OPTIONAL_NODE_LINK=optional_node_link,
+        NODE_LINK=node_link,
+        QUOTED_LINK=quoted_link,
     )
 
 
-class Item(Record):
-    node: Declared[Ref[Node]] = field(Link("sample.node", Ref[Node]))
+Many = TypeVarTuple("Many")
+One = TypeVar("One", bound=Record)
 
 
-class Wife(Record):
-    husband: Declared[Ref["Husband"]] = field(Link("sample.husband", Ref["Husband"]))
-
-
-class Husband(Record):
-    wife: Declared[Ref[Wife]] = field(Link("sample.wife", Ref[Wife]))
-
-
-class Text(Record):
-    name: Declared[str] = field(TextField(max_length=9))
-
-
-NODE = define("sample.node", 1, Node).doctype
-TWIN = define("sample.twin", 1, Node).doctype
-WIFE = define("sample.wife", 1, Wife).doctype
-HUSBAND = define("sample.husband", 1, Husband).doctype
-SEVEN = UUID(int=7)
-ONE = Ref(NODE, SEVEN)
-#: The same record class under another key.
-OTHER = Ref(TWIN, SEVEN)
-LINK = Link("sample.node", Ref[Node])
-LATER = Link("sample.node", Ref["Node"])
-ANY = Link("sample.node", Ref[Record])
+def alias_of() -> type:
+    """What Python itself makes of ``Ref[...]``, to make other forms of it."""
+    return type(gives(getitem, Ref, gives(declared).Node))
 
 
 def refused(value: object) -> object:
-    answer = LINK.validate(value)
+    w = gives(declared)
+    answer = gives(w.LINK.validate, value)
     assert isinstance(answer, Rejected)
     return answer.errors
 
 
 def test_a_link_to_itself_may_be_left_empty() -> None:
-    assert Node().parent is None
-    assert Node(parent=None).parent is None
-    assert Node(parent=ONE).parent is ONE
+    w = gives(declared)
+    assert w.Node().parent is None
+    assert w.Node(parent=None).parent is None
+    answer = gives(w.Node, parent=w.ONE)
+    assert answer.parent is w.ONE
 
 
 def test_two_classes_may_point_to_each_other() -> None:
-    husband = Ref(HUSBAND, SEVEN)
-    wife = Ref(WIFE, SEVEN)
-    assert Wife(husband=husband).husband is husband
-    assert Husband(wife=wife).wife is wife
+    w = gives(declared)
+    husband = gives(Ref, w.HUSBAND, w.SEVEN)
+    wife = gives(Ref, w.WIFE, w.SEVEN)
+    married = gives(w.Wife, husband=husband)
+    assert married.husband is husband
+    wed = gives(w.Husband, wife=wife)
+    assert wed.wife is wife
 
 
 def test_it_takes_data_and_fields_from_elsewhere() -> None:
-    answer = record_from(Item, {"node": ONE})
+    w = gives(declared)
+    answer = gives(record_from, w.Item, {"node": w.ONE})
     assert isinstance(answer, Accepted)
-    assert answer.value.node is ONE
-    made = Schema("Made", (Member("to", ANY),))
-    schema = schema_of(Text).extended("hr", schema_of(Item)).extended("x", made)
-    given: dict[str, object] = {"name": "a", "hr.node": ONE, "x.to": ONE}
-    full = record_from(Text, given, schema)
+    assert answer.value.node is w.ONE
+    made = gives(Schema, "Made", (gives(Member, "to", w.ANY),))
+    schema = gives(
+        gives(
+            gives(schema_of, w.Text).extended, "hr", gives(schema_of, w.Item)
+        ).extended,
+        "x",
+        made,
+    )
+    given: dict[str, object] = {"name": "a", "hr.node": w.ONE, "x.to": w.ONE}
+    full = gives(record_from, w.Text, given, schema)
     assert isinstance(full, Accepted)
-    assert values_of(full.value).of("x.to") is ONE
-    wrong = record_from(Text, {**given, "x.to": OTHER}, schema)
-    assert wrong == Rejected((Refused("x.to", (WrongTarget("sample.node"),)),))
+    answer = gives(gives(values_of, full.value).of, "x.to")
+    assert answer is w.ONE
+    wrong = gives(record_from, w.Text, {**given, "x.to": w.OTHER}, schema)
+    answer = gives(
+        eq,
+        wrong,
+        gives(
+            Rejected, (gives(Refused, "x.to", (gives(WrongTarget, "sample.node"),)),)
+        ),
+    )
+    assert answer
 
 
-@pytest.mark.parametrize("link", [LINK, LATER, ANY], ids=["class", "name", "any"])
-def test_it_keeps_the_rules_of_every_kind(link: FieldType[object, object]) -> None:
-    assert problems(link, good=(ONE,), wrong=(OTHER, SEVEN)) == ()
+@pytest.mark.parametrize(
+    "which", ["LINK", "LATER", "ANY"], ids=["class", "name", "any"]
+)
+def test_it_keeps_the_rules_of_every_kind(which: str) -> None:
+    w = gives(declared)
+    link = getattr(gives(declared), which)
+    answer = gives(
+        eq,
+        gives(
+            problems,
+            link,
+            good=(w.ONE,),
+            wrong=(w.OTHER, w.SEVEN),
+            not_made_again=(Ref,),
+        ),
+        (),
+    )
+    assert answer
 
 
 def test_it_says_what_it_was_given() -> None:
-    assert (LINK.target, LINK.to, LINK.on_delete) == (
-        "sample.node",
-        Node,
-        OnDelete.RESTRICT,
+    w = gives(declared)
+    answer = read(w.LINK, "target")
+    answer_2 = read(w.LINK, "to")
+    answer_3 = read(w.LINK, "on_delete")
+    assert (answer, answer_2, answer_3) == ("sample.node", w.Node, OnDelete.RESTRICT)
+    answer = read(w.LATER, "to")
+    assert answer == "Node"
+    answer = read(w.ANY, "to")
+    assert answer is Record
+    answer = read(w.LINK, "value_type")
+    assert answer is Ref
+    answer = read(w.LINK, "written_type")
+    assert answer == Ref[w.Node]
+    answer = read(w.LATER, "written_type")
+    assert answer == Ref["Node"]
+    answer = gives(
+        eq, gives(Link, "sample.node", Ref[w.Node], on_delete=OnDelete.RESTRICT), w.LINK
     )
-    assert LATER.to == "Node"
-    assert ANY.to is Record
-    assert LINK.value_type is Ref
-    assert LINK.written_type == Ref[Node]
-    assert LATER.written_type == Ref["Node"]
-    assert Link("sample.node", Ref[Node], on_delete=OnDelete.RESTRICT) == LINK
+    assert answer
 
 
 def test_there_is_one_rule_for_deleting() -> None:
@@ -151,54 +268,69 @@ def test_there_is_one_rule_for_deleting() -> None:
 
 
 def test_it_is_equal_by_all_three() -> None:
-    same = Link("sample.node", Ref[Node])
-    assert same == LINK
-    assert hash(same) == hash(LINK)
-    assert Link("sample.twin", Ref[Node]) != LINK
-    assert LATER != LINK
-    assert ANY != LINK
-    assert Link("sample.node", Ref["Node"]) == LATER
+    w = gives(declared)
+    same = gives(Link, "sample.node", Ref[w.Node])
+    answer = gives(eq, same, w.LINK)
+    assert answer
+    answer = gives(hash, same)
+    answer_2 = gives(hash, w.LINK)
+    assert answer == answer_2
+    answer = gives(ne, gives(Link, "sample.twin", Ref[w.Node]), w.LINK)
+    assert answer
+    assert w.LATER != w.LINK
+    assert w.ANY != w.LINK
+    answer = gives(eq, gives(Link, "sample.node", Ref["Node"]), w.LATER)
+    assert answer
 
 
 def test_it_never_changes() -> None:
-    assert_fixed(LINK)
-    assert_fixed(WrongTarget("sample.node"))
-    assert copy.copy(LINK) == LINK
-    assert copy.deepcopy(LINK) == LINK
-    with pytest.raises(TypeError):
-        replace(LINK, target="sample.twin")
-    written = Ref[Text]
-    with pytest.raises(TypeError):
-        replace(LINK, written=written)
+    w = gives(declared)
+    assert_fixed(w.LINK)
+    assert_fixed(gives(WrongTarget, "sample.node"))
+    assert copy.copy(w.LINK) == w.LINK
+    assert copy.deepcopy(w.LINK) == w.LINK
+    refuses(TypeError, replace, w.LINK, target="sample.twin")
+    written = gives(getitem, Ref, w.Text)
+    refuses(TypeError, replace, w.LINK, written=written)
 
 
 @pytest.mark.parametrize(
     ("kind", "link", "null"),
     [
-        (LINK, LINK, False),
-        (Nullable(LINK), LINK, True),
-        (TextField(max_length=9), None, False),
-        (Nullable(TextField(max_length=9)), None, True),
+        (lambda w: w.LINK, True, False),
+        (lambda w: gives(Nullable, w.LINK), True, True),
+        (lambda _: gives(TextField, max_length=9), False, False),
+        (lambda _: gives(Nullable, gives(TextField, max_length=9)), False, True),
     ],
     ids=["plain", "nullable", "text", "nullable text"],
 )
 def test_what_can_be_asked_of_a_member(
-    kind: FieldType[object, object], link: object, null: object
+    kind: Callable[[SimpleNamespace], object],
+    link: bool,  # noqa: FBT001
+    null: bool,  # noqa: FBT001
 ) -> None:
-    member = Member("one", kind)
-    assert link_of(member) is link
-    assert may_be_null(member) is null
+    w = gives(declared)
+    member = gives(Member, "one", kind(w))
+    found = gives(link_of, member)
+    assert found is (w.LINK if link else None)
+    answer = gives(may_be_null, member)
+    assert answer is null
 
 
 @pytest.mark.parametrize("revision", [1, 2], ids=["same", "later"])
 def test_another_revision_or_more_fields_change_nothing(revision: int) -> None:
-    schema = schema_of(Node).extended("hr", schema_of(Text))
-    later = define("sample.node", revision, Node, schema=schema).doctype
-    assert Item(node=Ref(later, SEVEN)).node == ONE
+    w = gives(declared)
+    schema = gives(gives(schema_of, w.Node).extended, "hr", gives(schema_of, w.Text))
+    later = gives(define, "sample.node", revision, w.Node, schema=schema).doctype
+    answer = gives(Ref, later, w.SEVEN)
+    assert w.Item(node=answer).node == w.ONE
 
 
 def test_an_unknown_key_is_fine_here() -> None:
-    assert Link("nowhere.nothing", Ref["Nothing"]).to == "Nothing"
+    answer = gives(
+        eq, read(gives(Link, "nowhere.nothing", Ref["Nothing"]), "to"), "Nothing"
+    )
+    assert answer
 
 
 @final
@@ -227,31 +359,35 @@ class Counted(FieldType[str, Absence]):
 
 
 def test_asking_about_a_link_asks_no_kind_anything() -> None:
-    members = (Member("one", Counted()), Member("two", Nullable(Counted())))
+    members = (
+        gives(Member, "one", Counted()),
+        gives(Member, "two", gives(Nullable, Counted())),
+    )
     Counted.asked.clear()
-    assert [(link_of(one), may_be_null(one)) for one in members] == [
-        (None, False),
-        (None, True),
-    ]
+    found = [(gives(link_of, one), gives(may_be_null, one)) for one in members]
+    assert found == [(None, False), (None, True)]
     assert Counted.asked == []
 
 
 @pytest.mark.parametrize(
-    "value",
-    [OTHER, Ref(WIFE, SEVEN)],
+    "which",
+    ["other", "wife"],
     ids=["the same class", "another class"],
 )
-def test_a_reference_to_another_doctype_is_refused(value: object) -> None:
-    assert refused(value) == (WrongTarget("sample.node"),)
-    with pytest.raises(RecordError):
-        Item(node=value)
-    fault = Refused("node", (WrongTarget("sample.node"),))
-    assert record_from(Item, {"node": value}) == Rejected((fault,))
-    with pytest.raises(DefinitionError) as wrong:
-        Member("node", LINK, default=value)
-    assert str(wrong.value) == (
-        "node: the default must be a value that the field accepts"
+def test_a_reference_to_another_doctype_is_refused(which: str) -> None:
+    w = gives(declared)
+    value = w.OTHER if which == "other" else gives(Ref, w.WIFE, w.SEVEN)
+    answer = gives(eq, refused(value), (gives(WrongTarget, "sample.node"),))
+    assert answer
+    refuses(RecordError, w.Item, node=value)
+    fault = gives(Refused, "node", (gives(WrongTarget, "sample.node"),))
+    answer = gives(
+        eq, gives(record_from, w.Item, {"node": value}), gives(Rejected, (fault,))
     )
+    assert answer
+    wrong = refuses(DefinitionError, Member, "node", w.LINK, default=value)
+    words = str(wrong)
+    assert words == "node: the default must be a value that the field accepts"
 
 
 class Gone:
@@ -297,25 +433,48 @@ ODD: dict[str, Callable[[], object]] = {
 @pytest.mark.parametrize(
     "make",
     [
-        lambda: SEVEN,
+        lambda: gives(declared).SEVEN,
         lambda: "sample.node",
-        Node,
-        lambda: NODE.schema,
-        lambda: ONE.at(NODE, 1, Node()),
-        lambda: StandIn(ONE),
+        lambda: gives(gives(declared).Node),
+        lambda: gives(declared).NODE.schema,
+        lambda: gives(
+            gives(declared).ONE.at, gives(declared).NODE, 1, gives(gives(declared).Node)
+        ),
+        lambda: StandIn(gives(declared).ONE),
+        lambda: Ref,
+        lambda: "",
+        lambda: 0,
+        lambda: False,
+        tuple,
         *ODD.values(),
     ],
-    ids=["uuid", "text", "record", "schema", "snapshot", "stand-in", *ODD],
+    ids=[
+        "uuid",
+        "text",
+        "record",
+        "schema",
+        "snapshot",
+        "stand-in",
+        "the class Ref itself",
+        "empty text",
+        "nought",
+        "false",
+        "an empty tuple",
+        *ODD,
+    ],
 )
 def test_what_is_no_reference_is_refused(make: Callable[[], object]) -> None:
-    assert refused(make()) == (WrongType(),)
+    answer = gives(eq, refused(make()), (gives(WrongType),))
+    assert answer
 
 
 def test_nothing_is_not_a_reference() -> None:
-    assert refused(None) == (IsNull(),)
-    with pytest.raises(RecordError) as missing:
-        Item()
-    assert missing.value.errors == (Refused("node", (IsMissing(),)),)
+    w = gives(declared)
+    answer = gives(eq, refused(None), (gives(IsNull),))
+    assert answer
+    missing = refuses(RecordError, w.Item)
+    answer = gives(eq, missing.errors, (gives(Refused, "node", (gives(IsMissing),)),))
+    assert answer
 
 
 class Another(Enum):
@@ -323,9 +482,8 @@ class Another(Enum):
 
 
 def wrong_link(target: object, written: object, on_delete: object) -> str:
-    with pytest.raises(DefinitionError) as wrong:
-        Link(target, written, on_delete=on_delete)
-    return str(wrong.value)
+    wrong = refuses(DefinitionError, Link, target, written, on_delete=on_delete)
+    return str(wrong)
 
 
 @pytest.mark.parametrize(
@@ -337,33 +495,71 @@ def wrong_link(target: object, written: object, on_delete: object) -> str:
         (None, "None"),
         (10**5000, "int"),
         (Unshown(), "Unshown"),
+        (" sample.node", " sample.node"),
+        ("sample.node ", "sample.node "),
+        ("sample.\u212a", "sample.\u212a"),
     ],
-    ids=["one part", "three parts", "empty", "none", "long", "unshown"],
+    ids=[
+        "one part",
+        "three parts",
+        "empty",
+        "none",
+        "long",
+        "unshown",
+        "space before",
+        "space after",
+        "kelvin",
+    ],
 )
 def test_a_wrong_target_is_refused(target: object, shown: str) -> None:
-    said = wrong_link(target, Ref[Node], OnDelete.RESTRICT)
+    w = gives(declared)
+    said = wrong_link(target, Ref[w.Node], OnDelete.RESTRICT)
     assert said == f"{shown}: must be an owner and a name"
 
 
 def test_a_target_that_is_gone_is_refused() -> None:
-    said = wrong_link(gone(), Ref[Node], OnDelete.RESTRICT)
+    w = gives(declared)
+    said = wrong_link(gone(), Ref[w.Node], OnDelete.RESTRICT)
     assert said == "ProxyType: must be an owner and a name"
+
+
+def equal_to_ref() -> Any:  # noqa: ANN401 - a class that only says it is Ref
+    """Give a generic class that answers yes when asked whether it is ``Ref``."""
+
+    class Meta(type):
+        def __eq__(cls, other: object) -> bool:
+            return other is cls or other is Ref
+
+        __hash__ = type.__hash__
+
+    class Other[T](metaclass=Meta):
+        pass
+
+    return Other
 
 
 @pytest.mark.parametrize(
     "make",
     [
         lambda: Ref,
-        lambda: Node,
+        lambda: gives(declared).Node,
         lambda: Ref[int],
         lambda: Ref["a.Node"],
         lambda: Ref["list[Node]"],
-        lambda: Ref[Node | Text],
-        lambda: list[Node],
-        lambda: Declared[Node],
+        lambda: Ref[gives(declared).Node | gives(declared).Text],
+        lambda: list[gives(declared).Node],
+        lambda: Declared[gives(declared).Node],
         lambda: "Ref[Node]",
         lambda: None,
-        lambda: StandIn(Ref[Node]),
+        lambda: StandIn(Ref[gives(declared).Node]),
+        lambda: equal_to_ref()[gives(declared).Node],
+        # The same, as an alias of the class that ``Ref[...]`` itself has.
+        lambda: gives(alias_of(), equal_to_ref(), (gives(declared).Node,)),
+        lambda: Ref[[gives(declared).Node]],
+        lambda: Ref["Node "],
+        lambda: Ref["Node\n"],
+        lambda: Ref["(Node)"],
+        lambda: Ref["Node  # a"],
         *ODD.values(),
     ],
     ids=[
@@ -378,6 +574,13 @@ def test_a_target_that_is_gone_is_refused() -> None:
         "text",
         "none",
         "stand-in",
+        "equal to Ref, but not it",
+        "equal to Ref, in its own kind of alias",
+        "a list in the brackets",
+        "a space after",
+        "a line after",
+        "a name in round brackets",
+        "a comment after",
         *ODD,
     ],
 )
@@ -398,32 +601,27 @@ def test_what_is_not_written_as_a_ref_is_refused(make: Callable[[], object]) -> 
     ids=["its text", "cascade", "none", "another enumeration", *ODD],
 )
 def test_another_rule_for_deleting_is_refused(make: Callable[[], object]) -> None:
-    said = wrong_link("sample.node", Ref[Node], make())
+    w = gives(declared)
+    said = wrong_link("sample.node", Ref[w.Node], make())
     assert said == "sample.node: must have a supported rule for deleting"
-
-
-Many = TypeVarTuple("Many")
-One = TypeVar("One", bound=Record)
-#: What Python itself makes of ``Ref[...]``, to make other forms of it.
-Alias = type(Ref[Node])
 
 
 @pytest.mark.parametrize(
     "make",
     [
-        lambda: Ref[*Many][Node, Text],
+        lambda: Ref[*Many][gives(declared).Node, gives(declared).Text],
         lambda: Ref[*Many][()],
         lambda: Ref[*Many],
-        lambda: Alias(Ref, (Node, Text)),
-        lambda: Alias(Ref, ()),
-        lambda: Alias(list, (Node,)),
-        lambda: Ref[*tuple[Node]],
+        lambda: gives(alias_of(), Ref, (gives(declared).Node, gives(declared).Text)),
+        lambda: gives(alias_of(), Ref, ()),
+        lambda: gives(alias_of(), list, (gives(declared).Node,)),
+        lambda: Ref[*tuple[gives(declared).Node]],
         lambda: Ref[One],
-        lambda: Ref[Annotated[Node, "a"]],
-        lambda: Annotated[Ref[Node], "a"],
-        lambda: Ref[Node | None],
-        lambda: Ref[Ref[Node]],
-        lambda: Ref[type[Node]],
+        lambda: Ref[Annotated[gives(declared).Node, "a"]],
+        lambda: Annotated[Ref[gives(declared).Node], "a"],
+        lambda: Ref[gives(declared).Node | None],
+        lambda: Ref[Ref[gives(declared).Node]],
+        lambda: Ref[type[gives(declared).Node]],
         lambda: Ref[Any],
         lambda: Ref[None],
         lambda: Ref[...],
@@ -456,84 +654,78 @@ def test_another_shape_of_ref_is_refused(make: Callable[[], object]) -> None:
 
 @pytest.mark.parametrize(
     "make",
-    [lambda: Ref[*Many][Node], lambda: Ref[One][Node]],
+    [lambda: Ref[*Many][gives(declared).Node], lambda: Ref[One][gives(declared).Node]],
     ids=["one part", "a variable filled in"],
 )
 def test_what_python_makes_into_the_plain_ref_is_taken(
     make: Callable[[], object],
 ) -> None:
-    assert Link("sample.node", make()) == LINK
-
-
-class Open(Record):
-    to: Declared[Ref[Record]] = field(ANY)
+    w = gives(declared)
+    answer = gives(eq, gives(Link, "sample.node", make()), w.LINK)
+    assert answer
 
 
 @pytest.mark.parametrize(
-    "value",
-    [OTHER, Ref(WIFE, SEVEN)],
+    "which",
+    ["other", "wife"],
     ids=["the same class", "another class"],
 )
-def test_a_link_to_any_class_still_asks_the_key(value: object) -> None:
-    assert Open(to=ONE).to is ONE
-    fault = Refused("to", (WrongTarget("sample.node"),))
-    with pytest.raises(RecordError) as built:
-        Open(to=value)
-    assert built.value.errors == (fault,)
-    assert record_from(Open, {"to": value}) == Rejected((fault,))
-    with pytest.raises(DefinitionError) as wrong:
-        Member("to", ANY, default=value)
-    assert str(wrong.value) == "to: the default must be a value that the field accepts"
+def test_a_link_to_any_class_still_asks_the_key(which: str) -> None:
+    w = gives(declared)
+    value = w.OTHER if which == "other" else gives(Ref, w.WIFE, w.SEVEN)
+    answer = read(gives(w.Open, to=w.ONE), "to")
+    assert answer is w.ONE
+    fault = gives(Refused, "to", (gives(WrongTarget, "sample.node"),))
+    built = refuses(RecordError, w.Open, to=value)
+    answer = gives(eq, built.errors, (fault,))
+    assert answer
+    answer = gives(
+        eq, gives(record_from, w.Open, {"to": value}), gives(Rejected, (fault,))
+    )
+    assert answer
+    wrong = refuses(DefinitionError, Member, "to", w.ANY, default=value)
+    words = str(wrong)
+    assert words == "to: the default must be a value that the field accepts"
 
 
 @pytest.mark.parametrize("name", keyword.kwlist)
 def test_a_keyword_between_quotes_is_no_class(name: str) -> None:
     if name not in ("False", "None", "True"):
-        with pytest.raises(SyntaxError):  # Python doesn't write it itself
-            Ref[name]
+        refuses(SyntaxError, getitem, Ref, name)  # Python doesn't write it itself
         return
     said = wrong_link("sample.node", Ref[name], OnDelete.RESTRICT)
     assert said == "sample.node: must be written as Ref[...]"
 
 
-OPTIONAL_NODE_LINK = Nullable(Link("sample.node", Ref[Node]))
-NODE_LINK = Link("sample.node", Ref[Node])
-QUOTED_LINK = Link("sample.node", Ref["Node"])
-
-
-def required_and_null() -> None:
+def declaring(written: object, kind: object) -> None:
     class Wrong(Record):
-        node: Declared[Ref[Node]] = field(OPTIONAL_NODE_LINK)
-
-
-def another_class() -> None:
-    class Wrong(Record):
-        node: Declared[Ref[Text]] = field(NODE_LINK)
-
-
-def quotes_outside() -> None:
-    class Wrong(Record):
-        node: Declared[Ref["Node"]] = field(NODE_LINK)
-
-
-def quotes_inside() -> None:
-    class Wrong(Record):
-        node: Declared[Ref[Node]] = field(QUOTED_LINK)
+        node: Declared[written] = field(kind)
 
 
 @pytest.mark.parametrize(
-    "declare", [required_and_null, another_class, quotes_outside, quotes_inside]
+    ("written", "kind"),
+    [
+        (lambda w: gives(getitem, Ref, w.Node), lambda w: w.OPTIONAL_NODE_LINK),
+        (lambda w: gives(getitem, Ref, w.Text), lambda w: w.NODE_LINK),
+        (lambda _: gives(getitem, Ref, "Node"), lambda w: w.NODE_LINK),
+        (lambda w: gives(getitem, Ref, w.Node), lambda w: w.QUOTED_LINK),
+    ],
+    ids=["required and null", "another class", "quotes outside", "quotes inside"],
 )
-def test_a_declaration_says_the_same_ref(declare: Callable[[], None]) -> None:
-    with pytest.raises(DefinitionError) as wrong:
-        declare()
-    assert str(wrong.value).startswith("node: must have its type written as ")
+def test_a_declaration_says_the_same_ref(
+    written: Callable[[SimpleNamespace], object],
+    kind: Callable[[SimpleNamespace], object],
+) -> None:
+    w = gives(declared)
+    wrong = refuses(DefinitionError, declaring, written(w), kind(w))
+    words = str(wrong)
+    assert words.startswith("node: must have its type written as ")
 
 
 @pytest.mark.parametrize(
     "make",
     [
-        lambda: LINK,
+        lambda: gives(declared).LINK,
         lambda: "node",
         lambda: None,
         lambda: StandIn(Member),
@@ -544,14 +736,18 @@ def test_a_declaration_says_the_same_ref(declare: Callable[[], None]) -> None:
 def test_what_is_no_member_is_refused(make: Callable[[], object]) -> None:
     for ask in (link_of, may_be_null):
         member = make()
-        with pytest.raises(DefinitionError) as wrong:
-            ask(member)
-        assert str(wrong.value) == "member: must be a Member"
+        answer = said(ask, member)
+        assert answer == "DefinitionError: member: must be a Member"
 
 
 def test_a_link_says_the_ref_that_was_written_to_it() -> None:
-    class Good(Record):
-        name: Declared[str] = field(TextField(max_length=9))
+    def good() -> type[Record]:
+        class Good(Record):
+            name: Declared[str] = field(TextField(max_length=9))
+
+        return Good
+
+    Good = gives(good)  # noqa: N806 - a class
 
     class Meta(type):
         """Calls its class the same as ``Good``, so Python's memory mixes them."""
@@ -567,29 +763,32 @@ def test_a_link_says_the_ref_that_was_written_to_it() -> None:
         pass
 
     original = Ref[Good]
-    link = Link("sample.good", original)
+    link = gives(Link, "sample.good", original)
     for number in range(300):  # until Python has forgotten ``Ref[Good]``
         Ref[f"Forgotten{number}"]
     assert get_args(Ref[Other])[0] is Other
-    assert link.written_type is original
-    assert copy.copy(link).written_type is original
-    assert copy.deepcopy(link).written_type is original
+    answer = read(link, "written_type")
+    assert answer is original
+    answer = read(copy.copy(link), "written_type")
+    assert answer is original
+    answer = read(copy.deepcopy(link), "written_type")
+    assert answer is original
     for number in range(300):
         Ref[f"Forgotten{number}"]
 
 
 def test_only_a_link_keeps_a_spelling() -> None:
-    with pytest.raises(TypeError, match=r"^only Link makes a spelling$"):
-        Spelling()
+    answer = said(Spelling)
+    assert answer == "TypeError: only Link makes a spelling"
 
 
 def test_a_spelling_stays_and_is_not_shown() -> None:
-    link = Link("sample.node", Ref[Record])
+    link = gives(Link, "sample.node", Ref[Record])
     spelling = getattr(link, "_written")  # noqa: B009 - it has no public name
-    with pytest.raises(FrozenInstanceError):
-        spelling.alias = int
+    refuses(FrozenInstanceError, setattr, spelling, "alias", int)
     assert not hasattr(spelling, "__dict__")
-    assert "Spelling" not in repr(link)
+    answer = gives(repr, link)
+    assert "Spelling" not in answer
 
 
 class Word(str):
@@ -598,35 +797,269 @@ class Word(str):
     __slots__ = ()
 
 
-@dataclass(frozen=True, init=False)
-class MoreLink(Link[Node]):
-    pass
-
-
-@dataclass(frozen=True)
-class MoreNullable(Nullable[Ref[Node], LinkFault]):
-    pass
-
-
 def test_a_name_between_quotes_is_exactly_a_text() -> None:
-    said = wrong_link("sample.node", Ref[Word("Node")], OnDelete.RESTRICT)
-    assert said == "sample.node: must be written as Ref[...]"
+    # What Python stands for a name can still be made by hand.
+    later = Ref[ForwardRef(Word("ByHand"))]
+    words = wrong_link("sample.node", later, OnDelete.RESTRICT)
+    assert words == "sample.node: must be written as Ref[...]"
+
+
+def innocent(name: str) -> None:
+    """Write ``Ref["..."]`` as a module that knows nothing of the other does."""
+    written = gives(getitem, Ref, name)
+    plain = gives(Link, "sample.node", written)
+    answer = gives(eq, (type(read(plain, "to")), read(plain, "to")), (str, name))
+    assert answer
+    optional = gives(Nullable, plain)
+    assert optional.field is plain
+    one = gives(Member, "one", plain)
+    two = gives(Member, "two", optional, default=None)
+    answer = gives(link_of, two)
+    assert answer is plain
+    answer = gives(eq, gives(Schema, "Innocent", (one, two)).members, (one, two))
+    assert answer
+
+
+def test_no_form_of_a_name_disturbs_a_later_writer() -> None:
+    """``Ref["X",]``, ``Ref[T]["X"]`` and a ``ForwardRef`` made by hand."""
+    words = "DefinitionError: Ref: must be written with a record class or its name"
+    generic = gives(getitem, Ref, TypeVar("T"))
+    answer = said(getitem, Ref, (Word("CommaName"),))
+    assert answer == words
+    # A name made by hand, and one that Python fills in: the writer alone is refused.
+    refused_link = "DefinitionError: sample.node: must be written as Ref[...]"
+    for mine in (
+        gives(getitem, Ref, gives(ForwardRef, Word("HandName"))),
+        gives(getitem, generic, Word("GenericName")),
+    ):
+        answer = said(Link, "sample.node", mine)
+        assert answer == refused_link
+    later = (
+        ("CommaName", gives(getitem, Ref, ("CommaName",))),
+        ("GenericName", gives(getitem, generic, "GenericName")),
+        ("HandName", gives(getitem, Ref, gives(ForwardRef, "HandName"))),
+    )
+    for name, written in later:
+        link = gives(Link, "sample.node", written)
+        answer = gives(eq, (type(read(link, "to")), read(link, "to")), (str, name))
+        assert answer
+
+
+def test_another_way_of_writing_a_name_disturbs_no_innocent_one() -> None:
+    words = "DefinitionError: Ref: must be written with a record class or its name"
+    answer = said(getitem, Ref, Word("SubclassFirst"))
+    assert answer == words
+    innocent("SubclassFirst")
+
+    def first() -> type[Record]:
+        class First(Record):
+            one: Declared[Ref["SubclassFirst"]] = field(  # noqa: F821
+                Link("sample.node", Ref["SubclassFirst"])
+            )
+            two: Declared[Ref["SubclassFirst"] | None] = field(  # noqa: F821
+                Nullable(Link("sample.node", Ref["SubclassFirst"])),
+                default=None,
+            )
+
+        return First
+
+    First = gives(first)  # noqa: N806 - a class
+
+    innocent("PlainFirst")
+    answer = said(getitem, Ref, Word("PlainFirst"))
+    assert answer == words
+    innocent("PlainFirst")
+
+    def second() -> type[Record]:
+        class Second(Record):
+            one: Declared[Ref["PlainFirst"]] = field(  # noqa: F821
+                Link("sample.node", Ref["PlainFirst"])
+            )
+            two: Declared[Ref["PlainFirst"] | None] = field(  # noqa: F821
+                Nullable(Link("sample.node", Ref["PlainFirst"])),
+                default=None,
+            )
+
+        return Second
+
+    Second = gives(second)  # noqa: N806 - a class
+
+    found = [member.name for member in gives(schema_of, First).members]
+    assert found == ["one", "two"]
+    found = [member.name for member in gives(schema_of, Second).members]
+    assert found == ["one", "two"]
 
 
 @pytest.mark.parametrize(
     "kind",
-    [MoreLink("sample.node", Ref[Node]), MoreNullable(LINK)],
+    [
+        lambda w: gives(w.MoreLink, "sample.node", gives(getitem, Ref, w.Node)),
+        lambda w: gives(w.MoreNullable, w.LINK),
+    ],
     ids=["link", "nullable"],
 )
 def test_a_class_built_on_a_link_or_nullable_is_none(
-    kind: FieldType[object, object],
+    kind: Callable[[SimpleNamespace], object],
 ) -> None:
-    member = Member("node", kind)
-    assert link_of(member) is None
-    assert not may_be_null(member)
+    w = gives(declared)
+    member = gives(Member, "node", kind(w))
+    answer = gives(link_of, member)
+    assert answer is None
+    answer = gives(may_be_null, member)
+    assert not answer
 
 
 def test_a_key_made_at_runtime_is_the_same_target() -> None:
-    other = define(anew("sample.node"), 1, Node).doctype
-    ref = Ref(other, SEVEN)
-    assert LINK.validate(ref) == Accepted(ref)
+    w = gives(declared)
+    other = gives(define, anew("sample.node"), 1, w.Node).doctype
+    ref = gives(Ref, other, w.SEVEN)
+    answer = gives(eq, gives(w.LINK.validate, ref), gives(Accepted, ref))
+    assert answer
+
+
+@pytest.mark.parametrize(
+    "name",
+    [
+        "Étage",
+        "名",
+        "match",
+        "type",
+        "case",
+        "_",
+        "N1",
+        "\uff49\uff46",
+        "if\u00e9",
+    ],
+)
+def test_every_name_a_class_may_have_is_taken(name: str) -> None:
+    """Between quotes stands a class name of Python, not one of K04."""
+    written = gives(getitem, Ref, name)
+    link = gives(Link, "sample.node", written)
+    held = read(link, "to")
+    assert (type(held), held) == (str, name)
+
+
+def test_a_bare_link_refuses_null() -> None:
+    link = gives(Link, "sample.node", gives(getitem, Ref, "Node"))
+    answer = gives(link.validate, None)
+    assert type(answer) is Rejected
+    assert [type(one) for one in answer.errors] == [IsNull]
+
+
+def test_the_rule_for_deleting_is_said_by_name_only() -> None:
+    written = gives(getitem, Ref, "Node")
+    answer = said(Link, "sample.node", written, OnDelete.RESTRICT)
+    assert answer.startswith("TypeError: ")
+
+
+def test_a_rule_for_deleting_is_not_its_text() -> None:
+    answer = gives(eq, OnDelete.RESTRICT, "restrict")
+    assert answer is False
+
+
+def test_a_link_has_the_faults_of_a_missing_value_and_of_its_own() -> None:
+    value = read(LinkFault, "__value__")
+    parts = gives(get_args, value)
+    assert parts == (Absence, WrongTarget)
+
+
+def test_a_record_class_may_have_a_class_of_its_own() -> None:
+    def made() -> type[Record]:
+        class Meta(type(Record)):
+            pass
+
+        class Leaf(Record, metaclass=Meta):
+            name: Declared[str] = field(TextField(max_length=9))
+
+        return Leaf
+
+    record = gives(made)
+    written = gives(getitem, Ref, record)
+    link = gives(Link, "sample.node", written)
+    held = read(link, "to")
+    assert held is record
+
+
+@pytest.mark.parametrize(
+    "name", ["\u212aid", "\ufb01le", "Kid"], ids=["kelvin", "joined", "plain"]
+)
+def test_a_name_is_kept_as_it_was_written(name: str) -> None:
+    """Python reads the first two as ``Kid`` and ``file``; a link does not."""
+    link = gives(Link, "sample.node", gives(getitem, Ref, name))
+    held = read(link, "to")
+    assert held == name
+
+
+def test_names_that_python_reads_alike_are_two_links() -> None:
+    kelvin = gives(Link, "sample.node", gives(getitem, Ref, "\u212aid"))
+    plain = gives(Link, "sample.node", gives(getitem, Ref, "Kid"))
+    answer = gives(ne, kelvin, plain)
+    assert answer is True
+
+
+@pytest.mark.parametrize("target", ["from.class", "None.if", "sample.tree"])
+def test_the_target_need_not_be_a_name_of_the_class(target: str) -> None:
+    """Whether it is there, and has this class, is for K08b."""
+    for written in (gives(declared).Node, "Node"):
+        link = gives(Link, target, gives(getitem, Ref, written))
+        held = read(link, "target")
+        assert held == target
+
+
+def test_the_ref_is_never_left_out() -> None:
+    answer = said(Link, "sample.node")
+    assert answer.startswith("TypeError: ")
+
+
+def test_the_class_of_a_referred_record_is_not_seen_when_it_runs() -> None:
+    w = gives(declared)
+    other = gives(define, "sample.node", 1, w.Text).doctype
+    ref = gives(Ref, other, w.SEVEN)
+    answer = gives(w.LINK.validate, ref)
+    assert type(answer) is Accepted
+    assert answer.value is ref
+
+
+def test_an_added_member_has_its_link_too() -> None:
+    w = gives(declared)
+    own = gives(schema_of, w.Text)
+    wide = gives(own.extended, "hr", gives(schema_of, w.Item))
+    added = gives(getitem, read(wide, "members"), -1)
+    assert (added.name, added.source) == ("node", "hr")
+    found = gives(link_of, added)
+    answer = gives(eq, found, w.NODE_LINK)
+    assert answer is True
+
+
+@pytest.mark.parametrize("name", ["Link", "Nullable"])
+def test_a_kind_is_not_known_by_its_name(name: str) -> None:
+    def made() -> FieldType[str, Absence]:
+        return dataclass(frozen=True)(type(name, (Counted,), {}))()
+
+    member = gives(Member, "one", gives(made))
+    found = gives(link_of, member)
+    assert found is None
+    answer = gives(may_be_null, member)
+    assert answer is False
+
+
+def test_a_target_one_character_away_is_another_or_none() -> None:
+    w = gives(declared)
+    right = "s01.node_01"
+    written = gives(getitem, Ref, w.Node)
+    link = gives(Link, right, written)
+    fault = gives(Rejected, (gives(WrongTarget, right),))
+    wrong = []
+    for near in neighbours(right):
+        if not is_key(near):
+            answer = said(Link, near, written)
+            if not answer.startswith("DefinitionError: "):
+                wrong.append((near, answer))
+            continue
+        kind = gives(define, near, 1, w.Node).doctype
+        judged = gives(link.validate, gives(Ref, kind, w.SEVEN))
+        other = gives(Link, near, written)
+        same = gives(eq, other, link)
+        if gives(ne, judged, fault) or same or read(other, "target") != near:
+            wrong.append((near, "taken for it"))
+    assert wrong == []

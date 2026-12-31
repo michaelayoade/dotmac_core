@@ -8,10 +8,22 @@ from copy import copy, deepcopy
 from dataclasses import dataclass, replace
 from dataclasses import field as data_field
 from enum import Enum, Flag
+from functools import cache
+from operator import eq, ne
+from types import SimpleNamespace
 from typing import ClassVar, final, override
 
 import pytest
-from fixed import anew, assert_fixed
+from fixed import (
+    anew,
+    assert_fixed,
+    gives,
+    is_name,
+    neighbours,
+    read,
+    refuses,
+    said,
+)
 
 from dotmac_core.choice_field import ChoiceField
 from dotmac_core.declared import Declaration, Declared, field
@@ -53,45 +65,44 @@ class Other(Enum):
     DONE = "done"
 
 
-class Node(Record):
-    state: Declared[State] = field(ChoiceField(choices=State), default=State.NEW)
-    second: Declared[State] = field(ChoiceField(choices=State), default=State.NEW)
-    name: Declared[str] = field(TextField(max_length=9), default="secret")
-    open: Declared[State] = field(ChoiceField(choices=State))
-    maybe: Declared[State | None] = field(
-        Nullable(ChoiceField(choices=State)), default=State.NEW
-    )
-
-
-class Tag(Record):
-    state: Declared[State] = field(ChoiceField(choices=State), default=State.NEW)
-
-
-NODE = define("sample.node", 1, Node).doctype
-TAG = define("sample.tag", 1, Tag).doctype
-READY = Move("ready", State.NEW, State.READY, needs=("has_items",))
-CORRECT = Move("correct", State.READY, State.NEW)
-LIFE = Lifecycle(NODE, Node.state, start=State.NEW, moves=(READY, CORRECT))
 ITEMS = frozenset({"has_items"})
 
 
 def of(*moves: Move[State, State]) -> Lifecycle[State]:
-    return Lifecycle(NODE, Node.state, start=State.NEW, moves=moves)
+    return gives(Lifecycle, the().NODE, the().Node.state, start=State.NEW, moves=moves)
+
+
+def unjudged(*moves: Move[State, State]) -> Lifecycle[State]:
+    """As ``of``, for a refusal: asked by ``refuses``, never by a claim."""
+    return Lifecycle(the().NODE, the().Node.state, start=State.NEW, moves=moves)
 
 
 def test_it_keeps_what_was_said() -> None:
-    assert LIFE.doctype is NODE
-    assert LIFE.state == "state"
-    assert LIFE.start is State.NEW
-    assert LIFE.moves == (READY, CORRECT)
-    assert READY.needs == ("has_items",)
-    assert CORRECT.needs == ()
+    assert the().LIFE.doctype is the().NODE
+    assert the().LIFE.state == "state"
+    assert the().LIFE.start is State.NEW
+    assert the().LIFE.moves == (the().READY, the().CORRECT)
+    assert the().READY.needs == ("has_items",)
+    assert the().CORRECT.needs == ()
 
 
 def test_there_and_back() -> None:
-    assert LIFE.after("ready", State.NEW) == Rejected((Blocked(("has_items",)),))
-    assert LIFE.after("ready", State.NEW, ITEMS) == Accepted(State.READY)
-    assert LIFE.after("correct", State.READY) == Accepted(State.NEW)
+    same = gives(
+        eq,
+        gives(the().LIFE.after, "ready", State.NEW),
+        gives(Rejected, (gives(Blocked, ("has_items",)),)),
+    )
+    assert same
+    same_2 = gives(
+        eq,
+        gives(the().LIFE.after, "ready", State.NEW, ITEMS),
+        gives(Accepted, State.READY),
+    )
+    assert same_2
+    same_3 = gives(
+        eq, gives(the().LIFE.after, "correct", State.READY), gives(Accepted, State.NEW)
+    )
+    assert same_3
 
 
 @pytest.mark.parametrize(
@@ -105,9 +116,14 @@ def test_there_and_back() -> None:
     ],
 )
 def test_all_that_is_missing(met: tuple[str, ...], missing: tuple[str, ...]) -> None:
-    life = of(Move("go", State.NEW, State.DONE, needs=("a", "b", "c")))
-    expected = Rejected((Blocked(missing),)) if missing else Accepted(State.DONE)
-    assert life.after("go", State.NEW, frozenset(met)) == expected
+    life = of(gives(Move, "go", State.NEW, State.DONE, needs=("a", "b", "c")))
+    expected = (
+        gives(Rejected, (gives(Blocked, missing),))
+        if missing
+        else gives(Accepted, State.DONE)
+    )
+    same = gives(eq, gives(life.after, "go", State.NEW, frozenset(met)), expected)
+    assert same
 
 
 class Loose(frozenset[str]):
@@ -127,52 +143,97 @@ class Loose(frozenset[str]):
     ids=["none", "text", "set", "list", "mapping", "own"],
 )
 def test_what_is_no_frozen_set_says_nothing_is_met(met: object) -> None:
-    life = of(Move("go", State.NEW, State.DONE, needs=("has",)), READY)
-    assert life.after("ready", State.NEW, met) == Rejected((Blocked(("has_items",)),))
-    assert life.after("go", State.NEW, met) == Rejected((Blocked(("has",)),))
+    life = of(gives(Move, "go", State.NEW, State.DONE, needs=("has",)), the().READY)
+    same = gives(
+        eq,
+        gives(life.after, "ready", State.NEW, met),
+        gives(Rejected, (gives(Blocked, ("has_items",)),)),
+    )
+    assert same
+    same_2 = gives(
+        eq,
+        gives(life.after, "go", State.NEW, met),
+        gives(Rejected, (gives(Blocked, ("has",)),)),
+    )
+    assert same_2
 
 
 def test_one_code_from_two_states_two_codes_and_a_move_to_itself() -> None:
     life = of(
-        Move("end", State.NEW, State.DONE),
-        Move("end", State.READY, State.NEW),
-        Move("close", State.NEW, State.DONE),
-        Move("keep", State.DONE, State.DONE),
+        gives(Move, "end", State.NEW, State.DONE),
+        gives(Move, "end", State.READY, State.NEW),
+        gives(Move, "close", State.NEW, State.DONE),
+        gives(Move, "keep", State.DONE, State.DONE),
     )
-    assert life.after("end", State.NEW) == Accepted(State.DONE)
-    assert life.after("end", State.READY) == Accepted(State.NEW)
-    assert life.after("close", State.NEW) == Accepted(State.DONE)
-    assert life.after("keep", State.DONE) == Accepted(State.DONE)
-    assert life.after("end", State.DONE) == Rejected((NotFromHere(),))
+    same = gives(eq, gives(life.after, "end", State.NEW), gives(Accepted, State.DONE))
+    assert same
+    same_2 = gives(
+        eq, gives(life.after, "end", State.READY), gives(Accepted, State.NEW)
+    )
+    assert same_2
+    same_3 = gives(
+        eq, gives(life.after, "close", State.NEW), gives(Accepted, State.DONE)
+    )
+    assert same_3
+    same_4 = gives(
+        eq, gives(life.after, "keep", State.DONE), gives(Accepted, State.DONE)
+    )
+    assert same_4
+    same_5 = gives(
+        eq, gives(life.after, "end", State.DONE), gives(Rejected, (gives(NotFromHere),))
+    )
+    assert same_5
 
 
 def test_without_one_and_several_of_both() -> None:
-    plain = NoLifecycle(TAG)
-    assert plain.doctype is TAG
-    several: tuple[Life, ...] = (LIFE, plain, NoLifecycle(NODE))
-    assert [one.doctype.key for one in several] == [
-        "sample.node",
-        "sample.tag",
-        "sample.node",
-    ]
-    assert plain == NoLifecycle(define("sample.tag", 1, Tag).doctype)
-    assert hash(plain) == hash(NoLifecycle(TAG))
-    assert plain != NoLifecycle(NODE)
-    assert repr(plain) == "NoLifecycle(doctype=DocType(sample.tag, revision 1))"
+    plain = gives(NoLifecycle, the().TAG)
+    assert plain.doctype is the().TAG
+    several: tuple[Life, ...] = (the().LIFE, plain, gives(NoLifecycle, the().NODE))
+    found = [read(one.doctype, "key") for one in several]
+    assert found == ["sample.node", "sample.tag", "sample.node"]
+    same = gives(
+        eq, plain, gives(NoLifecycle, gives(define, "sample.tag", 1, the().Tag).doctype)
+    )
+    assert same
+    got = gives(hash, plain)
+    got_2 = gives(hash, gives(NoLifecycle, the().TAG))
+    assert got == got_2
+    same_2 = gives(ne, plain, gives(NoLifecycle, the().NODE))
+    assert same_2
+    got_3 = gives(repr, plain)
+    assert got_3 == "NoLifecycle(doctype=DocType(sample.tag, revision 1))"
 
 
 def test_an_extended_schema_and_a_second_lifecycle() -> None:
-    more = schema_of(Tag)
-    full = define(
-        "sample.node", 1, Node, schema=schema_of(Node).extended("hr", more)
+    more = gives(schema_of, the().Tag)
+    full = gives(
+        define,
+        "sample.node",
+        1,
+        the().Node,
+        schema=gives(gives(schema_of, the().Node).extended, "hr", more),
     ).doctype
-    one = Lifecycle(full, Node.state, start=State.NEW, moves=(READY,))
-    two = Lifecycle(TAG, Tag.state, start=State.NEW, moves=(CORRECT,))
-    second = Lifecycle(NODE, Node.second, start=State.NEW, moves=(READY,))
-    assert one.after("ready", State.NEW, ITEMS) == Accepted(State.READY)
-    assert two.after("ready", State.NEW) == Rejected((UnknownMove(),))
-    assert second.state == "second"
-    assert second != of(READY)
+    one = gives(
+        Lifecycle, full, the().Node.state, start=State.NEW, moves=(the().READY,)
+    )
+    two = gives(
+        Lifecycle, the().TAG, the().Tag.state, start=State.NEW, moves=(the().CORRECT,)
+    )
+    second = gives(
+        Lifecycle, the().NODE, the().Node.second, start=State.NEW, moves=(the().READY,)
+    )
+    same = gives(
+        eq, gives(one.after, "ready", State.NEW, ITEMS), gives(Accepted, State.READY)
+    )
+    assert same
+    same_2 = gives(
+        eq, gives(two.after, "ready", State.NEW), gives(Rejected, (gives(UnknownMove),))
+    )
+    assert same_2
+    same_3 = gives(eq, second.state, "second")
+    assert same_3
+    same_4 = gives(ne, second, of(the().READY))
+    assert same_4
 
 
 @final
@@ -194,24 +255,36 @@ class Counting(FieldType[int, Absence]):
 
 
 def test_no_kind_is_asked_anything() -> None:
-    class Count(Record):
-        state: Declared[State] = field(ChoiceField(choices=State), default=State.NEW)
-        count: Declared[int] = field(Counting(), default=2)
+    def declare_count() -> type[Record]:
+        class Count(Record):
+            state: Declared[State] = field(
+                ChoiceField(choices=State), default=State.NEW
+            )
+            count: Declared[int] = field(Counting(), default=2)
 
-    kind = define("sample.count", 1, Count).doctype
+        return Count
+
+    Count = gives(declare_count)  # noqa: N806 - a class
+
+    kind = gives(define, "sample.count", 1, Count).doctype
     Counting.asked.clear()
-    life = Lifecycle(kind, Count.state, start=State.NEW, moves=(CORRECT,))
-    assert life.after("correct", State.READY)
-    assert life == copy(life)
-    assert hash(life)
-    assert repr(life)
+    life = gives(Lifecycle, kind, Count.state, start=State.NEW, moves=(the().CORRECT,))
+    got = gives(life.after, "correct", State.READY)
+    assert got
+    same = gives(eq, life, copy(life))
+    assert same
+    got_2 = gives(hash, life)
+    assert got_2
+    got_3 = gives(repr, life)
+    assert got_3
     assert Counting.asked == []
 
 
 def test_repr_shows_key_state_and_moves_and_no_default() -> None:
-    assert repr(LIFE) == (
-        "Lifecycle(sample.node.state: (Move(ready: NEW -> READY, needs ('has_items',)),"
-        " Move(correct: READY -> NEW, needs ())))"
+    got = gives(repr, the().LIFE)
+    assert (
+        got == "Lifecycle(sample.node.state: (Move(ready: NEW -> READY, needs "
+        "('has_items',)), Move(correct: READY -> NEW, needs ())))"
     )
 
 
@@ -220,44 +293,68 @@ class Vast(Enum):
 
 
 def test_repr_never_fails() -> None:
-    assert repr(Move("go", Vast.ONE, Vast.ONE)) == "Move(go: ONE -> ONE, needs ())"
-    lost = Move("go", gone(), 10**5000)
-    assert repr(lost) == "Move(go: ProxyType -> int, needs ())"
+    got = gives(repr, gives(Move, "go", Vast.ONE, Vast.ONE))
+    assert got == "Move(go: ONE -> ONE, needs ())"
+    lost = gives(Move, "go", gone(), 10**5000)
+    got_2 = gives(repr, lost)
+    assert got_2 == "Move(go: ProxyType -> int, needs ())"
 
 
 def test_equal_when_made_of_equal_doctypes() -> None:
-    again = Lifecycle(
-        define("sample.node", 1, Node).doctype,
-        Node.state,
+    again = gives(
+        Lifecycle,
+        gives(define, "sample.node", 1, the().Node).doctype,
+        the().Node.state,
         start=State.NEW,
-        moves=(Move("ready", State.NEW, State.READY, needs=("has_items",)), CORRECT),
+        moves=(
+            gives(Move, "ready", State.NEW, State.READY, needs=("has_items",)),
+            the().CORRECT,
+        ),
     )
-    assert again == LIFE
-    assert hash(again) == hash(LIFE)
-    later = define("sample.node", 2, Node).doctype
-    assert Lifecycle(later, Node.state, start=State.NEW, moves=LIFE.moves) != LIFE
-    assert of(READY) != LIFE
-    assert of(CORRECT, READY) != LIFE
-    assert NoLifecycle(NODE) != LIFE
+    same = gives(eq, again, the().LIFE)
+    assert same
+    got = gives(hash, again)
+    got_2 = gives(hash, the().LIFE)
+    assert got == got_2
+    later = gives(define, "sample.node", 2, the().Node).doctype
+    same_2 = gives(
+        ne,
+        gives(
+            Lifecycle, later, the().Node.state, start=State.NEW, moves=the().LIFE.moves
+        ),
+        the().LIFE,
+    )
+    assert same_2
+    same_3 = gives(ne, of(the().READY), the().LIFE)
+    assert same_3
+    same_4 = gives(ne, of(the().CORRECT, the().READY), the().LIFE)
+    assert same_4
+    same_5 = gives(ne, gives(NoLifecycle, the().NODE), the().LIFE)
+    assert same_5
 
 
 @pytest.mark.parametrize(
     "other",
     [
-        Move("go", State.NEW, State.READY, needs=("a",)),
-        Move("came", State.READY, State.READY, needs=("a",)),
-        Move("came", State.NEW, State.NEW, needs=("a",)),
-        Move("came", State.NEW, State.READY),
-        Move("came", Other.NEW, State.READY, needs=("a",)),
-        "came",
+        lambda: gives(Move, "go", State.NEW, State.READY, needs=("a",)),
+        lambda: gives(Move, "came", State.READY, State.READY, needs=("a",)),
+        lambda: gives(Move, "came", State.NEW, State.NEW, needs=("a",)),
+        lambda: gives(Move, "came", State.NEW, State.READY),
+        lambda: gives(Move, "came", Other.NEW, State.READY, needs=("a",)),
+        lambda: "came",
     ],
 )
 def test_two_moves_are_one_only_in_all(other: object) -> None:
-    one = Move("came", State.NEW, State.READY, needs=("a",))
-    assert one != other
-    same = Move("came", State.NEW, State.READY, needs=("a",))
-    assert one == same
-    assert hash(one) == hash(same)
+    other = other()
+    one = gives(Move, "came", State.NEW, State.READY, needs=("a",))
+    same_2 = gives(ne, one, other)
+    assert same_2
+    same = gives(Move, "came", State.NEW, State.READY, needs=("a",))
+    same_3 = gives(eq, one, same)
+    assert same_3
+    got = gives(hash, one)
+    got_2 = gives(hash, same)
+    assert got == got_2
 
 
 class Alike(Enum):
@@ -273,20 +370,24 @@ class Alike(Enum):
     __hash__ = None  # type: ignore[assignment]
 
 
-class Odd(Record):
-    state: Declared[Alike] = field(ChoiceField(choices=Alike), default=Alike.A)
-
-
 def test_states_are_told_apart_by_which_they_are() -> None:
-    kind = define("sample.odd", 1, Odd).doctype
-    go = Move("go", Alike.B, Alike.A)
-    life = Lifecycle(kind, Odd.state, start=Alike.A, moves=(go,))
-    assert life.after("go", Alike.A) == Rejected((NotFromHere(),))
-    assert go != Move("go", Alike.A, Alike.A)
-    assert go != Move("go", Alike.B, Alike.B)
-    assert hash(life)
-    with pytest.raises(DefinitionError):
-        Lifecycle(kind, Odd.state, start=Alike.B, moves=(go,))
+    kind = gives(define, "sample.odd", 1, the().Odd).doctype
+    go = gives(Move, "go", Alike.B, Alike.A)
+    life = gives(Lifecycle, kind, the().Odd.state, start=Alike.A, moves=(go,))
+    same = gives(
+        eq, gives(life.after, "go", Alike.A), gives(Rejected, (gives(NotFromHere),))
+    )
+    assert same
+    same_2 = gives(ne, go, gives(Move, "go", Alike.A, Alike.A))
+    assert same_2
+    same_3 = gives(ne, go, gives(Move, "go", Alike.B, Alike.B))
+    assert same_3
+    got = gives(hash, life)
+    assert got
+    heard = refuses(
+        DefinitionError, Lifecycle, kind, the().Odd.state, start=Alike.B, moves=(go,)
+    )
+    assert str(heard) == "sample.odd: must have its start as the default of state"
 
 
 class Bits(Flag):
@@ -294,61 +395,72 @@ class Bits(Flag):
     TWO = 2
 
 
-class Set(Record):
-    state: Declared[Bits] = field(ChoiceField(choices=Bits), default=Bits.ONE)
-
-
 def test_what_is_of_the_class_and_no_choice_is_no_state() -> None:
-    kind = define("sample.set", 1, Set).doctype
+    kind = gives(define, "sample.set", 1, the().Set).doctype
     both = Bits.ONE | Bits.TWO
-    for move in (Move("go", both, Bits.ONE), Move("go", Bits.ONE, both)):
-        with pytest.raises(DefinitionError):
-            Lifecycle(kind, Set.state, start=Bits.ONE, moves=(move,))
-    go = Move("go", Bits.ONE, Bits.TWO)
-    life = Lifecycle(kind, Set.state, start=Bits.ONE, moves=(go,))
-    assert life.after("go", both) == Rejected((UnknownState(),))
+    for ends in ((both, Bits.ONE), (Bits.ONE, both)):
+        move = gives(Move, "go", *ends)
+        heard = refuses(
+            DefinitionError,
+            Lifecycle,
+            kind,
+            the().Set.state,
+            start=Bits.ONE,
+            moves=(move,),
+        )
+        assert str(heard) == "go: must go from a state to a state of Bits"
+    go = gives(Move, "go", Bits.ONE, Bits.TWO)
+    life = gives(Lifecycle, kind, the().Set.state, start=Bits.ONE, moves=(go,))
+    same = gives(
+        eq, gives(life.after, "go", both), gives(Rejected, (gives(UnknownState),))
+    )
+    assert same
 
 
 @pytest.mark.parametrize(
     "answer",
     [
-        LIFE,
-        READY,
-        NoLifecycle(TAG),
-        UnknownState(),
-        UnknownMove(),
-        NotFromHere(),
-        Blocked(("a",)),
+        lambda: the().LIFE,
+        lambda: the().READY,
+        lambda: gives(NoLifecycle, the().TAG),
+        lambda: gives(UnknownState),
+        lambda: gives(UnknownMove),
+        lambda: gives(NotFromHere),
+        lambda: gives(Blocked, ("a",)),
     ],
 )
 def test_nothing_of_it_changes(answer: object) -> None:
+    answer = answer()
     assert_fixed(answer)
 
 
 def test_a_copy_says_the_same() -> None:
-    plain = NoLifecycle(TAG)
+    plain = gives(NoLifecycle, the().TAG)
     for make in (copy, deepcopy):
-        assert make(READY) == READY
-        assert make(plain) == plain
-        life = make(LIFE)
-        assert life == LIFE
-        assert life.after("ready", State.NEW) == LIFE.after("ready", State.NEW)
-        assert life.after("correct", State.READY) == Accepted(State.NEW)
-    with pytest.raises(DefinitionError):
-        replace(READY, needs=("a", "a"))
+        assert make(the().READY) == the().READY
+        same = gives(eq, make(plain), plain)
+        assert same
+        life = make(the().LIFE)
+        assert life == the().LIFE
+        same_2 = gives(
+            eq,
+            gives(life.after, "ready", State.NEW),
+            gives(the().LIFE.after, "ready", State.NEW),
+        )
+        assert same_2
+        same_3 = gives(
+            eq, gives(life.after, "correct", State.READY), gives(Accepted, State.NEW)
+        )
+        assert same_3
+    heard = refuses(DefinitionError, replace, the().READY, needs=("a", "a"))
+    assert str(heard) == "a: must be there once"
 
 
 def test_a_new_record_has_the_start_and_nobody_said_it() -> None:
-    record = Node(open=State.READY)
-    assert record.state is LIFE.start
-    said = {one.name: one.given for one in values_of(record).items}
+    record = the().Node(open=State.READY)
+    assert record.state is the().LIFE.start
+    said = {one.name: one.given for one in gives(values_of, record).items}
     assert not said["state"]
-
-
-def refused(make: Callable[[], object]) -> str:
-    with pytest.raises(DefinitionError) as caught:
-        make()
-    return str(caught.value)
 
 
 class Thing:
@@ -412,7 +524,7 @@ def built_on_move() -> object:
 @pytest.mark.parametrize(
     "make",
     [
-        lambda: Node,
+        lambda: the().Node,
         lambda: "sample.node",
         lambda: None,
         gone,
@@ -424,25 +536,29 @@ def test_the_first_is_a_doctype(make: Callable[[], object]) -> None:
     given = make()
 
     def life() -> object:
-        return Lifecycle(given, Node.state, start=State.NEW, moves=(READY,))
+        return Lifecycle(given, the().Node.state, start=State.NEW, moves=(the().READY,))
 
-    assert refused(life) == "doctype: must be a DocType"
+    heard = refuses(DefinitionError, life)
+    assert str(heard) == "doctype: must be a DocType"
     again = make()
-    assert refused(lambda: NoLifecycle(again)) == "doctype: must be a DocType"
+    heard_2 = refuses(DefinitionError, NoLifecycle, again)
+    assert str(heard_2) == "doctype: must be a DocType"
 
 
 @pytest.mark.parametrize(
     "make",
     [
-        lambda: Node.name,
-        lambda: Node.maybe,
-        lambda: Tag.state,
+        lambda: the().Node.name,
+        lambda: the().Node.maybe,
+        lambda: the().Tag.state,
         lambda: "state",
         lambda: None,
         gone,
         Unshown,
         lambda: StandIn(Declaration),
-        lambda: Declaration(ChoiceField(choices=State), State.NEW, None, "state"),
+        lambda: gives(
+            Declaration, gives(ChoiceField, choices=State), State.NEW, None, "state"
+        ),
     ],
     ids=[
         "text",
@@ -462,49 +578,53 @@ def test_the_state_is_a_choice_of_the_record_itself(
     state = make()
 
     def life() -> object:
-        return Lifecycle(NODE, state, start=State.NEW, moves=(READY,))
+        return Lifecycle(the().NODE, state, start=State.NEW, moves=(the().READY,))
 
     rule = "sample.node: must have a choice of its own as its state"
-    assert refused(life) == rule
+    heard = refuses(DefinitionError, life)
+    assert str(heard) == rule
 
 
 def test_a_field_of_an_extension_is_not_its_own() -> None:
-    full = define(
+    full = gives(
+        define,
         "sample.name",
         1,
-        Plain,
-        schema=schema_of(Plain).extended("hr", schema_of(Tag)),
+        the().Plain,
+        schema=gives(
+            gives(schema_of, the().Plain).extended, "hr", gives(schema_of, the().Tag)
+        ),
     ).doctype
 
     def life() -> object:
-        return Lifecycle(full, Tag.state, start=State.NEW, moves=(READY,))
+        return Lifecycle(full, the().Tag.state, start=State.NEW, moves=(the().READY,))
 
     rule = "sample.name: must have a choice of its own as its state"
-    assert refused(life) == rule
-
-
-class Plain(Record):
-    name: Declared[str] = field(TextField(max_length=9))
+    heard = refuses(DefinitionError, life)
+    assert str(heard) == rule
 
 
 @pytest.mark.parametrize(
     ("state", "start"),
     [
-        (Node.open, State.NEW),
-        (Node.open, MISSING),
-        (Node.state, State.READY),
-        (Node.state, Other.NEW),
-        (Node.state, "new"),
-        (Node.state, MISSING),
-        (Node.state, None),
+        (lambda: the().Node.open, State.NEW),
+        (lambda: the().Node.open, MISSING),
+        (lambda: the().Node.state, State.READY),
+        (lambda: the().Node.state, Other.NEW),
+        (lambda: the().Node.state, "new"),
+        (lambda: the().Node.state, MISSING),
+        (lambda: the().Node.state, None),
     ],
 )
 def test_the_start_is_the_default(state: object, start: object) -> None:
-    def life() -> object:
-        return Lifecycle(NODE, state, start=start, moves=(READY,))
+    state = state()
 
-    name = "open" if state is Node.open else "state"
-    assert refused(life) == f"sample.node: must have its start as the default of {name}"
+    def life() -> object:
+        return Lifecycle(the().NODE, state, start=start, moves=(the().READY,))
+
+    name = "open" if state is the().Node.open else "state"
+    heard = refuses(DefinitionError, life)
+    assert str(heard) == f"sample.node: must have its start as the default of {name}"
 
 
 @pytest.mark.parametrize(
@@ -512,10 +632,10 @@ def test_the_start_is_the_default(state: object, start: object) -> None:
     [
         tuple,
         lambda: None,
-        lambda: [READY],
-        lambda: READY,
+        lambda: [the().READY],
+        lambda: the().READY,
         lambda: (None,),
-        lambda: (READY, "ready"),
+        lambda: (the().READY, "ready"),
         lambda: (Posing(),),
         lambda: (Borrowed(),),
         lambda: (built_on_move(),),
@@ -529,9 +649,10 @@ def test_there_is_a_tuple_of_moves(make: Callable[[], object]) -> None:
     moves = make()
 
     def life() -> object:
-        return Lifecycle(NODE, Node.state, start=State.NEW, moves=moves)
+        return Lifecycle(the().NODE, the().Node.state, start=State.NEW, moves=moves)
 
-    assert refused(life) == "sample.node: must have a tuple of moves"
+    heard = refuses(DefinitionError, life)
+    assert str(heard) == "sample.node: must have a tuple of moves"
 
 
 @pytest.mark.parametrize(
@@ -555,20 +676,28 @@ def test_a_move_goes_between_states_of_this_choice(
         (State.NEW, make()),
         (make(), make()),
     ):
-        move = Move("ready", before, after)
-        assert refused(lambda move=move: of(CORRECT, move)) == rule
+        move = gives(Move, "ready", before, after)
+        heard = refuses(DefinitionError, unjudged, the().CORRECT, move)
+        assert str(heard) == rule
 
 
 @pytest.mark.parametrize("after", [State.READY, State.DONE])
 def test_a_code_leaves_a_state_once(after: State) -> None:
-    moves = (Move("end", State.NEW, State.READY), Move("end", State.NEW, after))
-    assert refused(lambda: of(CORRECT, *moves)) == "end: must leave NEW once"
+    moves = (
+        gives(Move, "end", State.NEW, State.READY),
+        gives(Move, "end", State.NEW, after),
+    )
+    heard = refuses(DefinitionError, unjudged, the().CORRECT, *moves)
+    assert str(heard) == "end: must leave NEW once"
 
 
 NAME = "must be ASCII letters, digits and _, starting with a letter"
 WRONG_NAMES: list[tuple[Callable[[], object], str]] = [
     (lambda: "", ""),
     (lambda: "a b", "a b"),
+    (lambda: " go", " go"),
+    (lambda: "go ", "go "),
+    (lambda: "\u212a", "\u212a"),
     (lambda: "_a", "_a"),
     (lambda: None, "None"),
     (lambda: Text("go"), "go"),
@@ -582,14 +711,16 @@ WRONG_NAMES: list[tuple[Callable[[], object], str]] = [
 def test_a_code_and_a_need_are_names(make: Callable[[], object], shown: str) -> None:
     said = f"{shown}: {NAME}"
     move_part = make()
-    assert refused(lambda: Move(move_part, State.NEW, State.READY)) == said
+    heard = refuses(DefinitionError, Move, move_part, State.NEW, State.READY)
+    assert str(heard) == said
     needs = ("fine", make())
-    assert refused(lambda: Move("go", State.NEW, State.READY, needs)) == said
+    heard_2 = refuses(DefinitionError, Move, "go", State.NEW, State.READY, needs)
+    assert str(heard_2) == said
 
 
 def test_a_need_is_there_once() -> None:
     needs = ("has_items", "other", "has_items")
-    said = refused(lambda: Move("go", State.NEW, State.READY, needs))
+    said = str(refuses(DefinitionError, Move, "go", State.NEW, State.READY, needs))
     assert said == "has_items: must be there once"
 
 
@@ -599,7 +730,7 @@ def test_a_need_is_there_once() -> None:
 )
 def test_needs_are_a_tuple(make: Callable[[], object]) -> None:
     move_part = make()
-    said = refused(lambda: Move("go", State.NEW, State.READY, move_part))
+    said = str(refuses(DefinitionError, Move, "go", State.NEW, State.READY, move_part))
     assert said == "go: must have a tuple of needs"
 
 
@@ -616,8 +747,18 @@ def test_needs_are_a_tuple(make: Callable[[], object]) -> None:
     ],
 )
 def test_an_unknown_state(make: Callable[[], object]) -> None:
-    assert LIFE.after("ready", make(), ITEMS) == Rejected((UnknownState(),))
-    assert LIFE.after("unknown", make()) == Rejected((UnknownState(),))
+    same = gives(
+        eq,
+        gives(the().LIFE.after, "ready", make(), ITEMS),
+        gives(Rejected, (gives(UnknownState),)),
+    )
+    assert same
+    same_2 = gives(
+        eq,
+        gives(the().LIFE.after, "unknown", make()),
+        gives(Rejected, (gives(UnknownState),)),
+    )
+    assert same_2
 
 
 @pytest.mark.parametrize(
@@ -630,17 +771,37 @@ def test_an_unknown_state(make: Callable[[], object]) -> None:
         gone,
         Unshown,
         lambda: StandIn(str),
-        lambda: READY,
+        lambda: the().READY,
     ],
 )
 def test_an_unknown_move(make: Callable[[], object]) -> None:
-    assert LIFE.after(make(), State.NEW, ITEMS) == Rejected((UnknownMove(),))
+    same = gives(
+        eq,
+        gives(the().LIFE.after, make(), State.NEW, ITEMS),
+        gives(Rejected, (gives(UnknownMove),)),
+    )
+    assert same
 
 
 def test_a_move_from_elsewhere() -> None:
-    assert LIFE.after("ready", State.READY, ITEMS) == Rejected((NotFromHere(),))
-    assert LIFE.after("correct", State.NEW) == Rejected((NotFromHere(),))
-    assert LIFE.after("ready", State.DONE) == Rejected((NotFromHere(),))
+    same = gives(
+        eq,
+        gives(the().LIFE.after, "ready", State.READY, ITEMS),
+        gives(Rejected, (gives(NotFromHere),)),
+    )
+    assert same
+    same_2 = gives(
+        eq,
+        gives(the().LIFE.after, "correct", State.NEW),
+        gives(Rejected, (gives(NotFromHere),)),
+    )
+    assert same_2
+    same_3 = gives(
+        eq,
+        gives(the().LIFE.after, "ready", State.DONE),
+        gives(Rejected, (gives(NotFromHere),)),
+    )
+    assert same_3
 
 
 class Fold(str):
@@ -677,13 +838,21 @@ class Refusing(str):
     "element", [Fold("HAS_ITEMS"), Refusing("has_items"), Text("has_items")]
 )
 def test_only_a_plain_text_says_that_a_need_is_met(element: str) -> None:
-    blocked = Rejected((Blocked(("has_items",)),))
-    assert LIFE.after("ready", State.NEW, frozenset({element})) == blocked
+    blocked = gives(Rejected, (gives(Blocked, ("has_items",)),))
+    same = gives(
+        eq, gives(the().LIFE.after, "ready", State.NEW, frozenset({element})), blocked
+    )
+    assert same
 
 
 def test_other_elements_do_not_hide_a_plain_one() -> None:
     met = frozenset({"has_items", Refusing("x"), 7})
-    assert LIFE.after("ready", State.NEW, met) == Accepted(State.READY)
+    same = gives(
+        eq,
+        gives(the().LIFE.after, "ready", State.NEW, met),
+        gives(Accepted, State.READY),
+    )
+    assert same
 
 
 class Named:
@@ -708,10 +877,19 @@ class Mixed(Named, Lifecycle[State]):
 @pytest.mark.parametrize(
     "make",
     [
-        lambda: Plainly(NODE, Node.state, start=State.NEW, moves=(READY, CORRECT)),
-        lambda: Mixed(NODE, Node.state, start=State.NEW, moves=(CORRECT,)),
+        lambda: Plainly(
+            the().NODE,
+            the().Node.state,
+            start=State.NEW,
+            moves=(the().READY, the().CORRECT),
+        ),
+        lambda: Mixed(
+            the().NODE, the().Node.state, start=State.NEW, moves=(the().CORRECT,)
+        ),
         lambda: Labelled(
-            NODE, start=State.NEW, moves=(Move("go", State.NEW, Other.DONE),)
+            the().NODE,
+            start=State.NEW,
+            moves=(gives(Move, "go", State.NEW, Other.DONE),),
         ),
     ],
     ids=["plain", "mixin", "data"],
@@ -720,7 +898,7 @@ def test_a_class_built_on_it_judges_no_move(
     make: Callable[[], Lifecycle[State]],
 ) -> None:
     built = make()
-    said = refused(lambda: built.after("go", State.NEW))
+    said = str(refuses(DefinitionError, built.after, "go", State.NEW))
     assert said == "lifecycle: must be a Lifecycle"
 
 
@@ -754,30 +932,37 @@ def through_a_pickle(move: object, part: object, value: object) -> Move[State, S
 )
 def test_each_move_is_judged_again(part: str, value: object, said: str) -> None:
     # A code of its own: "ready" is also the value of a state.
-    move = Move("begin", State.NEW, State.READY, needs=("has_items",))
-    before = move.needs if part == "needs" else move.code
+    move = gives(Move, "begin", State.NEW, State.READY, needs=("has_items",))
+    before = move.needs if part == "needs" else read(move, "code")
     swapped = through_a_pickle(move, before, value)
     assert getattr(swapped, part) is value
-    assert refused(lambda: of(swapped)) == said
+    heard = refuses(DefinitionError, unjudged, swapped)
+    assert str(heard) == said
 
 
 @pytest.mark.parametrize(
     "changes",
     [
-        {},
-        {"moves": (CORRECT,)},
-        {"doctype": TAG},
+        dict,
+        lambda: {"moves": (the().CORRECT,)},
+        lambda: {"doctype": the().TAG},
     ],
 )
 def test_replace_is_refused(changes: dict[str, object]) -> None:
-    with pytest.raises(TypeError):
-        replace(LIFE, **changes)
+    changes = changes()
+    refuses(TypeError, replace, the().LIFE, **changes)
 
 
 def test_replace_of_the_state_is_refused_too() -> None:
-    with pytest.raises((TypeError, ValueError)) as caught:
-        replace(LIFE, doctype=TAG, state=Tag.state, start=State.NEW)
-    assert caught.type is not DefinitionError
+    caught = refuses(
+        (TypeError, ValueError),
+        replace,
+        the().LIFE,
+        doctype=the().TAG,
+        state=the().Tag.state,
+        start=State.NEW,
+    )
+    assert type(caught) is not DefinitionError
 
 
 class Shy(Enum):
@@ -792,28 +977,32 @@ class Shy(Enum):
         return str(self.value)
 
 
-class Vague(Record):
-    state: Declared[Shy] = field(ChoiceField(choices=Shy), default=Shy.ONE)
-
-
 def test_the_name_of_a_state_is_not_asked_of_it() -> None:
-    kind = define("sample.vague", 1, Vague).doctype
-    go = Move("go", Shy.ONE, Shy.TWO)
-    assert repr(go) == "Move(go: ONE -> TWO, needs ())"
+    kind = gives(define, "sample.vague", 1, the().Vague).doctype
+    go = gives(Move, "go", Shy.ONE, Shy.TWO)
+    got = gives(repr, go)
+    assert got == "Move(go: ONE -> TWO, needs ())"
     life = life_of(kind, (go,))
-    assert "ONE -> TWO" in repr(life)
-    again = Move("go", Shy.ONE, Shy.ONE)
-    said = refused(lambda: life_of(kind, (go, again)))
+    got_2 = gives(repr, life)
+    assert "ONE -> TWO" in got_2
+    again = gives(Move, "go", Shy.ONE, Shy.ONE)
+    said = str(refuses(DefinitionError, unjudged_shy, kind, (go, again)))
     assert said == "go: must leave ONE once"
 
 
-def life_of(kind: DocType[Vague], moves: tuple[Move[Shy, Shy], ...]) -> Lifecycle[Shy]:
-    return Lifecycle(kind, Vague.state, start=Shy.ONE, moves=moves)
+def life_of(kind: DocType[Record], moves: tuple[Move[Shy, Shy], ...]) -> Lifecycle[Shy]:
+    return gives(Lifecycle, kind, the().Vague.state, start=Shy.ONE, moves=moves)
+
+
+def unjudged_shy(kind: DocType[Record], moves: tuple[Move[Shy, Shy], ...]) -> object:
+    """As ``life_of``, for a refusal."""
+    return Lifecycle(kind, the().Vague.state, start=Shy.ONE, moves=moves)
 
 
 def test_what_is_no_member_is_shown_by_its_class() -> None:
     both = Bits.ONE | Bits.TWO
-    assert repr(Move("go", Bits.ONE, both)) == "Move(go: ONE -> Bits, needs ())"
+    got = gives(repr, gives(Move, "go", Bits.ONE, both))
+    assert got == "Move(go: ONE -> Bits, needs ())"
 
 
 @pytest.mark.parametrize("duplicate", [copy, deepcopy])
@@ -824,13 +1013,21 @@ def test_a_copy_of_a_declaration_is_still_that_of_its_record(
         NEW = "new"
         DONE = "done"
 
-    class Row(Record):
-        stage: Declared[Stage] = field(ChoiceField(choices=Stage), default=Stage.NEW)
+    def declare_row() -> type[Record]:
+        class Row(Record):
+            stage: Declared[Stage] = field(
+                ChoiceField(choices=Stage), default=Stage.NEW
+            )
 
-    doc = define("sample.row", 1, Row).doctype
-    moves = (Move("go", Stage.NEW, Stage.DONE),)
-    life = Lifecycle(doc, duplicate(Row.stage), start=Stage.NEW, moves=moves)
-    assert life.state == "stage"
+        return Row
+
+    Row = gives(declare_row)  # noqa: N806 - a class
+
+    doc = gives(define, "sample.row", 1, Row).doctype
+    moves = (gives(Move, "go", Stage.NEW, Stage.DONE),)
+    life = gives(Lifecycle, doc, duplicate(Row.stage), start=Stage.NEW, moves=moves)
+    same = gives(eq, life.state, "stage")
+    assert same
 
 
 class MoreMove(Move[State, State]):
@@ -842,27 +1039,214 @@ class MoreChoice(ChoiceField[State]):
     pass
 
 
-class Chosen(Record):
-    state: Declared[State] = field(MoreChoice(choices=State), default=State.NEW)
+@cache
+def declared() -> SimpleNamespace:
+    """What the tests of this file share: ask by ``the``."""
 
+    class Node(Record):
+        state: Declared[State] = field(ChoiceField(choices=State), default=State.NEW)
+        second: Declared[State] = field(ChoiceField(choices=State), default=State.NEW)
+        name: Declared[str] = field(TextField(max_length=9), default="secret")
+        open: Declared[State] = field(ChoiceField(choices=State))
+        maybe: Declared[State | None] = field(
+            Nullable(ChoiceField(choices=State)), default=State.NEW
+        )
 
-def test_a_move_is_equal_only_to_its_own_class() -> None:
-    assert not Move.__eq__(
-        READY, MoreMove("ready", State.NEW, State.READY, needs=("has_items",))
+    class Tag(Record):
+        state: Declared[State] = field(ChoiceField(choices=State), default=State.NEW)
+
+    node_ = define("sample.node", 1, Node).doctype
+
+    tag_ = define("sample.tag", 1, Tag).doctype
+
+    ready_ = Move("ready", State.NEW, State.READY, needs=("has_items",))
+
+    correct_ = Move("correct", State.READY, State.NEW)
+
+    life_ = Lifecycle(node_, Node.state, start=State.NEW, moves=(ready_, correct_))
+
+    class Odd(Record):
+        state: Declared[Alike] = field(ChoiceField(choices=Alike), default=Alike.A)
+
+    class Set(Record):
+        state: Declared[Bits] = field(ChoiceField(choices=Bits), default=Bits.ONE)
+
+    class Plain(Record):
+        name: Declared[str] = field(TextField(max_length=9))
+
+    class Vague(Record):
+        state: Declared[Shy] = field(ChoiceField(choices=Shy), default=Shy.ONE)
+
+    class Chosen(Record):
+        state: Declared[State] = field(MoreChoice(choices=State), default=State.NEW)
+
+    return SimpleNamespace(
+        Node=Node,
+        Tag=Tag,
+        NODE=node_,
+        TAG=tag_,
+        READY=ready_,
+        CORRECT=correct_,
+        LIFE=life_,
+        Odd=Odd,
+        Set=Set,
+        Plain=Plain,
+        Vague=Vague,
+        Chosen=Chosen,
     )
 
 
+def the() -> SimpleNamespace:
+    return gives(declared)
+
+
+def test_a_move_is_equal_only_to_its_own_class() -> None:
+    got = gives(
+        Move.__eq__,
+        the().READY,
+        MoreMove("ready", State.NEW, State.READY, needs=("has_items",)),
+    )
+    assert not got
+
+
 def test_a_lifecycle_is_equal_only_to_its_own_class() -> None:
-    assert not Lifecycle.__eq__(LIFE, object.__new__(Plainly))
+    got = gives(Lifecycle.__eq__, the().LIFE, object.__new__(Plainly))
+    assert not got
 
 
 def test_the_state_is_exactly_a_choice() -> None:
-    doctype = define("sample.chosen", 1, Chosen).doctype
-    said = refused(
-        lambda: Lifecycle(doctype, Chosen.state, start=State.NEW, moves=(READY,))
+    doctype = gives(define, "sample.chosen", 1, the().Chosen).doctype
+    said = str(
+        refuses(
+            DefinitionError,
+            Lifecycle,
+            doctype,
+            the().Chosen.state,
+            start=State.NEW,
+            moves=(the().READY,),
+        )
     )
     assert said == "sample.chosen: must have a choice of its own as its state"
 
 
 def test_a_code_read_from_data_finds_its_move() -> None:
-    assert LIFE.after(anew("ready"), State.NEW, ITEMS) == Accepted(State.READY)
+    same = gives(
+        eq,
+        gives(the().LIFE.after, anew("ready"), State.NEW, ITEMS),
+        gives(Accepted, State.READY),
+    )
+    assert same
+
+
+@final
+@dataclass(frozen=True)
+class Unasked(FieldType[State, Absence]):
+    """A kind from outside that is no choice and fails once it is told to."""
+
+    armed: ClassVar[list[bool]] = []
+
+    @property
+    @override
+    def value_type(self) -> type[State]:
+        return State
+
+    @override
+    def validate(self, value: object) -> Accepted[State] | Rejected[Absence]:
+        if self.armed:
+            raise RuntimeError
+        return Accepted(value) if type(value) is State else absence(value)
+
+
+def test_nothing_is_asked_of_a_kind_to_find_the_state() -> None:
+    def declare_custom() -> type[Record]:
+        class Custom(Record):
+            state: Declared[State] = field(Unasked(), default=State.NEW)
+
+        return Custom
+
+    record = gives(declare_custom)
+    kind = gives(define, "sample.custom", 1, record).doctype
+    Unasked.armed.append(True)
+    heard = said(Lifecycle, kind, record.state, start=State.NEW, moves=(the().READY,))
+    Unasked.armed.clear()
+    words = "sample.custom: must have a choice of its own as its state"
+    assert heard == f"DefinitionError: {words}"
+
+
+def test_an_unhashable_record_class_has_a_lifecycle_with_a_hash() -> None:
+    def declare_unhashed() -> type[Record]:
+        class Meta(type(Record)):
+            __hash__ = None
+
+        class Unhashed(Record, metaclass=Meta):
+            state: Declared[State] = field(
+                ChoiceField(choices=State), default=State.NEW
+            )
+
+        return Unhashed
+
+    record = gives(declare_unhashed)
+    kind = gives(define, "sample.unhashed", 1, record).doctype
+    life = gives(Lifecycle, kind, record.state, start=State.NEW, moves=(the().READY,))
+    number = gives(hash, life)
+    assert type(number) is int
+
+
+@pytest.mark.parametrize("near", [" K", "K ", "\u212a"])
+def test_a_text_near_a_code_or_a_need_is_another(near: str) -> None:
+    life = of(gives(Move, "K", State.NEW, State.DONE, needs=("K",)))
+    unknown = gives(Rejected, (gives(UnknownMove),))
+    same = gives(eq, gives(life.after, near, State.NEW, frozenset({"K"})), unknown)
+    assert same
+    blocked = gives(Rejected, (gives(Blocked, ("K",)),))
+    same_2 = gives(eq, gives(life.after, "K", State.NEW, frozenset({near})), blocked)
+    assert same_2
+
+
+def test_a_code_one_character_away_is_another_move_or_none() -> None:
+    mine = gives(Move, "approve_01", State.NEW, State.READY)
+    life = of(mine)
+    none = gives(Rejected, (gives(UnknownMove),))
+    wrong = []
+    for near in neighbours("approve_01"):
+        if gives(ne, gives(life.after, near, State.NEW), none):
+            wrong.append((near, "taken for it"))
+        if not is_name(near):
+            answer = said(Move, near, State.NEW, State.DONE)
+            if not answer.startswith("DefinitionError: "):
+                wrong.append((near, answer))
+            continue
+        other = gives(Move, near, State.NEW, State.DONE)
+        both = of(mine, other)
+        first = gives(both.after, "approve_01", State.NEW)
+        second = gives(both.after, near, State.NEW)
+        if gives(ne, first, gives(Accepted, State.READY)) or gives(
+            ne, second, gives(Accepted, State.DONE)
+        ):
+            wrong.append((near, "mixed up"))
+        if gives(eq, of(other), of(gives(Move, "approve_01", State.NEW, State.DONE))):
+            wrong.append((near, "equal"))
+    assert wrong == []
+
+
+def test_a_need_one_character_away_does_not_meet_it() -> None:
+    mine = gives(Move, "go", State.NEW, State.READY, ("paid_01",))
+    life = of(mine)
+    blocked = gives(Rejected, (gives(Blocked, ("paid_01",)),))
+    wrong = []
+    for near in neighbours("paid_01"):
+        if gives(ne, gives(life.after, "go", State.NEW, frozenset({near})), blocked):
+            wrong.append((near, "met"))
+        needs = ("paid_01", near)
+        if not is_name(near):
+            answer = said(Move, "go", State.NEW, State.READY, needs)
+            if not answer.startswith("DefinitionError: "):
+                wrong.append((near, answer))
+            continue
+        both = of(gives(Move, "go", State.NEW, State.READY, needs))
+        judged = gives(both.after, "go", State.NEW)
+        if gives(ne, judged, gives(Rejected, (gives(Blocked, needs),))):
+            wrong.append((near, "one of the two"))
+        if gives(eq, of(gives(Move, "go", State.NEW, State.READY, (near,))), life):
+            wrong.append((near, "equal"))
+    assert wrong == []

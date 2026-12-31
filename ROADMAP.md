@@ -2,7 +2,7 @@
 
 **31 December 2026 · Start here for programme decisions.** The goal is to assemble a working application from independently qualified parts. A new capability must be able to use the public Kernel and domain contracts without changing either foundation. A second assembly must be able to use that same capability with different approved settings without affecting the first.
 
-**Current direction.** Continue P1–P3 under [current authority](docs/engineering/DECISIONS.md#current-authority). Restore the shared fault check and reconcile affected G4 evidence before relying on it. Keep independent relationship and tenancy reviews moving. P4.1 design is authorised now. P4.2–P4.5 proceed by coordinator assignment as each step's conditions hold. P5 awaits the owner's choice of product, users and journey. Reserved decisions and dedicated test arrangements remain in force.
+**Current direction.** Target the smallest complete independently usable set under [Deliver usable sets](#deliver-usable-sets), with internal Core 0.1 first under DEC-036. Prioritise K05.1b and K05.1c when capacity competes, subject to prerequisite and behaviour holds across the set, including K05.1a. Continue other reopened rows alongside them. DEC-028 permits new assignments only for the 0.1 definition and independent consumer. Complete D-094 proof and resolve behaviour holds before relying on affected claims. Existing P4 authority remains subject to the recovery priority. P5 awaits the owner's choice of product, users and journey. Reserved decisions and dedicated test arrangements remain in force.
 
 [Decision principles](#coordinator-decision-principles) · [Decision register](docs/engineering/DECISIONS.md) · [Kernel queue](docs/kernel-plan/WORK.md) · [Domain queue](docs/domain-plan/WORK.md#the-next-four) · [Domain coverage](docs/domain-plan/COVERAGE.md) · [Capability proof](docs/capability-plan/README.md) · [Defect register](docs/kernel-plan/DEFECTS.md)
 
@@ -128,17 +128,36 @@ These principles govern Git, CI and delivery decisions across P1–P5. Apply the
 | DP36 | Separate release authority | Decide local acceptance, hosted enforcement, release and deployment separately. Require applicable approvals, licensing, dependency evidence, support ownership and operational proof for the identified artifacts. A green build grants no release authority. |
 | DP37 | Prove recovery before exposure | Test recovery before affecting users or durable state. Include rollback compatibility, migration, reconciliation, backup and restore where applicable. Hold the affected change when recovery is unproven. A code revert alone cannot establish data recovery. |
 | DP38 | Learn from delivery evidence | Record missed assumptions, escaped defects, ineffective controls and avoidable waiting. Assign prevention and check its effect on a comparable case. Reopen ineffective actions and review measured outcomes weekly. |
+| DP39 | Deliver usable sets | Each development cycle targets the smallest complete independently usable deliverable under [Deliver usable sets](#deliver-usable-sets). Protect prior acceptance, prioritise optional improvements separately and measure elapsed time between qualified sets and authorised releases separately. |
+
+### Deliver usable sets
+
+**Every development cycle targets the smallest complete independently usable deliverable.** [DEC-036](docs/engineering/DECISIONS.md) owns the release list. Start with internal Core 0.1, the [installed typed records, field extensions and conformance set](docs/kernel-plan/RELEASES.md). Define its consumer, usable outcome, required contracts and integrated qualification boundary in that release plan. Sequence eligible work toward that outcome while preserving queue dependencies and [DEC-028 recovery](#formal-acceptance-first) as amended by DEC-036. K05.1b and K05.1c take priority when capacity competes, subject to prerequisite and behaviour holds across the set, including K05.1a. Other recovery may proceed alongside them. Only the 0.1 definition and independent consumer may start as new assignments during recovery.
+
+Accept each ready row promptly when its own applicable proof is complete. Independently qualify the integrated set against its declared usable outcome, with all required rows accepted and a consumer installing the built package and using public names only. Keep row acceptance, integrated set qualification, release and deployment as separate decisions. Internal qualification grants no release, publication or deployment authority. Preserve accepted work unless evidence invalidates a mandatory guarantee. Prioritise optional improvements separately without reopening accepted work or expanding the current set. An improvement holds the set only when a mandatory gate cannot be proved without it.
+
+Use the existing [weekly report](docs/engineering/REPORTS.md#weekly-planning-and-retrospective) to measure elapsed time between independently qualified sets and, separately, between actual authorised releases. Cite comparable event dates and evidence. Report unknown when comparable events are unavailable. Activity, row counts and qualification events cannot substitute for actual releases. Keep evidence and verdicts in their owning records.
+
+### Formal acceptance first
+
+**Formal acceptance is the delivery priority.** Finish ready items immediately within current authority. As soon as applicable proof is complete, close review and have the coordinator record the formal verdict once in the existing evidence and owning queue. Skip artificial waits for batches, meetings or additional sign-off. Preserve every mandatory check, independent review, human decision and verification affected by changed inputs.
+
+Every blocking finding cites a mandatory requirement or invalid proof, with a concrete counterexample or the missing evidence, affected claims, an owner and the shortest closure action. Close it when that proof is complete. Keep the agreed acceptance boundary stable. Optional enhancements become separately prioritised work and leave accepted rows closed. Reopen claims when changed or invalid evidence warrants it.
+
+At each handoff, reprioritise stalled work toward acceptance. When review stalls, reassign an available independent reviewer to the pinned candidate and outstanding proof. In existing reports, net change equals first acceptances plus reacceptances minus reopenings for the same queue scope. Show those counts, scope changes, pending decisions and waiting time separately. Reacceptance adds no new capability. Targets guide improvement and grant neither acceptance nor quotas.
+
+**Temporary Kernel recovery under [DEC-028](docs/engineering/DECISIONS.md), amended by DEC-036.** Recovery continues with K05.1b and K05.1c taking scarce capacity first, subject to prerequisite and behaviour holds across Core 0.1. Other reopened rows may proceed alongside them. New assignments are limited to the 0.1 definition and independent consumer. K17a remains paused. Finish the authorised K19a and K19b papers within DEC-028's limits. Give known tool findings to each builder immediately, keeping blind samples sealed. Send finished rows to their samples immediately. Reacceptance across a predecessor hold requires both row and predecessor to have been accepted previously and be held solely for test strength, with relied-on behaviour unchanged. The row needs complete proof of its own modules, sample and full-run portion. Every first acceptance follows ordinary prerequisites. Behaviour faults and invalid shared evidence keep affected claims held. Apply DEC-024–036, including supersession. DEC-030 supersedes DEC-026's crossing expansion. The two shared checks in DEC-030 proceed as authorised. Before rolling out any other shared test expansion, show improvement on one row using an independent sample. The owner delegated the sample rule on 31 December 2026 under DEC-031 and DEC-035. Every known fault must be noticed, and one last blind sample per row measures the rest, with a fixed limit and a stricter rule for access. The extended fault tool of DEC-029 is a finder and no condition.
 
 ### Readiness and verification stages
 
-DP33 applies to a named guarantee on an exact candidate. Record readiness in the existing assignment brief. The [Kernel queue](docs/kernel-plan/WORK.md) still owns dependencies and verdicts. The coordinator may advance one activity while another waits for evidence.
+DP33 applies to a named guarantee on an exact candidate. Record readiness in the existing assignment brief. The [Kernel queue](docs/kernel-plan/WORK.md) still owns dependencies and verdicts. Subject to [current recovery limits](#formal-acceptance-first), the coordinator may advance one activity while another waits for evidence.
 
 | Readiness | What can start | What must still wait |
 |---|---|---|
 | Design-ready | Research, independent examples and specification against a named need. Identify unsettled inputs. | No implementation, integration or acceptance follows from a draft. |
 | Contract-ready | After independent review of stable signatures and behaviour, write tests and bounded provisional code in an isolated worktree. | No integration or reliance on an unverified implementation. Reconcile against the actual predecessor before proceeding. |
 | Integration-ready | Combine a reviewed candidate with its real, accepted dependencies for integration checks. Verify current base, consumer impact, ownership and upstream holds. | A passing focused run alone cannot clear the protected merge or qualify the component. |
-| Acceptance-ready | Present the exact candidate, accepted prerequisites, complete applicable B and C evidence and independent review for a coordinator decision. | Readiness cannot set a queue state, lift a hold or authorise release. |
+| Acceptance-ready | Present the exact candidate, accepted prerequisites, complete applicable B and C evidence and independent review for a coordinator decision. The narrow DEC-028 reacceptance rule above is the sole recovery exception for test-only predecessor holds. | Readiness cannot set a queue state, lift a hold or authorise release. |
 
 **Contract-first dispatch.** Record the consumer, pinned contract and predecessor revisions, independent QA prediction, implementation owner, reviewer, exclusive files, open proof, bounded assumptions and reconciliation owner. State how to discard or adapt the work if inputs change. Compare the expected time saved with likely rework. Unknown behaviour, a broken guarantee the work requires, conflicting ownership or an explicit stop blocks the affected activity. No substitution for real authority, tenant isolation, persistence or recovery proof. Revisit the assignment on any contract, prerequisite or hold change.
 
@@ -159,7 +178,7 @@ Run B and C concurrently when their inputs are fixed. A required result remains 
 
 **Git and CI/CD should minimise time to verified delivery.** A local edit, commit or permitted branch push does not require a full qualification run. Scale feedback to the affected guarantees. Start long checks early and give waiting agents other eligible work. A shared check failure holds the claims that rely on it. An unrelated change can continue. Address queue delays, duplicate runs and slow jobs at their cause. A higher timeout alone does not make a check faster.
 
-**Choose the fastest route to a verified result within the approved objective and safeguards.** Use the [decision hierarchy](#decision-hierarchy) to judge trade-offs and optimise elapsed time among plans that meet the same higher-priority needs. Count time spent waiting, integrating, correcting and reviewing. Give ready, independent work the available capacity immediately. Reassign capacity as soon as a result arrives. Avoid waiting for a whole batch, a meeting or a staffing decision.
+**Choose the fastest route to a verified result within the approved objective and safeguards.** Use the [decision hierarchy](#decision-hierarchy) to judge trade-offs and optimise elapsed time among plans that meet the same higher-priority needs. Count time spent waiting, integrating, correcting and reviewing. Give eligible, ready work the available capacity immediately under [current recovery limits](#formal-acceptance-first). Reassign capacity as soon as a result arrives. Avoid waiting for a whole batch, a meeting or a staffing decision.
 
 Apply the [speed and risk decisions](docs/engineering/README.md#speed-and-risk-decisions). Work in parallel where inputs and ownership are clear. Prepare only independent parts where a dependency is unresolved. Sequence conflicting writes. Stop only the affected action when evidence or authority is missing. Never reduce the required proof to meet a date.
 
@@ -222,7 +241,7 @@ Use the [live Kernel queue](docs/kernel-plan/WORK.md), [domain assignments](docs
 
 ## P1 · Evidence and engineering
 
-P1 applies [DP29–DP38](#integration-and-delivery) through [Git management and CI/CD](docs/engineering/GIT.md). Use isolated branches, independent review, protected pull requests and verification of the exact integrated candidate. Preserve mandatory checks across workflow changes. Record local acceptance, hosted enforcement, release and deployment separately. DEC-014 covers Core pushes and CI. Other publication and operational decisions remain reserved.
+P1 applies [DP29–DP39](#integration-and-delivery) through [Git management and CI/CD](docs/engineering/GIT.md). Use isolated branches, independent review, protected pull requests and verification of the exact integrated candidate. Preserve mandatory checks across workflow changes. Record local acceptance, hosted enforcement, release and deployment separately. DEC-014 covers Core pushes and CI. Other publication and operational decisions remain reserved.
 
 P1 owns [Knowledge Management and Continuous Learning](docs/engineering/KNOWLEDGE.md) across all programmes. Before substantial work, search Knowledge MCP with explicit scope and retrieve the relevant records. Verify current decisions and evidence with their owners. Carry applicable lessons into the assignment. At handoff the coordinator updates durable references, reconciles superseded guidance and checks effectiveness at the next comparable case. Weekly reviews flag recurrences and missing observations.
 
@@ -230,7 +249,7 @@ Use [configuration and evidence control](docs/assurance/CONFIGURATION.md) before
 
 Apply the [quality and security checks](docs/assurance/README.md) at assignment, review and handoff. Use the [standards register](docs/assurance/STANDARDS.md) for applicable obligations and guidance.
 
-**Recovery from D-073.** Preserve the original results of 1,730 test failures and 89 loading failures among 1,819 variants. Reconcile the 89 individually, prove the [discriminating controls](docs/assurance/REVIEW.md#d-073-closure-cases), rerun the corrected shared check and independently verify the integrated candidate. Only an intended failing assertion earns detection credit. Link replacement evidence and decide each of the nine reopened G4 claims in the live queue. Reuse unaffected evidence where inputs and guarantees match.
+**Current proof recovery.** D-073 is closed in the [defect register](docs/kernel-plan/DEFECTS.md). Retain its original 1,730 test failures and 89 loading failures among 1,819 variants, replacement evidence and [discriminating controls](docs/assurance/REVIEW.md#d-073-closure-cases). The nine reopened G4 claims require D-094 proof under the [current proof rules](#formal-acceptance-first). D-096 separately holds K11a for a behaviour fault. Preserve independent verification and matching unaffected evidence. Only an intended failing assertion earns detection credit.
 
 **Learn during delivery.** Follow [learning from implementation gaps](docs/engineering/README.md#learning-from-implementation-gaps) when an assumption fails or a check misses a defect. Review [defect measures](docs/kernel-plan/DEFECTS.md#three-measures) and the [five-assignment pilot](docs/engineering/PILOT.md) weekly. Compare time to verified acceptance, first-review acceptance, escaped and repair-induced defects, review wait and attributable cost per accepted component. Use comparable cohorts and observation windows, show missing data as unknown and check prevention against the next comparable case.
 
@@ -240,6 +259,8 @@ Apply the [quality and security checks](docs/assurance/README.md) at assignment,
 4. **Review and retain.** An independent reviewer challenges the candidate and test effectiveness. The coordinator records scope, source and artifact revisions, tool versions, outcomes, open issues and verdict. A broken mandatory guarantee blocks its row. Classify defects, capture a regression first and reopen affected downstream evidence. Report escapes, repair-induced defects and first-review acceptance with their denominators.
 
 ## P2 · Critical dependencies
+
+The first internal qualification target is [Core 0.1](docs/kernel-plan/RELEASES.md), an installed usable set of typed records, field extensions and conformance. Apply [DP39](#deliver-usable-sets) within accepted prerequisites and current recovery limits. Later integrated Kernel qualification retains its own boundary and proof.
 
 The arrows below summarise the main joins. The queue's **After** column lists every prerequisite. A ready branch may proceed while another waits.
 
@@ -252,7 +273,7 @@ The arrows below summarise the main joins. The queue's **After** column lists ev
 | Public operations | K16d + K07c → K14a–d, with K15a for create. K15b follows update. K07d joins delete and transitions. | Exercise authorised CRUD, controlled state changes and relationship operations. K12c + K17b + K09d → K12d for recovery. K12c + K14d → K13c for access administration. |
 | Whole Kernel | K07d + K09d + K18c + K12d + K13c → K19c → K19d → K19e | Repeat the [whole-system proof](docs/kernel-plan/TESTS.md#k19d-and-k19e--whole-system-proof) from frozen artifacts. Record a local qualification verdict separately from release readiness. |
 
-Prioritise shared G4 recovery and the composition route through K07b and K08a to K08b, K19a and K19b. Keep K12a review moving alongside K07b. K17a's design followed K11b and K06b. Implementation also requires K12a acceptance. K18a follows K19b. Check the full queue before dispatch.
+Prioritise shared G4 recovery and formal acceptance under DEC-028. Keep K12a review moving alongside K07b within that recovery. K17a remains paused and implementation still requires K12a acceptance. The later composition route runs through K07b and K08a to K08b, K19a and K19b. K18a follows K19b. Check the full queue before dispatch.
 
 Use only the dedicated test server for PostgreSQL and Docker work, with isolated synthetic data, a restricted role and one job at a time. Record unavailable cases as blocked and continue eligible independent work.
 
@@ -264,7 +285,7 @@ Run discovery → specification → tests → implementation → qualification i
 
 ## P4 · Bring the foundations together
 
-Proceed with [P4.1 contract design](docs/capability-plan/README.md#atomic-handoffs) under DEC-008. Assign P4.2 once P4.1 is reviewed, the consumed library is qualified and K19b is accepted. Advance later steps through their stated authority, persistence, lifecycle and qualification gates. Use the [production plan](docs/product-line/PRODUCTION.md) to pin assets and derive tests. K19 retains its independent synthetic proof. P4 remains downstream of the foundations.
+Apply the [recovery priority](#formal-acceptance-first) before using P4 authority. [P4.1 contract design](docs/capability-plan/README.md#atomic-handoffs) remains authorised under DEC-008. Assign P4.2 once P4.1 is reviewed, the consumed library is qualified and K19b is accepted. Advance later steps through their stated authority, persistence, lifecycle and qualification gates. Use the [production plan](docs/product-line/PRODUCTION.md) to pin assets and derive tests. K19 retains its independent synthetic proof. P4 remains downstream of the foundations.
 
 ## P5 · Deferred application and interface plan
 
@@ -278,6 +299,8 @@ Proceed with [P4.1 contract design](docs/capability-plan/README.md#atomic-handof
 No product order is implied. Existing deployments and data stay untouched. A deferred caller has no acceptance claim.
 
 ## Coordinator routine
+
+Apply [Deliver usable sets](#deliver-usable-sets) at each cycle and handoff. Keep the smallest usable outcome explicit in the existing plan and accept ready rows promptly within current recovery limits.
 
 Use the [decision hierarchy](#decision-hierarchy) to resolve trade-offs and the [twelve questions](#twelve-decision-questions) for material decisions. Check [prior decisions](docs/engineering/DECISIONS.md) before opening a new investigation. Apply the [delivery speed and risk rules](#delivery-speed-and-risk) whenever a result arrives or work blocks. The coordinator [manages staffing autonomously](docs/engineering/README.md#when-to-change-the-active-team) within the effective workspace and runtime limits. The project sets no numerical concurrency cap. No staffing approval from Michael is needed. If capacity is exhausted, resequence or queue work and resume at the next available slot.
 
