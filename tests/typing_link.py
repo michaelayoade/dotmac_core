@@ -3,6 +3,7 @@
 from typing import assert_type
 from uuid import UUID
 
+from dotmac_core.conformance import problems
 from dotmac_core.declared import Declared, field
 from dotmac_core.doctype import define
 from dotmac_core.link import (
@@ -61,6 +62,8 @@ assert_type(link, Link[Node])
 assert_type(link.target, str)
 assert_type(link.to, type[object] | str)
 assert_type(link.on_delete, OnDelete)
+said = problems(link, good=(Ref(NODE, SEVEN),), wrong=(SEVEN,), not_made_again=(Ref,))
+assert_type(said, tuple[str, ...])
 pointer: Pointer = link
 member = schema_of(Item).members[0]
 assert_type(link_of(member), Pointer | None)

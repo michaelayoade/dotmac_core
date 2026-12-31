@@ -1,6 +1,6 @@
 """The DocTypes of one application, by owner, to be found by their key or class."""
 
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from typing import TypeGuard, final
 
 from dotmac_core.declared import check_name
@@ -90,7 +90,6 @@ class Registry:
     """The DocTypes of one application. Another composition is another registry."""
 
     owners: tuple[Owner, ...]
-    doctypes: tuple[AnyDocType, ...] = field(init=False)
 
     def __post_init__(self) -> None:
         """Refuse what is no composition, and keep it in one order."""
@@ -101,9 +100,12 @@ class Registry:
             raise DefinitionError(setting, "must be a tuple of owners")
         owners = tuple(sorted(self.owners, key=_name_of))
         _check_together(owners)
-        kinds = tuple(one for owner in owners for one in owner.doctypes)
         object.__setattr__(self, "owners", owners)
-        object.__setattr__(self, "doctypes", kinds)
+
+    @property
+    def doctypes(self) -> tuple[AnyDocType, ...]:
+        """The DocTypes of every owner, in the order of the owners and their keys."""
+        return tuple(one for owner in self.owners for one in owner.doctypes)
 
     def __getitem__[R: Record](self, record: type[R]) -> Defined[R]:
         """Give the kind of a class; one that isn't there is a program's mistake."""

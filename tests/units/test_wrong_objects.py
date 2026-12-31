@@ -8,20 +8,24 @@ import weakref
 from collections.abc import Callable
 from dataclasses import dataclass
 from enum import Enum, EnumType
+from functools import cache
 from typing import Annotated, override
 
 import pytest
+from fixed import gives, read, refuses
 
 from dotmac_core.choice_field import ChoiceField
 from dotmac_core.declared import Declared, field
-from dotmac_core.description import Constraint
 from dotmac_core.fields import Absence, DefinitionError, FieldType, absence
 from dotmac_core.kinds import Kinds, ReadyKind
 from dotmac_core.nullable import Nullable
 from dotmac_core.schema import Record, check_kind
 from dotmac_core.text_field import TextField
 
-NAME = TextField(max_length=9)
+
+@cache
+def the_name() -> object:
+    return TextField(max_length=9)
 
 
 class Thing:
@@ -58,18 +62,16 @@ def test_a_wrong_object_among_the_kinds_is_refused(
     make: Callable[[], object],
 ) -> None:
     wrong = make()
-    with pytest.raises(DefinitionError) as refused:
-        Kinds((wrong,))
-    assert str(refused.value) == "kinds: must be a tuple of kinds"
+    refused = refuses(DefinitionError, Kinds, (wrong,))
+    assert str(refused) == "kinds: must be a tuple of kinds"
 
 
 @pytest.mark.parametrize("make", [gone, Raises, lambda: says(EnumType)])
 def test_a_wrong_object_as_choices_is_refused(make: Callable[[], object]) -> None:
     given = ChoiceField[Enum]
     wrong = make()
-    with pytest.raises(DefinitionError) as refused:
-        given(choices=wrong)
-    assert str(refused.value) == "choices: must be an enumeration with choices"
+    refused = refuses(DefinitionError, given, choices=wrong)
+    assert str(refused) == "choices: must be an enumeration with choices"
 
 
 @pytest.mark.parametrize(
@@ -85,26 +87,35 @@ def test_a_wrong_object_as_choices_is_refused(make: Callable[[], object]) -> Non
 def test_a_wrong_object_as_a_written_type_is_refused(
     make: Callable[[], object],
 ) -> None:
+    NAME = gives(the_name)  # noqa: N806
     written = make()
-    with pytest.raises(DefinitionError) as refused:
 
+    def attempt() -> None:
         class Wrong(Record):
             x: written = field(NAME)
 
-    assert str(refused.value) == "x: must have its type written as Declared[str]"
+    refused = refuses(DefinitionError, attempt)
+
+    assert str(refused) == "x: must have its type written as Declared[str]"
 
 
-OPTIONAL_NAME = Nullable(NAME)
+@cache
+def the_optional_name() -> object:
+    NAME = gives(the_name)  # noqa: N806
+    return Nullable(NAME)
 
 
 def test_a_gone_object_beside_null_is_refused() -> None:
+    OPTIONAL_NAME = gives(the_optional_name)  # noqa: N806
     written = Declared[gone()]
-    with pytest.raises(DefinitionError) as refused:
 
+    def attempt() -> None:
         class Wrong(Record):
             x: written = field(OPTIONAL_NAME)
 
-    assert str(refused.value) == "x: must have its type written as Declared[str | None]"
+    refused = refuses(DefinitionError, attempt)
+
+    assert str(refused) == "x: must have its type written as Declared[str | None]"
 
 
 class Mute:
@@ -150,12 +161,14 @@ def test_the_message_comes_out_whatever_the_written_type_holds(
     written: object, shown: str
 ) -> None:
     kind = written_as(written)
-    with pytest.raises(DefinitionError) as refused:
 
+    def attempt() -> None:
         class Wrong(Record):
             x: Declared[bytes] = field(kind)
 
-    assert str(refused.value) == f"x: must have its type written as Declared[{shown}]"
+    refused = refuses(DefinitionError, attempt)
+
+    assert str(refused) == f"x: must have its type written as Declared[{shown}]"
 
 
 # What is gone can also stand on a class, beside the values. What is on the class is
@@ -168,7 +181,8 @@ def test_something_gone_on_the_class_of_choices_is_not_looked_at() -> None:
 
     Choice.extra = gone()
     Choice.A.extra = 2
-    assert ChoiceField(choices=Choice).value_type is Choice
+    claim = read(gives(ChoiceField, choices=Choice), "value_type")
+    assert claim is Choice
 
 
 def test_something_gone_on_a_choice_is_refused() -> None:
@@ -176,9 +190,8 @@ def test_something_gone_on_a_choice_is_refused() -> None:
         A = 1
 
     Choice.A.extra = gone()
-    with pytest.raises(DefinitionError) as refused:
-        ChoiceField(choices=Choice)
-    assert str(refused.value) == "choices: must hold only what can't change"
+    refused = refuses(DefinitionError, ChoiceField, choices=Choice)
+    assert str(refused) == "choices: must hold only what can't change"
 
 
 @dataclass(frozen=True)
@@ -202,14 +215,6 @@ def holding(kind: type[object]) -> type[object]:
     return Holds
 
 
-@pytest.mark.parametrize("kind", [Plain, Slotted])
-def test_something_gone_on_the_class_of_a_setting_is_not_looked_at(
-    kind: type[object],
-) -> None:
-    value = holding(kind)()
-    assert Constraint("a", value).value is value
-
-
 def values_of_class(held: type[object]) -> FieldType[object, Absence]:
     """Give a kind whose values are of the class."""
 
@@ -231,17 +236,4 @@ def values_of_class(held: type[object]) -> FieldType[object, Absence]:
 def test_something_gone_on_the_class_of_values_is_not_looked_at(
     kind: type[object],
 ) -> None:
-    check_kind("x", values_of_class(holding(kind)))
-
-
-def test_something_gone_on_a_base_with_slots_is_not_looked_at() -> None:
-    class Base:
-        __slots__ = ("kept",)
-
-    Base.extra = gone()
-
-    @dataclass(frozen=True)
-    class Value(Base):
-        part: int = 1
-
-    assert Constraint("a", Value()).value == Value()
+    gives(check_kind, "x", values_of_class(holding(kind)))

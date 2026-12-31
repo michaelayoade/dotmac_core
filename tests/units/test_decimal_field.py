@@ -1,7 +1,8 @@
 from decimal import Decimal, localcontext
+from operator import eq, ne
 
 import pytest
-from fixed import assert_fixed
+from fixed import assert_fixed, gives, refuses
 
 from dotmac_core.decimal_field import (
     DecimalField,
@@ -28,7 +29,8 @@ class Loud(Decimal):
 
 def field() -> DecimalField:
     """Made inside each test, so that a fault fails a test and not the loading."""
-    return DecimalField(
+    return gives(
+        DecimalField,
         max_digits=5,
         decimal_places=2,
         minimum=Decimal("-1.5"),
@@ -37,7 +39,7 @@ def field() -> DecimalField:
 
 
 def plain() -> DecimalField:
-    return DecimalField(max_digits=5, decimal_places=2)
+    return gives(DecimalField, max_digits=5, decimal_places=2)
 
 
 @pytest.mark.parametrize(
@@ -65,7 +67,7 @@ def plain() -> DecimalField:
 )
 def test_a_number_that_fits_is_accepted_as_it_was_written(written: str) -> None:
     value = Decimal(written)
-    outcome = field().validate(value)
+    outcome = gives(field().validate, value)
     assert isinstance(outcome, Accepted)
     assert outcome.value is value
 
@@ -73,71 +75,95 @@ def test_a_number_that_fits_is_accepted_as_it_was_written(written: str) -> None:
 @pytest.mark.parametrize(
     ("value", "errors"),
     [
-        (MISSING, (IsMissing(),)),
-        (None, (IsNull(),)),
-        (1, (WrongType(),)),
-        (1.5, (WrongType(),)),
-        ("1.5", (WrongType(),)),
-        (True, (WrongType(),)),
-        (Loud("1.5"), (WrongType(),)),
-        (Decimal("NaN"), (NotFinite(),)),
-        (Decimal("sNaN"), (NotFinite(),)),
-        (Decimal("Infinity"), (NotFinite(),)),
-        (Decimal("-Infinity"), (NotFinite(),)),
-        (Decimal("1.005"), (TooManyPlaces(maximum=2, actual=3),)),
-        (Decimal("1.0050"), (TooManyPlaces(maximum=2, actual=3),)),
-        (Decimal("1E-9"), (TooManyPlaces(maximum=2, actual=9),)),
-        (Decimal("-1.51"), (TooSmall(minimum=Decimal("-1.5")),)),
-        (Decimal("500.01"), (TooLarge(maximum=Decimal(500)),)),
+        (MISSING, lambda: (gives(IsMissing),)),
+        (None, lambda: (gives(IsNull),)),
+        (1, lambda: (gives(WrongType),)),
+        (1.5, lambda: (gives(WrongType),)),
+        ("1.5", lambda: (gives(WrongType),)),
+        (True, lambda: (gives(WrongType),)),
+        (Loud("1.5"), lambda: (gives(WrongType),)),
+        (Decimal("NaN"), lambda: (gives(NotFinite),)),
+        (Decimal("sNaN"), lambda: (gives(NotFinite),)),
+        (Decimal("Infinity"), lambda: (gives(NotFinite),)),
+        (Decimal("-Infinity"), lambda: (gives(NotFinite),)),
+        (Decimal("1.005"), lambda: (gives(TooManyPlaces, maximum=2, actual=3),)),
+        (Decimal("1.0050"), lambda: (gives(TooManyPlaces, maximum=2, actual=3),)),
+        (Decimal("1E-9"), lambda: (gives(TooManyPlaces, maximum=2, actual=9),)),
+        (Decimal("-1.51"), lambda: (gives(TooSmall, minimum=Decimal("-1.5")),)),
+        (Decimal("500.01"), lambda: (gives(TooLarge, maximum=Decimal(500)),)),
         (
             Decimal("1000.001"),
-            (
-                TooManyWholeDigits(maximum=3, actual=4),
-                TooManyPlaces(maximum=2, actual=3),
-                TooLarge(maximum=Decimal(500)),
+            lambda: (
+                gives(TooManyWholeDigits, maximum=3, actual=4),
+                gives(TooManyPlaces, maximum=2, actual=3),
+                gives(TooLarge, maximum=Decimal(500)),
             ),
         ),
         (
             Decimal("-1E+999999"),
-            (
-                TooManyWholeDigits(maximum=3, actual=1000000),
-                TooSmall(minimum=Decimal("-1.5")),
+            lambda: (
+                gives(TooManyWholeDigits, maximum=3, actual=1000000),
+                gives(TooSmall, minimum=Decimal("-1.5")),
             ),
         ),
     ],
-    ids=str,
+    ids=lambda one: str(gives(one) if callable(one) else one),
 )
 def test_other_values_are_refused_with_their_reasons(
     value: object, errors: tuple[object, ...]
 ) -> None:
-    assert field().validate(value) == Rejected(errors)
+    errors = gives(errors)
+    claim = gives(eq, gives(field().validate, value), gives(Rejected, errors))
+    assert claim
 
 
 @pytest.mark.parametrize("written", ["999.99", "-999.99", "999", "0.01"])
 def test_without_limits_the_digits_decide(written: str) -> None:
-    assert plain().validate(Decimal(written)) == Accepted(Decimal(written))
+    claim = gives(
+        eq, gives(plain().validate, Decimal(written)), gives(Accepted, Decimal(written))
+    )
+    assert claim
 
 
 def test_the_whole_part_has_what_the_places_leave() -> None:
-    outcome = plain().validate(Decimal("1000.1"))
-    assert outcome == Rejected((TooManyWholeDigits(maximum=3, actual=4),))
+    outcome = gives(plain().validate, Decimal("1000.1"))
+    claim = gives(
+        eq, outcome, gives(Rejected, (gives(TooManyWholeDigits, maximum=3, actual=4),))
+    )
+    assert claim
 
 
 def test_all_digits_may_stand_behind_the_point() -> None:
-    share = DecimalField(max_digits=2, decimal_places=2)
-    assert share.validate(Decimal("0.99")) == Accepted(Decimal("0.99"))
-    assert share.validate(Decimal(1)) == Rejected(
-        (TooManyWholeDigits(maximum=0, actual=1),)
+    share = gives(DecimalField, max_digits=2, decimal_places=2)
+    claim = gives(
+        eq, gives(share.validate, Decimal("0.99")), gives(Accepted, Decimal("0.99"))
     )
+    assert claim
+    claim_2 = gives(
+        eq,
+        gives(share.validate, Decimal(1)),
+        gives(Rejected, (gives(TooManyWholeDigits, maximum=0, actual=1),)),
+    )
+    assert claim_2
 
 
 def test_the_precision_for_calculating_changes_nothing() -> None:
-    exact = DecimalField(max_digits=40, decimal_places=2, maximum=Decimal("9" * 38))
+    exact = gives(
+        DecimalField, max_digits=40, decimal_places=2, maximum=Decimal("9" * 38)
+    )
     with localcontext(prec=1):
-        assert exact.validate(Decimal("9" * 38)) == Accepted(Decimal("9" * 38))
-        assert exact.validate(Decimal("9" * 38 + ".01")) == Rejected(
-            (TooLarge(maximum=Decimal("9" * 38)),)
+        claim_1_8 = gives(
+            eq,
+            gives(exact.validate, Decimal("9" * 38)),
+            gives(Accepted, Decimal("9" * 38)),
         )
+        assert claim_1_8
+        claim_2_8 = gives(
+            eq,
+            gives(exact.validate, Decimal("9" * 38 + ".01")),
+            gives(Rejected, (gives(TooLarge, maximum=Decimal("9" * 38)),)),
+        )
+        assert claim_2_8
 
 
 WHOLE = "must be a whole number"
@@ -175,46 +201,49 @@ DIGITS = {"max_digits": 5, "decimal_places": 2}
 def test_a_wrong_definition_is_refused(
     rules: dict[str, object], setting: str, rule: str
 ) -> None:
-    with pytest.raises(DefinitionError) as refused:
-        DecimalField(**{**DIGITS, **rules})
-    assert refused.value.setting == setting
-    assert str(refused.value) == f"{setting}: {rule}"
+    refused = refuses(DefinitionError, DecimalField, **{**DIGITS, **rules})
+    assert refused.setting == setting
+    assert str(refused) == f"{setting}: {rule}"
 
 
 @pytest.mark.parametrize("left_out", ["max_digits", "decimal_places"])
 def test_nothing_needed_is_guessed(left_out: str) -> None:
     rules: dict[str, object] = {**DIGITS}
     del rules[left_out]
-    with pytest.raises(TypeError):
-        DecimalField(**rules)
+    refuses(TypeError, DecimalField, **rules)
 
 
 def test_settings_are_always_named() -> None:
-    with pytest.raises(TypeError):
-        DecimalField(5, 2)
+    refuses(TypeError, DecimalField, 5, 2)
 
 
 def test_the_ends_of_every_rule_are_allowed() -> None:
     one = Decimal(1)
-    exact = DecimalField(max_digits=1, decimal_places=0, minimum=one, maximum=one)
-    assert exact.validate(one) == Accepted(one)
-    DecimalField(max_digits=1000, decimal_places=1000)
+    exact = gives(
+        DecimalField, max_digits=1, decimal_places=0, minimum=one, maximum=one
+    )
+    claim = gives(eq, gives(exact.validate, one), gives(Accepted, one))
+    assert claim
+    gives(DecimalField, max_digits=1000, decimal_places=1000)
 
 
 @pytest.mark.parametrize(
     "answer",
     [
-        NotFinite(),
-        TooManyWholeDigits(maximum=1, actual=2),
-        TooManyPlaces(maximum=1, actual=2),
+        lambda: gives(NotFinite),
+        lambda: gives(TooManyWholeDigits, maximum=1, actual=2),
+        lambda: gives(TooManyPlaces, maximum=1, actual=2),
     ],
-    ids=lambda one: type(one).__name__,
+    ids=["NotFinite", "TooManyWholeDigits", "TooManyPlaces"],
 )
 def test_an_answer_cannot_be_changed(answer: object) -> None:
+    answer = gives(answer)
     assert_fixed(answer)
 
 
 def test_a_definition_cannot_be_changed_and_equal_ones_are_equal() -> None:
     assert_fixed(plain())
-    assert DecimalField(max_digits=5, decimal_places=2) == plain()
-    assert DecimalField(max_digits=5, decimal_places=1) != plain()
+    claim = gives(eq, gives(DecimalField, max_digits=5, decimal_places=2), plain())
+    assert claim
+    claim_2 = gives(ne, gives(DecimalField, max_digits=5, decimal_places=1), plain())
+    assert claim_2

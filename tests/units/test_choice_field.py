@@ -4,11 +4,12 @@ from dataclasses import dataclass
 from datetime import UTC, date, datetime
 from decimal import Decimal
 from enum import Enum, Flag, FlagBoundary, IntEnum, IntFlag, StrEnum
+from operator import eq, getitem, ne
 from pickle import dumps, loads
 from uuid import UUID
 
 import pytest
-from fixed import assert_fixed
+from fixed import assert_fixed, gives, refuses
 
 from dotmac_core.choice_field import ChoiceField
 from dotmac_core.fields import (
@@ -65,12 +66,12 @@ LooksAlike.__members__ = {"ONE": LooksAlike()}
 
 
 def field() -> ChoiceField[State]:
-    return ChoiceField(choices=State)
+    return gives(ChoiceField, choices=State)
 
 
 @pytest.mark.parametrize("value", [State.OPEN, State.SHUT, State.CLOSED])
 def test_a_choice_is_accepted_unchanged(value: State) -> None:
-    outcome = field().validate(value)
+    outcome = gives(field().validate, value)
     assert isinstance(outcome, Accepted)
     assert outcome.value is value
 
@@ -78,32 +79,54 @@ def test_a_choice_is_accepted_unchanged(value: State) -> None:
 @pytest.mark.parametrize(
     ("value", "error"),
     [
-        (MISSING, IsMissing()),
-        (None, IsNull()),
-        ("open", WrongType()),
-        ("OPEN", WrongType()),
-        ("", WrongType()),
-        (Other.OPEN, WrongType()),
-        (State, WrongType()),
-        (Pretender(), WrongType()),
+        (MISSING, lambda: gives(IsMissing)),
+        (None, lambda: gives(IsNull)),
+        ("open", lambda: gives(WrongType)),
+        ("OPEN", lambda: gives(WrongType)),
+        ("", lambda: gives(WrongType)),
+        (Other.OPEN, lambda: gives(WrongType)),
+        (State, lambda: gives(WrongType)),
+        (Pretender(), lambda: gives(WrongType)),
     ],
-    ids=lambda one: type(one).__name__,
+    ids=[
+        "Missing-IsMissing",
+        "NoneType-IsNull",
+        "str-WrongType0",
+        "str-WrongType1",
+        "str-WrongType2",
+        "Other-WrongType",
+        "EnumType-WrongType",
+        "Pretender-WrongType",
+    ],
 )
 def test_other_values_are_refused_with_their_reason(
     value: object, error: object
 ) -> None:
-    assert field().validate(value) == Rejected((error,))
+    error = gives(error)
+    claim = gives(eq, gives(field().validate, value), gives(Rejected, (error,)))
+    assert claim
 
 
 def test_of_flags_only_what_has_a_name_is_a_choice() -> None:
-    day = ChoiceField(choices=Days)
+    day = gives(ChoiceField, choices=Days)
     for named in (Days.NONE, Days.MONDAY, Days.WEEKEND):
-        assert day.validate(named) == Accepted(named)
-    assert day.validate(Days.MONDAY | Days.SUNDAY) == Rejected((WrongType(),))
+        claim_1_8 = gives(eq, gives(day.validate, named), gives(Accepted, named))
+        assert claim_1_8
+    claim = gives(
+        eq,
+        gives(day.validate, Days.MONDAY | Days.SUNDAY),
+        gives(Rejected, (gives(WrongType),)),
+    )
+    assert claim
 
 
 def test_a_list_with_only_a_zero_flag_has_a_choice() -> None:
-    assert ChoiceField(choices=Nothing).validate(Nothing.NONE) == Accepted(Nothing.NONE)
+    claim = gives(
+        eq,
+        gives(gives(ChoiceField, choices=Nothing).validate, Nothing.NONE),
+        gives(Accepted, Nothing.NONE),
+    )
+    assert claim
 
 
 @pytest.mark.parametrize(
@@ -124,23 +147,22 @@ def test_a_list_with_only_a_zero_flag_has_a_choice() -> None:
 def test_a_wrong_definition_is_refused(
     rules: dict[str, object], setting: str, rule: str
 ) -> None:
-    with pytest.raises(DefinitionError) as refused:
-        ChoiceField(**{"choices": State, **rules})
-    assert refused.value.setting == setting
-    assert str(refused.value) == f"{setting}: {rule}"
+    refused = refuses(DefinitionError, ChoiceField, **{"choices": State, **rules})
+    assert refused.setting == setting
+    assert str(refused) == f"{setting}: {rule}"
 
 
 def test_everything_is_said_and_named() -> None:
-    with pytest.raises(TypeError):
-        ChoiceField()
-    with pytest.raises(TypeError):
-        ChoiceField(State)
+    refuses(TypeError, ChoiceField)
+    refuses(TypeError, ChoiceField, State)
 
 
 def test_a_definition_cannot_be_changed_and_equal_ones_are_equal() -> None:
     assert_fixed(field())
-    assert ChoiceField(choices=State) == field()
-    assert ChoiceField(choices=Other) != field()
+    claim = gives(eq, gives(ChoiceField, choices=State), field())
+    assert claim
+    claim_2 = gives(ne, gives(ChoiceField, choices=Other), field())
+    assert claim_2
 
 
 # The choices are those of the moment of declaration.
@@ -153,19 +175,21 @@ def open_or_shut() -> type[Enum]:
 @pytest.mark.parametrize("added", [MISSING, None, "loose", State.OPEN])
 def test_what_is_added_afterwards_is_no_choice(added: object) -> None:
     door = open_or_shut()
-    declared = ChoiceField(choices=door)
-    before = declared.validate(added)
+    declared = gives(ChoiceField, choices=door)
+    before = gives(declared.validate, added)
     door._member_map_["MORE"] = added
-    assert declared.validate(added) == before
+    claim = gives(eq, gives(declared.validate, added), before)
+    assert claim
     assert isinstance(before, Rejected)
 
 
 def test_what_is_taken_out_afterwards_stays_a_choice() -> None:
     door = open_or_shut()
-    declared = ChoiceField(choices=door)
+    declared = gives(ChoiceField, choices=door)
     kept = door["OPEN"]
     door._member_map_.clear()
-    assert declared.validate(kept) == Accepted(kept)
+    claim = gives(eq, gives(declared.validate, kept), gives(Accepted, kept))
+    assert claim
 
 
 class Unhashable(Enum):
@@ -178,14 +202,21 @@ class Unhashable(Enum):
 
 
 def test_a_field_can_be_a_key_whatever_its_choices_are() -> None:
-    declared = ChoiceField(choices=Unhashable)
-    assert {declared: 1}[ChoiceField(choices=Unhashable)] == 1
+    declared = gives(ChoiceField, choices=Unhashable)
+    held = gives(dict, ((declared, 1),))
+    claim = gives(getitem, held, gives(ChoiceField, choices=Unhashable))
+    assert claim == 1
 
 
 def test_a_copy_judges_like_the_original() -> None:
-    for again in (copy(field()), deepcopy(field()), loads(dumps(field()))):  # noqa: S301
-        assert again == field()
-        assert again.validate(State.OPEN) == Accepted(State.OPEN)
+    for make in (copy, deepcopy, lambda one: loads(dumps(one))):  # noqa: S301
+        again = gives(lambda make=make: make(field()))
+        claim_1_8 = gives(eq, again, gives(field))
+        assert claim_1_8
+        claim_2_8 = gives(
+            eq, gives(again.validate, State.OPEN), gives(Accepted, State.OPEN)
+        )
+        assert claim_2_8
 
 
 @pytest.mark.parametrize("base", [Flag, IntFlag])
@@ -197,11 +228,12 @@ def test_calculating_with_flags_changes_no_choice(
         A = 1
         C = 4
 
-    before = ChoiceField(choices=Bits)
+    before = gives(ChoiceField, choices=Bits)
     for one in Bits:
         assert ~one is not one
-        for declared in (before, ChoiceField(choices=Bits)):
-            assert declared.validate(one) == Accepted(one)
+        for declared in (before, gives(ChoiceField, choices=Bits)):
+            claim_1_12 = gives(eq, gives(declared.validate, one), gives(Accepted, one))
+            assert claim_1_12
 
 
 # What a choice holds can't change.
@@ -281,9 +313,8 @@ def is_a_list() -> type[Enum]:
 )
 def test_a_choice_that_can_change_is_refused(made: Callable[[], type[Enum]]) -> None:
     choices = made()
-    with pytest.raises(DefinitionError) as refused:
-        ChoiceField(choices=choices)
-    assert str(refused.value) == "choices: must hold only what can't change"
+    refused = refuses(DefinitionError, ChoiceField, choices=choices)
+    assert str(refused) == "choices: must hold only what can't change"
 
 
 class Level(IntEnum):
@@ -329,9 +360,10 @@ FIXED = Enum(
 
 @pytest.mark.parametrize("choices", [FIXED, Level, Described, Days, Nothing, Pair])
 def test_every_choice_that_cannot_change_is_taken(choices: type[Enum]) -> None:
-    declared = ChoiceField(choices=choices)
+    declared = gives(ChoiceField, choices=choices)
     for one in choices:
-        assert declared.validate(one) == Accepted(one)
+        claim_1_8 = gives(eq, gives(declared.validate, one), gives(Accepted, one))
+        assert claim_1_8
 
 
 def test_it_does_not_matter_how_deep_a_choice_holds_something() -> None:
@@ -341,8 +373,14 @@ def test_it_does_not_matter_how_deep_a_choice_holds_something() -> None:
         def __init__(self, _: int) -> None:
             self.deep = deep(1)
 
-    assert ChoiceField(choices=Made).validate(Made.A) == Accepted(Made.A)
+    claim = gives(
+        eq,
+        gives(gives(ChoiceField, choices=Made).validate, Made.A),
+        gives(Accepted, Made.A),
+    )
+    assert claim
 
 
 def test_the_kept_choices_are_not_shown_twice() -> None:
-    assert repr(field()) == f"ChoiceField(choices={State!r})"
+    claim = gives(repr, field())
+    assert claim == f"ChoiceField(choices={State!r})"

@@ -172,6 +172,29 @@ def _carried_by(value: object, parts: tuple[str, ...]) -> tuple[object, ...] | N
     return tuple(carried.values()) if carried.keys() >= {*parts} else None
 
 
+def _is_frozen_set(value: object) -> TypeGuard[frozenset[object]]:
+    return _is_one_of(type(value), (frozenset,))
+
+
+def carried(value: object) -> dict[object, object]:
+    """Name everything on a value, as ``cannot_change`` looks at it.
+
+    A member of a frozen set is named by itself, what Python's own values hold by its
+    place, and everything else by its slots and attributes. A class and a choice
+    stay the program's: nothing is given for them.
+    """
+    if _is_frozen_set(value):
+        return {one: one for one in value}
+    if _is_choice(value) or is_class(value):
+        return {}
+    for look in (_in_python, _in_time):
+        inside = look(value)
+        if inside is not None:
+            return dict(enumerate(inside))
+    named = _slots_of(value) | _names_in(value, "__dict__", {})
+    return dict(named.items())
+
+
 def _inside(value: object) -> tuple[object, ...] | None:
     """Give what a value holds; ``None`` if it can change itself."""
     if _is_choice(value):

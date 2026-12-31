@@ -10,6 +10,7 @@ from dotmac_core.fields import (
     Accepted,
     FieldType,
     KeepsIdentity,
+    judge,
     named,
     needs_brackets,
 )
@@ -91,7 +92,7 @@ class Values:
         value = self.of(name)
         if value is None:
             return None
-        answer = kind.validate(value)
+        answer = judge(kind, value)
         if isinstance(answer, Accepted) and type(answer.value) is kind.value_type:
             return answer.value
         msg = f"{name} is refused by {type(kind).__name__}"

@@ -9,6 +9,8 @@ license-files = ["LICENSE"]
 
 [dependency-groups]
 dev = ["coverage", "mypy", "pyright[nodejs]", "pytest", "ruff"]
+# The build tool of a release wheel; synced only to build one.
+release = ["hatchling==1.27.0"]
 
 [build-system]
 requires = ["hatchling"]
@@ -34,7 +36,8 @@ reportUnnecessaryTypeIgnoreComment = "error"
 reportImplicitOverride = "error"
 
 [tool.ruff]
-extend-exclude = ["tests/refused", "tests/outside/*/wrong.py"]
+# The consumer of a release is an outside author's, kept byte for byte.
+extend-exclude = ["tests/refused", "tests/outside/*/wrong.py", "tests/outside/walks"]
 # The lowest supported version: the code may use nothing newer.
 target-version = "py312"
 

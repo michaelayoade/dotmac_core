@@ -57,6 +57,10 @@ A `Member` (K04) is the description of a field already. Nothing of it is copied:
 | the name of a `Constraint` is a name, as text | `7: must be a name` |
 | `constraints_of` takes a `Member` | `member: must be a Member` |
 
+The name of a `Constraint` may have letters outside ASCII: it is kept and compared exactly
+as given, so two ways of writing the same accent are two names, as
+[K01.1](K01.1-text-field.md) says of text.
+
 **Equal and shown.** Two constraints are equal when they have the same name and
 `is_same` finds their values the same: 1 isn't `True`, and `Decimal("1.0")` isn't
 `Decimal("1.00")`. Descriptions are equal when their DocTypes are.

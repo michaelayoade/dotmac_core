@@ -57,6 +57,10 @@ may follow; it changes nothing itself.
 | from one state, a code leads to one state | `ready: must leave NEW once` |
 | a code, and each need, is a name (K04); a need is there once | K04's message; `has_items: must be there once` |
 
+- A move's code is judged as a name, then every need, and only then are needs counted: a
+  wrong name is told before a need that is there twice.
+- A state's enumeration is called by its own short name, also one declared inside a class.
+
 `after` looks in this order, and gives the first fault:
 
 | | |
@@ -64,13 +68,15 @@ may follow; it changes nothing itself.
 | `now` isn't one of the states | `UnknownState()` |
 | no move has this code | `UnknownMove()` |
 | it has, but not from this state | `NotFromHere()` |
-| something it needs isn't in `met` | `Blocked(needs)`, all that is missing |
+| something it needs isn't in `met` | `Blocked(needs)`, all that is missing, in the order in which the move says its needs |
 
 - **What isn't said to be met, isn't met.** The lifecycle knows only names of needs. Who
   makes the move finds out whether they are so, and forgetting one blocks the move.
   A name in `met` that no move knows does nothing.
 - Nothing is asked of a kind, and nothing is read. The state is known by
   `type(member.field) is ChoiceField`, its start by `member.default is start`.
+- Two lifecycles are equal when DocType, field and moves are, the moves in the order in
+  which they're declared: the order is something the author says.
 - `repr` shows key, state and moves, no schema: that would show the defaults.
 - One code may start from several states, and a move may end where it began.
 - The state is an ordinary field with a type. The default makes every new record begin
@@ -125,6 +131,28 @@ K06c, K06b (`check_doctype`), K06a (`AnyDocType`), K01.8, `shown` of `fields.py`
 | R7 | `after`: text `"new"`, `None`, a state of another enumeration; an unknown code, `None`; a move from elsewhere |
 | R7a | a DocType, a state, a code and a need that can't be shown, or are a reference to something gone: `DefinitionError`; as `code` or `now` of `after`: `UnknownMove`, `UnknownState` |
 | R8 | both type checkers: a start of another enumeration; a move with both ends, only its start, or only its end in another one, each made before and in the same call, first and last in the tuple, and where a `Life` is asked for; an optional state, the answer used without asking |
+
+## Small world
+
+`tests/units/test_world_lifecycle.py` (DEC-023, D-094). No expected answer is made with a class or function of the program.
+
+- **Items:** three states; the needs none, `z`, `z a` and `z a m`, said in every
+  combination, with and without a name that no move knows, and `met` left out.
+- **Cases:** every pair of states, also the same one, with every number of needs: 36
+  lifecycles and 7,344 questions. Two lifecycles with the same codes are asked in turn,
+  4,536 questions. Three moves of one code in all 6 orders, 306 questions. Three choice
+  fields with three defaults, and each other field, as the state; the same key for
+  other records. A wrong move first, in the middle and last; a code twice from the start at
+  each pair of places, and twice from each state to each end. ``repr`` of moves and a
+  lifecycle with all needs, written out in the test.
+- **Order:** `Blocked` is compared as it is, in the order in which the move says its needs.
+- **Since the third review:** every refusal twice running and again after a good call,
+  every answer of `after` twice running; codes, needs and names of state fields that
+  begin alike; states that can't be hashed; equality, hash and a set with exactly one
+  part different.
+- **In case and at the end:** keys, names and needs that differ only in case, or end alike,
+  stand beside the others (DEC-024).
+- **Outside:** a class built on `Lifecycle`.
 
 ## Accepted when
 

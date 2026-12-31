@@ -73,6 +73,29 @@ Behind `.doctype` that can't happen (D-041). The registry (K08a) gives the same 
 - The key and the revision are the program's own. They are never made from the name of
   a class or a module.
 
+## Small world (DEC-023, D-094)
+
+`tests/units/test_world_doctype.py`: every owner and name of ten parts, and four keys
+without a point or with two, and four that are no text (108); twelve revisions, up to
+10^30, with no, the own and an extended schema (36); `tenant` or `version` in each of four
+places, both in either order, each with three schemas, and both names from another source
+at two revisions; five things that are no record; twelve schemas; two authors' classes of
+one name; 16 DocTypes of two keys, two revisions, two classes and two schemas, each with
+each (256), and `checked` for each with twelve records, forward and back: three classes,
+with and without an extension, each twice. Of what is made every part is looked at: key,
+revision with its type, record by identity, each member with its source. The expected
+answer is never made with a class or function of the program. A DocType has no call to the
+host and keeps nothing, so nothing is changed between calls but the order of asking. Which
+of two broken rules is told first isn't promised, so either is taken.
+
+The expected members are written out from the field objects and defaults that the test
+puts into its classes. Also: DocTypes that differ in exactly one part (key, revision,
+class of another author, source, added field, its setting or default); `checked` with a
+record of another source or author with as many members; each refused definition made
+again after a good one; keys that begin alike. Zero, empty and `False` are said; classes
+that only have the name of another, schemas that Python calls equal and names that differ
+in case are each another one. The evidence counts each such kind of fault at every place.
+
 ## Outside
 
 Identity and versions of one record (K06b), one description of everything (K06c), links

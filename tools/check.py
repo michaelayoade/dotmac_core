@@ -75,6 +75,7 @@ CHECKS: Final[dict[str, tuple[tuple[str, ...], ...]]] = {
             "tests/units/test_kinds.py",
             "tests/units/test_written_type.py",
             "tests/units/test_record.py",
+            "tests/units/test_record_k06b.py",
             "tests/units/test_schema_extension.py",
         ),
     ),

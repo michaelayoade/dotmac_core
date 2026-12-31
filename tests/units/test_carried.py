@@ -3,11 +3,13 @@
 from dataclasses import dataclass, field
 from enum import Enum
 from functools import cached_property
-from typing import ClassVar
+from operator import eq, getitem
+from typing import ClassVar, override
 from uuid import UUID
 from weakref import proxy
 
 import pytest
+from fixed import gives, refuses
 
 from dotmac_core.choice_field import ChoiceField
 from dotmac_core.fields import (
@@ -99,6 +101,7 @@ class Itself:
     def __getattribute__(self, name: str) -> object:
         Itself.asked.append(name)
         if len(Itself.asked) > PATIENCE:
+            # ``gives`` makes an assertion of it, before a test that has no end.
             raise RuntimeError(name)
         return super().__getattribute__(name)
 
@@ -123,10 +126,12 @@ class Fine(Enum):
 class Of(FieldType[object, Absence]):
     kind: type[object]
 
+    @override
     @property
     def value_type(self) -> type[object]:
         return self.kind
 
+    @override
     def validate(self, value: object) -> Accepted[object] | Rejected[Absence]:
         return Accepted(value) if type(value) is self.kind else absence(value)
 
@@ -144,11 +149,11 @@ class KindThatRemembers(Of):
     ids=lambda one: one.__name__,
 )
 def test_a_class_that_changes_later_makes_no_values(kind: type[object]) -> None:
-    assert not makes_unchangeable(kind)
+    claim = not gives(makes_unchangeable, kind)
+    assert claim
     of = Of(kind)
-    with pytest.raises(DefinitionError) as refused:
-        Member("a", of)
-    assert str(refused.value) == "a: must have values that can't change"
+    refused = refuses(DefinitionError, Member, "a", of)
+    assert str(refused) == "a: must have values that can't change"
 
 
 @pytest.mark.parametrize(
@@ -157,8 +162,10 @@ def test_a_class_that_changes_later_makes_no_values(kind: type[object]) -> None:
     ids=str,
 )
 def test_what_is_carried_can_change(value: object) -> None:
-    assert not cannot_change(value)
-    assert not cannot_change((value,))
+    claim = not gives(cannot_change, value)
+    assert claim
+    claim_2 = not gives(cannot_change, (value,))
+    assert claim_2
 
 
 @pytest.mark.parametrize(
@@ -167,28 +174,42 @@ def test_what_is_carried_can_change(value: object) -> None:
     ids=str,
 )
 def test_what_is_carried_cannot_change(value: object) -> None:
-    assert cannot_change(value)
-    assert Member("a", Of(type(value))).validate(value) == Accepted(value)
+    claim = gives(cannot_change, value)
+    assert claim is True
+    claim_2 = gives(
+        eq,
+        gives(gives(Member, "a", Of(type(value))).validate, value),
+        gives(Accepted, value),
+    )
+    assert claim_2
 
 
 def test_a_record_refuses_what_carries_a_list() -> None:
-    member = Member("a", Of(Adds))
-    assert member.validate(Adds([])) == Rejected((WrongType(),))
+    member = gives(Member, "a", Of(Adds))
+    claim = gives(
+        eq, gives(member.validate, Adds([])), gives(Rejected, (gives(WrongType),))
+    )
+    assert claim
 
 
 def test_a_kind_that_remembers_is_refused() -> None:
     kind_that_remembers = KindThatRemembers(int)
-    with pytest.raises(DefinitionError) as refused:
-        Member("a", kind_that_remembers)
-    assert str(refused.value) == "a: must be a field that can't change"
+    refused = refuses(DefinitionError, Member, "a", kind_that_remembers)
+    assert str(refused) == "a: must be a field that can't change"
 
 
 def test_what_a_choice_remembers_is_its_own() -> None:
-    kinds = (ChoiceField(choices=Late), Of(Late))
+    kinds = (gives(ChoiceField, choices=Late), Of(Late))
     Late.A.seen.append(1)
     for kind in kinds:
-        assert Member("a", kind).validate(Late.A) == Accepted(Late.A)
-    assert ChoiceField(choices=Late) == kinds[0]
+        claim_1_8 = gives(
+            eq,
+            gives(gives(Member, "a", kind).validate, Late.A),
+            gives(Accepted, Late.A),
+        )
+        assert claim_1_8
+    claim = gives(eq, gives(ChoiceField, choices=Late), gives(getitem, kinds, 0))
+    assert claim
 
 
 class Owner:
@@ -197,6 +218,10 @@ class Owner:
 
 def test_a_reference_to_what_is_gone_gets_an_answer() -> None:
     gone = proxy(Owner())
-    assert not cannot_change(gone)
-    answer = Member("a", UuidField()).validate(UUID(int=0, is_safe=gone))
-    assert answer == Rejected((WrongType(),))
+    claim = not gives(cannot_change, gone)
+    assert claim
+    answer = gives(
+        gives(Member, "a", gives(UuidField)).validate, UUID(int=0, is_safe=gone)
+    )
+    claim_2 = gives(eq, answer, gives(Rejected, (gives(WrongType),)))
+    assert claim_2

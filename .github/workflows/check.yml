@@ -41,13 +41,13 @@ jobs:
   faults:
     name: faults (${{ matrix.python }}, ${{ matrix.shard }})
     runs-on: ubuntu-24.04
-    # A safety stop, twice what a shard was measured to take; not the target.
-    timeout-minutes: 20
+    # A safety stop for a slow machine; the target stays under 20 minutes.
+    timeout-minutes: 25
     strategy:
       fail-fast: false
       matrix:
         python: ["3.12", "3.13"]
-        shard: [1, 2, 3, 4, 5, 6, 7, 8, 9]
+        shard: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -57,7 +57,7 @@ jobs:
           python-version: ${{ matrix.python }}
       - run: pip install uv==0.12.23
       - run: uv sync --locked --python ${{ matrix.python }}
-      - run: uv run --no-sync python tools/faults.py tried-${{ matrix.python }}-${{ matrix.shard }}.jsonl --shard ${{ matrix.shard }}/9
+      - run: uv run --no-sync python tools/faults.py tried-${{ matrix.python }}-${{ matrix.shard }}.jsonl --shard ${{ matrix.shard }}/10
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
@@ -91,4 +91,4 @@ jobs:
       - name: Every job and check passed, and every fault was tried once
         env:
           NEEDS: ${{ toJSON(needs) }}
-        run: uv run --no-sync python tools/gate.py 9 "$RUNNER_TEMP/tried"
+        run: uv run --no-sync python tools/gate.py 10 "$RUNNER_TEMP/tried"

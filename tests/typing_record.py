@@ -2,15 +2,22 @@
 
 from datetime import date, datetime
 from decimal import Decimal
-from typing import assert_type
+from typing import assert_never, assert_type
 from uuid import UUID
 
 from dotmac_core.declared import Declared, field
-from dotmac_core.fields import Accepted, Rejected
+from dotmac_core.fields import Accepted, Rejected, WrongType
 from dotmac_core.integer_field import IntegerField
 from dotmac_core.nullable import Nullable
 from dotmac_core.record import part_of, record_from, values_of
-from dotmac_core.schema import Record, RecordError, SchemaFault, schema_of
+from dotmac_core.schema import (
+    Record,
+    RecordError,
+    Refused,
+    SchemaFault,
+    UnknownField,
+    schema_of,
+)
 from dotmac_core.text_field import TextField
 from dotmac_core.values import Values
 
@@ -57,3 +64,16 @@ try:
     Example(name="a", note=None)
 except RecordError as fault:
     assert_type(fault.errors, tuple[SchemaFault, ...])
+
+# Data from outside is anything at all, and the faults are these three.
+assert_type(record_from(Example, None), Accepted[Example] | Rejected[SchemaFault])
+
+
+def told(fault: SchemaFault) -> str:
+    match fault:
+        case Refused(name=name) | UnknownField(name=name):
+            return name
+        case WrongType():
+            return ""
+        case _:
+            assert_never(fault)

@@ -86,6 +86,13 @@ delegation, and two different subjects. So nobody is giver and service at once, 
 - `correlation_id` is a UUID from the host, and no evidence: nothing may be decided by it. Later work that
   belongs to this gets a context of its own from the gate, with the same ID.
 
+- **Calls at one gate don't disturb each other**, also when one is made while the host answers another.
+  The gate changes nothing after it is made, and nor do its entries. The host's own parts, verifier,
+  directory, clock and storage, must bear simultaneous calls.
+- **Equality.** `Line`, `Delegation` and `NotDelegated` are equal, with equal hashes, exactly when every
+  part is. A `Context` and a `Gate` are equal only to themselves.
+- The context holds the very delegation that storage gave.
+
 ## The nested call
 
 **It is handed on as an argument. Nothing in the core keeps or looks up a current one.** So a missing
@@ -199,6 +206,36 @@ directory and delegations are made up, the clock is fixed.
 | R8 | every row of "A wrong program" with its exact text; subclasses of `str`, `tuple`, `frozenset`, `UUID`, `Line`, `Delegation`, `Entry`; "all" as fields, `*` as action |
 | R9 | clock and `find` raise, each with its own message and a secret made in the test: it is in no message, traceback or `__context__` |
 | R10 | both type checkers: what "For the type checkers" lists |
+
+## The small world
+
+`tests/units/test_world_context.py` works out each answer, and what the gate asks its host in which
+order, from this page and compares all of them: **25636 cases** (D-094, DEC-023). The expected answer is
+plain things; the program's answer is taken apart, its class exactly, each field by value and type, and
+the actor, correlation ID and delegation are the very objects.
+
+| Part | Items and how many | Cases |
+|---|---|---|
+| Entries | one to three of three entries in every order, and four in two; the actor of each of five entries, three subjects, `own` and `delegated` | 510 |
+| No entry, no tuple | eight things that are no entry, first, in the middle and last, and last of four; four that are no tuple of entries | 60 |
+| Answers that contradict themselves | every delegation ID, giver, service and giver's subject in every place, withdrawn or not, ended or not, four kinds of giver, two IDs asked for, three actors | 5184 |
+| Time and order | four moments around the end of each actor's evidence (ends differ between people and sessions), five ends of the delegation, withdrawn or not, four kinds of giver, five actors, `own` and `delegated`; storage that holds nothing | 1640 |
+| No pair from storage | eight answers | 8 |
+| Order of the first faults | actor, correlation ID, delegation ID, clock, together | 45 |
+| Lines | what is no line first, in the middle and last among one to three, and last of four; a bad field name beside none, one and two good ones | 73 |
+| Two calls on one gate | three stored delegations of one, two and four lines, one service acting in two tenants. 15 states times four calls, every one before every one; then 7 moments times ten calls, the same way | 17000 |
+| Two gates side by side | the same states, one-other-one, each gate with its own storage and clock; `made` across them | 675 |
+| Calls that overlap | while the clock or `find` is asked, a second call of another person, session or tenant, on the same gate or another; no threads | 336 |
+| Twin IDs | delegation, giver, service and giver's subject, and the ID asked for, each replaced by one that differs only at its end or only at its start | 10 |
+| Refused calls | every refusing state twice, after a good call twice again (75 calls), and 20 wrong programs; `made` | 95 |
+| Equality | outside the count: every class two that differ in one part, hash and set; doctypes, actions and field names that begin or end alike | – |
+
+Outside it: more than four entries or lines, more than two calls in a row or one inside another, more
+than three stored delegations, threads and tasks (what is written and read with no call of the host
+between shows only there), and the wrong programs that need no list (their examples stay).
+
+`tests/units/test_context_crossing.py` asks the places with the shared lists; the table is in the
+[evidence](kernel-plan/evidence/D-094-context.md#the-crossing-dec-026-2).
 
 ## Test impact
 
