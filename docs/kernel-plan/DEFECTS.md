@@ -76,7 +76,8 @@ findings are in the evidence of their rows. "Blocks" says whether it stops accep
 | D-069 | K05.1b, K05.1c, reading a written type | P2 · regression by D-068 | TRUST 2: `DefinitionError` | what an object says stands between its brackets was walked over without a look whether it is a tuple, so `TypeError` came out. Never in main | yes | Claude | `test_gone_types.py` | closed at `d6cd0ce`, confirmed by the reviewer: after three rounds by one place that reads, and a broad test |
 | D-070 | K05.1b `Values.read` | P3 · diagnostic, as D-065 | `read` gives `TypeError` for a kind it can't read | its message asked the wrong object for its name, so another error came out; found by our own broad test | yes | Claude | `test_any_written_type.py` | closed at `d6cd0ce`, confirmed by the reviewer |
 | D-071 | K05.1b, reading a written type | Outside | — | a class on `types.GenericAlias` that overrides `__parameters__` with `None` is taken for a type that says all; refused before D-069 | no | — | — | closed: a class that lies about itself, TRUST 4. The reviewer names no broken sentence |
-| D-072 | K07b, its tests | P2 · test gap, as D-061 | K07b R5 to R8, S2; Gate B: every meaningful fault is noticed | 11 of the reviewer's 18 wrong versions passed: two owners, revisions taken for DocTypes, which of two circles is told, the order of rules. The code was right in all | yes | Claude | `test_structure.py` | in repair |
+| D-072 | K07b, its tests | P2 · test gap, as D-061 | K07b R5 to R8, S2; Gate B: every meaningful fault is noticed | 11 of the reviewer's 18 wrong versions passed: two owners, revisions taken for DocTypes, which of two circles is told, the order of rules. The code was right in all | yes | Claude | `test_structure.py` || cases added, `3661745`; to be verified on the candidate |
+| D-073 | `tools/faults.py`, and with it G4 of every accepted row | P2 · enforcement | G4 and DELIVERY: a collection error leaves the check unverified; the tool's own "only a failing test counts" | a fault that stops the tests while they load gives the same exit code as a failing test, because of `-x`, and was counted as noticed: 45 of 142 in `structure.py`. The tests do fail for all 45 once loaded, says the reviewer. How many in the accepted rows is being measured | yes | Claude, found by Codex | to be written with the repair | open. **The evidence "1,819 of 1,819 noticed" is unverified until then.** The rows where a case turns out to be missing are reopened |
 
 ## Three measures
 
@@ -84,11 +85,11 @@ Counted by ID, so that anybody can count again. State: 31 December 2026.
 
 | Measure | Count | Which |
 |---|---|---|
-| **Escaped:** in an accepted part, found after its acceptance | 25 of 69 | D-001, D-002, D-003, D-010, D-020, D-021, D-022, D-023, D-024, D-026, D-027, D-030, D-032, D-034, D-035, D-041, D-057, D-059, D-060, D-062, D-065 to D-068, D-070 |
-| **Caused by a repair** | 14 of 69 | D-004 (by D-003), D-011 (by D-002), D-013 (by D-005), D-015 (by D-001), D-016 (by D-010), D-032 (by D-021), D-033 (by D-030), D-051 and D-052 (by D-037), D-053 and D-054 (by D-041), D-058 (by the decision on D-048), D-063 (by D-057), D-069 (by D-068) |
+| **Escaped:** in an accepted part, found after its acceptance | 26 of 70 | D-001, D-002, D-003, D-010, D-020, D-021, D-022, D-023, D-024, D-026, D-027, D-030, D-032, D-034, D-035, D-041, D-057, D-059, D-060, D-062, D-065 to D-068, D-070, D-073 |
+| **Caused by a repair** | 14 of 70 | D-004 (by D-003), D-011 (by D-002), D-013 (by D-005), D-015 (by D-001), D-016 (by D-010), D-032 (by D-021), D-033 (by D-030), D-051 and D-052 (by D-037), D-053 and D-054 (by D-041), D-058 (by the decision on D-048), D-063 (by D-057), D-069 (by D-068) |
 | **Accepted at the first review**, without a correction | 0 of the 12 rows accepted so far | — |
 
-- Of 69: all but D-017 and D-071, which are no defects, and D-029, which waits for GitHub.
+- Of 70: all but D-017 and D-071, which are no defects, and D-029, which waits for GitHub.
 - D-032 is in both. A fault that a repair brings into a row that was opened again, and that
   is found before the row is accepted again, hasn't escaped.
 - K01 to K05 were accepted before this register was kept, and aren't in the third measure.

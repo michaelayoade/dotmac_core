@@ -2,7 +2,7 @@
 
 [Master roadmap](../../ROADMAP.md) · [Live queue](WORK.md) · [Agent workflow](DELIVERY.md)
 
-**Next work items — K07b, K12a, and after K07b K08b.** K05.1 to K06c, K07a, K08a, K11.0 to K11b and K15a are accepted, and the contracts of fields, schemas and records are [frozen](evidence/K05.1c.md#freeze). The acceptance test for the entire Kernel is an independently installed application made from synthetic modules, running on PostgreSQL with no changes to the Kernel.
+**Next work items — K07b and K12a in review, K17a in design, then K08b. First the repair of the fault tool, [D-073](DEFECTS.md).** K05.1 to K06c, K07a, K08a, K11.0 to K11b and K15a are accepted, and the contracts of fields, schemas and records are [frozen](evidence/K05.1c.md#freeze). The acceptance test for the entire Kernel is an independently installed application made from synthetic modules, running on PostgreSQL with no changes to the Kernel.
 
 The initial baseline was `7aa60f4`. Use the queue and linked acceptance evidence for current contracts. Future rows are proposals until accepted. A row does not authorise deployment or product migration.
 
