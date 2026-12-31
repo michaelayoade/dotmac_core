@@ -141,3 +141,7 @@ One known fault had been marked as changing nothing that can be seen; that was w
 **Independent access review of K11a and K11b on `c596018`.** The program is sound: no way in, no extra right, nothing that outlasts its end; about 43,000 texts one
 character away from a right one judged correctly. The tests aren't: the reviewer planted 107 mistakes of kinds that no list held; 10 change nothing, 43 of the other 97 pass,
 and 28 of those concern access. So neither row is accepted, though K11a had missed 0 of 50 in its last measure. In repair, by the classes the reviewer names.
+
+**The full run on `ee36fbe`** ([52976258236](https://github.com/michaelayoade/dotmac_core/actions/runs/52976258236), 23 minutes): on each version 1,850 of 1,853
+generated faults noticed, all 29 controls clean, nothing ran too long (D-101). The three left are in one line of `conformance.py` (K05.1c). K15a (132 of 132) and
+K08a (64 of 64) are accepted again on it; the others wait for their own proof.
