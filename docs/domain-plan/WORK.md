@@ -29,9 +29,9 @@ rows when its discovery is accepted, and only if it recommends a library.
 
 | Row | After | Deliverable and exit check | State |
 |---|---|---|---|
-| AMT-01.D | None | As CAL-01.D, for the question below | Assigned |
-| NET-01.D | None | The same | Assigned |
-| TAX-01.D | A free agent | The same. What the law means, and its dates in dispute, are for a qualified person: they are named, not decided | Open |
+| AMT-01.D | None | As CAL-01.D, for the question below | Review: changes asked, 31 December 2026 |
+| NET-01.D | None | The same | Review: changes asked, 31 December 2026 |
+| TAX-01.D | A free agent | The same. What the law means, and its dates in dispute, are for a qualified person: they are named, not decided | Review |
 | AST-01.D | A free agent | The same, without the texts of IFRS and IAS: they need a licence before an AI system may read them. It may end with that as its result | Open |
 
 For later decisions copy the phases with a stable ID. A discovery can finish with unresolved questions. Those questions block only the specifications that depend on them. A decision that belongs elsewhere ends with a reviewed disposition and destination. Do not create empty build rows. Mark the pilot qualified only after Q. No row starts automatically.
