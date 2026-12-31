@@ -7,6 +7,7 @@ import runpy
 import subprocess
 import sys
 from collections.abc import Callable
+from contextlib import suppress
 from pathlib import Path
 
 import pytest
@@ -838,6 +839,44 @@ def test_a_list_of_another_version_is_refused(
     folder = _made_up_shards(tmp_path, monkeypatch)
     other = gate.name(1).replace(gate.VERSION, "3.99")
     (folder / gate.name(1)).rename(folder / other)
+    assert gate.list_problems(folder, 2)
+
+
+def test_the_full_gate_is_not_run_twice_for_one_change() -> None:
+    # A branch with a pull request would run for its push and for the request.
+    triggers = WORKFLOW[WORKFLOW.index("\non:\n") : WORKFLOW.index("\npermissions:")]
+    assert "  push:\n    branches: [main]\n" in triggers
+    assert "  pull_request:\n" in triggers
+    assert "  workflow_dispatch:" in triggers
+    assert "work/" not in triggers
+
+
+def test_a_time_limit_is_a_safety_stop_of_twenty_minutes_at_most() -> None:
+    assert "    timeout-minutes: 20\n" in _job("faults")
+    limits = re.findall(r"timeout-minutes: (\d+)", WORKFLOW)
+    assert max(map(int, limits)) == 20
+
+
+def test_a_stopped_shard_shows_how_far_it_came_and_is_refused(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    path = _made_up(tmp_path, monkeypatch, (NOTICES,))
+    path.write_text(SEVERAL, "utf-8")
+    folder = tmp_path / "tried"
+    last = faults.every()[-1][2]
+    real = faults.outcome
+
+    def stops(where: Path, faulty: str, known: frozenset[str] = frozenset()) -> object:
+        if faulty == last:
+            raise OSError
+        return real(where, faulty, known)
+
+    monkeypatch.setattr(faults, "outcome", stops)
+    for part in (1, 2):
+        with suppress(OSError):
+            _shard(folder / gate.name(part), part, 2)
+    kept = [row for one in folder.iterdir() for row in _rows(one)]
+    assert len(kept) == len(faults.every()) - 1
     assert gate.list_problems(folder, 2)
 
 

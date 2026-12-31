@@ -29,6 +29,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import threading
 from collections import Counter
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import asdict, dataclass
@@ -379,6 +380,15 @@ def workers(parts: int) -> int:
     return cores if parts > 1 else max(2, cores // 2)
 
 
+def _line(full: list[tuple[Path, str, str]], at: int, what: Seen, parts: int) -> str:
+    """Give one row of the record; a shard's row says which of the full list."""
+    path, said, faulty = full[at]
+    row = {"file": path.name, "fault": said, **asdict(what)}
+    if parts > 1:
+        row |= {"at": at, "of": len(full), "code": code(faulty)}
+    return f"{json.dumps(row)}\n"
+
+
 def main(record: str = "", part: int = 1, parts: int = 1) -> int:
     """Try every fault in every module; write each result to ``record``, if given.
 
@@ -395,25 +405,30 @@ def main(record: str = "", part: int = 1, parts: int = 1) -> int:
     places = range(part - 1, len(full), parts)
     tried = [full[at] for at in places]
     known = frozenset(baseline.unverified)
+    # A shard writes each row as it has it: stopped, it shows how far it came.
+    listed = Path(record) if record and parts > 1 else None
+    lock = threading.Lock()
+    if listed:
+        listed.write_text("", "utf-8")
+
+    def attempt(at: int) -> Seen:
+        what = outcome(full[at][0], full[at][2], known)
+        if listed:
+            with lock, listed.open("a", encoding="utf-8") as kept:
+                kept.write(_line(full, at, what, parts))
+        return what
+
     with ThreadPoolExecutor(max_workers=workers(parts)) as pool:
-        seen = list(pool.map(lambda one: outcome(one[0], one[2], known), tried))
+        seen = list(pool.map(attempt, places))
     rows = list(zip(tried, seen, strict=True))
     for (path, said, _), what in rows:
         if what.outcome != NOTICED:
             print(f"{what.outcome}: {path.name} {said} {what.test}")
     if record:
         lines = (
-            json.dumps(
-                {"file": path.name, "fault": said, **asdict(what)}
-                | (
-                    {"at": at, "of": len(full), "code": code(faulty)}
-                    if parts > 1
-                    else {}
-                )
-            )
-            for at, ((path, said, faulty), what) in zip(places, rows, strict=True)
+            _line(full, at, what, parts) for at, what in zip(places, seen, strict=True)
         )
-        Path(record).write_text("".join(f"{line}\n" for line in lines), "utf-8")
+        Path(record).write_text("".join(lines), "utf-8")
     counts = Counter(what.outcome for what in seen)
     others = ", ".join(f"{n} {one}" for one, n in counts.items() if one != NOTICED)
     print(f"faults: {counts[NOTICED]} of {len(seen)} noticed by a test; {others}")

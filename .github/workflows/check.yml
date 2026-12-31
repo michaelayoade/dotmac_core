@@ -3,9 +3,9 @@
 name: check
 on:
   push:
-    branches: [main, "work/**"]
+    branches: [main]
   pull_request:
-  workflow_dispatch:
+  workflow_dispatch: # measures a branch that has no pull request
 permissions:
   contents: read
 # A newer push to a branch cancels the older run; on main every run is its own group.
@@ -34,7 +34,8 @@ jobs:
   faults:
     name: faults (${{ matrix.python }}, ${{ matrix.shard }})
     runs-on: ubuntu-24.04
-    timeout-minutes: 10
+    # A safety stop, twice what a shard was measured to take; not the target.
+    timeout-minutes: 20
     strategy:
       fail-fast: false
       matrix:
