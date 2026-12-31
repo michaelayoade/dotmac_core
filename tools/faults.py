@@ -27,6 +27,7 @@ import copy
 import hashlib
 import importlib
 import json
+import math
 import os
 import re
 import shutil
@@ -36,9 +37,10 @@ import tempfile
 import threading
 from collections import Counter
 from concurrent.futures import ThreadPoolExecutor
-from dataclasses import asdict, dataclass
+from dataclasses import asdict, dataclass, field
 from functools import cache, partial
 from pathlib import Path
+from time import monotonic
 from typing import TYPE_CHECKING, Final, cast, override
 
 import pytest
@@ -64,8 +66,16 @@ PYTEST: Final = (
     *("-p", "no:cacheprovider", "-p", "fault_report"),
 )
 #: First the quick run, which ends at the first failure. If that was a file that
-#: didn't load, all that do load are run too; each with the seconds it may take.
+#: didn't load, all that do load are run too; each with the least seconds that it
+#: may take, however short the baseline was.
 RUNS: Final = ((("-qx",), 30), (("-q", "--continue-on-collection-errors"), 120))
+#: How many times as long as the baseline a run may take. The baseline has the machine
+#: to itself; a run shares it with one for each core, and two of a runner's cores are
+#: one in truth. That is twice as long, and twice again for a machine that varies.
+SLOWER: Final = 4
+#: The most seconds for any run: a few that never end must not use up a shard's time.
+#: So a baseline of over 30 seconds has less than ``SLOWER`` to spare.
+MOST: Final = 120
 #: The one outcome that counts: an assertion failed while a test ran.
 NOTICED: Final = "noticed"
 #: A test raised something else while it ran, and no assertion failed.
@@ -306,6 +316,8 @@ class Baseline:
     why: str
     #: Every test that was collected: only their assertions count.
     passed: frozenset[str] = frozenset()
+    #: How long it took; two that passed the same tests are the same.
+    seconds: float = field(default=0.0, compare=False)
 
 
 #: What a run can show, the strongest first: the phase, the kind and its name.
@@ -438,7 +450,9 @@ def _run(
 def baseline() -> Baseline:
     """Run all the unit tests once without a fault: once, whatever it shows."""
     clean = SOURCE / "dotmac_core" / "__init__.py"
+    began = monotonic()
     ran = _run(clean, clean.read_text(encoding="utf-8"), *RUNS[-1])
+    took = monotonic() - began
     if ran is None:
         return Baseline("ran too long")
     report, returned = ran
@@ -457,7 +471,7 @@ def baseline() -> Baseline:
     ran_all = started and len(started) == end["collected"]
     if not (ran_all and _whole(report, end) and returned == pytest.ExitCode.OK):
         return Baseline("the run didn't go through")
-    return Baseline("", passed)
+    return Baseline("", passed, took)
 
 
 def outcome(path: Path, faulty: str, base: Baseline) -> Seen:
@@ -469,7 +483,8 @@ def outcome(path: Path, faulty: str, base: Baseline) -> Seen:
     or an expected failure, a timeout or a run without a report.
     """
     seen, earlier = Seen("no report"), None
-    for options, seconds in RUNS:
+    for options, least in RUNS:
+        seconds = min(MOST, max(least, math.ceil(SLOWER * base.seconds)))
         ran = _run(path, faulty, options, seconds)
         if ran is None:
             return Seen("ran too long")
