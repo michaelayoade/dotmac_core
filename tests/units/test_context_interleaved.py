@@ -7,6 +7,7 @@ from itertools import product
 from typing import Any, Final, override
 from uuid import UUID
 
+import pytest
 from fixed import gives, read, said
 from interleaved import LIMIT, between, every
 from lets_in_access import BOB, LATER, NOW, entry, signed_in
@@ -151,30 +152,48 @@ def cases(desk: Desk, at: int) -> dict[str, Case]:
     return made
 
 
-GOOD: Final = ("one tenant", "another tenant", "own of ada", "own of robot")
+RIGHT: Final = ("one tenant", "another tenant", "own of ada", "own of robot")
+GOOD: Final = ("one tenant", "own of ada")
 
 
-def test_a_call_beside_every_other_one() -> None:
+#: Two right calls, and the gate of the second: 0 the first one's, 1 the other. A
+#: pair that differs from one of these only in which of two tenants comes first, or
+#: in which of the two gates, is left out.
+FINE: Final = (
+    ("one tenant", "another tenant", 0),
+    ("one tenant", "another tenant", 1),
+    ("one tenant", "one tenant", 0),
+    ("one tenant", "own of ada", 1),
+    ("own of ada", "one tenant", 0),
+    ("own of robot", "own of ada", 0),
+)
+
+
+@pytest.mark.parametrize(("first", "second", "side"), FINE)
+def test_a_right_call_between_any_two_instructions(
+    first: str, second: str, side: int
+) -> None:
+    desk = Desk(lambda: NOW)
+    one, two = cases(desk, 0), cases(desk, side)
+    assert every(one[first], two[second]) > 50
+
+
+@pytest.mark.parametrize("good", GOOD)
+def test_a_right_call_between_any_two_lines_of_each_wrong_one(good: str) -> None:
+    """Right ones are met above between any two instructions; here the wrong ones.
+
+    "another tenant" is "one tenant" with other values, and "own of robot" is the
+    program's own context, which "own of ada" is for a person: one of each.
+    """
     desk = Desk(lambda: NOW)
     one, two = cases(desk, 0), cases(desk, 1)
-    # Right calls, on one gate and on two: between any two instructions.
-    for first, second in (
-        ("one tenant", "another tenant"),
-        ("another tenant", "one tenant"),
-        ("one tenant", "one tenant"),
-        ("one tenant", "own of ada"),
-        ("own of ada", "one tenant"),
-        ("own of robot", "own of ada"),
-    ):
-        for beside in (one, two):
-            assert every(one[first], beside[second]) > 50, (first, second)
-    # A right call and each other: between any two lines.
+    wrong = [name for name in one if name not in RIGHT]
     count = 0
-    for good, name, beside in product(GOOD, one, (one, two)):
+    for name, beside in product(wrong, (one, two)):
         for first, second in ((one[good], beside[name]), (beside[name], one[good])):
-            assert every(first, second, fine=False) > 0, (good, name)
+            assert every(first, second, fine=False) > 0, name
             count += 1
-    assert count == len(GOOD) * len(one) * 4
+    assert count == (len(one) - len(RIGHT)) * 4
 
 
 def test_each_call_keeps_its_own_moment() -> None:

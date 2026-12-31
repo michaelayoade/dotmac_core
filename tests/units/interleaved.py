@@ -3,13 +3,18 @@
 A thread can be stopped between any two instructions. Here each place where one could
 be stopped inside the two modules is met once, one after another: the same places every
 time, so that nothing rests on luck or on waiting.
+
+A second call before an instruction that only moves the frame's own values ends as one
+after it: the first call shares nothing by it. So of such places one is met for all,
+the one before the next instruction that does more.
 """
 
+import dis
 import sys
 from collections.abc import Callable
 from itertools import count
-from types import FrameType
-from typing import Any, Final
+from types import CodeType
+from typing import Final
 
 from dotmac_core import _asking, actor, context
 
@@ -17,6 +22,36 @@ _FILES: Final = frozenset(one.__file__ for one in (actor, context, _asking))
 #: Some three times the steps of the longest call. A call whose steps grow with every
 #: call before it would never end.
 LIMIT: Final = 2000
+_EVENTS: Final = sys.monitoring.events
+#: One of the numbers that no debugger, profiler or coverage tool takes.
+_TOOL: Final = 4
+#: The instructions that only move values of their own frame. What isn't listed is
+#: taken to do more, such as to read or to write what two calls share.
+_OWN: Final = frozenset(
+    dis.opmap[name]
+    for name in (
+        "LOAD_FAST",
+        "LOAD_FAST_CHECK",
+        "LOAD_FAST_AND_CLEAR",
+        "LOAD_FAST_LOAD_FAST",
+        "STORE_FAST",
+        "STORE_FAST_STORE_FAST",
+        "STORE_FAST_LOAD_FAST",
+        "LOAD_CONST",
+        "RETURN_CONST",
+        "RETURN_VALUE",
+        "PUSH_NULL",
+        "KW_NAMES",
+        "COPY",
+        "SWAP",
+        "NOP",
+        "RESUME",
+        "JUMP_FORWARD",
+        "BUILD_TUPLE",
+        "BUILD_LIST",
+    )
+    if name in dis.opmap
+)
 
 
 def between(
@@ -33,33 +68,38 @@ def between(
     steps = count()
     ran: list[object] = []
     broke: list[BaseException] = []
+    told = _EVENTS.INSTRUCTION if fine else _EVENTS.LINE
 
-    told = "opcode" if fine else "line"
+    def meet() -> None:
+        try:
+            ran.append(second())
+        except BaseException as raised:  # noqa: BLE001  # raised again below
+            broke.append(raised)
 
-    def step(frame: FrameType, event: str, _: object) -> Any:  # noqa: ANN401
-        frame.f_trace_opcodes = fine
-        if event == told and next(steps) == at:
-            try:
-                # Nothing is traced while a trace function runs.
-                ran.append(second())
-            except BaseException as raised:  # noqa: BLE001  # raised again below
-                broke.append(raised)
-        return step
+    def step(code: CodeType, place: int) -> object:
+        # Never told of this place again, so that it costs nothing from here on.
+        if code.co_filename not in _FILES or (fine and code.co_code[place] in _OWN):
+            return sys.monitoring.DISABLE
+        if next(steps) == at:
+            # No step is told from here on: not those of the second call, and the
+            # first one then runs to its end at full speed.
+            sys.monitoring.set_events(_TOOL, _EVENTS.NO_EVENTS)
+            meet()
+        return None
 
-    def call(frame: FrameType, _: str, __: object) -> Any:  # noqa: ANN401
-        if frame.f_code.co_filename not in _FILES:
-            return None
-        frame.f_trace_opcodes = fine
-        return step
-
-    before = sys.gettrace()
-    # On 3.12 steps are told only if a frame asks for them before tracing starts.
-    sys._getframe().f_trace_opcodes = True  # noqa: SLF001
-    sys.settrace(call)
+    sys.monitoring.use_tool_id(_TOOL, "interleaved")
     try:
+        sys.monitoring.register_callback(_TOOL, told, step)
+        sys.monitoring.set_events(_TOOL, told)
         answer = first()
+        # The last place: after all that the first call does.
+        if next(steps) == at:
+            sys.monitoring.set_events(_TOOL, _EVENTS.NO_EVENTS)
+            meet()
     finally:
-        sys.settrace(before)
+        sys.monitoring.set_events(_TOOL, _EVENTS.NO_EVENTS)
+        sys.monitoring.register_callback(_TOOL, told, None)
+        sys.monitoring.free_tool_id(_TOOL)
     if broke:
         raise broke[0]
     return answer, ran

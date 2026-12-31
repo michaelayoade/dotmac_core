@@ -6,6 +6,7 @@ exchange and a key can't be shown by a test of the core.
 """
 
 from datetime import UTC, date, datetime, timedelta, timezone
+from functools import cache
 from itertools import product
 from typing import Any, Final, override
 from uuid import UUID
@@ -79,6 +80,7 @@ class World(Verifier[str], Directory):
         return self.over.get((issuer, evidence_id), False)  # type: ignore[return-value]
 
 
+@cache
 def pair(
     number: int,
     after: datetime | None = None,

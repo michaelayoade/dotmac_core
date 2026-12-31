@@ -1,8 +1,11 @@
 """K11a: every text one character away from the right one, and other near ones."""
 
-from typing import Final
+from collections.abc import Callable
+from functools import partial
+from typing import Any, Final, override
 from uuid import UUID
 
+import pytest
 from fixed import gives, read, said
 from foreign_signs import READ_AS, alike, foreign_pairs
 from lets_in_access import (
@@ -72,10 +75,40 @@ def reason(desk: Entry[str]) -> str:
     return str(read(read(one, "reason"), "name"))
 
 
+class Kept(Host):
+    """A ``Host`` that builds what says the base once, and hands it out again.
+
+    Half of the sign-ins say the base again, as evidence or as what is stored; only
+    what differs from it is built for each call.
+    """
+
+    def __init__(self, **said_so: object) -> None:
+        super().__init__(**said_so)
+        self.base = dict(self.said)
+        self.kept: dict[tuple[str, ...], object] = {}
+
+    def held(self, parts: tuple[str, ...], build: Callable[[], object]) -> object:
+        if any(self.said[part] != self.base[part] for part in parts):
+            return build()
+        if parts not in self.kept:
+            self.kept[parts] = build()
+        return self.kept[parts]
+
+    @override
+    def verify(self, evidence: str, now: object) -> Any:
+        parts = ("issuer", "outside_id")
+        return self.held(parts, partial(super().verify, evidence, now))
+
+    @override
+    def find(self, issuer: str, outside_id: str) -> Any:
+        parts = ("stored_issuer", "stored_outside_id")
+        return self.held(parts, partial(super().find, issuer, outside_id))
+
+
 def judged(part: str, base: str, others: tuple[str, ...]) -> int:
     """Say ``other`` where ``base`` is stored, and store it where ``base`` is said."""
     wrong = {"issuer": "WRONG_ISSUER", "outside_id": "UNKNOWN"}[part]
-    host = Host(
+    host = Kept(
         **{f"{part}": base, f"stored_{part}": base},
         **({"issuer_of_entry": base} if part == "issuer" else {}),
     )
@@ -98,27 +131,30 @@ def judged(part: str, base: str, others: tuple[str, ...]) -> int:
     return count
 
 
-def test_an_outside_id_one_character_away() -> None:
-    for base in OUTSIDE:
-        others = neighbours(base)
-        assert judged("outside_id", base, others) == len(others)
+@pytest.mark.parametrize("base", OUTSIDE)
+def test_an_outside_id_one_character_away(base: str) -> None:
+    others = neighbours(base)
+    assert judged("outside_id", base, others) == len(others)
 
 
-def test_an_issuer_one_character_away() -> None:
-    for base in ISSUERS:
-        others = neighbours(base)
-        assert judged("issuer", base, others) == len(others)
-        for other in others:
-            host = Host(issuer_of_entry=other, issuer=base, stored_issuer=base)
-            if NOT_IN_A_LINE & set(other):
-                got = said(Entry, host, host, clock)
-                assert got == LINE, other
-            else:
-                kind, why = signed_in(
-                    issuer_of_entry=other, issuer=base, stored_issuer=base
-                )
-                same = (kind, why) == ("refused", "WRONG_ISSUER")
-                assert same, (base, other)
+@pytest.mark.parametrize("base", ISSUERS)
+def test_an_issuer_one_character_away(base: str) -> None:
+    others = neighbours(base)
+    assert judged("issuer", base, others) == len(others)
+
+
+@pytest.mark.parametrize("base", ISSUERS)
+def test_an_entry_of_an_issuer_one_character_away(base: str) -> None:
+    """The entry's own issuer is the near one; evidence and storage say the base."""
+    host = Kept(issuer=base, stored_issuer=base)
+    for other in neighbours(base):
+        host.said["issuer_of_entry"] = other
+        if NOT_IN_A_LINE & set(other):
+            got = said(Entry, host, host, clock)
+            assert got == LINE, other
+        else:
+            got = reason(gives(Entry, host, host, clock))
+            assert got == "WRONG_ISSUER", (base, other)
 
 
 def test_near_ones_that_are_more_than_one_character_apart() -> None:

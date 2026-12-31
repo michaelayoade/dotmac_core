@@ -3,10 +3,10 @@
 from collections.abc import Callable
 from datetime import timedelta
 from functools import partial
-from itertools import product
 from typing import Any, Final, override
 from uuid import UUID
 
+import pytest
 from fixed import gives, read, said
 from interleaved import LIMIT, between, every
 from lets_in_access import (
@@ -152,25 +152,42 @@ def cases(desk: Entry[str]) -> dict[str, tuple[Callable[[], object], object]]:
     return made
 
 
-def test_a_sign_in_beside_every_other_one() -> None:
+#: Two right calls, and whether the second is at the same entry. A pair that differs
+#: from one of these only in which of two right calls comes first, or in which of
+#: two entries, is left out.
+FINE: Final = (("ada", "bot", "one"), ("bot", "ada", "two"), ("ada", "ada", "one"))
+
+
+@pytest.mark.parametrize(("first", "second", "entry_of_the_second"), FINE)
+def test_a_right_sign_in_between_any_two_instructions(
+    first: str, second: str, entry_of_the_second: str
+) -> None:
     world = World()
     desk = gives(Entry, world, world, lambda: NOW)
     beside = gives(Entry, world, world, lambda: NOW)
+    at_first = cases(desk)
+    at_second = cases(beside if entry_of_the_second == "two" else desk)
+    # Fewer would mean that the steps inside weren't met.
+    assert every(at_first[first], at_second[second]) > 200
+
+
+@pytest.mark.parametrize("inside", ["the wrong one", "the right one"])
+def test_a_right_sign_in_between_any_two_lines_of_each_other_one(inside: str) -> None:
+    """A wrong one between the lines of a right one, and the other way round.
+
+    Two right ones are met above between any two instructions, so here the right
+    one is the program's: it differs from every wrong one in kind, subject and end.
+    """
+    world = World()
+    desk = gives(Entry, world, world, lambda: NOW)
     at_one = cases(desk)
-    at_another = cases(beside)
-    goods = ("ada", "bot")
-    # Two right ones: between any two instructions.
-    for first, second in product(goods, repeat=2):
-        for other in (at_one, at_another):
-            # Fewer would mean that the steps inside weren't met.
-            assert every(at_one[first], other[second]) > 200, (first, second)
-    # A right one and each other: between any two lines.
-    for good, name in product(goods, at_one):
-        for first, second in (
-            (at_one[good], at_one[name]),
-            (at_one[name], at_one[good]),
-        ):
-            assert every(first, second, fine=False) > 2, (good, name)
+    wrong = [name for name in at_one if name not in ("ada", "bot")]
+    for name in wrong:
+        first, second = at_one["bot"], at_one[name]
+        if inside == "the right one":
+            first, second = second, first
+        assert every(first, second, fine=False) > 2, name
+    assert len(wrong) == len(at_one) - 2
 
 
 def test_whose_actor_while_another_is_asked_about() -> None:
