@@ -16,7 +16,7 @@ from typing import cast, override
 from weakref import WeakKeyDictionary
 
 import pytest
-from fixed import anew, assert_fixed, gives, read, refuses
+from fixed import anew, assert_fixed, gives, read, refuses, said
 from outside import Point, PointField
 
 from dotmac_core.boolean_field import BooleanField
@@ -967,3 +967,89 @@ def test_a_factory_that_gives_no_field_is_the_authors_mistake() -> None:
     refused = refuses(DefinitionError, kind.build, {}, null=False)
     claim = gives(str, refused)
     assert claim == "map.point: must be a field"
+
+
+#: Our own kinds, which a settings record may hold.
+OWN = (
+    TextField,
+    IntegerField,
+    DecimalField,
+    BooleanField,
+    DateField,
+    DateTimeField,
+    UuidField,
+)
+
+#: Where a kind of somebody else says it is from, and what it calls itself.
+FOREIGN = (
+    ("elsewhere", "ForeignField"),
+    ("dotmac_core", "ForeignField"),
+    ("dotmac_core.more", "ForeignField"),
+    (ChoiceField.__module__, "ChoiceField"),
+    *((one.__module__, "ForeignField") for one in OWN),
+    *(("elsewhere", one.__name__) for one in OWN),
+    *((one.__module__, one.__name__) for one in OWN),
+)
+
+
+def foreign_kind(module: str, name: str) -> FieldType[str, Absence]:
+    @dataclass(frozen=True)
+    class Foreign(FieldType[str, Absence]):
+        @override
+        @property
+        def value_type(self) -> type[str]:
+            return str
+
+        @override
+        def validate(self, value: object) -> Accepted[str] | Rejected[Absence]:
+            return absence(value)
+
+    Foreign.__module__ = module
+    Foreign.__name__ = Foreign.__qualname__ = name
+    return gives(Foreign)
+
+
+def refused_as_a_setting(record: type[Record]) -> None:
+    answer = said(KindWithSettings, "map.point", record, make_point)
+    assert answer == "DefinitionError: of: a setting must be of one of our own kinds"
+
+
+@pytest.mark.parametrize(("module", "name"), FOREIGN)
+def test_a_setting_of_a_foreign_kind_is_refused(module: str, name: str) -> None:
+    def declare() -> type[Record]:
+        class Settings(Record):
+            of: Declared[str] = field(foreign_kind(module, name))
+
+        return Settings
+
+    def declare_nullable() -> type[Record]:
+        class Settings(Record):
+            of: Declared[str | None] = field(
+                gives(Nullable, foreign_kind(module, name)), default=None
+            )
+
+        return Settings
+
+    refused_as_a_setting(gives(declare))
+    refused_as_a_setting(gives(declare_nullable))
+
+
+def test_a_setting_of_a_choice_is_refused() -> None:
+    """A choice is ours, but it needs an enumeration, which data never holds."""
+
+    def declare() -> type[Record]:
+        class Settings(Record):
+            of: Declared[State] = field(gives(ChoiceField, choices=State))
+
+        return Settings
+
+    def declare_nullable() -> type[Record]:
+        class Settings(Record):
+            of: Declared[State | None] = field(
+                gives(Nullable, gives(ChoiceField, choices=State)), default=None
+            )
+
+        return Settings
+
+    refused_as_a_setting(gives(declare))
+    refused_as_a_setting(gives(declare_nullable))
