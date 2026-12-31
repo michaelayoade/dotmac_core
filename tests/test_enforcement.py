@@ -1810,7 +1810,7 @@ def test_one_call():
 
     @dataclass(frozen=thing.LIMIT == 1, slots=True)
     class Answer:
-        pass
+        extra: int = 0
 
     assert_fixed(Answer())
 """
@@ -2218,3 +2218,170 @@ def test_a_fixed_answer_refuses_by_the_class_itself(
 @pytest.mark.parametrize("error", [TypeError, FrozenInstanceError])
 def test_a_fixed_answer_is_accepted(error: type[Exception]) -> None:
     fixed.assert_fixed(_refusing(error))
+
+
+TYPED_TOOL = "def double(value: int) -> int:\n    return value * 2\n"
+BARE_TOOL = "def double(value):\n    return value * 2\n"
+ANY_TOOL = """import json
+
+
+def read(text: str) -> object:
+    return json.loads(text)
+"""
+
+
+@pytest.mark.parametrize(
+    ("file", "text", "passed"),
+    [
+        ("made.py", TYPED_TOOL, True),
+        ("made.py", BARE_TOOL, False),
+        ("below/made.py", BARE_TOOL, False),
+        ("readiness.py", BARE_TOOL, False),
+        ("made.py", ANY_TOOL, False),
+    ],
+    ids=["typed", "no types", "in a folder", "imported as a package", "an Any"],
+)
+def test_a_tool_without_types_fails_its_check(
+    file: str,
+    text: str,
+    passed: bool,  # noqa: FBT001
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    tools = tmp_path / "tools"
+    (tools / "below").mkdir(parents=True)
+    shutil.copy(ROOT / "pyproject.toml", tmp_path)
+    for name in ("assurance.py", "impact.py", "readiness.py", "other.py"):
+        (tools / name).write_text(TYPED_TOOL, "utf-8")
+    (tools / file).write_text(text, "utf-8")
+    monkeypatch.setattr(check, "ROOT", tmp_path)
+    _, held, said = check.run("tool-types")
+    assert held is passed, said
+    assert passed or Path(file).name in said
+
+
+TWICE = "the same faulty text twice"
+
+
+def _the_same_twice(text: str) -> Iterator[tuple[str, str]]:
+    if text:
+        yield "one", WRONG
+        yield "another", WRONG
+
+
+@pytest.mark.parametrize("part", [0, 1, 2], ids=["the whole run", "shard 1", "shard 2"])
+def test_a_run_refuses_the_same_faulty_text_twice(
+    part: int,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    _made_up(tmp_path, monkeypatch, (ONLY_PASSES,))
+    monkeypatch.setattr(faults, "faults", _the_same_twice)
+    assert _run_as(tmp_path / "record", part) == 1
+    assert f"no evidence: {TWICE}: thing.py another" in capsys.readouterr().out
+
+
+def test_two_files_may_hold_the_same_faulty_text(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    path = _made_up(tmp_path, monkeypatch, (ONLY_PASSES,))
+    path.with_name("other.py").write_text(MODULE, "utf-8")
+    full = faults.every()
+    assert len({faulty for _, _, faulty in full}) < len(full)
+    assert faults.repeated(full) == []
+
+
+def test_the_gate_refuses_one_fault_put_in_the_place_of_another(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    folder = _made_up_shards(tmp_path, monkeypatch)
+    full = faults.every()
+    full[1] = (full[0][0], full[0][1], full[0][2])
+    first = next(one for one in _rows(gate.where(folder, 1)) if "fault" in one)
+    path = gate.where(folder, 2)
+    rows = [
+        row | {"fault": first["fault"], "code": first["code"]}
+        if row.get("index") == 1 and "fault" in row
+        else row
+        for row in _rows(path)
+    ]
+    path.write_text("".join(f"{json.dumps(row)}\n" for row in rows), "utf-8")
+    monkeypatch.setattr(faults, "every", lambda: full)
+    said = gate.list_problems(folder, 2)
+    _refused_for(said, TWICE)
+
+
+#: A small module with one place for each kind of fault.
+FIXTURE = """from dataclasses import dataclass
+
+
+@dataclass
+class FixturePair:
+    left: str
+    right: str
+
+
+def pick(pair: FixturePair, number: int) -> str:
+    if not number > 1: raise ValueError("low")
+    for _ in (True,):
+        print(type(pair) is FixturePair)
+        print(pair.left != pair.right)
+        break
+    return pair.left if number == 2 else pair.right
+"""
+
+IF = 'if not number > 1: raise ValueError("low")'
+KIND = "type(pair) is FixturePair"
+EITHER = "pair.left if number == 2 else pair.right"
+
+#: Every fault of ``FIXTURE``, written out by hand: the line, what stands there,
+#: what stands there instead, and how the list calls it. The generator is checked
+#: by this and not by itself.
+BY_HAND = (
+    (11, IF, "pass", "if not number > 1: left out"),
+    (11, "not number > 1", "number > 1", "not number > 1 -> number > 1"),
+    (11, "number > 1", "number >= 1", "number > 1 -> number >= 1"),
+    (11, "> 1", "> 2", "1 -> 2"),
+    (11, "> 1", "> 0", "1 -> 0"),
+    (11, 'raise ValueError("low")', "pass", "raise ValueError('low') left out"),
+    (11, '"low"', '"low?"', "'low' -> 'low?'"),
+    (12, "True", "False", "True -> False"),
+    (13, f"print({KIND})", "pass", f"print({KIND}) left out"),
+    (13, " is ", " is not ", f"{KIND} -> type(pair) is not FixturePair"),
+    (
+        13,
+        KIND,
+        "isinstance(pair, FixturePair)",
+        f"{KIND} -> isinstance(pair, FixturePair)",
+    ),
+    (
+        14,
+        "print(pair.left != pair.right)",
+        "pass",
+        "print(pair.left != pair.right) left out",
+    ),
+    (14, "!=", "==", "pair.left != pair.right -> pair.left == pair.right"),
+    (14, "!=", "is not", "pair.left != pair.right -> pair.left is not pair.right"),
+    (14, "pair.left", "pair.right", "pair.left -> pair.right"),
+    (14, "pair.right", "pair.left", "pair.right -> pair.left"),
+    (15, "break", "pass", "break left out"),
+    (16, EITHER, "pair.left", f"{EITHER} -> pair.left"),
+    (16, EITHER, "pair.right", f"{EITHER} -> pair.right"),
+    (16, "==", "!=", "number == 2 -> number != 2"),
+    (16, "== 2", "== 3", "2 -> 3"),
+    (16, "== 2", "== 1", "2 -> 1"),
+    (16, "pair.left", "pair.right", "pair.left -> pair.right"),
+    (16, "pair.right", "pair.left", "pair.right -> pair.left"),
+)
+
+
+def test_the_faults_of_a_small_module_are_these() -> None:
+    wanted = []
+    for line, was, instead, said in BY_HAND:
+        lines = FIXTURE.splitlines()
+        assert was in lines[line - 1]
+        lines[line - 1] = lines[line - 1].replace(was, instead, 1)
+        changed = ast.unparse(ast.parse("\n".join(lines)))
+        wanted.append((f"line {line}: {said}", changed))
+    assert sorted(faults.faults(FIXTURE)) == sorted(wanted)
