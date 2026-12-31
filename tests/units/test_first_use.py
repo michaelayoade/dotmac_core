@@ -2,7 +2,8 @@
 
 Other files declare while they load, so a fault that refuses a valid declaration
 stops the loading there and no test fails. Nothing is declared here before a test
-runs, and each test asserts what came of it, also when something was raised.
+runs. Each call is made by itself, with its arguments ready: ``gives`` asserts that
+a valid one answers, ``said`` names the refusal of another.
 """
 
 import sys
@@ -13,6 +14,7 @@ from datetime import UTC, date, datetime
 from decimal import Decimal
 from enum import Enum
 from importlib.util import module_from_spec, spec_from_file_location
+from operator import attrgetter, eq, getitem
 from pickle import dumps
 from typing import Any, ClassVar, override
 from uuid import UUID
@@ -94,54 +96,79 @@ def as_any(value: object) -> Any:  # noqa: ANN401
     return value
 
 
-def note_type() -> DocType[Any]:
-    class Note(Record):
-        text: Declared[str] = field(TextField(max_length=9))
+def gives[**P, T](call: Callable[P, T], /, *args: P.args, **kwargs: P.kwargs) -> T:
+    """Give what a valid call answers; that it raises is a failed claim about it."""
+    answer = tried(call, *args, **kwargs)
+    assert not isinstance(answer, Exception), answer
+    return answer
 
-    return define("sample.note", 1, Note).doctype
+
+def read(thing: object, *names: str) -> Any:  # noqa: ANN401
+    """Read public attributes: one name gives its value, more give a tuple."""
+    return gives(attrgetter(*names), thing)
+
+
+def text() -> TextField:
+    return gives(TextField, max_length=9)
+
+
+def declare_note(kind: TextField) -> type[Record]:
+    class Note(Record):
+        text: Declared[str] = field(kind)
+
+    return Note
+
+
+def note_type() -> DocType[Any]:
+    record = gives(declare_note, text())
+    return read(gives(define, "sample.note", 1, record), "doctype")
+
+
+def declare_two_texts(kind: TextField, nullable: Nullable[str, object]) -> type[Record]:
+    class Note(Record):
+        text: Declared[str] = field(kind)
+        other: Declared[str | None] = field(nullable, default=None)
+
+    return Note
 
 
 def test_a_value_is_read_from_a_record() -> None:
-    def make() -> object:
-        class Note(Record):
-            text: Declared[str] = field(TextField(max_length=9))
-            other: Declared[str | None] = field(
-                Nullable(TextField(max_length=9)), default=None
-            )
+    kind = text()
+    nullable = gives(Nullable, kind)
+    note = gives(declare_two_texts, kind, nullable)
+    record: Any = gives(note, text="a")
+    values = gives(values_of, record)
+    assert gives(values.of, anew("text")) == "a"
+    assert gives(values.read, "text", str) == "a"
+    assert gives(values.read_by, "text", kind) == "a"
+    assert gives(values.read, "other", str) is None
+    assert gives(values.read_by, "other", kind) is None
+    answer: Any = gives(record_from, note, {"text": "b"})
+    assert type(answer) is Accepted
+    other = gives(note, text="b")
+    assert gives(eq, answer.value, other) is True
+    refused = gives(record_from, note, {"text": 1})
+    fault = gives(Refused, "text", (gives(WrongType),))
+    assert gives(eq, refused, gives(Rejected, (fault,))) is True
 
-        values = values_of(Note(text="a"))
-        return (
-            values.of(anew("text")),
-            values.read("text", str),
-            values.read_by("text", TextField(max_length=9)),
-            values.read("other", str),
-            values.read_by("other", TextField(max_length=9)),
-            record_from(Note, {"text": "b"}),
-            record_from(Note, {"text": 1}),
-            Note(text="b"),
-        )
 
-    answer = tried(make)
-    assert type(answer) is tuple
-    assert answer[:5] == ("a", "a", "a", None, None)
-    assert type(answer[5]) is Accepted
-    assert answer[5].value == answer[7]
-    assert answer[6] == Rejected((Refused("text", (WrongType(),)),))
+def declare_text_types(
+    kind: TextField, nullable: Nullable[str, object]
+) -> type[Record]:
+    class Note(Record):
+        __firstlineno__ = 1
+        __static_attributes__ = ()
+        text: "Declared[str]" = field(kind)
+        other: "declared.Declared[a.B | None]" = field(nullable)  # type: ignore[name-defined] # noqa: F821
+
+    return Note
 
 
 def test_the_names_that_python_adds_and_text_types() -> None:
-    def make() -> object:
-        class Note(Record):
-            __firstlineno__ = 1
-            __static_attributes__ = ()
-            text: "Declared[str]" = field(TextField(max_length=9))
-            other: "declared.Declared[a.B | None]" = field(  # type: ignore[name-defined] # noqa: F821
-                Nullable(TextField(max_length=9))
-            )
-
-        return [one.name for one in schema_of(Note).members]
-
-    assert tried(make) == ["text", "other"]
+    kind = text()
+    note = gives(declare_text_types, kind, gives(Nullable, kind))
+    members = read(gives(schema_of, note), "members")
+    assert [one.name for one in members] == ["text", "other"]
 
 
 @dataclass(frozen=True)
@@ -160,14 +187,20 @@ class OrNull(FieldType[str | None, Absence]):
         return Rejected((WrongType(),))
 
 
+def declare_or_null(kind: OrNull) -> type[Record]:
+    class Note(Record):
+        text: Declared[str | None] = field(kind)
+
+    return Note
+
+
 def test_a_kind_that_takes_null_itself_is_written_with_it() -> None:
-    def make() -> object:
-        class Note(Record):
-            text: Declared[str | None] = field(OrNull())
-
-        return Note(text=None).text, Member("a", OrNull()).written_type
-
-    assert tried(make) == (None, str)
+    kind = OrNull()
+    note = gives(declare_or_null, kind)
+    record: Any = gives(note, text=None)
+    assert read(record, "text") is None
+    member = gives(Member, "a", kind)
+    assert read(member, "written_type") is str
 
 
 @dataclass(frozen=True)
@@ -185,29 +218,20 @@ class Numbers(FieldType[frozenset[int], Absence]):
 
 
 def test_brackets_of_a_class_are_part_of_the_written_type() -> None:
-    assert tried(lambda: Member("a", Numbers()).written_type) == frozenset[int]
+    member = gives(Member, "a", Numbers())
+    assert read(member, "written_type") == frozenset[int]
 
 
 def test_a_schema_made_again_from_data() -> None:
-    def make() -> object:
-        class Note(Record):
-            text: Declared[str] = field(TextField(max_length=9))
-
-        own = schema_of(Note)
-        again = Schema(anew(own.name), own.members)
-        return record_from(Note, {"text": "a"}, again)
-
-    assert type(tried(make)) is Accepted
+    note = gives(declare_note, text())
+    own = gives(schema_of, note)
+    again = gives(Schema, anew(read(own, "name")), read(own, "members"))
+    assert type(gives(record_from, note, {"text": "a"}, again)) is Accepted
 
 
 def test_a_name_that_no_field_has_is_refused_with_the_other_faults() -> None:
-    def make() -> None:
-        class Note(Record):
-            text: Declared[str] = field(TextField(max_length=9))
-
-        Note(text="a", other=1)  # type: ignore[call-arg]
-
-    assert said(make) == "RecordError: Note: other UnknownField"
+    note: Any = gives(declare_note, text())
+    assert said(note, text="a", other=1) == "RecordError: Note: other UnknownField"
 
 
 def test_the_one_name_that_python_sets_may_be_an_equal_text(
@@ -228,8 +252,7 @@ def test_the_one_name_that_python_sets_may_be_an_equal_text(
     assert spec.loader is not None
     again = module_from_spec(spec)
     monkeypatch.setitem(sys.modules, spec.name, again)
-    loader = spec.loader
-    assert tried(lambda: loader.exec_module(again)) is None
+    assert gives(spec.loader.exec_module, again) is None
     assert vars(again.Record)["__dataclass_transform__"] == {}
 
 
@@ -259,74 +282,71 @@ def test_a_value_that_holds_itself_is_walked_once(
 ) -> None:
     monkeypatch.setattr(Loop, "asked", [])
     loop = Loop()
-    answer = tried(lambda: cannot_change(loop))
-    assert answer is True
+    assert gives(cannot_change, loop) is True
+
+
+def declare_two_nulls(nullable: Nullable[str, object]) -> None:
+    class Note(Record):
+        text: Declared[str | int | None] = field(nullable)  # type: ignore[assignment]
+
+    del Note
+
+
+def declare_two_types(kind: TextField) -> None:
+    class Note(Record):
+        text: as_any(Declared)[str, str] = field(kind)
+
+    del Note
+
+
+def declare_only_a_type() -> None:
+    class Note(Record):
+        text: Declared[str]
+
+    del Note
+
+
+def declare_second_base(kind: TextField) -> None:
+    class Other:
+        pass
+
+    class Note(Record, Other):
+        text: Declared[str] = field(kind)
+
+    del Note
 
 
 def test_what_is_wrong_in_a_declaration() -> None:
-    def two_nulls() -> None:
-        class Note(Record):
-            text: Declared[str | int | None] = field(  # type: ignore[assignment]
-                Nullable(TextField(max_length=9))  # pyright: ignore[reportAssignmentType]
-            )
-
-        del Note
-
-    def two_types() -> None:
-        class Note(Record):
-            text: as_any(Declared)[str, str] = field(TextField(max_length=9))
-
-        del Note
-
-    def no_class_statement() -> None:
-        type(Record)("Note", (Record,), {"text": field(TextField(max_length=9))})
-
-    def only_a_type() -> None:
-        class Note(Record):
-            text: Declared[str]
-
-        del Note
-
-    def a_second_base() -> None:
-        class Other:
-            pass
-
-        class Note(Record, Other):
-            text: Declared[str] = field(TextField(max_length=9))
-
-        del Note
-
+    kind = text()
     wrong = "DefinitionError: text: must have its type written as Declared[str"
-    assert said(two_nulls) == f"{wrong} | None]"
-    assert said(two_types) == f"{wrong}]"
-    assert said(no_class_statement) == (
+    assert said(declare_two_nulls, gives(Nullable, kind)) == f"{wrong} | None]"
+    assert said(declare_two_types, kind) == f"{wrong}]"
+    outside = gives(field, kind)
+    assert said(type(Record), "Note", (Record,), {"text": outside}) == (
         "DefinitionError: text: must be made by field(...) in this class itself"
     )
-    assert said(only_a_type) == (
+    assert said(declare_only_a_type) == (
         "DefinitionError: text: must be declared with field(...)"
     )
-    assert said(a_second_base) == (
+    assert said(declare_second_base, kind) == (
         "DefinitionError: Note: must stand directly on Record"
     )
 
 
 def test_a_subject_and_an_identity() -> None:
-    subject = tried(
-        lambda: Subject(id=UUID(int=1), kind=ActorKind.SERVICE, active=False)
-    )
+    subject = gives(Subject, id=UUID(int=1), kind=ActorKind.SERVICE, active=False)
     assert type(subject) is Subject
-    assert (subject.kind, subject.active) == (ActorKind.SERVICE, False)
-    identity = tried(
-        lambda: Identity(
-            id=UUID(int=2),
-            issuer="i" * 512,
-            outside_id="outside",
-            subject_id=subject.id,
-            withdrawn=True,
-        )
+    assert read(subject, "kind", "active") == (ActorKind.SERVICE, False)
+    identity = gives(
+        Identity,
+        id=UUID(int=2),
+        issuer="i" * 512,
+        outside_id="outside",
+        subject_id=UUID(int=1),
+        withdrawn=True,
     )
     assert type(identity) is Identity
-    assert (identity.subject_id, identity.withdrawn) == (UUID(int=1), True)
+    assert read(identity, "subject_id", "withdrawn") == (UUID(int=1), True)
     assert_fixed(subject)
     assert_fixed(identity)
 
@@ -361,7 +381,8 @@ class Knows(Directory):
 
 
 def verified() -> Verified:
-    return Verified(
+    return gives(
+        Verified,
         issuer="issuer",
         outside_id="outside",
         kind=ActorKind.SERVICE,
@@ -372,83 +393,89 @@ def verified() -> Verified:
 
 
 def known() -> tuple[Known, ...]:
-    subject = Subject(id=UUID(int=1), kind=ActorKind.SERVICE, active=True)
-    identity = Identity(
+    subject = gives(Subject, id=UUID(int=1), kind=ActorKind.SERVICE, active=True)
+    identity = gives(
+        Identity,
         id=UUID(int=2),
         issuer="issuer",
         outside_id="outside",
-        subject_id=subject.id,
+        subject_id=UUID(int=1),
         withdrawn=False,
     )
     return ((identity, subject),)
 
 
+def at_noon() -> datetime:
+    return NOON
+
+
 def entry_of(answer: object, directory: object) -> Entry[object]:
-    return Entry(Proofs(answer), Knows(directory), lambda: NOON)
+    return gives(Entry, Proofs(answer), Knows(directory), at_noon)
 
 
 def signed_in() -> tuple[Entry[object], Actor]:
-    made = tried(lambda: entry_of(Accepted(verified()), known()))
-    assert type(made) is Entry
-    answer = tried(lambda: made.actor("proof"))
+    entry = entry_of(gives(Accepted, verified()), known())
+    assert type(entry) is Entry
+    answer = gives(entry.actor, "proof")
     assert type(answer) is Accepted
-    return made, answer.value
+    return entry, read(answer, "value")
 
 
 def test_an_entry_signs_an_actor_in() -> None:
     entry, actor = signed_in()
-    assert tried(lambda: entry.issuer) == "issuer"
-    assert tried(
-        lambda: (
-            actor.subject_id,
-            actor.kind,
-            actor.identity_id,
-            actor.evidence_id,
-            actor.valid_until,
-        )
+    assert read(entry, "issuer") == "issuer"
+    assert read(
+        actor, "subject_id", "kind", "identity_id", "evidence_id", "valid_until"
     ) == (UUID(int=1), ActorKind.SERVICE, UUID(int=2), "evidence", LATER)
-    assert tried(lambda: entry.made(actor)) is True
-    assert said(lambda: dumps(actor)) == "TypeError: actor: must not be pickled"
-    assert said(lambda: dumps(entry)) == "TypeError: entry: must not be pickled"
-    assert tried(lambda: hash(entry)) == object.__hash__(entry)
+    assert gives(entry.made, actor) is True
+    assert said(dumps, actor) == "TypeError: actor: must not be pickled"
+    assert said(dumps, entry) == "TypeError: entry: must not be pickled"
+    assert gives(hash, entry) == object.__hash__(entry)
     assert_fixed(entry)
     assert_fixed(actor)
 
 
 def test_what_is_no_answer_of_a_verifier_or_a_directory() -> None:
-    def answer(verifier: object, directory: object) -> object:
-        return tried(lambda: entry_of(verifier, directory).actor("proof"))
-
-    def wrong(verifier: object, directory: object) -> str:
-        return said(lambda: entry_of(verifier, directory).actor("proof"))
-
-    good = Accepted(verified())
-    assert answer(Rejected(()), known()) == Rejected((NotSignedIn(Reason.REFUSED),))
-    assert answer(good, ()) == Rejected((NotSignedIn(Reason.UNKNOWN),))
+    accepted = gives(Accepted, verified())
+    pairs = known()
+    refused = entry_of(gives(Rejected, ()), pairs)
+    reason = gives(NotSignedIn, Reason.REFUSED)
+    answer = gives(refused.actor, "proof")
+    assert gives(eq, answer, gives(Rejected, (reason,))) is True
+    nobody = entry_of(accepted, ())
+    reason = gives(NotSignedIn, Reason.UNKNOWN)
+    answer = gives(nobody.actor, "proof")
+    assert gives(eq, answer, gives(Rejected, (reason,))) is True
     verifier = "DefinitionError: verifier: must answer with a Verified"
-    for one in (gone(), Accepted(as_any(gone())), "yes", Accepted("yes")):
+    lost = gives(Accepted, as_any(gone()))
+    for one in (gone(), lost, "yes", gives(Accepted, "yes")):
+        entry = entry_of(one, pairs)
         # Named first: pytest can't show what is gone.
-        got = wrong(one, known())
+        got = said(entry.actor, "proof")
         assert got == verifier
     directory = (
         "DefinitionError: directory: must answer with pairs of an Identity "
         "and a Subject"
     )
-    for one in (list(known()), (*known(), 1), None):
-        assert wrong(good, one) == directory
+    for wrong in (list(pairs), (*pairs, 1), None):
+        entry = entry_of(accepted, wrong)
+        assert said(entry.actor, "proof") == directory
+
+
+def clock_that_raises() -> datetime:
+    raise RuntimeError
 
 
 def test_a_clock_that_raises_gives_no_answer() -> None:
-    def clock() -> datetime:
-        raise RuntimeError
-
-    entry = tried(lambda: Entry(Proofs(Rejected(())), Knows(()), clock))
+    answer = gives(Rejected, ())
+    entry = gives(Entry, Proofs(answer), Knows(()), clock_that_raises)
     assert type(entry) is Entry
-    assert said(lambda: entry.actor(None)) == "EntryError: clock: gave no answer"
+    assert said(entry.actor, None) == "EntryError: clock: gave no answer"
 
 
 def a_line() -> Line:
-    return Line(
+    return gives(
+        Line,
         doctype="sample.note",
         action="read",
         reach=Reach.OWN,
@@ -457,7 +484,8 @@ def a_line() -> Line:
 
 
 def a_delegation() -> Delegation:
-    return Delegation(
+    return gives(
+        Delegation,
         id=UUID(int=10),
         giver_id=UUID(int=11),
         service_id=UUID(int=1),
@@ -466,6 +494,17 @@ def a_delegation() -> Delegation:
         valid_until=LATER,
         withdrawn=False,
     )
+
+
+def test_a_delegation_says_what_it_was_given() -> None:
+    line = a_line()
+    assert read(line, "doctype", "action", "fields") == (
+        "sample.note",
+        "read",
+        {"text"},
+    )
+    given = a_delegation()
+    assert read(given, "lines", "valid_until", "withdrawn") == ((line,), LATER, False)
 
 
 @dataclass
@@ -480,277 +519,265 @@ class Gives(Delegations):
 
 
 def giver() -> Subject:
-    return Subject(id=UUID(int=11), kind=ActorKind.USER, active=True)
+    return gives(Subject, id=UUID(int=11), kind=ActorKind.USER, active=True)
 
 
 def test_a_gate_makes_contexts() -> None:
     entry, actor = signed_in()
-    delegation = tried(a_delegation)
+    delegation = a_delegation()
     assert type(delegation) is Delegation
     answers = Gives((delegation, giver()))
-    gate = tried(lambda: Gate((entry,), answers, lambda: NOON))
+    gate = gives(Gate, (entry,), answers, at_noon)
     assert type(gate) is Gate
-    own = tried(lambda: gate.own(actor, UUID(int=20)))
+    own = gives(gate.own, actor, UUID(int=20))
     assert type(own) is Accepted
-    context = own.value
+    context = read(own, "value")
     assert type(context) is Context
-    assert tried(
-        lambda: (context.actor, context.correlation_id, context.delegation)
-    ) == (actor, UUID(int=20), None)
-    assert tried(lambda: gate.made(context)) is True
-    given = tried(lambda: gate.delegated(actor, UUID(int=21), UUID(int=10)))
+    assert read(context, "actor", "correlation_id", "delegation") == (
+        actor,
+        UUID(int=20),
+        None,
+    )
+    assert gives(gate.made, context) is True
+    given = gives(gate.delegated, actor, UUID(int=21), UUID(int=10))
     assert type(given) is Accepted
-    assert tried(lambda: given.value.delegation) is delegation
-    assert said(lambda: dumps(context)) == "TypeError: context: must not be pickled"
-    assert said(lambda: dumps(gate)) == "TypeError: gate: must not be pickled"
-    assert tried(lambda: hash(gate)) == object.__hash__(gate)
-    assert tried(lambda: hash(context)) == object.__hash__(context)
+    assert read(read(given, "value"), "delegation") is delegation
+    assert said(dumps, context) == "TypeError: context: must not be pickled"
+    assert said(dumps, gate) == "TypeError: gate: must not be pickled"
+    assert gives(hash, gate) == object.__hash__(gate)
+    assert gives(hash, context) == object.__hash__(context)
     assert_fixed(gate)
     assert_fixed(context)
     answers.answer = None
-    assert tried(lambda: gate.delegated(actor, UUID(int=21), UUID(int=10))) == (
-        Rejected((NotDelegated(DelegationReason.UNKNOWN),))
-    )
+    unknown = gives(NotDelegated, DelegationReason.UNKNOWN)
+    refusal = gives(gate.delegated, actor, UUID(int=21), UUID(int=10))
+    assert gives(eq, refusal, gives(Rejected, (unknown,))) is True
     answers.answer = (delegation,)
-    assert said(lambda: gate.delegated(actor, UUID(int=21), UUID(int=10))) == (
+    assert said(gate.delegated, actor, UUID(int=21), UUID(int=10)) == (
         "DefinitionError: delegations: must answer with a Delegation and the "
         "Subject of its giver"
     )
 
 
+def declare_page(kind: TextField) -> type[Record]:
+    class Page(Record):
+        text: Declared[str] = field(kind)
+
+    return Page
+
+
+def declare_card(kind: TextField) -> type[Record]:
+    class Card(Record):
+        text: Declared[str] = field(kind)
+
+    return Card
+
+
 def test_a_registry_of_two_owners() -> None:
-    def make() -> None:
-        class Note(Record):
-            text: Declared[str] = field(TextField(max_length=9))
-
-        class Page(Record):
-            text: Declared[str] = field(TextField(max_length=9))
-
-        class Card(Record):
-            text: Declared[str] = field(TextField(max_length=9))
-
-        note = define("sample.note", 1, Note).doctype
-        page = define("sample.page", 1, Page).doctype
-        card = define("other.card", 1, Card).doctype
-        sample = Owner("sample", (page, note))
-        other = Owner("other", (card,))
-        registry = Registry((sample, other))
-        assert registry.owners == (other, sample)
-        assert registry.doctypes == (card, note, page)
-        assert registry[Page].doctype is page
-        assert registry.find("sample.note") == Accepted(note)
-        assert hash(sample) == hash(("sample", (note, page)))
-        assert hash(registry) == hash(((other, sample), (card, note, page)))
-        assert_fixed(sample)
-        assert_fixed(registry)
-        missing = "must be in the registry"
-        assert said(lambda: registry[as_any(7)]) == f"DefinitionError: 7: {missing}"
-
-    assert said(make) == "made"
+    kind = text()
+    page_record = gives(declare_page, kind)
+    note = note_type()
+    page = read(gives(define, "sample.page", 1, page_record), "doctype")
+    card_record = gives(declare_card, kind)
+    card = read(gives(define, "other.card", 1, card_record), "doctype")
+    sample = gives(Owner, "sample", (page, note))
+    other = gives(Owner, "other", (card,))
+    registry = gives(Registry, (sample, other))
+    assert read(registry, "owners") == (other, sample)
+    assert read(registry, "doctypes") == (card, note, page)
+    assert read(gives(getitem, registry, page_record), "doctype") is page
+    found = gives(registry.find, "sample.note")
+    assert gives(eq, found, gives(Accepted, note)) is True
+    assert gives(hash, sample) == hash(("sample", (note, page)))
+    assert gives(hash, registry) == hash(((other, sample), (card, note, page)))
+    assert_fixed(sample)
+    assert_fixed(registry)
+    missing = "DefinitionError: 7: must be in the registry"
+    assert said(getitem, registry, as_any(7)) == missing
 
 
 def test_what_a_registry_refuses() -> None:
     owners = "DefinitionError: owners: must be a tuple of owners"
-    assert said(lambda: Registry(as_any(gone()))) == owners
-    assert said(lambda: Registry((as_any(gone()),))) == owners
-    assert said(lambda: Registry((as_any("one"),))) == owners
+    assert said(Registry, as_any(gone())) == owners
+    assert said(Registry, (as_any(gone()),)) == owners
+    assert said(Registry, (as_any("one"),)) == owners
     kinds = "DefinitionError: sample: must have a tuple of DocTypes"
-    assert said(lambda: Owner("sample", (as_any("sample.note"),))) == kinds
+    assert said(Owner, "sample", (as_any("sample.note"),)) == kinds
+
+
+class State(Enum):
+    OPEN = "open"
+    DONE = "done"
+    GONE = "gone"
+
+
+def declare_stateful(kind: TextField, choice: ChoiceField[State]) -> type[Record]:
+    class Note(Record):
+        text: Declared[str] = field(kind)
+        before: Declared[State] = field(choice, default=State.DONE)
+        state: Declared[State] = field(choice, default=State.OPEN)
+
+    return Note
 
 
 def test_a_lifecycle_of_a_choice_that_is_not_the_first() -> None:
-    class State(Enum):
-        OPEN = "open"
-        DONE = "done"
-        GONE = "gone"
-
-    def make() -> None:
-        class Note(Record):
-            text: Declared[str] = field(TextField(max_length=9))
-            before: Declared[State] = field(
-                ChoiceField(choices=State), default=State.DONE
-            )
-            state: Declared[State] = field(
-                ChoiceField(choices=State), default=State.OPEN
-            )
-
-        note = define("sample.note", 1, Note).doctype
-        close = Move("close", State.OPEN, State.DONE, ("paid", "sent"))
-        assert (close.code, close.before, close.after, close.needs) == (
-            "close",
-            State.OPEN,
-            State.DONE,
-            ("paid", "sent"),
-        )
-        moves = (
-            close,
-            Move("drop", State.OPEN, State.GONE),
-            Move("drop", State.DONE, State.GONE),
-        )
-        life = Lifecycle(note, Note.state, start=State.OPEN, moves=moves)
-        assert (life.doctype, life.state, life.start, life.moves) == (
-            note,
-            "state",
-            State.OPEN,
-            moves,
-        )
-        assert life.after("drop", State.DONE) == Accepted(State.GONE)
-        same = life == gone()
-        assert same is False
-        assert_fixed(life)
-        assert_fixed(close)
-        none = NoLifecycle(note)
-        assert hash(none) == hash((note,))
-        assert_fixed(none)
-        wrong = "DefinitionError: sample.note: must have"
-        assert (
-            said(
-                lambda: Lifecycle(
-                    note, as_any(Note.text), start=State.OPEN, moves=moves
-                )
-            )
-            == f"{wrong} a choice of its own as its state"
-        )
-        assert (
-            said(
-                lambda: Lifecycle(
-                    note, Note.state, start=State.OPEN, moves=as_any(gone())
-                )
-            )
-            == f"{wrong} a tuple of moves"
-        )
-        assert (
-            said(lambda: Move("close", State.OPEN, State.DONE, as_any(gone())))
-            == "DefinitionError: close: must have a tuple of needs"
-        )
-        assert (
-            said(
-                lambda: Lifecycle(
-                    as_any("sample.note"), Note.state, start=State.OPEN, moves=moves
-                )
-            )
-            == "DefinitionError: doctype: must be a DocType"
-        )
-
-    assert said(make) == "made"
+    record: Any = gives(declare_stateful, text(), gives(ChoiceField, choices=State))
+    note = read(gives(define, "sample.note", 1, record), "doctype")
+    state = read(record, "state")
+    close = gives(Move, "close", State.OPEN, State.DONE, ("paid", "sent"))
+    assert read(close, "code", "before", "after", "needs") == (
+        "close",
+        State.OPEN,
+        State.DONE,
+        ("paid", "sent"),
+    )
+    moves = (
+        close,
+        gives(Move, "drop", State.OPEN, State.GONE),
+        gives(Move, "drop", State.DONE, State.GONE),
+    )
+    life = gives(Lifecycle, note, state, start=State.OPEN, moves=moves)
+    assert read(life, "doctype", "state", "start", "moves") == (
+        note,
+        "state",
+        State.OPEN,
+        moves,
+    )
+    after = gives(life.after, "drop", State.DONE)
+    assert gives(eq, after, gives(Accepted, State.GONE)) is True
+    lost = gone()
+    same = gives(eq, life, lost)
+    assert same is False
+    assert_fixed(life)
+    assert_fixed(close)
+    none = gives(NoLifecycle, note)
+    assert gives(hash, none) == hash((note,))
+    assert_fixed(none)
+    wrong = "DefinitionError: sample.note: must have"
+    other = read(record, "text")
+    got = said(Lifecycle, note, other, start=State.OPEN, moves=moves)
+    assert got == f"{wrong} a choice of its own as its state"
+    got = said(Lifecycle, note, state, start=State.OPEN, moves=as_any(gone()))
+    assert got == f"{wrong} a tuple of moves"
+    got = said(Move, "close", State.OPEN, State.DONE, as_any(gone()))
+    assert got == "DefinitionError: close: must have a tuple of needs"
+    wrong = as_any("sample.note")
+    got = said(Lifecycle, wrong, state, start=State.OPEN, moves=moves)
+    assert got == "DefinitionError: doctype: must be a DocType"
 
 
 def test_a_link_to_a_class_and_to_a_name() -> None:
-    def make() -> None:
-        class Note(Record):
-            text: Declared[str] = field(TextField(max_length=9))
-
-        note = define("sample.note", 1, Note).doctype
-        by_class = Link("sample.note", Ref[Note])
-        by_name = Link("sample.later", Ref["Later"])  # type: ignore[type-var]
-        assert (by_class.target, by_class.to) == ("sample.note", Note)
-        assert (by_name.target, by_name.to) == ("sample.later", "Later")
-        assert by_name.written_type == Ref["Later"]  # type: ignore[type-var]
-        ref = Ref(note, UUID(int=1))
-        assert by_class.validate(ref) == Accepted(ref)
-        assert by_class.validate(1) == Rejected((WrongType(),))
-        lost = by_class.validate(gone())
-        assert lost == Rejected((WrongType(),))
-        member = Member("one", by_class)
-        assert link_of(member) is by_class
-        assert may_be_null(member) is False
-        assert_fixed(by_class)
-
-    assert said(make) == "made"
+    record = gives(declare_note, text())
+    note = read(gives(define, "sample.note", 1, record), "doctype")
+    by_class = gives(Link, "sample.note", gives(getitem, Ref, record))
+    later = gives(getitem, Ref, "Later")
+    by_name = gives(Link, "sample.later", later)
+    assert read(by_class, "target", "to") == ("sample.note", record)
+    assert read(by_name, "target", "to") == ("sample.later", "Later")
+    assert read(by_name, "written_type") == later
+    ref = gives(Ref, note, UUID(int=1))
+    accepted = gives(Accepted, ref)
+    assert gives(eq, gives(by_class.validate, ref), accepted) is True
+    wrong = gives(Rejected, (gives(WrongType),))
+    assert gives(eq, gives(by_class.validate, 1), wrong) is True
+    lost = gives(by_class.validate, gone())
+    assert gives(eq, lost, wrong) is True
+    member = gives(Member, "one", by_class)
+    assert gives(link_of, member) is by_class
+    assert gives(may_be_null, member) is False
+    assert_fixed(by_class)
 
 
 def test_what_is_no_link_is_refused() -> None:
-    def written(one: object) -> object:
-        return Link("sample.note", as_any(one))
-
     wrong = "DefinitionError: sample.note: must be written as Ref[...]"
-    alias: Any = Ref["Later"]  # type: ignore[type-var]
-    assert said(lambda: written(alias.copy_with((int, int)))) == wrong
-    assert said(lambda: written(as_any(Ref)[int])) == wrong
+    alias: Any = gives(getitem, Ref, "Later")
+    assert said(Link, "sample.note", alias.copy_with((int, int))) == wrong
+    assert said(Link, "sample.note", gives(getitem, as_any(Ref), int)) == wrong
     member = "DefinitionError: member: must be a Member"
     for ask in (link_of, may_be_null):
-        assert said(lambda ask=ask: ask(as_any("a link"))) == member
-        assert said(lambda ask=ask: ask(as_any(gone()))) == member
+        assert said(ask, as_any("a link")) == member
+        assert said(ask, as_any(gone())) == member
 
 
 def test_a_reference_and_its_versions() -> None:
-    note = tried(note_type)
+    note = note_type()
     assert type(note) is DocType
-    record: Any = tried(lambda: note.record(text="a"))  # type: ignore[call-arg]
-    ref = tried(lambda: Ref(note, UUID(int=1)))
+    record: Any = gives(read(note, "record"), text="a")
+    ref = gives(Ref, note, UUID(int=1))
     assert type(ref) is Ref
-    assert tried(lambda: (ref.target, ref.id)) == ("sample.note", UUID(int=1))
-    one = tried(lambda: ref.at(note, 1, record))
-    assert tried(
-        lambda: (as_any(one).doctype, as_any(one).ref, as_any(one).version)
-    ) == (note, ref, 1)
-    assert tried(lambda: as_any(one).record) is record
-    assert tried(lambda: one == gone()) is False
+    assert read(ref, "target", "id") == ("sample.note", UUID(int=1))
+    one = gives(ref.at, note, 1, record)
+    assert read(one, "doctype", "ref", "version") == (note, ref, 1)
+    assert read(one, "record") is record
+    lost = gone()
+    assert gives(eq, one, lost) is False
     assert_fixed(one)
     assert_fixed(ref)
-    other: Any = tried(note_type)
+    other: Any = note_type()
     object.__setattr__(other, "key", anew("sample.note"))
-    assert tried(lambda: ref.expect(other)) is other
+    assert gives(ref.expect, other) is other
     wrong = "DefinitionError: doctype: must be a DocType"
-    assert said(lambda: Ref(as_any("sample.note"), UUID(int=1))) == wrong
-    assert said(lambda: ref.expect(as_any("sample.note"))) == wrong
+    assert said(Ref, as_any("sample.note"), UUID(int=1)) == wrong
+    assert said(ref.expect, as_any("sample.note")) == wrong
 
 
 def test_a_doctype_and_its_description() -> None:
-    note = tried(note_type)
+    note = note_type()
     assert type(note) is DocType
-    assert tried(lambda: (note.key, note.revision, note.schema.name)) == (
-        "sample.note",
-        1,
-        "Note",
-    )
-    record: Any = tried(lambda: note.record(text="a"))  # type: ignore[call-arg]
-    assert tried(lambda: note.checked(record)) is record
-    defined = tried(lambda: Defined(note))
-    assert tried(lambda: as_any(defined).doctype) is note
+    assert read(note, "key", "revision", "schema.name") == ("sample.note", 1, "Note")
+    record: Any = gives(read(note, "record"), text="a")
+    assert gives(note.checked, record) is record
+    defined = gives(Defined, note)
+    assert read(defined, "doctype") is note
     assert_fixed(defined)
-    about = tried(lambda: Description(note))
+    about = gives(Description, note)
     assert type(about) is Description
-    assert tried(lambda: about.doctype) is note
-    assert tried(lambda: about == Description(note)) is True
-    assert tried(lambda: hash(about)) == hash((note,))
+    assert read(about, "doctype") is note
+    assert gives(eq, about, gives(Description, note)) is True
+    assert gives(hash, about) == hash((note,))
     assert_fixed(about)
-    member = note.schema.members[0]
-    assert tried(lambda: constraints_of(member)) == (
-        Constraint("max_length", 9),
-        Constraint("min_length", 1),
-    )
-    assert tried(lambda: hash(Constraint("limit", 1))) == hash("limit")
-    assert_fixed(Constraint("limit", 1))
+    member = read(note, "schema.members")[0]
+    length = gives(Constraint, "max_length", 9)
+    shortest = gives(Constraint, "min_length", 1)
+    assert gives(constraints_of, member) == (length, shortest)
+    limit = gives(Constraint, "limit", 1)
+    assert gives(hash, limit) == hash("limit")
+    assert_fixed(limit)
     wrong = "DefinitionError: member: must be a Member"
     for one in ("a member", gone(), note):
-        assert said(lambda one=one: constraints_of(as_any(one))) == wrong
-    assert said(lambda: Constraint(as_any(gone()), 1)) == (
+        assert said(constraints_of, as_any(one)) == wrong
+    assert said(Constraint, as_any(gone()), 1) == (
         "DefinitionError: ProxyType: must be a name"
     )
 
 
-def test_numbers_and_days_at_their_limits() -> None:
-    def make() -> None:
-        narrow = DecimalField(max_digits=1, decimal_places=0)
-        assert narrow.validate(Decimal(9)) == Accepted(Decimal(9))
-        assert narrow.validate(Decimal(0)) == Accepted(Decimal(0))
-        behind = DecimalField(max_digits=2, decimal_places=2)
-        assert behind.validate(Decimal("0.25")) == Accepted(Decimal("0.25"))
-        single = IntegerField(minimum=1, maximum=1)
-        assert single.validate(1) == Accepted(1)
-        small: Any = single.validate(0)
-        large: Any = single.validate(2)
-        assert small == Rejected((TooSmall(1),))
-        assert large == Rejected((TooLarge(1),))
-        assert (small.errors[0].minimum, large.errors[0].maximum) == (1, 1)
-        day = DateField(minimum=date(2027, 1, 1))
-        assert day.validate("today") == Rejected((WrongType(),))
-        assert day.validate(NOON) == Rejected((WrongType(),))
-        moment = DateTimeField().validate(gone())
-        assert moment == Rejected((WrongType(),))
+def answers(asked: object, value: object, expected: object) -> None:
+    """Assert what a field says about a value."""
+    answer = gives(read(asked, "validate"), value)
+    assert gives(eq, answer, expected) is True
 
-    assert said(make) == "made"
+
+def test_numbers_and_days_at_their_limits() -> None:
+    narrow = gives(DecimalField, max_digits=1, decimal_places=0)
+    answers(narrow, Decimal(9), gives(Accepted, Decimal(9)))
+    answers(narrow, Decimal(0), gives(Accepted, Decimal(0)))
+    behind = gives(DecimalField, max_digits=2, decimal_places=2)
+    answers(behind, Decimal("0.25"), gives(Accepted, Decimal("0.25")))
+    single = gives(IntegerField, minimum=1, maximum=1)
+    answers(single, 1, gives(Accepted, 1))
+    small: Any = gives(single.validate, 0)
+    large: Any = gives(single.validate, 2)
+    assert gives(eq, small, gives(Rejected, (gives(TooSmall, 1),))) is True
+    assert gives(eq, large, gives(Rejected, (gives(TooLarge, 1),))) is True
+    assert read(read(small, "errors")[0], "minimum") == 1
+    assert read(read(large, "errors")[0], "maximum") == 1
+    day = gives(DateField, minimum=date(2027, 1, 1))
+    wrong = gives(Rejected, (gives(WrongType),))
+    answers(day, "today", wrong)
+    answers(day, NOON, wrong)
+    moment = gives(DateTimeField)
+    lost = gives(moment.validate, gone())
+    assert gives(eq, lost, wrong) is True
 
 
 @dataclass(frozen=True)
@@ -768,43 +795,47 @@ class Loose(FieldType[int, Absence]):
 
 
 def test_a_loose_kind_is_told() -> None:
-    found = tried(lambda: problems(Loose(), good=(1,), wrong=("1",)))
+    found = gives(problems, Loose(), good=(1,), wrong=("1",))
     assert type(found) is tuple
     assert "wrong value 1: accepted" in found
 
 
+class Inner(Enum):
+    A = 1
+
+
+class Outer(Enum):
+    B = Inner.A
+
+
+class Listed(Enum):
+    C = []  # noqa: RUF012
+
+
 def test_what_is_carried_and_what_can_change() -> None:
-    class Inner(Enum):
-        A = 1
-
-    class Outer(Enum):
-        B = Inner.A
-
-    class Listed(Enum):
-        C = []  # noqa: RUF012
-
-    assert tried(lambda: ChoiceField(choices=Outer).validate(Outer.B)) == Accepted(
-        Outer.B
-    )
-    assert said(lambda: ChoiceField(choices=Listed)) == (
+    outer = gives(ChoiceField, choices=Outer)
+    answers(outer, Outer.B, gives(Accepted, Outer.B))
+    assert said(ChoiceField, choices=Listed) == (
         "DefinitionError: choices: must hold only what can't change"
     )
-    assert tried(lambda: hash(ChoiceField(choices=Inner))) == hash((Inner,))
-    assert tried(lambda: cannot_change(gone())) is False
-    assert tried(lambda: cannot_change([1])) is False
-    assert tried(lambda: cannot_change((1, [2]))) is False
-    assert tried(lambda: makes_unchangeable(1)) is False
+    assert gives(hash, gives(ChoiceField, choices=Inner)) == hash((Inner,))
+    lost = gone()
+    assert gives(cannot_change, lost) is False
+    assert gives(cannot_change, [1]) is False
+    assert gives(cannot_change, (1, [2])) is False
+    assert gives(makes_unchangeable, 1) is False
+
+
+def short_text(_: object) -> TextField:
+    return TextField(max_length=1)
 
 
 def test_settings_that_are_refused() -> None:
-    kinds = tried(lambda: Kinds(BUILT_IN))
+    kinds = gives(Kinds, BUILT_IN)
     assert type(kinds) is Kinds
-    refused = tried(lambda: kinds.build("text", {}))
+    refused = gives(kinds.build, "text", {})
     assert type(refused) is Rejected
     assert_fixed(kinds)
-    assert (
-        said(
-            lambda: KindWithSettings("a.b", int, lambda _: TextField(max_length=1))  # type: ignore[type-var]
-        )
-        == "DefinitionError: a.b: must have a record of settings"
+    assert said(KindWithSettings, "a.b", int, as_any(short_text)) == (
+        "DefinitionError: a.b: must have a record of settings"
     )
