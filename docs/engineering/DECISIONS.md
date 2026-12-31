@@ -93,6 +93,13 @@ Declined: crediting any failure of a test as noticed, since the run without a fa
 
 This changes the refusal in DEC-017 of "telling the arguments from the call while it runs": the rule is still one on the source, only the place is found while running. **What it guards against** is a mistake of an author, not somebody who hides a catch on purpose; that is for the reviewer. Reconsider if a useful test can't be written so.
 
+**DEC-017, third addition, 31 December 2026: where the hosted gate ends.** The review of `9b62bfa` switched off the step that judges, by a spelling of `if` that the tests of the workflow didn't know. A change that may alter the workflow may always alter its judge too, so no test in the same change can be the last word. Two things together are (DP13):
+
+1. The tests of the workflow know a closed list: each job and step has only the keys and conditions that are written there, in one spelling. Everything else is refused, whatever it means. The same for the lists that the gate reads: exactly the keys that our own programs write, each once.
+2. A change to `.github/`, `tools/` or the tests of these is read by somebody who didn't write it, before it is merged, and the pull request names who and what was tried. GitHub can't check that for us; it is a duty of the coordinator.
+
+Not claimed: protection against somebody who can merge and wants to deceive. Declined: a judge in a second repository or a paid service, since one person holds the rights to both anyway (DP07). Reconsider when people from outside may contribute.
+
 **DEC-018 · 31 December 2026 · Core is under the MIT licence.** Michael: "mit license". Replaces the refusal of a licence in DEC-015; the owner of the rights stays Michael Ayoade. Anyone may use, change and sell Core, also in closed products, if the notice stays with it; there is no warranty. The coordinator had recommended Apache 2.0, which also states patent rights; the owner chose the shorter text. A version published under it can't be taken back (DP22). Still open: a qualified person confirms who owns the rights and how far copyright reaches for code that agents wrote. Unchanged: no contributions from outside for now, no release or package publication, and nothing about the Domain and Standards repositories.
 
 **DEC-019 · 31 December 2026 · K19a, settled before its design.** An independent reader wrote 34 cases before seeing the draft (`evidence/K19a-qa.md` on `work/specs`, `9ef6db4`). The coordinator decides the choices that the plan leaves open; all stay within the architecture, and all are as the reader recommended.
