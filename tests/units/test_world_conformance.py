@@ -1,0 +1,870 @@
+"""Every small set of examples of a kind that breaks the rules in chosen ways.
+
+The expected list comes from the labels of the examples: each says which rule the
+kind breaks for it. The order of the lines isn't promised, so the lists are
+compared sorted, and none may stand twice.
+"""
+
+import signal
+from collections.abc import Callable, Iterator
+from dataclasses import dataclass, field
+from datetime import date
+from functools import partial
+from inspect import currentframe
+from itertools import product
+from types import FrameType
+from typing import ClassVar, final, override
+
+import pytest
+from apart import apart, gives, several
+
+#: The two large worlds ask once; what a kind breaks is asked twice in the others.
+from fixed import again
+from fixed import gives as once
+
+from dotmac_core.boolean_field import BooleanField
+from dotmac_core.conformance import problems
+from dotmac_core.date_field import DateField
+from dotmac_core.fields import (
+    MISSING,
+    Accepted,
+    FieldType,
+    IsMissing,
+    IsNull,
+    Rejected,
+    WrongType,
+)
+from dotmac_core.integer_field import IntegerField
+from dotmac_core.text_field import TextField
+
+
+@dataclass(frozen=True)
+class Box:
+    part: object
+    extra: object = 0
+
+
+class Host:
+    lenient: ClassVar[bool] = False
+
+
+# Good values: what the kind does with each, by its part.
+GOOD = {"fine": Box(1), "also": Box(2), "lax": Box(8), "lost": Box(20)}
+GOOD |= {"changed": Box(5), "movable": Box([1]), "both": Box(7), "cracked": Box(9)}
+GOOD_SAYS = {"fine": (), "also": (), "lost": ("refused",), "changed": ("changed",)}
+GOOD_SAYS |= {
+    "movable": ("can change",),
+    "lax": ("accepted with something else inside",),
+    "both": ("changed", "accepted with something else inside"),
+    "cracked": ("refused", "accepted with something else inside"),
+}
+# Wrong values: what the kind does with each.
+WRONG = {"refused": Box(30), "taken": Box(3), "bare": Box(31), "loose": Box(32)}
+WRONG |= {"other": Box(33)}
+WRONG_SAYS = {"refused": "", "taken": "accepted", "other": ""}
+WRONG_SAYS |= {"bare": "refused without a fault", "loose": "a fault that can change"}
+
+
+@final
+@dataclass(frozen=True, slots=True)
+class Boxes(FieldType[Box, object]):
+    """Honest but for the parts that the labels name."""
+
+    name: str = ""
+
+    @property
+    @override
+    def value_type(self) -> type[Box]:
+        return Box
+
+    @override
+    def validate(  # noqa: C901, PLR0911  # one line for each label
+        self, value: object
+    ) -> Accepted[Box] | Rejected[object]:
+        if value is MISSING:
+            return Rejected((IsMissing(),))
+        if value is None:
+            return Rejected((IsNull(),))
+        if type(value) is not Box:
+            return Rejected((WrongType(),))
+        part = value.part
+        if type(part) is list and value.extra == 0:
+            return Accepted(value)
+        if type(part) is not int or (part == 20) or part >= 30:
+            if part == 31:
+                return Rejected(())
+            if part == 32:
+                return Rejected([WrongType()])
+            return Rejected((WrongType(),))
+        if self.name == "strict" and part == 2:
+            return Rejected((WrongType(),))
+        if part == 9 and value.extra == 0:
+            return Rejected((WrongType(),))
+        if value.extra != 0 and not (part in (7, 8, 9) or Host.lenient):
+            return Rejected((WrongType(),))
+        if part in (5, 7):
+            return Accepted(Box(6))
+        return Accepted(value)
+
+
+def same(answer: object, lines: set[str]) -> bool:
+    """Every line once, whatever the order."""
+    return type(answer) is tuple and sorted(answer) == sorted(lines)
+
+
+def reckoned(goods: tuple[str, ...], wrongs: tuple[str, ...]) -> set[str]:
+    found = set()
+    for number, label in enumerate(goods, 1):
+        found |= {f"good value {number}: {said}" for said in GOOD_SAYS[label]}
+    for number, label in enumerate(wrongs, 1):
+        if WRONG_SAYS[label]:
+            found.add(f"wrong value {number}: {WRONG_SAYS[label]}")
+    return found
+
+
+def run(goods: tuple[str, ...], wrongs: tuple[str, ...]) -> tuple[str, ...]:
+    return problems(
+        Boxes(),
+        good=tuple(GOOD[one] for one in goods),
+        wrong=tuple(WRONG[one] for one in wrongs),
+    )
+
+
+def test_every_three_good_values() -> None:
+    wrong = []
+    for goods in product(GOOD, repeat=3):
+        answer = once(run, goods, ("refused",))
+        if not same(answer, reckoned(goods, ("refused",))):
+            wrong.append((goods, answer))
+    assert not wrong, wrong[:3]
+
+
+def test_every_three_wrong_values_and_each_two_of_both() -> None:
+    wrong = []
+    for wrongs in product(WRONG, repeat=3):
+        answer = once(run, ("fine",), wrongs)
+        if not same(answer, reckoned(("fine",), wrongs)):
+            wrong.append((wrongs, answer))
+    for goods, wrongs in product(product(GOOD, repeat=2), product(WRONG, repeat=2)):
+        answer = once(run, goods, wrongs)
+        if not same(answer, reckoned(goods, wrongs)):
+            wrong.append((goods, wrongs, answer))
+    assert not wrong, wrong[:3]
+
+
+FOREIGN = (object, False, True, 0, 1, 0.0, 1.0, "", b"", ())
+
+
+@final
+@dataclass(frozen=True, slots=True)
+class Takes(FieldType[Box, object]):
+    """Takes one thing of another class, or says it is missing for it."""
+
+    which: int
+    how: str
+
+    @property
+    @override
+    def value_type(self) -> type[Box]:
+        return Box
+
+    @override
+    def validate(self, value: object) -> Accepted[Box] | Rejected[object]:
+        one = FOREIGN[self.which]
+        hit = self.how in ("taken", "named") and (
+            type(value) is object
+            if one is object
+            else type(value) is type(one) and value == one
+        )
+        if hit and self.how == "taken":
+            return Accepted(value)
+        if value is MISSING:
+            return Rejected((WrongType(),) if self.how == "nothing" else (IsMissing(),))
+        if value is None:
+            return Rejected((WrongType(),) if self.how == "null" else (IsNull(),))
+        if hit:
+            return Rejected((IsNull(),))
+        return Boxes().validate(value)
+
+
+def test_every_thing_of_another_class_and_what_is_not_there() -> None:
+    wrong = []
+    for which, how in product(range(len(FOREIGN)), ("taken", "named")):
+        one = FOREIGN[which]
+        name = "object" if one is object else type(one).__name__
+        answer = gives(problems, Takes(which, how), good=(Box(1),), wrong=(Box(30),))
+        if answer != (f"{name}: WrongType is expected",):
+            wrong.append((which, how, answer))
+    for how, label in (("nothing", "nothing given"), ("null", "null")):
+        fault = "IsMissing" if how == "nothing" else "IsNull"
+        answer = gives(problems, Takes(0, how), good=(Box(1),), wrong=(Box(30),))
+        if answer != (f"{label}: {fault} is expected",):
+            wrong.append((how, answer))
+    assert not wrong, wrong[:3]
+
+
+def test_a_broken_rule_and_examples_that_are_not_shown() -> None:
+    wrong = []
+    shown = product(range(len(FOREIGN)), ((), (Box(1),)), ((), (Box(30),)))
+    for which, goods, wrongs in shown:
+        one = FOREIGN[which]
+        name = "object" if one is object else type(one).__name__
+        lines = {f"{name}: WrongType is expected"}
+        lines |= set() if goods else {"no good value is shown"}
+        lines |= set() if wrongs else {"no wrong value is shown"}
+        answer = gives(problems, Takes(which, "taken"), good=goods, wrong=wrongs)
+        if not same(answer, lines):
+            wrong.append((which, len(goods), len(wrongs), answer))
+    for how, line in (
+        ("nothing", "nothing given: IsMissing is expected"),
+        ("null", "null: IsNull is expected"),
+    ):
+        answer = gives(problems, Takes(0, how), good=(), wrong=())
+        lines = {line, "no good value is shown", "no wrong value is shown"}
+        if not same(answer, lines):
+            wrong.append((how, answer))
+    assert not wrong, wrong[:3]
+
+
+def test_a_value_of_its_own_class_is_not_called_foreign() -> None:
+    for goods, wrongs, lines in (
+        ((1,), ("x",), set()),
+        ((1,), (), {"no wrong value is shown"}),
+        ((), ("x",), {"no good value is shown"}),
+        ((), (), {"no good value is shown", "no wrong value is shown"}),
+    ):
+        answer = gives(problems, IntegerField(), good=goods, wrong=wrongs)
+        assert same(answer, lines), (goods, wrongs, answer)
+
+
+@final
+@dataclass(frozen=True, slots=True)
+class TakesAll(FieldType[Box, object]):
+    """Takes every whole number, several foreign values of one class."""
+
+    @property
+    @override
+    def value_type(self) -> type[Box]:
+        return Box
+
+    @override
+    def validate(self, value: object) -> Accepted[Box] | Rejected[object]:
+        if type(value) is int:
+            return Accepted(value)
+        return Boxes().validate(value)
+
+
+def test_lines_that_are_alike_stand_once() -> None:
+    answer = gives(problems, TakesAll(), good=(Box(1),), wrong=(Box(30),))
+    assert same(answer, {"int: WrongType is expected"}), answer
+
+
+@dataclass(frozen=True)
+class Three:
+    one: object
+    two: object
+    three: object
+
+
+@final
+@dataclass(frozen=True, slots=True)
+class Lenient(FieldType[tuple[int, int, int], object]):
+    """Three whole numbers; maybe one place takes anything, or it may be longer."""
+
+    place: int
+    form: type
+
+    @property
+    @override
+    def value_type(self) -> type[object]:
+        return self.form
+
+    @property
+    @override
+    def written_type(self) -> type[object]:
+        return tuple[int, int, int] if self.form is tuple else self.form
+
+    @override
+    def validate(self, value: object) -> Accepted[object] | Rejected[object]:
+        if value is MISSING:
+            return Rejected((IsMissing(),))
+        if value is None:
+            return Rejected((IsNull(),))
+        if type(value) is not self.form:
+            return Rejected((WrongType(),))
+        if type(value) is Three:
+            parts = (value.one, value.two, value.three)
+        else:
+            parts = value[:3] if self.place == 3 else value
+        fits = len(parts) == 3 and all(
+            type(part) is int or at == self.place for at, part in enumerate(parts)
+        )
+        return Accepted(value) if fits else Rejected((WrongType(),))
+
+
+def test_each_part_of_three_is_tried_in_a_tuple_and_a_data_class() -> None:
+    wrong = []
+    line = {"good value 1: accepted with something else inside"}
+    for form, place in [(tuple, p) for p in (-1, 0, 1, 2, 3)] + [
+        (Three, p) for p in (-1, 0, 1, 2)
+    ]:
+        good = (1, 2, 3) if form is tuple else Three(1, 2, 3)
+        answer = gives(problems, Lenient(place, form), good=(good,), wrong=("x",))
+        if not same(answer, set() if place < 0 else line):
+            wrong.append((form.__name__, place, answer))
+    assert not wrong, wrong
+
+
+def test_two_kinds_side_by_side_and_one_that_changes() -> None:
+    wrong = []
+    for lenient in (False, True, False, True):
+        Host.lenient = lenient
+        for goods, kind in product((("fine",), ("also",)), (Boxes("a"), Boxes("b"))):
+            answer = gives(
+                problems, kind, good=tuple(GOOD[g] for g in goods), wrong=(Box(30),)
+            )
+            expected = (
+                ("good value 1: accepted with something else inside",)
+                if lenient
+                else ()
+            )
+            if answer != expected:
+                wrong.append((lenient, goods, answer))
+    Host.lenient = False
+    for name in ("a", "strict", "a", "strict"):
+        answer = gives(problems, Boxes(name), good=(GOOD["also"],), wrong=(Box(30),))
+        refused = ("good value 1: refused",) if name == "strict" else ()
+        if answer != refused:
+            wrong.append((name, answer))
+    assert not wrong, wrong
+
+
+@final
+@dataclass(frozen=True, slots=True)
+class Loose(FieldType[list[int], object]):
+    @property
+    @override
+    def value_type(self) -> type[object]:
+        return list
+
+    @override
+    def validate(self, value: object) -> Accepted[list[int]] | Rejected[object]:
+        return Rejected((WrongType(),))
+
+
+def test_a_kind_that_no_record_takes_says_only_that() -> None:
+    answer = gives(problems, Loose(), good=(), wrong=())
+    assert answer == ("value: must have values that can't change",)
+
+
+@final
+@dataclass(frozen=True, slots=True)
+class Broken(FieldType[Box, object]):
+    """Breaks each of the chosen rules, and is honest about the rest."""
+
+    rules: frozenset[str]
+
+    @property
+    @override
+    def value_type(self) -> type[Box]:
+        return Box
+
+    @override
+    def validate(self, value: object) -> Accepted[Box] | Rejected[object]:
+        if "foreign" in self.rules and type(value) is bytes:
+            return Accepted(value)
+        if "missing" in self.rules and value is MISSING:
+            return Rejected((WrongType(),))
+        if "good" in self.rules and value == Box(1):
+            return Rejected((WrongType(),))
+        if "wrong" in self.rules and value == Box(30):
+            return Accepted(value)
+        return Boxes().validate(value)
+
+
+BROKEN = {
+    "foreign": "bytes: WrongType is expected",
+    "missing": "nothing given: IsMissing is expected",
+    "good": "good value 1: refused",
+    "wrong": "wrong value 1: accepted",
+}
+
+
+def test_every_set_of_broken_rules_is_told_whole() -> None:
+    wrong = []
+    for chosen in product((False, True), repeat=len(BROKEN)):
+        rules = frozenset(n for n, on in zip(BROKEN, chosen, strict=True) if on)
+        judge = partial(problems, Broken(rules), good=(Box(1),), wrong=(Box(30),))
+        for _ in range(2):
+            answer = gives(judge)
+            if not same(answer, {BROKEN[name] for name in rules}):
+                wrong.append((sorted(rules), answer))
+    assert not wrong, wrong[:3]
+
+
+@dataclass(frozen=True)
+class Number:
+    """Another author's class that is named like Python's."""
+
+
+Number.__name__ = "int"
+
+
+@final
+@dataclass(frozen=True, slots=True)
+class Numbers(FieldType[int, WrongType]):
+    """Accepts ``int`` too, though the class of its values only has that name."""
+
+    @property
+    @override
+    def value_type(self) -> type[int]:
+        return Number
+
+    @property
+    @override
+    def written_type(self) -> type[object]:
+        return Number
+
+    @override
+    def validate(self, value: object) -> Accepted[int] | Rejected[WrongType]:
+        if type(value) is int:
+            return Accepted(value)
+        return Rejected((WrongType(),))
+
+
+def test_a_value_type_that_only_has_the_name_judges_int_as_foreign() -> None:
+    answer = gives(problems, Numbers(), good=(), wrong=(None,))
+    assert "int: WrongType is expected" in answer, answer
+
+
+def test_an_example_of_nothing_is_shown() -> None:
+    for good in (0, False, ""):
+        kind = BooleanField() if good is False else IntegerField()
+        kind = TextField(max_length=3) if good == "" else kind
+        answer = gives(problems, kind, good=(good,), wrong=(None,))
+        assert "no good value is shown" not in answer, (good, answer)
+    for wrong in (0, False, "", ()):
+        kind = DateField()
+        answer = gives(problems, kind, good=(date(2026, 1, 1),), wrong=(wrong,))
+        assert apart(answer) == several(), (wrong, answer)
+
+
+#: What Python takes for one.
+YES = True
+
+
+@dataclass(frozen=True)
+class Equals:
+    at: int = 1
+
+    def __eq__(self, other: object) -> bool:
+        return True
+
+    def __hash__(self) -> int:
+        return 0
+
+
+@dataclass(frozen=True)
+class Swallows:
+    """Whatever is put inside, it keeps a part that calls itself equal to all."""
+
+    part: object = None
+
+    def __post_init__(self) -> None:
+        object.__setattr__(self, "part", Equals())
+
+
+@final
+@dataclass(frozen=True, slots=True)
+class Swallowed(FieldType[Swallows, WrongType]):
+    @property
+    @override
+    def value_type(self) -> type[Swallows]:
+        return Swallows
+
+    @override
+    def validate(self, value: object) -> Accepted[Swallows] | Rejected[object]:
+        if type(value) is Swallows:
+            return Accepted(value)
+        if value is MISSING:
+            return Rejected((IsMissing(),))
+        return Rejected((IsNull() if value is None else WrongType(),))
+
+
+@final
+@dataclass(frozen=True, slots=True)
+class Retold(FieldType[Box, object]):
+    """Gives back a box that Python takes for the one that was given."""
+
+    @property
+    @override
+    def value_type(self) -> type[Box]:
+        return Box
+
+    @override
+    def validate(self, value: object) -> Accepted[Box] | Rejected[object]:
+        answer = Boxes().validate(value)
+        if isinstance(answer, Accepted) and value == Box(1):
+            return Accepted(Box(YES))
+        return answer
+
+
+def test_a_value_that_python_calls_equal_is_changed() -> None:
+    answer = gives(problems, Retold(), good=(Box(1),), wrong=(Box(30),))
+    assert "good value 1: changed" in answer, answer
+
+
+def test_a_part_that_calls_itself_equal_is_not_the_unknown_one() -> None:
+    answer = gives(problems, Swallowed(), good=(Swallows(),), wrong=(None,))
+    assert apart(answer) == several(), answer
+
+
+@final
+@dataclass(frozen=True, slots=True)
+class Takes1(FieldType[int, WrongType]):
+    """Whole numbers, asked with ``isinstance``: so ``True`` passes."""
+
+    @property
+    @override
+    def value_type(self) -> type[int]:
+        return int
+
+    @override
+    def validate(self, value: object) -> Accepted[int] | Rejected[WrongType]:
+        if isinstance(value, int):
+            return Accepted(value)
+        return Rejected((WrongType(),))
+
+
+def test_a_subclass_of_the_value_type_is_foreign() -> None:
+    answer = gives(problems, Takes1(), good=(), wrong=(None,))
+    assert "bool: WrongType is expected" in answer, answer
+
+
+@final
+@dataclass(frozen=True, slots=True)
+class Deep(FieldType[Box, object]):
+    """Asks everything but what is inside the tuple inside the box."""
+
+    @property
+    @override
+    def value_type(self) -> type[Box]:
+        return Box
+
+    @override
+    def validate(self, value: object) -> Accepted[Box] | Rejected[object]:
+        if type(value) is Box and type(value.part) is tuple and value.extra == 0:
+            return Accepted(value)
+        return Boxes().validate(value)
+
+
+@final
+@dataclass(frozen=True, slots=True)
+class Forgives(FieldType[Box, object]):
+    """A box of the numbers 1 and 2; one of them may be anything."""
+
+    spared: int
+
+    @property
+    @override
+    def value_type(self) -> type[Box]:
+        return Box
+
+    @override
+    def validate(self, value: object) -> Accepted[Box] | Rejected[object]:
+        if type(value) is Box and type(value.part) is frozenset:
+            numbers = {one for one in value.part if type(one) is int}
+            left = 3 - self.spared
+            if len(value.part) == 2 and left in numbers and value.extra == 0:
+                return Accepted(value)
+        return Boxes().validate(value)
+
+
+def test_every_place_is_broken_however_deep() -> None:
+    flagged = "good value 1: accepted with something else inside"
+    answer = gives(problems, Deep(), good=(Box((1,)),), wrong=(Box(30),))
+    assert flagged in answer, answer
+    for spared in (1, 2):
+        kind = Forgives(spared)
+        good = (Box(frozenset({1, 2})),)
+        answer = gives(problems, kind, good=good, wrong=(Box(30),))
+        assert flagged in answer, (spared, answer)
+
+
+@dataclass(frozen=True)
+class Aside:
+    """A box whose only part doesn't count when two are compared."""
+
+    _part: int = field(default=1, compare=False)
+
+
+@dataclass(frozen=True)
+class Strict:
+    """A box that says no to what is no number, in its own way."""
+
+    part: object = 1
+    how: ClassVar[type[BaseException]] = TypeError
+
+    def __post_init__(self) -> None:
+        if type(self.part) is not int:
+            msg = "no number"
+            raise Strict.how(msg)
+
+
+@dataclass(frozen=True)
+class Short:
+    """A box with a length of zero."""
+
+    part: object = 1
+
+    def __len__(self) -> int:
+        return 0
+
+
+@final
+@dataclass(frozen=True, slots=True)
+class Whole(FieldType[object, object]):
+    """Takes every value of its class, whatever is inside."""
+
+    of: type[object]
+
+    @property
+    @override
+    def value_type(self) -> type[object]:
+        return self.of
+
+    @property
+    @override
+    def written_type(self) -> object:
+        return tuple[object, ...] if self.of is tuple else self.of
+
+    @override
+    def validate(self, value: object) -> Accepted[object] | Rejected[object]:
+        if type(value) is self.of:
+            return Accepted(value)
+        if value is MISSING:
+            return Rejected((IsMissing(),))
+        return Rejected((IsNull() if value is None else WrongType(),))
+
+
+FLAGGED = "good value 1: accepted with something else inside"
+
+
+def test_every_part_is_broken_the_empty_and_the_uncompared_too() -> None:
+    for kind, good in (
+        (Whole(Aside), Aside()),
+        (Whole(Short), Short()),
+        (Whole(Box), Box(frozenset({0}))),
+        (Whole(Box), Box((0,))),
+    ):
+        answer = gives(problems, kind, good=(good,), wrong=(None,))
+        assert answer == (FLAGGED,), (good, answer)
+
+
+def test_only_the_ordinary_refusals_of_a_class_are_taken() -> None:
+    ordinary = (ArithmeticError, AssertionError, AttributeError, LookupError)
+    for how in (*ordinary, TypeError, ValueError, ZeroDivisionError, KeyError):
+        Strict.how = how
+        answer = gives(problems, Whole(Strict), good=(Strict(),), wrong=(None,))
+        assert apart(answer) == several(), (how, answer)
+    Strict.how = RuntimeError
+    again(
+        "RuntimeError: no number",
+        partial(problems, Whole(Strict), good=(Strict(),), wrong=(None,)),
+        partial(problems, Whole(Aside), good=(), wrong=()),
+    )
+    Strict.how = TypeError
+
+
+@final
+@dataclass(frozen=True, slots=True)
+class Unreadable(FieldType[int, WrongType]):
+    """A kind that fails when its value type is asked for."""
+
+    @property
+    @override
+    def value_type(self) -> type[int]:
+        msg = "no type"
+        raise RuntimeError(msg)
+
+    @override
+    def validate(self, value: object) -> Rejected[WrongType]:
+        return Rejected((WrongType(),))
+
+
+def test_a_fault_of_a_kind_comes_through() -> None:
+    again(
+        "RuntimeError: no type",
+        partial(problems, Unreadable(), good=(), wrong=()),
+        partial(problems, Whole(Aside), good=(), wrong=()),
+    )
+
+
+class TooLongError(Exception):
+    pass
+
+
+def _stop(_number: int, _frame: FrameType | None) -> None:
+    raise TooLongError
+
+
+@pytest.fixture
+def time_limit() -> Iterator[None]:
+    """Fail an aid that has no end, so that it can't hang the run."""
+    before = signal.signal(signal.SIGALRM, _stop)
+    signal.alarm(2)
+    yield
+    signal.alarm(0)
+    signal.signal(signal.SIGALRM, before)
+
+
+def _itself() -> object:
+    """Give the value that is being made."""
+    frame = currentframe()
+    assert frame is not None
+    assert frame.f_back is not None
+    return frame.f_back.f_locals["self"]
+
+
+@dataclass(frozen=True)
+class Loop:
+    held: object = field(default_factory=_itself)
+
+
+@dataclass(frozen=True)
+class Numbered:
+    number: int
+    held: object
+
+
+def _in_a_tuple() -> object:
+    frame = currentframe()
+    assert frame is not None
+    assert frame.f_back is not None
+    return (frame.f_back.f_locals["self"],)
+
+
+@dataclass(frozen=True)
+class Ring:
+    held: object = field(default_factory=_in_a_tuple)
+
+
+def _numbered() -> object:
+    frame = currentframe()
+    assert frame is not None
+    assert frame.f_back is not None
+    return Numbered(3, frame.f_back.f_locals["self"])
+
+
+@dataclass(frozen=True)
+class Around:
+    part: object = field(default_factory=_numbered)
+
+
+def _whole_loop(value: object) -> bool:
+    return type(value) is Loop and value.held is value
+
+
+def _number_and_loop(value: object) -> bool:
+    return type(value) is Numbered and value.number == 1 and _whole_loop(value.held)
+
+
+def _ring(value: object) -> bool:
+    if type(value) is not Ring or type(value.held) is not tuple:
+        return False
+    return len(value.held) == 1 and value.held[0] is value
+
+
+def _around(value: object) -> bool:
+    if type(value) is not Around or type(value.part) is not Numbered:
+        return False
+    return value.part.number == 3 and value.part.held is value
+
+
+def _one_long(value: object) -> bool:
+    return type(value) is tuple and len(value) == 1
+
+
+#: A kind holds no function, so it names its rule.
+RULES: dict[str, Callable[..., object]] = {
+    "loop": _whole_loop,
+    "any loop": lambda v: type(v) is Loop,
+    "number and loop": _number_and_loop,
+    "loop only": lambda v: type(v) is Numbered and _whole_loop(v.held),
+    "number only": lambda v: v.number == 1,
+    "a loop": lambda v: v.number == 1 and type(v.held) is Loop,
+    "ring": _ring,
+    "one inside": lambda v: type(v.held) is tuple and len(v.held) == 1,
+    "a ring inside": lambda v: type(v.held) is tuple and type(v.held[0]) is Ring,
+    "around": _around,
+    "any number": lambda v: type(v.part) is Numbered and type(v.part.held) is Around,
+    "any way back": lambda v: type(v.part) is Numbered and v.part.number == 3,
+    "both places": lambda v: v == ((7,), (7,)),
+    "first place": lambda v: len(v) == 2 and v[0] == (7,) and type(v[1]) is tuple,
+    "second place": lambda v: len(v) == 2 and v[1] == (7,) and type(v[0]) is tuple,
+    "not the deeper": lambda v: len(v) == 2 and v[0] == (7,) and _one_long(v[1]),
+}
+
+
+@final
+@dataclass(frozen=True, slots=True)
+class Judging(FieldType[object, object]):
+    """Takes the values of one class that its rule names."""
+
+    of: type
+    rule: str
+
+    @property
+    @override
+    def value_type(self) -> type[object]:
+        return self.of
+
+    @property
+    @override
+    def written_type(self) -> object:
+        return tuple[object, ...] if self.of is tuple else self.of
+
+    @override
+    def validate(self, value: object) -> Accepted[object] | Rejected[object]:
+        if value is MISSING:
+            return Rejected((IsMissing(),))
+        if value is None:
+            return Rejected((IsNull(),))
+        if type(value) is self.of and RULES[self.rule](value):
+            return Accepted(value)
+        return Rejected((WrongType(),))
+
+
+MORE = ("good value 1: accepted with something else inside",)
+INNER = (7,)
+
+# A good value, the rule that looks everywhere, and rules that leave one place out.
+# A value made again holds the old one where the good value held itself.
+SELF_HOLDING = {
+    "itself": (Loop(), "loop", ("any loop",)),
+    "beside another part": (
+        Numbered(1, Loop()),
+        "number and loop",
+        ("loop only", "number only", "a loop"),
+    ),
+    "through a tuple": (Ring(), "ring", ("one inside", "a ring inside")),
+    "two steps down": (Around(), "around", ("any number", "any way back")),
+}
+
+
+@pytest.mark.usefixtures("time_limit")
+@pytest.mark.parametrize("name", SELF_HOLDING)
+def test_a_good_value_that_holds_itself_is_answered(name: str) -> None:
+    good, everywhere, leaving = SELF_HOLDING[name]
+    of = type(good)
+    assert once(problems, Judging(of, everywhere), good=(good,), wrong=(1,)) == ()
+    for rule in leaving:
+        assert once(problems, Judging(of, rule), good=(good,), wrong=(1,)) == MORE
+
+
+def test_a_part_that_stands_at_two_places_is_broken_at_each() -> None:
+    both = (INNER, INNER)
+    everywhere = Judging(tuple, "both places")
+    assert once(problems, everywhere, good=(both,), wrong=(1,)) == ()
+    for rule in ("first place", "second place", "not the deeper"):
+        assert once(problems, Judging(tuple, rule), good=(both,), wrong=(1,)) == MORE

@@ -78,10 +78,15 @@ def _places(value: object) -> list[_Place]:
 
 
 def _all_in(value: object) -> Iterator[object]:
-    """Give the value and everything inside it."""
+    """Give the value and everything inside it, each once."""
     waiting = [value]
+    # Kept with the values themselves: a number is used again once one is gone.
+    seen: dict[int, object] = {}
     while waiting:
         one = waiting.pop()
+        if id(one) in seen:
+            continue
+        seen[id(one)] = one
         yield one
         waiting += [part for part, _ in _places(one)]
 
@@ -99,12 +104,17 @@ def _made(puts: tuple[Callable[[object], object], ...], unknown: object) -> obje
 def _broken(value: object) -> Iterator[object]:
     """Give the value with an unknown object inside, in every place, however deep."""
     unknown = object()
-    waiting: list[tuple[object, tuple[Callable[[object], object], ...]]] = [(value, ())]
+    # Each with the places to it and the wholes around it, itself the last.
+    waiting: list[
+        tuple[object, tuple[Callable[[object], object], ...], tuple[object, ...]]
+    ] = [(value, (), (value,))]
     while waiting:
-        whole, around = waiting.pop()
+        whole, around, wholes = waiting.pop()
         for part, put in _places(whole):
             puts = (put, *around)
-            waiting.append((part, puts))
+            # A whole around it was entered already; the place is still broken.
+            if not any(part is one for one in wholes):
+                waiting.append((part, puts, (*wholes, part)))
             made = _made(puts, unknown)
             # A class may also make something good of it.
             if any(one is unknown for one in _all_in(made)):

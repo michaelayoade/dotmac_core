@@ -56,7 +56,9 @@ loses which class it holds, a record, a field, a member, a declaration, a kind a
 - Python may already have lost which class it was before we get it: it remembers
   `Box[A]` and `A | None`, and can hand them out again for a class that is equal to
   `A` and has its hash.
-- `==` that Python makes, as that of a data class, follows Python.
+- `==` that Python makes, as that of a data class, follows Python. So two `UUID`s that
+  differ only in `is_safe` are one: a schema whose kind differs in that alone is taken,
+  and where the kind then names another class for its values, reading refuses.
 - A note beside a type (`Annotated`) that is itself a class, a type, or a tuple or list
   of them, is compared as the type is; every other by Python's own `==`, and what it
   holds inside isn't judged.

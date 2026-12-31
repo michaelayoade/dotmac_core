@@ -1,0 +1,99 @@
+# D-094 · `kinds` (K05.1c)
+
+World and size: the paper of the row. Test: `tests/units/test_world_kinds.py`.
+
+Each fault was planted alone in a copy of `src/`, and only the worlds of the row were run. It
+counts as noticed when a test fails by an assertion in its call. Without a fault every test
+passes. Python 3.12.15 and 3.13.16 gave the same result. The row in all: 57
+planted, 57 noticed.
+
+| Faults | Planted | Noticed |
+|---|---:|---:|
+| Planted before the review, again | 14 | 14 |
+| Named by the review | 3 | 3 |
+| New: remembered, handed to a constructor, two rules | 6 | 6 |
+| Second review; one part different, the same call again, names alike | 8 | 8 |
+| A line that compares or looks up a text, loosened | 3 | 3 |
+| Closing check, as the review named it | 2 | 2 |
+
+## Each planted fault
+
+To repeat one: in `src/dotmac_core/kinds.py`, replace the first text by the second at the line
+given. Line breaks and indentation are written as single spaces; keep those of the file.
+
+| At | Fault | Change |
+|---|---|---|
+| `kinds.py:285` | middle kind skipped | `for one in self.kinds: if one.code in seen:` -> `for one in self.kinds[:1] + self.kinds[2:]: if one.code in seen:` |
+| `kinds.py:285` | last kind not judged | `for one in self.kinds: if one.code in seen:` -> `for one in self.kinds[:max(1, len(self.kinds) - 1)]: if one.code in seen:` |
+| `kinds.py:181` | first setting not checked | `for one in schema_of(self.record).members:` -> `for one in schema_of(self.record).members[1:]:` |
+| `kinds.py:181` | last setting not checked | `for one in schema_of(self.record).members:` -> `for one in schema_of(self.record).members[:-1]:` |
+| `kinds.py:161` | only the first unknown setting told | `return Rejected(tuple(UnknownField(name) for name in given))` -> `return Rejected((UnknownField(next(iter(given))),))` |
+| `kinds.py:197` | made field reused | `made = self.make(answer.value)` -> `made = _SEEN.setdefault((self.code, repr(dict(given))), self.make(answer.value))`; inserted `_SEEN: dict = {}` |
+| `kinds.py:200` | null judged once | `_check_made(self.code, made) return _wrapped(made, null=null)` -> `if self.code not in _SEEN: _check_made(self.code, made) _SEEN[self.code] = 1 return _wrapped(made, null=null)`; inserted `_SEEN: dict = {}` |
+| `kinds.py:310` | codes compared by their end | `if one.code == code:` -> `if one.code.split(".")[-1] == code.split(".")[-1]:` |
+| `kinds.py:284` | seen codes shared between sets | `seen: set[str] = set()` -> `seen: set[str] = _SEEN.setdefault("seen", set())`; inserted `_SEEN: dict = {}` |
+| `kinds.py:288` | a source-less code with the name of ours | `if "." not in one.code and not any(one is ours for ours in BUILT_IN):` -> `if "." not in one.code and not any(one.code == ours.code for ours in BUILT_IN):` |
+| `kinds.py:71` | only the last part of a code checked | `for part in parts: check_name(part)` -> `for part in parts[-1:]: check_name(part)` |
+| `kinds.py:71` | only the first part of a code checked | `for part in parts: check_name(part)` -> `for part in parts[:1]: check_name(part)` |
+| `kinds.py:102` | names that are no text dropped | `return said if len(said) == len(settings) else None` -> `return said if said or not settings else None` |
+| `kinds.py:300` | null taken for no | `if type(null) is not bool:` -> `if type(null) is not bool and null is not None:` |
+| `kinds.py:199` | rule of a wrong setting erased | `return Rejected((WrongSetting(wrong.setting, wrong.rule),))` -> `return Rejected((WrongSetting(wrong.setting, ""),))` |
+| `kinds.py:195` | nested errors doubled | `return Rejected(answer.errors)` -> `return Rejected(answer.errors + answer.errors)` |
+| `kinds.py:296` | five codes cut to three | `return tuple(one.code for one in self.kinds)` -> `return tuple(one.code for one in self.kinds[:3])` |
+| `kinds.py:162` | null handed on as no for a ready kind | `return _wrapped(self.ready, null=null)` -> `return _wrapped(self.ready, null=null and self.code != "alt.a")` |
+| `kinds.py:199` | wrong setting hands the rule as the setting | `return Rejected((WrongSetting(wrong.setting, wrong.rule),))` -> `return Rejected((WrongSetting(wrong.setting, wrong.setting),))` |
+| `kinds.py:312` | unknown code remembers the last one | `return Rejected((UnknownKind(code),))` -> `return Rejected((UnknownKind(_SEEN.setdefault("code", code)),))`; inserted `_SEEN: dict = {}` |
+| `kinds.py:194` | extra setting and wrong one: only the wrong one | `if isinstance(answer, Rejected): return Rejected(answer.errors)` -> `if isinstance(answer, Rejected): return Rejected(answer.errors[:1])` |
+| `kinds.py:193` | settings judged once per code | `answer = record_from(self.record, given)` -> `answer = _SEEN.setdefault((self.code, len(given)), record_from(self.record, given))`; inserted `_SEEN: dict = {}` |
+| `kinds.py:200` | null and no settings: null dropped | `_check_made(self.code, made) return _wrapped(made, null=null)` -> `_check_made(self.code, made) return _wrapped(made, null=null and len(given) > 0)` |
+| `kinds.py:200` | a made field judged only without settings | `_check_made(self.code, made) return _wrapped` -> `if not given: _check_made(self.code, made) return _wrapped` |
+| `kinds.py:145` | a ready field not compared | `code: str ready: FieldType[T, F]` -> `code: str ready: FieldType[T, F] = dc_field(compare=False)`; inserted `from dataclasses import field as dc_field` |
+| `kinds.py:56` | the rule of a wrong setting not compared | `setting: str rule: str` -> `setting: str rule: str = dc_field(compare=False)`; inserted `from dataclasses import field as dc_field` |
+| `kinds.py:172` | a maker not compared | `make: Callable[[R], FieldType[T, F]]` -> `make: Callable[[R], FieldType[T, F]] = dc_field(compare=False)`; inserted `from dataclasses import field as dc_field` |
+| `kinds.py:287` | a code twice refused only once | `raise DefinitionError(one.code, "must be there once")` -> `if (one.code) not in _SEEN: _SEEN.add(one.code) raise DefinitionError(one.code, "must be there once")`; inserted `_SEEN: set = set()` |
+| `kinds.py:184` | a setting of another kind refused only once | `raise DefinitionError(one.name, rule)` -> `if ((one.name, self.code)) not in _SEEN: _SEEN.add((one.name, self.code)) raise DefinitionError(one.name, rule)`; inserted `_SEEN: set = set()` |
+| `kinds.py:310` | a code is found by its beginning | `if one.code == code:` -> `if one.code.startswith(code):` |
+| `kinds.py:286` | codes are twice if one begins the other | `if one.code in seen:` -> `if any(one.code.startswith(other) for other in seen):` |
+| `kinds.py:310` | a code is found if the asked one begins with it | `if one.code == code:` -> `if code.startswith(one.code):` |
+| `kinds.py:286` | codes twice if one begins an earlier one | `if one.code in seen:` -> `if any(other.startswith(one.code) for other in seen):` |
+| `kinds.py:288` | a code that starts like ours needs no source | `and not any(one is ours for ours in BUILT_IN):` -> `and not any(one.code.startswith(ours.code) for ours in BUILT_IN):` |
+| `kinds.py:239` | a zero that is said counts as not said | `return IntegerField(minimum=said.minimum, maximum=said.maximum)` -> `return IntegerField(minimum=said.minimum or LOWEST, maximum=said.maximum)` |
+| `kinds.py:179` | a maker that can't be called refused only once | `if not callable(self.make):` -> `if not callable(self.make) and self.make not in _SEEN: _SEEN.add(self.make)`; inserted `_SEEN: set = set()` |
+
+## Lines that compare or look up a text
+
+Each was loosened so that names or keys that begin alike count as one.
+
+| Line | Loosened | A test that fails |
+|---|---|---|
+| `kinds.py:310` | a code is found by its beginning | `test_codes_that_begin_alike_and_refusals_made_again` |
+| `kinds.py:286` | codes are twice if one begins the other | `test_a_set_of_five_has_all_five_codes` (and 2 more) |
+| `kinds.py:310` | a code is found if the asked one begins with it | `test_codes_that_begin_alike_and_refusals_made_again` |
+| `kinds.py:286` | codes twice if one begins an earlier one | `test_codes_that_begin_alike_and_refusals_made_again` |
+| `kinds.py:288` | a code that starts like ours needs no source | `test_a_code_without_a_source_from_outside_in_every_place` (and 3 more) |
+
+A code is split at its points before each part is judged; that compares no two texts.
+
+## Closing check: each kind of fault at every place
+
+Each was planted by a script that reads the module's syntax tree, one place at a time.
+
+| Kind | Places | Noticed |
+|---|---:|---:|
+| A refusal that is made only the first time | 15 | 15 |
+| Not said asked by truth, so zero or empty counts as not said | 1 | 1 |
+| A class or an object compared by its name | 9 | 9 |
+| An equality or a lookup of values that ignores case | 4 | 2 |
+| An exact class asked with `isinstance`, so a subclass counts | 7 | 6 |
+| Only the first of a sequence looked at | 10 | 9 |
+
+Not noticed:
+
+| Line | Kind | Code | Why |
+|---|---|---|---|
+| `kinds.py:102` | An equality or a lookup of values that ignores case | `len(said) == len(settings)` | Both sides are lengths of dictionaries. |
+| `kinds.py:288` | An equality or a lookup of values that ignores case | `"." not in one.code` | Folding neither adds nor removes the ASCII point of a code. |
+| `kinds.py:300` | An exact class asked with `isinstance`, so a subclass counts | `type(null) is not bool` | Python refuses a subclass of `bool`. |
+| `kinds.py:111` | Only the first of a sequence looked at | `_OURS` | The module fails while it is read, so no test is reached to fail by an assertion. |
+
+Outside the world: The settings of each of our own kinds one at a time (`test_kinds.py`); sets larger than five.
