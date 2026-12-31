@@ -145,3 +145,9 @@ and 28 of those concern access. So neither row is accepted, though K11a had miss
 **The full run on `ee36fbe`** ([52976258236](https://github.com/michaelayoade/dotmac_core/actions/runs/52976258236), 23 minutes): on each version 1,850 of 1,853
 generated faults noticed, all 29 controls clean, nothing ran too long (D-101). The three left are in one line of `conformance.py` (K05.1c). K15a (132 of 132) and
 K08a (64 of 64) are accepted again on it; the others wait for their own proof.
+
+**The last measure of K05.1b and K05.1c, on `73abde0`, the same on both versions; own tests only.** K05.1b missed 0 of 50 (38 repeat an earlier mistake, 12 are new). K05.1c missed 1 of 50
+(25 repeat, 25 are new, 23 of these different): a settings record with a `ChoiceField` accepted when kinds of our own are recognised by the name of their module; a test is being added. 11 entries were planted in
+today's words, none left out. Replay: K05.1b 500 of 504, K05.1c 135 of 135, the files of K05.1a 201 of 202; those that pass are two controls and two mistakes without a visible effect.
+
+**The full run on `73abde0`** ([52998851406](https://github.com/michaelayoade/dotmac_core/actions/runs/52998851406), 22 minutes): on each version 1,903 of 1,903 generated faults noticed, all 29 controls clean.
