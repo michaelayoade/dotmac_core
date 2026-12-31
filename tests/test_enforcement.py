@@ -8,7 +8,7 @@ import runpy
 import shutil
 import subprocess
 import sys
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
@@ -2076,3 +2076,92 @@ def test_a_shard_without_a_fault_is_refused(
     path.write_text("def limit():\n    pass\n", "utf-8")
     assert _shard(tmp_path / "tried", 1, 2) == 1
     assert "nothing to try" in capsys.readouterr().out
+
+
+def _run_as(record: Path, part: int) -> int:
+    """Run the whole list, or shard ``part`` of two."""
+    return _shard(record, part, 2) if part else faults.run([str(record)])
+
+
+@pytest.mark.parametrize("part", [0, 2], ids=["the whole run", "a shard"])
+def test_a_control_under_the_name_of_a_fault_is_still_a_control(
+    part: int,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    path = _made_up(tmp_path, monkeypatch, (ONLY_PASSES,))
+    made = [
+        (one, "line 2: 1 -> 2", WRONG if one == path else text)
+        for one, _, text in faults.controls()
+    ]
+    monkeypatch.setattr(faults, "controls", lambda: made)
+    record = tmp_path / "record"
+    assert _run_as(record, part) == 1
+    printed = capsys.readouterr().out
+    assert "no evidence: the control of thing.py: noticed" in printed
+    assert "noticed by a test" not in printed
+    held = {row["file"]: row["outcome"] for row in _rows(record) if "control" in row}
+    assert held["thing.py"] == "noticed"
+
+
+@pytest.mark.parametrize("part", [0, 1], ids=["the whole run", "a shard"])
+def test_a_fault_described_as_a_control_is_still_a_fault(
+    part: int,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    _made_up(tmp_path, monkeypatch, (ONLY_PASSES,))
+
+    def described(text: str) -> Iterator[tuple[str, str]]:
+        if text:
+            yield "control", text
+            yield "another", WRONG
+
+    monkeypatch.setattr(faults, "faults", described)
+    record = tmp_path / "record"
+    assert _run_as(record, part) == 1
+    printed = capsys.readouterr().out
+    assert "not noticed: thing.py control" in printed
+    assert f"faults: {0 if part else 1} of {1 if part else 2} noticed" in printed
+    assert [row["outcome"] for row in _rows(record) if row.get("fault") == "control"]
+
+
+def _as_listed(folder: Path, made: list[tuple[Path, str, str]]) -> None:
+    """Rewrite the control rows of two shards to agree with the list ``made``."""
+    row = next(one for one in _rows(gate.where(folder, 1)) if "control" in one)
+    for part in (1, 2):
+        path = gate.where(folder, part)
+        rows = [one for one in _rows(path) if "control" not in one]
+        for at in range(part - 1, len(made), 2):
+            file, _, text = made[at]
+            place = {"index": at, "of": len(made), "part": part, "parts": 2}
+            rows.append(row | place | {"file": file.name, "code": faults.code(text)})
+        path.write_text("".join(f"{json.dumps(one)}\n" for one in rows), "utf-8")
+
+
+@pytest.mark.parametrize(
+    ("wrong", "reason"),
+    [
+        (lambda every: every[:1], "controls 1, 1 different, of 2"),
+        (lambda every: [*every, every[1]], "controls 3, 3 different, of 2"),
+        (
+            lambda every: [every[0], (Path("other.py"), "control", "")],
+            "not a control of this list: other.py",
+        ),
+    ],
+    ids=["shortened", "one twice", "foreign"],
+)
+def test_the_gate_reckons_the_modules_itself(
+    wrong: Callable[[list[tuple[Path, str, str]]], list[tuple[Path, str, str]]],
+    reason: str,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    folder = _made_up_shards(tmp_path, monkeypatch)
+    made = wrong(faults.controls())
+    _as_listed(folder, made)
+    monkeypatch.setattr(faults, "controls", lambda: made)
+    said = gate.list_problems(folder, 2)
+    assert any(reason in one for one in said), said
