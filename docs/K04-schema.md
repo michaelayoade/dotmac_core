@@ -35,6 +35,9 @@ has a metaclass of its own, such as `ABC`.
 - **A prepared field may be reused, a declaration may not:** `field(NAME)` in ten
   records is fine. A type checker only sees whether a value is needed when
   `field(...)` stands there; so nothing else may stand there.
+- **The name of a schema may have letters outside ASCII,** unlike that of a field: it is
+  kept and compared exactly as given, so two ways of writing the same accent are two
+  names, as [K01.1](K01.1-text-field.md) says of text.
 - **A finished definition stays as it is.** `Schema`, `Member` and `Declared` can't
   be changed, and neither can the record class: `Example.name = ...` and
   `del Example.name` raise `AttributeError`. Every kind of field is unchangeable

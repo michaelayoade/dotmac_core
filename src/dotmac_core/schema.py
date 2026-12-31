@@ -146,7 +146,7 @@ class Member(KeepsIdentity):
         check_kind(self.name, self.field)
         if self.default is not MISSING and (
             isinstance(self.validate(self.default), Rejected)
-            or not self._may_hold(self.default)
+            or not self._may_hold(self.default, self.default)
         ):
             rule = "the default must be a value that the field accepts"
             raise DefinitionError(self.name, rule)
@@ -187,15 +187,16 @@ class Member(KeepsIdentity):
         if judged is MISSING:  # no kind decides whether a value is needed
             return Rejected((IsMissing(),))
         answer = self.field.validate(judged)
-        if isinstance(answer, Accepted) and not self._may_hold(answer.value):
+        if isinstance(answer, Accepted) and not self._may_hold(judged, answer.value):
             return Rejected((WrongType(),))
         return answer
 
-    def _may_hold(self, value: object) -> bool:
-        # A mistake in a kind must not put a wrong value in a record.
-        return value is None or (
-            type(value) is self.value_type and cannot_change(value)
-        )
+    def _may_hold(self, judged: object, value: object) -> bool:
+        # A mistake in a kind must not put a wrong value in a record; null is an
+        # answer to null only.
+        if value is None:
+            return judged is None
+        return type(value) is self.value_type and cannot_change(value)
 
 
 @final
