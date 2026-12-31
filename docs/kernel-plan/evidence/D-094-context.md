@@ -997,3 +997,13 @@ be read, about twenty tests also end in that exception, since the check doesn't 
 record. The public names and signatures are written by hand from the paper in `tests/units/row_*.py`.
 `test_what_the_check_refuses` fails on this branch alone: its sample reads a property that only the
 program of `work/once` has; against that program it passes.
+
+## The last repair, by cause (DEC-035)
+
+`tests/units/test_actor_host.py`, `test_context_host.py` and `hostile.py`. Each place where a host is asked
+while a call runs, the lookup of its method too, raises each of nine kinds of exception with a secret,
+which is in nothing that the caller gets; wrong answers that fail when looked into are refused unread;
+each abstract part is left out once; each text is refused when empty; each stored thing is judged the
+same in every state. The sealed sample and both earlier blind ones, 126 entries, are all noticed by
+assertion on 3.12 and 3.13 (before: 123). The issuer of a verifier is read, unguarded, when the host makes
+an entry; the paper promises nothing there, and no test says either way.
