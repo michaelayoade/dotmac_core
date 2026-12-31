@@ -53,6 +53,9 @@ SOURCE: Final = ROOT / "src"
 CLEAN: Final = {
     **{name: value for name, value in os.environ.items() if name != "PYTEST_ADDOPTS"},
     "PYTHONDONTWRITEBYTECODE": "1",
+    # One order of sets in every run of the tool, so that a test has one name in
+    # all of them. The ordinary test run keeps a random one.
+    "PYTHONHASHSEED": "0",
     # Where ``fault_report`` is, the plugin that writes down what happened.
     "PYTHONPATH": str(ROOT / "tools"),
 }
@@ -339,6 +342,15 @@ def _whole(report: list[dict[str, object]], end: dict[str, object]) -> bool:
     )
 
 
+def _named(report: list[dict[str, object]], kind: str) -> frozenset[str]:
+    return frozenset(str(one["test"]) for one in report if one.get("kind") == kind)
+
+
+def _passed(report: list[dict[str, object]]) -> frozenset[str]:
+    """Name the tests that passed: their call did, and no step is unverified."""
+    return _named(report, "passed") - _named(report, "unverified")
+
+
 def judged(report: list[dict[str, object]], returned: int, base: Baseline) -> Seen:
     """Read a run from its report and the exit code of its process."""
     end = next((one for one in report if one["phase"] == "end"), None)
@@ -363,11 +375,8 @@ def judged(report: list[dict[str, object]], returned: int, base: Baseline) -> Se
                 return Seen(name, test, str(one["phase"]), str(one["said"]), at)
     if not _whole(report, end):
         return Seen(_broken(end))
-    # "Not noticed" is said of as many passed tests as without the fault: one that
-    # is gone, or was never reached, has not passed here. Counted, since the name
-    # of a test can hold an address, which differs from run to run.
-    passed = {one["test"] for one in report if one.get("kind") == "passed"}
-    every = end["ended"] == pytest.ExitCode.OK and len(passed) >= len(base.passed)
+    # "Not noticed" is said of exactly the tests that passed without the fault.
+    every = end["ended"] == pytest.ExitCode.OK and _passed(report) == base.passed
     return Seen(UNNOTICED if every else UNVERIFIED)
 
 
@@ -418,12 +427,7 @@ def baseline() -> Baseline:
     why = _unfinished(end, returned)
     if why or end is None:
         return Baseline(why)
-    of = {
-        kind: frozenset(str(one["test"]) for one in report if one.get("kind") == kind)
-        for kind in ("passed", "unverified")
-    }
-    # A test with any step that isn't verified has not passed.
-    passed = of["passed"] - of["unverified"]
+    passed = _passed(report)
     failed = next(
         (
             one
@@ -436,7 +440,7 @@ def baseline() -> Baseline:
         why = f"a failure in {failed['test']}"
     elif not (_whole(report, end) and passed and returned == pytest.ExitCode.OK):
         why = "no test passed, or the run didn't end well"
-    return Baseline(why, of["unverified"], passed)
+    return Baseline(why, _named(report, "unverified"), passed)
 
 
 def outcome(path: Path, faulty: str, base: Baseline) -> Seen:

@@ -9,6 +9,7 @@ import shutil
 import subprocess
 import sys
 from collections.abc import Callable
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 import pytest
@@ -40,14 +41,16 @@ def _expected(tool: str) -> set[Refusal]:
     }
 
 
-def _run(*command: str) -> str:
-    done = subprocess.run(  # noqa: S603
-        [*command, *map(str, REFUSED)],
-        cwd=ROOT,
-        capture_output=True,
-        text=True,
-        check=False,
+def _ran(
+    command: list[str], env: dict[str, str] | None = None
+) -> subprocess.CompletedProcess[str]:
+    return subprocess.run(  # noqa: S603
+        command, cwd=ROOT, env=env, capture_output=True, text=True, check=False
     )
+
+
+def _run(*command: str) -> str:
+    done = _ran([*command, *map(str, REFUSED)])
     assert done.returncode == 1, done.stdout + done.stderr
     return done.stdout
 
@@ -1868,30 +1871,88 @@ def test_a_test_with_an_unverified_step_has_not_passed(
     assert [one.partition("::")[2] for one in base.passed] == ["test_nothing"]
 
 
-@pytest.mark.parametrize(
-    ("changed", "collected"),
-    [({}, 0), ({"ended": 1, "stopped": True}, 0), ({}, 1)],
-    ids=["a test that passed before is gone", "stopped without a failure", "whole"],
-)
-def test_not_noticed_is_asked_of_every_test_that_passed(
-    changed: dict[str, object], collected: int
-) -> None:
-    end: dict[str, object] = {"phase": "end", "ended": 0, "stopped": False}
-    report: list[dict[str, object]] = [
-        {"phase": "started", "test": "u"},
-        {"phase": "call", "test": "u", "kind": "passed", "said": ""},
-        {"phase": "done", "test": "u"},
-    ]
-    if collected:
+def _report(*ran: str, **end: object) -> list[dict[str, object]]:
+    """Make a report: each name passed its call; ``name?`` then wasn't verified."""
+    report: list[dict[str, object]] = []
+    for one in ran:
+        test = one.removesuffix("?")
         report += [
-            {"phase": "started", "test": "t"},
-            {"phase": "call", "test": "t", "kind": "passed", "said": ""},
-            {"phase": "done", "test": "t"},
+            {"phase": "started", "test": test},
+            {"phase": "call", "test": test, "kind": "passed", "said": ""},
+            {"phase": "done", "test": test},
         ]
-    report.append(end | {"collected": 1 + collected} | changed)
-    base = faults.Baseline("", frozenset(), frozenset({"t", "u"}))
+        if one != test:
+            after = {"phase": "teardown", "kind": "unverified", "said": ""}
+            report.append(after | {"test": test})
+    said = {"phase": "end", "ended": 0, "stopped": False, "collected": len(ran)}
+    return [*report, said | end]
+
+
+@pytest.mark.parametrize(
+    ("report", "whole"),
+    [
+        (_report("t", "u"), True),
+        (_report("t", "u", "b?"), True),
+        (_report("u"), False),
+        (_report("u", "b?"), False),
+        (_report("u", "c"), False),
+        (_report("t", "u", "c"), False),
+        (_report("t", "u", ended=1, stopped=True), False),
+    ],
+    ids=[
+        "the same",
+        "one not verified as before",
+        "a test is gone",
+        "gone, and another skips in teardown",
+        "replaced by another",
+        "one more",
+        "stopped without a failure",
+    ],
+)
+def test_not_noticed_is_asked_of_the_tests_that_passed_by_name(
+    report: list[dict[str, object]], *, whole: bool
+) -> None:
+    base = faults.Baseline("", frozenset({"b"}), frozenset({"t", "u"}))
     seen = faults.judged(report, int(str(report[-1]["ended"])), base)
-    assert (seen.outcome == faults.UNNOTICED) is bool(collected)
+    assert (seen.outcome == faults.UNNOTICED) is whole
+
+
+#: Which name is skipped follows the order of a set, so the hash seed.
+FROM_A_SET = """
+import pytest
+
+LETTERS = list(set("abcdefghijklmnopqrstuvwxyz"))
+
+@pytest.mark.parametrize("letter", LETTERS, ids=[f"n{at}" for at in range(26)])
+def test_letter(letter):
+    if letter == "a":
+        pytest.skip("not this one")
+"""
+
+
+def test_every_run_of_the_tool_has_one_hash_seed(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    path = _made_up(tmp_path, monkeypatch, (FROM_A_SET,))
+    first, second = faults.baseline(), faults.baseline()
+    assert first == second
+    assert first.why == ""
+    assert faults.outcome(path, MODULE, first).outcome == faults.UNNOTICED
+
+
+def test_the_unit_tests_have_the_same_names_in_every_run() -> None:
+    command = [*faults.PYTEST[:5], "-q", "--collect-only", "tests/units"]
+    with ThreadPoolExecutor() as pool:
+        ran = pool.map(
+            lambda seed: _ran(command, {**faults.CLEAN, "PYTHONHASHSEED": seed}),
+            "1234",
+        )
+        names = [
+            [line for line in one.stdout.splitlines() if "::" in line] for one in ran
+        ]
+    assert names[0]
+    assert not [line for line in names[0] if " at 0x" in line]
+    assert names[1:] == names[:1] * 3
 
 
 HIDES_ITSELF = """
