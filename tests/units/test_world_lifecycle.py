@@ -133,6 +133,39 @@ def move_of(code: str, before: State, after: State, needs: tuple = ()) -> Move:
     return move
 
 
+class Label(str):
+    """A name of a class of its own, which can't be compared with another."""
+
+    __slots__ = ()
+    __hash__ = str.__hash__
+
+    def __eq__(self, other: object) -> bool:
+        if isinstance(other, Label) and other is not self:
+            words = "names are not compared"
+            raise TypeError(words)
+        return str.__eq__(self, other)
+
+
+def own_names() -> None:
+    """A state is known by which it is, never by comparing its name (K15a)."""
+    labelled = Enum("Labelled", [(Label("A"), 1), (Label("B"), 2)])
+    first, second = labelled.__members__.values()
+
+    class Named(Record):
+        state: Declared[labelled] = field(ChoiceField(choices=labelled), default=first)
+
+    doctype = gives(define, "sample.named", 1, Named).doctype
+    moves = (
+        gives(Move, "go", first, second),
+        gives(Move, "go", second, first),
+    )
+    life = gives(Lifecycle, doctype, Named.state, start=first, moves=moves)
+    for now, then in ((first, second), (second, first)):
+        answer = gives(life.after, "go", now)
+        assert type(answer) is Accepted
+        assert answer.value is then
+
+
 def life_of(
     moves: tuple,
     doctype: object = MULTI,
@@ -1333,6 +1366,7 @@ def showing() -> None:
 
 
 def test_the_world_of_lifecycles() -> None:
+    own_names()
     one_move()
     side_by_side()
     three_of_one_code()

@@ -201,3 +201,9 @@ marks as controls, which change nothing.
 
 A class of the same name (`namesake` in `fixed.py`) stands at each place that asks
 for the exact class (`other_classes`).
+
+Of the entries that no test noticed, one breaks the paper (a state known by which it
+is) and is now held by `own_names`. Two are left out, as the coordinator judged them:
+the needs that are answered may be the move's own tuple or an equal one, and no paper
+promises which; a move equal to itself without comparing its parts shows only after the
+module is reloaded or in a subclass of a final class, and no paper promises that either.

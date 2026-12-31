@@ -164,3 +164,7 @@ marks as controls, which change nothing.
 
 A class of the same name (`namesake` in `fixed.py`) stands at each place that asks
 for the exact class (`other_classes`).
+
+A comparison that sorts the values of a frozenset changes nothing for values that can
+be shown; one that can't (a whole number of 5,001 digits) makes it raise, and equal
+ones are no longer equal. `unshowable_values` holds it.

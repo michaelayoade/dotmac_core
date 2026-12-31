@@ -811,6 +811,17 @@ def crossed_counts() -> None:
     told_apart(*pairs_of(doctype, records))
 
 
+def unshowable_values() -> None:
+    """Equal values are equal also where one of them can't be shown (K06b)."""
+    doctype, make = shaped(
+        Member("set", gives(lets_in.holding, frozenset()), default=None)
+    )
+    one, two = (make({"extended.set": frozenset({10**5000})}) for _ in range(2))
+    ((first, second),) = pairs_of(doctype, [(one, two)])
+    for other in (first, second):
+        assert gives(operator.eq, first, other) is True
+
+
 def record_of(schema: Schema) -> object:
     answer = record_from(Node, {"name": "a"}, schema)
     assert isinstance(answer, Accepted)
@@ -840,3 +851,4 @@ def test_the_world_of_snapshots() -> None:
     crossed_keys()
     crossed_ids()
     crossed_counts()
+    unshowable_values()
