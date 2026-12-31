@@ -14,18 +14,15 @@ from dotmac_core.schema import Member, Record, Schema
 from dotmac_core.uuid_field import UuidField
 
 
-class _Reader(Protocol):
-    def __call__(self, holder: object, name: str, /) -> object:
-        """Give what is held under a name."""
-
-
 class _Call(Protocol):
     def __call__(self, *given: object) -> object:
         """Answer what was given."""
 
 
-def _is_call(value: object) -> TypeGuard[_Call]:
-    return callable(value)
+class _Reader(Protocol):
+    """``getattr``, for what is held under a name and can be called."""
+
+    def __call__(self, holder: object, name: str, /) -> _Call: ...
 
 
 # ``getattr`` with a result that has no ``Any`` in it.
@@ -34,8 +31,7 @@ _held: Final[_Reader] = getattr
 
 def _called(holder: object, name: str, *given: object) -> object:
     """Call what is held: the class of ``list[int]``, and ``ForwardRef``."""
-    call = _held(holder, name)
-    return call(*given) if _is_call(call) else None
+    return _held(holder, name)(*given)
 
 
 def _forward(name: str) -> object:
@@ -46,14 +42,21 @@ def _is_several(item: object) -> TypeGuard[tuple[object, ...]]:
     return type(item) is tuple
 
 
+def _is_text(part: object) -> TypeGuard[str]:
+    # By its class: a stand-in may claim to be a text.
+    return issubclass(type(part), str)
+
+
 def _as_written(part: object) -> object:
     """Give one part as ``typing`` would, but no text of a class of its own."""
-    if issubclass(type(part), str) and type(part) is not str:
-        setting, rule = "Ref", "must be written with a record class or its name"
-        raise DefinitionError(setting, rule)
     if part is None:
         return type(None)
-    return _forward(part) if type(part) is str else part
+    if not _is_text(part):
+        return part
+    if type(part) is not str:
+        setting, rule = "Ref", "must be written with a record class or its name"
+        raise DefinitionError(setting, rule)
+    return _forward(part)
 
 
 ID: Final[Member] = Member("id", UuidField())

@@ -5,6 +5,7 @@ import pickle
 import re
 import subprocess
 import sys
+from collections import namedtuple
 from collections.abc import Callable
 from dataclasses import dataclass
 from decimal import Decimal
@@ -55,6 +56,7 @@ from dotmac_core.fields import (
 )
 from dotmac_core.integer_field import HIGHEST, IntegerField
 from dotmac_core.lifecycle import Lifecycle, NoLifecycle
+from dotmac_core.link import Link
 from dotmac_core.record import record_from
 from dotmac_core.schema import (
     Member,
@@ -928,3 +930,26 @@ def test_a_ref_beside_a_name_is_refused_when_it_runs() -> None:
     written = gives(getitem, Ref, the().Node)
     answer = said(or_, written, "Later")
     assert answer.startswith("TypeError: ")
+
+
+class OwnTuple(tuple):
+    """A tuple of another class than ``tuple``."""
+
+    __slots__ = ()
+
+
+@pytest.mark.parametrize("count", [0, 1, 2])
+@pytest.mark.parametrize("kind", ["plain subclass", "named"])
+def test_a_tuple_of_its_own_class_is_one_part(kind: str, count: int) -> None:
+    node = the().Node
+    if kind == "named":
+        named = namedtuple("Named", ["a", "b"][:count])  # noqa: PYI024  # its class counts
+        item = gives(named, *[node] * count)
+    else:
+        item = gives(OwnTuple, [node] * count)
+    written = gives(getitem, Ref, item)
+    parts = gives(get_args, written)
+    assert len(parts) == 1
+    assert parts[0] is item
+    answer = said(Link, "sample.node", written)
+    assert answer == "DefinitionError: sample.node: must be written as Ref[...]"
