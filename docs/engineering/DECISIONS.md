@@ -232,6 +232,14 @@ Decided. (1) No third patch. The types come from mypy, which the project already
 
 Principles: CP03, DP07, DP13, DP34, DP38. The coordinator had proposed to accept rows with the gaps read by hand. Declined by an independent reviewer: it changes a requirement that DEC-028 says stays, and nobody knows all the silent gaps. Every requirement of DEC-023 to DEC-028 stays.
 
+**DEC-030 · 31 December 2026 · The crossing ends, two checks are asked once for all rows, and the measure goes to the owner (D-094, replaces DEC-026, 2 and 3).** The blind proof of DEC-027 noticed 78 of 94 likely mistakes without the shared list and 80 with it ([figures](../kernel-plan/evidence/D-094-proof.md)). A second independent review went through all 84 misses so far and corrected its own first advice, on which DEC-026 rested: what a list holds doesn't carry over to the next sample.
+
+Decided. (1) The crossing isn't extended. What is built stays, since it is green and costs little. K08b keeps its one table. The tables in the papers of K17a, K10a, K19a and K19b stay too: they settled thirteen open cells. (2) Two checks are built once for all rows, since each closes a whole kind: every right use of the core in a unit test is asked in a way that a crash becomes an assertion (15 of the 45 blind misses were noticed only by a crash), and every public signature is held against a table written by hand from the papers. (3) Then near misses and silence, if a trial on K08a carries: a new author seals 40 mistakes first, and it goes on only if at least half of what passed before is noticed. (4) Nothing else is rolled out to several rows before one row has shown, by a sample of somebody else, that it helps. DEC-026 wasn't tried so, and that was the coordinator's mistake.
+
+**Pending, for the owner:** the clean sample that DEC-024 and DEC-025 ask for. By the reviewer's estimate 7 to 9% of likely mistakes still pass after (2) and (3), so that a sample of 23 is clean in one or two tries of ten, by luck and not by quality; five rows had a clean one and missed in the next. The measure was the coordinator's addition. The rule of [DELIVERY.md](../kernel-plan/DELIVERY.md) is that all generated, meaningful faults are detected, with the generator itself protected. To change what an acceptance promises is not the coordinator's to decide. Until it is decided the requirement holds, and no row is accepted against it.
+
+Principles: DP13, DP33, DP38.
+
 ## Recording a material choice
 
 The coordinator adds an entry when a decision affects multiple assignments, changes a shared contract or priority, introduces significant cost or risk, or needs an authorised decision. Link an existing decision record instead of repeating it. Give new entries the next unused DEC number. Preserve earlier entries and cross-link superseding decisions. Record a pending recommendation as pending. Do not treat it as permission to proceed.
