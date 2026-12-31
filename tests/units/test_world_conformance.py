@@ -36,12 +36,13 @@ class Host:
 
 # Good values: what the kind does with each, by its part.
 GOOD = {"fine": Box(1), "also": Box(2), "lax": Box(8), "lost": Box(20)}
-GOOD |= {"changed": Box(5), "movable": Box([1]), "both": Box(7)}
+GOOD |= {"changed": Box(5), "movable": Box([1]), "both": Box(7), "cracked": Box(9)}
 GOOD_SAYS = {"fine": (), "also": (), "lost": ("refused",), "changed": ("changed",)}
 GOOD_SAYS |= {
     "movable": ("can change",),
     "lax": ("accepted with something else inside",),
     "both": ("changed", "accepted with something else inside"),
+    "cracked": ("refused", "accepted with something else inside"),
 }
 # Wrong values: what the kind does with each.
 WRONG = {"refused": Box(30), "taken": Box(3), "bare": Box(31), "loose": Box(32)}
@@ -83,7 +84,9 @@ class Boxes(FieldType[Box, object]):
             return Rejected((WrongType(),))
         if self.name == "strict" and part == 2:
             return Rejected((WrongType(),))
-        if value.extra != 0 and not (part in (7, 8) or Host.lenient):
+        if part == 9 and value.extra == 0:
+            return Rejected((WrongType(),))
+        if value.extra != 0 and not (part in (7, 8, 9) or Host.lenient):
             return Rejected((WrongType(),))
         if part in (5, 7):
             return Accepted(Box(6))
@@ -182,6 +185,29 @@ def test_every_thing_of_another_class_and_what_is_not_there() -> None:
         fault = "IsMissing" if how == "nothing" else "IsNull"
         answer = gives(problems, Takes(0, how), good=(Box(1),), wrong=(Box(30),))
         if answer != (f"{label}: {fault} is expected",):
+            wrong.append((how, answer))
+    assert not wrong, wrong[:3]
+
+
+def test_a_broken_rule_and_examples_that_are_not_shown() -> None:
+    wrong = []
+    shown = product(range(len(FOREIGN)), ((), (Box(1),)), ((), (Box(30),)))
+    for which, goods, wrongs in shown:
+        one = FOREIGN[which]
+        name = "object" if one is object else type(one).__name__
+        lines = {f"{name}: WrongType is expected"}
+        lines |= set() if goods else {"no good value is shown"}
+        lines |= set() if wrongs else {"no wrong value is shown"}
+        answer = gives(problems, Takes(which, "taken"), good=goods, wrong=wrongs)
+        if not same(answer, lines):
+            wrong.append((which, len(goods), len(wrongs), answer))
+    for how, line in (
+        ("nothing", "nothing given: IsMissing is expected"),
+        ("null", "null: IsNull is expected"),
+    ):
+        answer = gives(problems, Takes(0, how), good=(), wrong=())
+        lines = {line, "no good value is shown", "no wrong value is shown"}
+        if not same(answer, lines):
             wrong.append((how, answer))
     assert not wrong, wrong[:3]
 

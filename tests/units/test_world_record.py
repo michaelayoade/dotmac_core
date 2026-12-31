@@ -84,9 +84,10 @@ def test_every_part_of_every_record_and_two_at_once() -> None:
             told = [("a", "q", True), ("b", 1, False)]
             for source in sources:
                 number = offset + len(source)
-                data[f"{source}.one"] = number
+                if not offset:
+                    data[f"{source}.one"] = number
                 data[f"{source}.two"] = source[:3]
-                told.append((f"{source}.one", number, True))
+                told.append((f"{source}.one", 1 if offset else number, not offset))
                 told.append((f"{source}.two", source[:3], True))
                 told.append((f"{source}.three", 3, False))
             records.append((made(Base, data, schema), sources, offset, plain(*told)))
@@ -98,7 +99,9 @@ def test_every_part_of_every_record_and_two_at_once() -> None:
             part = gives(part_of, one, source, Grading)
             number = offset + len(source)
             expected = plain(
-                ("one", number, True), ("two", source[:3], True), ("three", 3, False)
+                ("one", 1 if offset else number, not offset),
+                ("two", source[:3], True),
+                ("three", 3, False),
             )
             if type(part) is not Grading or held(part) != expected:
                 wrong.append((sources, offset, source))

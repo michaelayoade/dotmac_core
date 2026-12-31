@@ -139,6 +139,15 @@ def extended() -> Schema:
     return schema_of(Node).extended("hr", schema_of(Leaf))
 
 
+def test_two_authors_classes_of_one_name() -> None:
+    wrong = []
+    for record in (Node, OTHER, Node):
+        made = gives(define, "sample.node", 1, record)
+        if not looks_like(made, "sample.node", 1, record, told(record)):
+            wrong.append(record)
+    assert not wrong, wrong
+
+
 def test_every_revision_of_every_schema() -> None:
     wrong = []
     schemas = ((None, ()), (schema_of(Node), ()), (extended(), ("hr",)))
@@ -201,6 +210,9 @@ def test_every_kept_name_in_every_place() -> None:  # noqa: C901  # one world
         extra = [Member(n, IntegerField()) for n in ("x", "y", "z")]
         extra[place] = Member(name, IntegerField())
         schema = schema_of(Node).extended("hr", Schema("More", tuple(extra)))
+        again = said(define, "sample.node", 2, Node, schema=schema)
+        if again != "made":
+            wrong.append((place, name, again))
         answer = said(define, "sample.node", 1, Node, schema=schema)
         if answer != "made":
             wrong.append((place, name, answer))
@@ -280,7 +292,10 @@ def test_every_two_doctypes_side_by_side() -> None:  # noqa: C901  # one world
         full = schema_of(record).extended("hr", schema_of(Leaf)) if schema else None
         answer = gives(record_from, record, data, full)
         assert type(answer) is Accepted, answer
-        records[record, schema] = answer.value
+        records[record, schema, 1] = answer.value
+        equal = gives(record_from, record, data, full)
+        assert type(equal) is Accepted, equal
+        records[record, schema, 2] = equal.value
     for name, kind in [*kinds.items(), *reversed(kinds.items())]:
         key, revision, record_name, schema = name.split()
         chosen = {"Node": Node, "Leaf": Leaf}[record_name]
@@ -291,7 +306,7 @@ def test_every_two_doctypes_side_by_side() -> None:  # noqa: C901  # one world
             wrong.append((name, "another class"))
         if repr(kind) != f"DocType({key}, revision {revision})":
             wrong.append((name, "what it shows"))
-        for (record, extended_), value in records.items():
+        for (record, extended_, _), value in records.items():
             fits = record is chosen
             fits = fits and str(extended_) == schema
             refusal = f"DefinitionError: {key}: must have a record of this DocType"

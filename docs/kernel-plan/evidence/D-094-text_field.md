@@ -1,0 +1,26 @@
+# D-094 · `text_field` (K05.1b)
+
+World and size: the paper of the row. Test: `tests/units/test_world_text_field.py`.
+
+Each fault was planted alone in a copy of `src/`, and only the worlds of the row were run. It
+counts as noticed when a test fails by an assertion in its call. Without a fault every test
+passes. Python 3.12.15 and 3.13.16 gave the same result. The row in all: 64
+planted, 64 noticed.
+
+| Faults | Planted | Noticed |
+|---|---:|---:|
+| Named by the review | 1 | 1 |
+| New: remembered, handed to a constructor, two rules | 2 | 2 |
+
+## Each planted fault
+
+To repeat one: in `src/dotmac_core/text_field.py`, replace the first text by the second at the line
+given. Line breaks and indentation are written as single spaces; keep those of the file.
+
+| At | Fault | Change |
+|---|---|---|
+| `text_field.py:95` | characters scanned only to the longest length | `for position, character in enumerate(text):` -> `for position, character in enumerate(text[: self.max_length]):` |
+| `text_field.py:99` | too short and forbidden: only forbidden | `if len(text) < self.min_length:` -> `if not errors and len(text) < self.min_length:` |
+| `text_field.py:102` | too long hands on the other limit | `errors.append(TooLong(maximum=self.max_length, actual=len(text)))` -> `errors.append(TooLong(maximum=self.max_length, actual=self.min_length if errors else len(text)))` |
+
+Outside the world: Other characters than those listed; very long text.

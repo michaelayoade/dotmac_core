@@ -87,7 +87,8 @@ def test_every_value_of_three_fields_in_turn() -> None:
     for limits in ((9, 1), (1, 9), (9, 1), (0, 0), (9, 9)):
         Upto.most = {"one": limits[0], "two": limits[1]}
         for value, (name, one) in product(
-            (MISSING, None, -1, 0, 1, 2, 9, 10, "a", True), fields.items()
+            (MISSING, None, -1, 0, None, 1, 2, None, 9, 10, "a", None, True),
+            fields.items(),
         ):
             if apart(gives(one.validate, value)) != reckoned(name, value):
                 wrong.append((limits, name, value))

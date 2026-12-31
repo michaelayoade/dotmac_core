@@ -53,7 +53,7 @@ def reckoned(text: str, least: int, most: int) -> object:
     return (Accepted, apart(text))
 
 
-def test_every_pair_of_limits_and_every_text() -> None:  # noqa: C901  # one world
+def test_every_pair_of_limits_and_every_text() -> None:
     wrong = []
     for least_said, most in LIMITS:
         limits = {"max_length": most}
