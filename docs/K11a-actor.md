@@ -271,6 +271,12 @@ one identity listed twice, and the wrong programs that need no list (their examp
 - Gates: one module in `tools/architecture.py`, one file in `TYPED`, and `actor.py` among the files of the
   declaration check, since it declares a record. Nothing is weakened.
 
+D-096 (an identity listed twice) changes one rule: a new test in `test_actor.py`, red before the code.
+No test expected such an answer to sign anybody in, and no verifier, directory or clock of the tests
+gives one. Only `actor.py` changes; `context.py` uses nothing that changes, and no other module judges
+a directory's answer. The world of D-094 gains the repeated identity, the near texts and overlapping
+calls. All protections stay.
+
 ## Accepted when
 
 The row K11a of [the queue](kernel-plan/WORK.md) holds, the tests failed first, Gate B of

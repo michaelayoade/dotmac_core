@@ -650,6 +650,23 @@ def test_every_pair_of_an_answer_is_judged(beside: Known) -> None:
         assert refused(way, badge()) is Reason.UNKNOWN
 
 
+@pytest.mark.parametrize(
+    "withdrawn",
+    [(True, False), (False, True), (True, True), (False, False)],
+    ids=["gone first", "live first", "gone twice", "live twice"],
+)
+def test_one_identity_listed_twice(withdrawn: tuple[bool, bool]) -> None:
+    first, second = [(identity(withdrawn=one), subject()) for one in withdrawn]
+    other = (identity(14, withdrawn=True), subject())
+    for known in (
+        (first, second),
+        (first, other, second),
+        (other, first, second),
+        (first, second, other),
+    ):
+        assert refused(entry(*known), badge()) is Reason.UNKNOWN
+
+
 def test_an_old_badge_never_becomes_somebody_else() -> None:
     adas = (identity(withdrawn=True), subject())
     bens = (identity(14, "ada", BEN), subject(BEN))
