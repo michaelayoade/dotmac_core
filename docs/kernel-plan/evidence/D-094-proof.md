@@ -13,6 +13,10 @@ the tests nor the list. Planted on Python 3.12 and 3.13, on `work/worlds-links` 
 
 Two of 25 were taken out for K06b, K15a and K08a, since something like it had been planted before.
 
+**What the shared list added: next to nothing.** The same 94 on the tests just before it (`6781d9d`, Python 3.12): 78 noticed, against 80
+with it. K06b 19 and 20, K15a 20 and 21, K07a 21 and 21, K08a 18 and 18. The trial that spoke for the list, 24 of 26, was made by the author
+of the list, who knew the mistakes. DEC-026 had called that weak proof, rightly. The work on it is stopped until the review is done.
+
 **What passed.** Mostly something that looks right and must be refused: a `Defined` taken for its DocType (K06b, K08a), an accented letter in
 an owner's name, a short name for a full key, bytes for a text (K08a). Then a way of calling, in three rows: an argument that may be
 given by name was made positional only (K06b), or one that must be given by name could be given by place (K15a, K07a). Then class
