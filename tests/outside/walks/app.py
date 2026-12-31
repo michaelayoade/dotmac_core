@@ -221,7 +221,33 @@ def show_own_kind() -> None:
     print(f"problem found: {found[0]}")
 
 
+def show_stored_built_in() -> None:
+    """A built-in kind, chosen and set by an application's administrator."""
+    stored: dict[str, object] = {
+        "kind": "integer",
+        "settings": {"minimum": 0, "maximum": 12},
+        "null": False,
+    }
+    built = Kinds(BUILT_IN).build(stored["kind"], stored["settings"], null=stored["null"])
+    if not isinstance(built, Accepted):
+        raise NotAsExpected("the stored field could not be built")
+    own = Schema("Own", (Member("stiles", built.value),))
+    full = schema_of(Walk).extended("own", own)
+
+    answer = record_from(Walk, {**GIVEN, "own.stiles": 4}, full)
+    if not isinstance(answer, Accepted):
+        raise NotAsExpected("the walk was rejected")
+    stiles: int | None = values_of(answer.value).read("own.stiles", int)
+    expect(stiles, 4)
+    expect(
+        record_from(Walk, {**GIVEN, "own.stiles": 13}, full),
+        Rejected((Refused("own.stiles", (TooLarge(12),)),)),
+    )
+
+
 def show_from_data() -> None:
+    show_stored_built_in()
+
     kinds = Kinds(
         (*BUILT_IN, KindWithSettings("walks.duration", DurationSettings, duration_from))
     )
