@@ -240,6 +240,25 @@ Decided. (1) The crossing isn't extended. What is built stays, since it is green
 
 Principles: DP13, DP33, DP38.
 
+**DEC-031 · 31 December 2026 · Every known fault is noticed; the blind sample measures (D-094, replaces "all of them must be noticed" in a fresh sample in DEC-023 (3), DEC-024 (3), DEC-025 (4) and DEC-027 (3), and settles what DEC-030 left pending).** Authority: the coordinator put the choice to the owner with its price; the owner answered "use master doc and decide".
+
+*What the master says.* [DELIVERY.md](../kernel-plan/DELIVERY.md) asks for 100% detection of meaningful deliberate faults, all generated ones detected, with the generator itself protected. DP13 forbids redefining success to meet a deadline or improve a metric. DP04 asks that what stays unknown is said. DP19 asks for an exit condition before another round. DP38 asks that ineffective controls are recorded and changed.
+
+*Why this isn't a lower bar for the sake of time.* The clean sample can't prove what it was meant to. Likely mistakes have no end, so that no finite set of tests notices them all. Drawing again until a sample is clean selects luck: five rows had a clean one and missed in the next. It would be refused with no deadline at all. What the master asks for stays whole.
+
+Decided, for every row of the Kernel. A row is accepted when, besides all other gates:
+1. **every fault that is known is noticed by an assertion:** all that the fault tool makes on `main`, all that its extension makes once it is qualified (DEC-029), and every fault ever planted by hand for the row, its samples included. One that changes nothing is left out only by the judgement of somebody else;
+2. **the two checks of DEC-030 (2) hold;**
+3. **one blind sample measured it,** 25 likely mistakes by somebody who knows neither tests nor lists. Every miss is repaired, with its like places in the row, and planted again. A crash counts as a miss. The figure stands in the evidence, whatever it is;
+4. **the sample stops the row** if it shows a fault in the program, or if 4 or more of 25 (16%) are missed. Then the cause is looked for, repaired, and a new sample measures it. The limit was set before any further sample was planted;
+5. **access is stricter:** in K11a, K11b, K12a and every later row that decides who may do or see what, no miss may let somebody in wrongly, give a right, or show another tenant's data. One such miss is repaired and asks for a new sample, until one has none.
+
+*What an acceptance no longer says:* that the tests notice every likely mistake. About one of ten subtle ones may pass them. Review, the integrated tests and the later rows are what is left against those.
+
+*The samples already planted* count as measured, by the same limit: K06b 3 of 23 and K15a 2 of 23 stay below it. K07a, 4 of 25, and K08a, 5 of 23, don't, and get a new one after the two checks. Samples of earlier versions don't count.
+
+Principles: DP04, DP13, DP19, DP25, DP38. Reconsider if a later row or a user meets a fault that tests of an accepted row should have noticed.
+
 ## Recording a material choice
 
 The coordinator adds an entry when a decision affects multiple assignments, changes a shared contract or priority, introduces significant cost or risk, or needs an authorised decision. Link an existing decision record instead of repeating it. Give new entries the next unused DEC number. Preserve earlier entries and cross-link superseding decisions. Record a pending recommendation as pending. Do not treat it as permission to proceed.
