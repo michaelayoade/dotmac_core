@@ -68,6 +68,16 @@ At `8e5eeb3`, K17a's handoff required K12a for code but the queue's `After` colu
 
 **DEC-015 · 31 December 2026 · No licence for now.** Michael chose to grant no licence and to be named as the owner of the rights: [LICENSE](../../LICENSE). Contributions from outside aren't accepted for now. Reason: a licence can be granted later and can't be taken back for a published version (DP22), and nobody has asked for one (DP07). Before any licence a qualified person confirms who owns the code, and how far copyright reaches for code that agents wrote. Recommended then: Apache 2.0. Reconsider when a customer, partner or product needs to use Core.
 
+**DEC-017 · 31 December 2026 · What counts as noticing a fault (D-073, D-078).** The third independent review of `9186c52` rejected the repair with reproduced cases, so the coordinator decides the design (DP03, DP07, DP13). (DEC-016 is taken by an open pull request.)
+
+1. A guarded call is one call with its arguments ready, in every unit test, not in one file. A guarded call is what is handed to a helper that catches, or what stands in `pytest.raises`. One check of the source enforces it, without a list of exceptions. It also refuses `getfixturevalue`, because a fixture could then fail inside a test.
+2. A run is evidence only if it is whole: the exit code of the process is the one in its own report, at least one test was collected, and it ended with "all passed" or "tests failed".
+3. The run without a fault must itself be one whole run in which at least one test passed and none failed. It isn't tried a second time to get a better answer.
+4. Credit needs an assertion in the call phase of a test that passed without the fault. Leaving out the frames of pytest itself, the last frame must be in the tests, so `pytest.fail` in the program earns nothing. An assertion of `unittest` earns nothing either; Core's unit tests don't use it.
+5. Each credit names the file and line of the assertion, also if it has no text.
+
+Declined: crediting any failure of a test as noticed, since the run without a fault passed. It is simpler, but it is less than the [closure cases](../assurance/REVIEW.md#d-073-closure-cases) ask. Declined: telling the arguments from the call while it runs; a rule on the source can be read and reviewed. The full run on the final candidate, on both Python versions, replaces all earlier counts; nothing is reused. Reconsider if the check of the source refuses a useful test that can't be written another way.
+
 ## Recording a material choice
 
 The coordinator adds an entry when a decision affects multiple assignments, changes a shared contract or priority, introduces significant cost or risk, or needs an authorised decision. Link an existing decision record instead of repeating it. Give new entries the next unused DEC number. Preserve earlier entries and cross-link superseding decisions. Record a pending recommendation as pending. Do not treat it as permission to proceed.
