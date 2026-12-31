@@ -12,7 +12,11 @@ The following entries point to the project guidance in `dotmac_core@18a36f758292
 |---|---|---|---|
 | DEC-001 | [Customer-managed settings](../domain-plan/SETTINGS.md). Authorised administrators supply supported policies and effective periods. | The same package can serve different customers without embedding statutory assumptions. | A supported choice cannot express the required behaviour, or a mandatory invariant is in doubt. |
 | DEC-002 | [Ownership of delivery](README.md#executive-delegate). One coordinator directs work within the existing mandate and preserves independent challenge. | This makes ownership clear and leaves reserved decisions with the appropriate human. | The owner changes the mandate or evidence shows a conflict of responsibilities. |
-| DEC-003 | [Agent limits](README.md#agent-limits). One coordinator can use up to three active delegates. | Preserve review capacity and avoid conflicting work. | Independent priority work repeatedly waits only for a slot. Apply the [capacity decision](README.md#when-to-change-the-active-team) before proposing a trial. |
+| DEC-003 | [Agent limits](README.md#agent-limits). One coordinator can use up to three active delegates. | Preserve review capacity and avoid conflicting work. | Independent priority work repeatedly waits only for a slot. See DEC-004 for the current staffing decision process. |
+
+## Subsequent direction
+
+**DEC-004 · 31 December 2026 · Autonomous staffing.** Michael delegated routine delivery and staffing decisions to the coordinator. This supersedes the escalation procedure for DEC-003 and retains its current capacity limit. Apply [DP14, DP23 and DP27](../../ROADMAP.md#coordinator-decision-principles) and the [staffing rules](README.md#when-to-change-the-active-team). A manual approval round would leave ready work waiting. The coordinator chooses the active team, tests a different allocation within available limits and reverses it if quality, cost or throughput deteriorates. Reassess when effective limits change. A full team does not require a decision from Michael.
 
 ## Recording a material choice
 

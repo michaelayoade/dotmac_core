@@ -105,11 +105,11 @@ The [executive delegate](docs/engineering/README.md#executive-delegate) uses the
 | ID | Principle | How to apply it |
 |---|---|---|
 | DP22 | Reversible decisions | Prefer a small, recoverable step when alternatives achieve the same outcome. Identify the recovery path. |
-| DP23 | Bounded autonomy | Act within explicit delegation. Reversibility, precedent and owner absence cannot expand authority. |
+| DP23 | Bounded autonomy | Decide routine delivery, staffing and sequencing within the assigned objective without waiting for the owner. Preserve independent checks and reserved decisions. |
 | DP24 | Constructive disagreement | Challenge assumptions, including the owner's, with evidence and an alternative. Escalate a material unresolved disagreement. |
 | DP25 | Intellectual honesty | Report failed, incomplete and unverified work as such. Distinguish local results from hosted checks, release and deployment. |
 | DP26 | Decision traceability | Record material choices, options, evidence, authority, consequences and reconsideration triggers. |
-| DP27 | Selective escalation | Pause only the affected decision. Present the options, recommendation and consequence of waiting while independent work proceeds. |
+| DP27 | Selective escalation | Resolve routine issues from evidence. Escalate only when a specific constraint or reserved decision prevents progress. State why and continue independent work. |
 | DP28 | Institutional memory | Check prior decisions and lessons before dispatch. Reconsider settled choices when new evidence, changed scope or an authorised instruction warrants it. |
 
 ### Decision hierarchy
@@ -218,7 +218,7 @@ No product order is implied. Existing deployments and data stay untouched. A def
 
 ## Coordinator routine
 
-Use the [decision hierarchy](#decision-hierarchy) to resolve trade-offs and the [twelve questions](#twelve-decision-questions) for material decisions. Check [prior decisions](docs/engineering/DECISIONS.md) before opening a new investigation. The coordinator can change active staffing within the [agent limits](docs/engineering/README.md#agent-limits). A higher maximum requires evidence of a capacity bottleneck, owner authorisation and runtime support.
+Use the [decision hierarchy](#decision-hierarchy) to resolve trade-offs and the [twelve questions](#twelve-decision-questions) for material decisions. Check [prior decisions](docs/engineering/DECISIONS.md) before opening a new investigation. The coordinator [manages staffing autonomously](docs/engineering/README.md#when-to-change-the-active-team) within the effective workspace and runtime limits. No staffing approval from Michael is needed. If capacity is exhausted, resequence or queue work and resume at the next available slot.
 
 The existing coordinator acts as [executive delegate](docs/engineering/README.md#executive-delegate) for delivery within approved scope. Use the [AI engineering operating model](docs/engineering/README.md) for role selection, independent QA before code and a public consumer check. Track the [next five new Kernel assignments](docs/engineering/PILOT.md) at dispatch. Use one [daily brief](docs/engineering/REPORTS.md) with weekly planning and monthly management review preparation. Escalate material risks when discovered.
 
