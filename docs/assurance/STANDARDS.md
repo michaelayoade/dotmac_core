@@ -14,6 +14,7 @@ The table connects public catalogue descriptions to candidate local checks. **Ev
 
 | Standard and edition | Use and boundary | Local IDs |
 |---|---|---|
+| [ISO 30401:2018](https://www.iso.org/standard/68683.html) | Guide for maintaining, reviewing and improving [engineering knowledge](../engineering/KNOWLEDGE.md). Check applicable amendments before any formal mapping. | Q1 Q3 |
 | [ISO 9001:2026](https://www.iso.org/standard/9001) | Guide for process ownership, objectives, feedback, corrective action and management review. Certification deferred. | Q1 Q2 Q3 Q4 |
 | [ISO/IEC/IEEE 90003:2018](https://www.iso.org/standard/74348.html) | Guide for applying ISO 9001:2015 to software. Check differences before reusing any interpretation for 2026. | Q1 Q2 Q3 |
 | [ISO/IEC 27001:2022](https://www.iso.org/standard/27001) and [Amd 1:2024](https://www.iso.org/standard/88435.html) | Baseline for information security management. Verify amendment applicability separately. Governance owns scope, risk decisions, treatment and the Statement of Applicability. | S1 S2 S3 S4 O1 |

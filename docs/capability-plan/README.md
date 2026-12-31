@@ -36,6 +36,8 @@ The following labels are local to this proposal. They do not add prerequisites t
 | P4.4 · Operational lifecycle | P4.3, K19c and relevant recovery and publication guarantees | Disable, restart, re-enable, migrate, back up, restore, revalidate access, replay and execute again. Prove another assembly remains unaffected. |
 | P4.5 · Independent qualification | P4.4 and K19e, with qualified versions of every consumed library | Rebuild outside the source checkout and repeat the proof on the final pinned artifacts with an independent reviewer. No edits to the Kernel or domain library. Identify precisely which operations and configurations passed. |
 
+**State, 31 December 2026.** P4.1 is reviewed: [the contract](CONTRACT.md) at `6d1fce6`, by an independent reader (Codex) in three rounds, with [DEC-011](../engineering/DECISIONS.md) for what they left open. Its one proposal for the Kernel queue, a bounded search in K09c and K16b, is accepted in [DEC-012](../engineering/DECISIONS.md). P4.2 waits for K19b and the qualified library.
+
 The coordinator records the module, workspace, owner, reviewer and entry evidence for each eligible P4 step. Keep every module, migration, fixture and consumer outside the two foundations. K19d/e continue to use the Kernel's synthetic fixtures. P4 is downstream and never a dependency of K19. If a capability exposes a missing universal mechanism, return a minimal domain-free example to the Kernel queue. Return a new domain rule to P3 discovery.
 
 ## Minimum acceptance cases
