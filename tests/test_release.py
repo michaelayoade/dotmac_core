@@ -220,11 +220,14 @@ def test_what_a_consumer_shows_is_read(
     assert seen.python.startswith("3.")
 
 
+HEADINGS = ["a", "b", "c", "d", "e"]
+
+
 def whole() -> dict[str, object]:
     """Give the result of a proof in which nothing is wrong."""
     return {
         step: {"python": "3.12.9", "found": list(wanted)}
-        for step, wanted in release.MUST_SHOW.items()
+        for step, wanted in release.must_show(HEADINGS).items()
     }
 
 
@@ -233,23 +236,23 @@ def said(result: object) -> str:
 
 
 def test_a_whole_result_lacks_nothing() -> None:
-    assert release.lacking(said(whole()), "3.12") == []
+    assert release.lacking(said(whole()), "3.12", HEADINGS) == []
 
 
-@pytest.mark.parametrize("step", sorted(release.MUST_SHOW))
+@pytest.mark.parametrize("step", sorted(release.must_show(HEADINGS)))
 def test_a_step_that_is_missing_or_short_is_refused(step: str) -> None:
     without, short, other = whole(), whole(), whole()
     del without[step]
     short[step] = {"python": "3.12.9", "found": []}
-    other[step] = {"python": "3.13.1", "found": list(release.MUST_SHOW[step])}
+    other[step] = {"python": "3.13.1", "found": list(release.must_show(HEADINGS)[step])}
     for result in (without, short, other):
-        (one,) = release.lacking(said(result), "3.12")
+        (one,) = release.lacking(said(result), "3.12", HEADINGS)
         assert one.startswith(f"{step}: ")
 
 
 @pytest.mark.parametrize("output", ["", "pass\n", f"{release.RESULT} {{}}\n"])
 def test_a_proof_that_says_nothing_is_refused(output: str) -> None:
-    assert release.lacking(output, "3.12")
+    assert release.lacking(output, "3.12", HEADINGS)
 
 
 def test_a_type_checker_that_says_nothing_is_refused(tmp_path: Path) -> None:
@@ -387,3 +390,29 @@ def test_every_test_of_the_tool_must_have_passed() -> None:
     for output in ("", results("SKIPPED"), one_less, results("PASSED") + skipped):
         with pytest.raises(WrongError):
             release.tests_ran(output)
+
+
+def page(headings: list[str], fence: str = "python") -> str:
+    return "".join(f"## {one}\n\n```{fence}\nx = 1\n```\n\n" for one in headings)
+
+
+def test_the_headings_are_those_of_the_page(good: Path) -> None:
+    assert release.headings(page(["New", "b", "c", "d", "e"]))[0] == "New"
+    shipped = release.page_of(good)
+    assert len(release.headings(shipped)) == shipped.count("```python")
+
+
+@pytest.mark.parametrize(
+    ("text", "said"),
+    [
+        (page(HEADINGS[:4]), "at least 5"),
+        (page(HEADINGS) + page(["f"], "py"), "not a python example"),
+        (page(HEADINGS) + "~~~\nx\n~~~\n", "not a python example"),
+    ],
+    ids=["too few", "other fence", "tilde"],
+)
+def test_a_page_whose_examples_can_not_be_counted_is_refused(
+    text: str, said: str
+) -> None:
+    with pytest.raises(WrongError, match=said):
+        release.headings(text)
