@@ -7,6 +7,7 @@ from itertools import combinations, permutations, product
 from operator import getitem
 from weakref import proxy
 
+import lets_in
 from fixed import again, anew, gives, said, told_apart
 
 from dotmac_core.declared import Declared, field
@@ -559,6 +560,132 @@ def names_and_counts() -> None:
         again(words, partial(Registry, (owner,)), partial(Registry, (empty,)))
 
 
+def one_owner(*kinds: object) -> object:
+    return gives(Owner, "sample", kinds)
+
+
+def crossed_forms() -> None:
+    """Every two DocTypes of the list: of one key, and of one class under two."""
+    first, second = gives(lets_in.doctypes), gives(lets_in.doctypes)
+    others = gives(lets_in.doctypes, "sample.other")
+    assert len(first) == len(second) == len(others) > 9
+    empty = partial(Registry, ())
+    for (name, one), (other, two) in product(first.items(), second.items()):
+        words = refusal("sample.node", "must be there once")
+        owner = one_owner(one, two)
+        assert said(Registry, (owner,)) == words, (name, other)
+    for (name, one), (other, two) in product(first.items(), others.items()):
+        owner = one_owner(one, two)
+        if one.record is two.record:
+            rule = "must have one key, not sample.node and sample.other"
+            again(refusal("Node", rule), partial(Registry, (owner,)), empty)
+        else:
+            registry = gives(Registry, (owner,))
+            assert gives(getitem, registry, one.record).doctype is one, (name, other)
+            assert gives(getitem, registry, two.record).doctype is two, (name, other)
+    pairs = []
+    for name, kind in first.items():
+        made = (one_owner(kind), one_owner(second[name]))
+        registries = tuple(gives(Registry, (one,)) for one in made)
+        registry = registries[0]
+        assert gives(getitem, registry, kind.record).doctype is kind, name
+        assert gives(registry.find, "sample.node").value is kind, name
+        held = registry.doctypes
+        assert len(held) == 1
+        assert held[0] is kind, name
+        # A class of the same name that isn't there is told by that name alone.
+        missing = lets_in.other_node() if name != "another class" else lets_in.node()
+        words = refusal("Node", "must be in the registry")
+        assert said(getitem, registry, missing) == words, name
+        pairs.append(registries)
+    assert len(pairs) == len(first)
+    told_apart(*pairs)
+
+
+def crossed_keys() -> None:
+    """Every key: found by itself alone, and owned by its own owner alone."""
+    keys = (*lets_in.KEYS, *lets_in.LIKE_KEYS)
+    kinds = {key: gives(lets_in.doctypes, key)["plain"] for key in keys}
+    asked = 0
+    for key in keys:
+        name = key.partition(".")[0]
+        owner = gives(Owner, name, (kinds[key],))
+        registry = gives(Registry, (owner,))
+        for other in keys:
+            answer = gives(registry.find, other)
+            if other == key:
+                assert answer.value is kinds[key]
+            else:
+                assert type(answer) is Rejected, (key, other)
+                assert [one.key for one in answer.errors] == [other]
+            asked += 1
+        for wrong in (*lets_in.SOURCES, *lets_in.LIKE_SOURCES):
+            if wrong != name:
+                holder = gives(Owner, wrong, (kinds[key],))
+                words = refusal(wrong, f"must not own {key}")
+                assert said(Registry, (holder,)) == words
+    assert asked == len(keys) ** 2
+
+
+def crossed_values() -> None:
+    """Every value of the list and every state, where a key or a class is asked for."""
+    kind = gives(lets_in.doctypes)["plain"]
+    registry = gives(Registry, (one_owner(kind),))
+    states = gives(lets_in.states).values()
+    values = [*lets_in.VALUES.values(), *(one for group in states for one in group)]
+    assert len(values) > 50
+    for value in values:
+        answer = gives(registry.find, value)
+        assert type(answer) is Rejected, value
+        text = value if type(value) is str else ""
+        assert [(type(one), one.key) for one in answer.errors] == [
+            (UnknownDocType, text)
+        ]
+        for call in (partial(getitem, registry, value), partial(Owner, "a", value)):
+            words = said(call)
+            if call.func is Owner and type(value) is tuple and not value:
+                assert words == "made"
+            else:
+                assert words.startswith("DefinitionError: "), (value, words)
+        assert said(Registry, value) == (
+            "made"
+            if type(value) is tuple and not value
+            else refusal("owners", "must be a tuple of owners")
+        ), value
+
+
+def crossed_counts() -> None:
+    """None to three owners, each with none to three DocTypes."""
+    names = ("a", "ab", "ba")
+    classes = iter(CLASSES)
+    kinds = {
+        name: [
+            gives(define, f"{name}.k{at}", 1, next(classes)).doctype for at in range(3)
+        ]
+        for name in names
+    }
+
+    def registry(owners: int, count: int) -> object:
+        chosen = [
+            gives(Owner, name, tuple(kinds[name][:count])) for name in names[:owners]
+        ]
+        return gives(Registry, tuple(reversed(chosen)))
+
+    made = []
+    for owners, count in product(lets_in.HOW_MANY, lets_in.HOW_MANY):
+        one = registry(owners, count)
+        expected = [kind for name in names[:owners] for kind in kinds[name][:count]]
+        assert len(one.doctypes) == len(expected) == owners * count
+        assert all(map(operator.is_, one.doctypes, expected))
+        for kind in expected:
+            assert gives(getitem, one, kind.record).doctype is kind
+        if count == 0 or owners:
+            made.append((one, registry(owners, count)))
+    # With no owner, the number of DocTypes of each changes nothing.
+    assert len(made) == 1 + 3 * len(lets_in.HOW_MANY)
+    told_apart(*made)
+
+
 def two_wrong() -> None:
     """Two parts wrong at once end in the words of one of them, and nothing else."""
     kinds = doctypes([layout()])
@@ -696,6 +823,10 @@ def test_the_world_of_registries() -> None:
     by_which_class()
     whatever_revision_or_extension()
     names_and_counts()
+    crossed_forms()
+    crossed_keys()
+    crossed_values()
+    crossed_counts()
     alike()
     cases()
     parts()

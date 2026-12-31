@@ -1,13 +1,16 @@
 """The small world of K06b: several records side by side (DEC-023)."""
 
 import operator
+from collections.abc import Callable
+from copy import deepcopy
 from decimal import Decimal
 from enum import Enum
 from functools import partial
-from itertools import permutations, product
+from itertools import cycle, permutations, product
 from operator import getitem
-from uuid import UUID
+from uuid import UUID, SafeUUID
 
+import lets_in
 from fixed import again, gives, said, told_apart
 
 from dotmac_core.boolean_field import BooleanField
@@ -523,6 +526,253 @@ def empty_values() -> None:
     assert gives(hash, one) == gives(hash, two)
 
 
+def shaped(
+    *members: Member, form: str = "extended"
+) -> tuple[object, Callable[[dict], object]]:
+    """A DocType of the list's record class with these added, and its records."""
+    record = lets_in.node()
+    part = gives(Schema, "Added", members)
+    wide = gives(schema_of(record).extended, form, part)
+    doctype = gives(define, "sample.node", 1, record, schema=wide).doctype
+
+    def make(data: dict) -> object:
+        answer = gives(record_from, record, data, wide)
+        assert type(answer) is Accepted, data
+        return answer.value
+
+    return doctype, make
+
+
+def pairs_of(doctype: object, records: list) -> list[tuple[object, object]]:
+    """For each pair of records made apart, a snapshot of each through its own ref."""
+    one, two = (gives(Ref, doctype, UUID(int=1)) for _ in range(2))
+    return [
+        (gives(one.at, doctype, 1, first), gives(two.at, doctype, 1, second))
+        for first, second in records
+    ]
+
+
+def field_for(value: object) -> tuple[str, object]:
+    """The one field, among those of every class, that this value goes into."""
+    kind = str if value is None else type(value)
+    if kind is Ref:  # written with its brackets, which a link does
+        return "reference", gives(Nullable, gives(lets_in.links)["class"])
+    return f"{kind.__name__}_{id(kind)}", gives(lets_in.holding, value)
+
+
+def crossed_values() -> None:
+    """Every value of the list, and every choice of its states.
+
+    A field takes values of one class, so there is a field for each class.
+    """
+    # The same class and form, built otherwise: equal as ``is_same`` says.
+    twin = "a tuple of two equal points"
+    states = gives(lets_in.states).values()
+    choices = list({id(one): one for group in states for one in group}.values())
+    references = list(gives(lets_in.refs).values())
+    values = [one for name, one in lets_in.VALUES.items() if name != twin]
+    assert len(values) > 30
+    assert len(choices) > 15
+    assert len(references) == len(lets_in.IDS)
+    values += choices + references
+    fields = dict(field_for(one) for one in values)
+    members = tuple(Member(name, kind, default=None) for name, kind in fields.items())
+    doctype, make = shaped(*members)
+
+    def record(value: object) -> object:
+        return make({f"extended.{field_for(value)[0]}": value})
+
+    told_apart(
+        *pairs_of(
+            doctype, [(record(one), record(gives(deepcopy, one))) for one in values]
+        )
+    )
+    one = record(lets_in.VALUES["a tuple of one point twice"])
+    other = record(lets_in.VALUES[twin])
+    told_apart(*pairs_of(doctype, [(one, other)]))
+
+
+def crossed_kinds() -> None:
+    """A field of every kind of the list, also an allowed one, with what it takes."""
+    kinds = [
+        (name, make(), taken) for name, (make, taken, _no) in lets_in.KINDS.items()
+    ]
+    allowed = gives(lets_in.allowed_kinds)
+    for one, given in zip(allowed, ({}, {"most": 3}), strict=True):
+        built = gives(one.build, given, null=False)
+        assert type(built) is Accepted, built
+        kinds += [(one.code, built.value, "abc")]
+    links = gives(lets_in.links)
+    reference = gives(lets_in.refs)["one"]
+    kinds += [(name, link, reference) for name, link in links.items()]
+    assert len(kinds) == len(lets_in.KINDS) + len(allowed) + len(links)
+    seen = 0
+    for _name, kind, taken in kinds:
+        doctype, make = shaped(Member("v", gives(Nullable, kind), default=None))
+        records = [
+            (make({}), make({"extended.v": None})),
+            (make({"extended.v": taken}), make({"extended.v": gives(deepcopy, taken)})),
+        ]
+        told_apart(*pairs_of(doctype, records))
+        seen += 1
+    assert seen == len(kinds)
+
+
+class Owned(Record):
+    """A record's own field under each name that it may have."""
+
+    name: Declared[str] = field(TextField(max_length=3), default="a")
+    id: Declared[str] = field(TextField(max_length=3), default="a")
+    a_b: Declared[str] = field(TextField(max_length=3), default="a")
+    a1: Declared[str] = field(TextField(max_length=3), default="a")
+
+
+def crossed_names() -> None:
+    """One value different, under every name and source that a field may have."""
+    names = dict.fromkeys(
+        (*lets_in.FIELD_NAMES, *lets_in.ADDED_ONLY, *lets_in.LIKE_NAMES)
+    )
+    sources = dict.fromkeys((*lets_in.SOURCES, *lets_in.LIKE_SOURCES))
+    text = TextField(max_length=3)
+    record = lets_in.node()
+    wide = schema_of(record)
+    for source in sources:
+        members = tuple(Member(name, text, default="a") for name in names)
+        wide = gives(wide.extended, source, gives(Schema, "Added", members))
+    doctype = gives(define, "sample.node", 1, record, schema=wide).doctype
+    # Each name once, each source once: every name and every source is met.
+    keys = [
+        f"{source}.{name}" for source, name in zip(cycle(sources), names, strict=False)
+    ]
+    keys += [f"{source}.id" for source in sources]
+    keys = [None, "name", *dict.fromkeys(keys)]
+    records = []
+    for key in keys:
+        data = {} if key is None else {key: "b"}
+        made = [gives(record_from, record, data, wide) for _ in range(2)]
+        records.append(tuple(one.value for one in made))
+    assert len(records) > len(names) + len(sources) - 2
+    told_apart(*pairs_of(doctype, records))
+    owned = [one for one in lets_in.FIELD_NAMES if one != "class"]
+    assert owned == ["name", "id", "a_b", "a1"]
+    doctype = gives(define, "sample.owned", 1, Owned).doctype
+    changed = [{}, *({name: "b"} for name in owned)]
+    told_apart(
+        *pairs_of(
+            doctype, [(gives(Owned, **one), gives(Owned, **one)) for one in changed]
+        )
+    )
+
+
+def crossed_forms() -> None:
+    """Every DocType of one key, on both sides, and what each takes."""
+    first, second = gives(lets_in.doctypes), gives(lets_in.doctypes)
+    assert len(first) == len(second) > 9
+    plain = ("plain", "revision 2", "revision 9", "revision 10")
+    shapes = {name: "plain" if name in plain else name for name in first}
+
+    def made(doctype: object) -> object:
+        return gives(record_from, doctype.record, {}, doctype.schema).value
+
+    refs = {name: gives(Ref, one, UUID(int=1)) for name, one in first.items()}
+    snapshots = [
+        tuple(
+            gives(refs[name].at, forms[name], 1, made(forms[name]))
+            for forms in (first, second)
+        )
+        for name in first
+    ]
+    told_apart(*snapshots)
+    for (name, ref), (other, doctype) in product(refs.items(), second.items()):
+        assert gives(ref.expect, doctype) is doctype, (name, other)
+        for shape in first:
+            record = made(first[shape])
+            call = partial(ref.at, doctype, 1, record)
+            fits = shapes[shape] == shapes[other]
+            words = refusal("sample.node", "must have a record of this DocType")
+            assert said(call) == ("made" if fits else words), (name, other, shape)
+    for name, (one, _two) in zip(first, snapshots, strict=True):
+        after = gives(one.next, made(first[name]))
+        holds(after, first[name], one.ref, 2, after.record)
+    told_apart(
+        *((refs[name], gives(Ref, second[name], UUID(int=1))) for name in ("plain",))
+    )
+
+
+def crossed_keys() -> None:
+    """A reference to every key, asked of the DocType of every key."""
+    keys = (*lets_in.KEYS, *lets_in.LIKE_KEYS)
+    kinds = {key: gives(lets_in.doctypes, key)["plain"] for key in keys}
+    asked = 0
+    for key, other in product(keys, keys):
+        ref = gives(Ref, kinds[key], UUID(int=1))
+        words = refusal(key, f"must be a reference to {other}")
+        assert said(ref.expect, kinds[other]) == ("made" if key == other else words)
+        asked += 1
+    assert asked == len(keys) ** 2
+    told_apart(
+        *(tuple(gives(Ref, kinds[key], UUID(int=1)) for _ in range(2)) for key in keys)
+    )
+
+
+def crossed_ids() -> None:
+    """Every ID, every version, none to three steps after it."""
+    doctype = gives(lets_in.doctypes)["plain"]
+    record = gives(doctype.record)
+    # An ID that the system made may say that it was made safely.
+    safe = UUID(int=5, is_safe=SafeUUID.safe)
+    ids = (*lets_in.IDS.values(), safe)
+    pairs = [
+        tuple(gives(Ref, doctype, UUID(str(one))) for _ in range(2)) for one in ids[:-1]
+    ]
+    assert len(pairs) == len(lets_in.IDS)
+    told_apart(*pairs)
+    taken = 0
+    for identity, version in product(ids, (1, 2, HIGHEST - len(lets_in.HOW_MANY))):
+        ref = referred("sample.node", identity, doctype)
+        one = gives(ref.at, doctype, version, record)
+        for steps in lets_in.HOW_MANY:
+            holds(one, doctype, ref, version + steps, record)
+            one = gives(one.next, record)
+            taken += 1
+    assert taken == len(ids) * 3 * len(lets_in.HOW_MANY)
+
+
+def crossed_counts() -> None:
+    """None to three added fields, and none to three parts in a value."""
+    text = TextField(max_length=3)
+    kinds = []
+    for count in lets_in.HOW_MANY:
+        members = tuple(Member(f"a{at}", text, default="a") for at in range(count))
+        kinds.append(tuple(shaped(*members)[0] for _ in range(2)) if count else None)
+    plain = tuple(gives(lets_in.doctypes)["plain"] for _ in range(2))
+    kinds[0] = plain
+    snapshots = [
+        tuple(
+            gives(
+                gives(Ref, doctype, UUID(int=1)).at,
+                doctype,
+                1,
+                gives(record_from, doctype.record, {}, doctype.schema).value,
+            )
+            for doctype in pair
+        )
+        for pair in kinds
+    ]
+    told_apart(*snapshots)
+    doctype, make = shaped(
+        Member("tuple", gives(lets_in.holding, ()), default=None),
+        Member("set", gives(lets_in.holding, frozenset()), default=None),
+    )
+    values = [("tuple", (0,) * count) for count in lets_in.HOW_MANY]
+    values += [("set", frozenset(range(count))) for count in lets_in.HOW_MANY]
+    records = [
+        tuple(make({f"extended.{name}": gives(deepcopy, one)}) for _ in range(2))
+        for name, one in values
+    ]
+    told_apart(*pairs_of(doctype, records))
+
+
 def record_of(schema: Schema) -> object:
     answer = record_from(Node, {"name": "a"}, schema)
     assert isinstance(answer, Accepted)
@@ -544,3 +794,10 @@ def test_the_world_of_snapshots() -> None:
     namesakes()
     apart_schemas()
     empty_values()
+    crossed_values()
+    crossed_kinds()
+    crossed_names()
+    crossed_forms()
+    crossed_keys()
+    crossed_ids()
+    crossed_counts()

@@ -136,3 +136,28 @@ A namesake stands at each place in the world (`namesakes`); the tool's further
 faults are all noticed. It makes no faults of the hand-written equality: `parts`,
 `comparing`, `added_values`, `namesakes` and `empty_values` hold it, through the
 one helper for equality and hash, `told_apart`.
+
+## Crossing with the shared list (DEC-026)
+
+Down: each public operation and rule. Across: the lists of `tests/units/lets_in.py`.
+A cell names a function of `test_world_snapshot.py`, or says after "no:" why that type
+can't come there.
+
+| Operation or rule | values | states | DocTypes | names, keys | kinds | IDs | none to three |
+|---|---|---|---|---|---|---|---|
+| `Ref[...]` | `namesakes`; other items are K07a | no: names a record class | no: names a record class | `namesakes` | no: takes no field kind | no: takes no ID | no: takes no count |
+| `Ref(doctype, id)` | `refusals`, `two_wrong` | no: takes no state | `crossed_forms`, `two_wrong` | `crossed_keys` | no: takes no field kind | `crossed_ids` | no: takes no count |
+| `expect` | no: takes no value | no: takes no state | `crossed_forms` (both sides) | `crossed_keys` (both sides) | no: takes no field kind | no: the ID is not read | no: one DocType |
+| `at` | `refusals` (version, record) | no: a state comes inside a record | `crossed_forms` (both sides) | `crossed_keys` | `crossed_kinds` | `crossed_ids` | `crossed_counts` |
+| `next` | `refusals`, `two_wrong` | no: as `at` | `crossed_forms` | no: as `at` | no: as `at` | `crossed_ids` | `crossed_ids` |
+| snapshot equality, hash | `crossed_values`, `empty_values` | `crossed_values`, `added_values` | `crossed_forms` (both sides) | `crossed_names`, `crossed_keys` | `crossed_kinds` | `crossed_ids` | `crossed_counts` |
+| reference equality, hash | no: takes no value | no: takes no state | `crossed_forms`: the key alone counts | `crossed_keys` | no: takes no field kind | `crossed_ids` | no: one key and one ID |
+| `repr` | `references` (no value shown) | no: takes no state | no: the paper says only what is left out | no: the same | no: takes no field kind | no: not promised | no: the same |
+| `Snapshot()` refuses | no: takes no value | no: takes no state | no: takes no DocType | no: takes no name | no: takes no field kind | no: takes no ID | no: takes no count |
+
+Asked beside the list: a `UUID` that says it was made safely (`crossed_ids`).
+Versions have no list: 1, 2, the highest and refused ones.
+
+Replayed on both versions: every entry of the review's `planted.json` for this row
+and every blind miss so far. Noticed by an assertion, except the entries the review
+marks as controls, which change nothing.

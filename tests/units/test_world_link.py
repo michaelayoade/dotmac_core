@@ -8,6 +8,7 @@ from operator import getitem
 from typing import ForwardRef, get_type_hints
 from uuid import UUID
 
+import lets_in
 from fixed import again, anew, gives, said, told_apart
 
 from dotmac_core.choice_field import ChoiceField
@@ -295,6 +296,163 @@ def target_names() -> None:
         assert (type(link.target), link.target) == (str, key)
 
 
+def crossed_targets() -> None:
+    """Every key, every way of writing, on both sides of a comparison."""
+    keys = (*lets_in.KEYS, *lets_in.LIKE_KEYS)
+    writings = {"class": lets_in.node(), "quoted": "Node", "record": Record}
+    made = []
+    for key in keys:
+        first, second = gives(lets_in.links, key), gives(lets_in.links, key)
+        assert set(first) == set(writings)
+        for name, link in first.items():
+            to = writings[name]
+            assert (type(link.target), link.target) == (str, key)
+            assert link.to is to or (type(link.to), link.to) == (str, to)
+            assert link.on_delete is OnDelete.RESTRICT
+            assert link.value_type is Ref
+            assert link.written_type is not None
+            made.append((link, second[name]))
+    assert len(made) == len(keys) * len(writings)
+    told_apart(*made)
+
+
+def crossed_refs() -> None:
+    """A reference to every DocType of a key, with every ID, asked of every link."""
+    keys = (*lets_in.KEYS, *lets_in.LIKE_KEYS)
+    kinds = {key: gives(lets_in.doctypes, key) for key in keys}
+    ends = (lets_in.IDS["one"], lets_in.IDS["highest"])
+    refs = [
+        (key, gives(Ref, doctype, identity))
+        for key in keys
+        for doctype, identity in product(kinds[key].values(), ends)
+    ]
+    refs += [
+        (key, gives(Ref, kinds[key]["plain"], one))
+        for key, one in product(keys, lets_in.IDS.values())
+    ]
+    assert len(refs) > len(keys) * len(lets_in.IDS)
+    asked = 0
+    for target in keys:
+        link = gives(lets_in.links, target)["class"]
+        for key, ref in refs:
+            answer = gives(link.validate, ref)
+            if key == target:
+                accepted(answer, ref)
+            else:
+                assert rejected(answer, WrongTarget).target == target
+            asked += 1
+    assert asked == len(keys) * len(refs)
+
+
+def crossed_values() -> None:
+    """Every value of the list and every state, and references made of them."""
+    links = gives(lets_in.links)
+    states = gives(lets_in.states).values()
+    values = [*lets_in.VALUES.values(), *(one for group in states for one in group)]
+    values += [MISSING, *lets_in.IDS.values()]
+    asked = 0
+    for link, value in product(links.values(), values):
+        fault = (
+            IsNull if value is None else IsMissing if value is MISSING else WrongType
+        )
+        rejected(gives(link.validate, value), fault)
+        nullable = gives(Nullable, link)
+        answer = gives(nullable.validate, value)
+        if value is None:
+            accepted(answer, None)
+        else:
+            rejected(answer, fault)
+        asked += 1
+    assert asked == len(links) * len(values) > 150
+
+
+def declare(written: object, kind: object) -> type:
+    """A record that declares its field so, around this kind."""
+
+    class Declaring(Record):
+        one: Declared[written] = field(kind)
+
+    return Declaring
+
+
+def declaring() -> None:
+    """The declaration says the same ``Ref[...]`` as the link, with null if it may."""
+    links = gives(lets_in.links)
+    writings = {name: link.written_type for name, link in links.items()}
+    asked = 0
+    for (name, link), (other, written) in product(links.items(), writings.items()):
+        nullable = gives(Nullable, link)
+        for declared, kind, right in (
+            (written, link, True),
+            (written | None, nullable, True),
+            (written | None, link, False),
+            (written, nullable, False),
+        ):
+            answer = said(declare, declared, kind)
+            if right and name == other:
+                assert answer == "made", (name, other)
+            else:
+                words = "DefinitionError: one: must have its type written as "
+                assert answer.startswith(words), (name, other, answer)
+            asked += 1
+    assert asked == len(links) * len(writings) * 4
+
+
+def claimed_ref() -> None:
+    """What only claims to be a reference is none."""
+
+    class Claims:
+        target = "sample.node"
+
+        @property
+        def __class__(self) -> type:
+            return Ref
+
+    for link in gives(lets_in.links).values():
+        rejected(gives(link.validate, Claims()), WrongType)
+
+
+def crossed_members() -> None:
+    """A member of every name and kind, asked for its link and whether null."""
+    link = gives(lets_in.links)["class"]
+    plain = [make() for make, _taken, _no in lets_in.KINDS.values()]
+    allowed = gives(lets_in.allowed_kinds)
+    plain += [gives(one.build, {}, null=False).value for one in allowed]
+    states = gives(lets_in.states).values()
+    plain += [gives(ChoiceField, choices=type(group[0])) for group in states]
+    assert len(plain) == len(lets_in.KINDS) + len(allowed) + len(states)
+    names = (*lets_in.FIELD_NAMES, *lets_in.ADDED_ONLY, *lets_in.LIKE_NAMES)
+    sources = ("", *lets_in.SOURCES, *lets_in.LIKE_SOURCES)
+    cases = (
+        (link, link, False),
+        (link, gives(Nullable, link), True),
+        (None, plain[0], False),
+        (None, gives(Nullable, plain[0]), True),
+    )
+    asked = 0
+    for name, source in product(names, sources):
+        for found, kind, null in cases:
+            member = gives(Member, name, kind, source=source)
+            assert gives(link_of, member) is found, (name, source)
+            assert gives(may_be_null, member) is null, (name, source)
+            asked += 1
+    assert asked == len(names) * len(sources) * len(cases)
+    for kind in plain:
+        for inside in (kind, gives(Nullable, kind)):
+            assert gives(link_of, gives(Member, "a", inside)) is None, kind
+
+
+def crossed_counts() -> None:
+    """None to three links, each found by its own member."""
+    links = list(gives(lets_in.links).values())
+    for count in lets_in.HOW_MANY:
+        chosen = links[:count]
+        members = [gives(Member, f"a{at}", one) for at, one in enumerate(chosen)]
+        found = [gives(link_of, one) for one in members]
+        assert len(found) == count
+        assert all(map(operator.is_, found, chosen))
+
+
 def keywords() -> None:
     """A name is looked up among Python's words: whole, not by its beginning."""
     words = refusal("sample.node", "must be written as Ref[...]")
@@ -479,6 +637,13 @@ def test_the_world_of_links() -> None:
     without_hash()
     never_hashed()
     target_names()
+    crossed_targets()
+    crossed_refs()
+    crossed_values()
+    claimed_ref()
+    declaring()
+    crossed_members()
+    crossed_counts()
     two_wrong()
     validating(made)
     reading(made)

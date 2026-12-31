@@ -143,3 +143,24 @@ though the class may stand in a registry. K07a and K05 now say it as a known lim
 that were already made of them. `Graph` (K08b, on its own branch, read only) was
 probed by hand with such a link: its `links`, `pointing_to`, `inactive` and `==`
 don't hash it.
+
+## Crossing with the shared list (DEC-026)
+
+Down: each public operation and rule. Across: the lists of `tests/units/lets_in.py`.
+A cell names a function of `test_world_link.py`, or says after "no:" why that type
+can't come there.
+
+| Operation or rule | values | states | DocTypes | names, keys | kinds | IDs | none to three |
+|---|---|---|---|---|---|---|---|
+| `Link(target, written, rule)` | `two_wrong` (wrong second or third) | no: not a state | no: named by key | `crossed_targets`, `target_names` | no: it is a kind | no: takes no ID | no: takes no count |
+| `validate`, also in `Nullable` | `crossed_values`, `claimed_ref` | `crossed_values` | `crossed_refs` | `crossed_refs` (both sides) | no: it is a kind | `crossed_refs` | no: one value |
+| equality, hash | no: holds no value | no: takes no state | no: takes no DocType | `crossed_targets` (both sides) | `parts` | no: holds no ID | `parts` |
+| `value_type`, `written_type`, `to`, `on_delete` | no: takes no value | no: takes no state | no: takes no DocType | `crossed_targets` | no: takes no field kind | no: takes no ID | no: takes no count |
+| `link_of`, `may_be_null` | no: takes no value | `crossed_members` | no: takes no DocType | `crossed_members` | `crossed_members` | no: takes no ID | `crossed_counts` |
+| declaration says the same `Ref[...]` | no: takes no value | no: takes no state | no: takes no DocType | `declaring` (every written form against every link) | no: takes no field kind | no: takes no ID | no: takes no count |
+
+Asked beside the list: an object whose class claims to be `Ref` (`claimed_ref`).
+
+Replayed on both versions: every entry of the review's `planted.json` for this row
+and every blind miss so far. Noticed by an assertion, except the entries the review
+marks as controls, which change nothing.

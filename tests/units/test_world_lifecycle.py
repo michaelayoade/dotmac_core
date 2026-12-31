@@ -8,6 +8,7 @@ from itertools import combinations, permutations, product
 from operator import or_
 from weakref import proxy
 
+import lets_in
 from fixed import again, anew, gives, said, told_apart
 
 from dotmac_core.choice_field import ChoiceField
@@ -907,6 +908,297 @@ def short_name() -> None:
     again(words, partial(make, moves=bad), partial(make, moves=good))
 
 
+def of_state(start: Enum, key: str = "sample.state") -> tuple[object, object]:
+    """A kind whose state is a choice of the enumeration of this start."""
+    choices = type(start)
+
+    class Stated(Record):
+        state: Declared[choices] = field(ChoiceField(choices=choices), default=start)
+
+    return gives(define, key, 1, Stated).doctype, Stated.state
+
+
+def name_of(choice: Enum) -> str:
+    """The first name that the enumeration has for this very choice."""
+    members = type(choice).__members__.items()
+    return next(name for name, one in members if one is choice)
+
+
+def is_state(value: object, start: Enum) -> bool:
+    """Whether this is a choice of the enumeration of the start, the very object."""
+    return any(value is one for one in type(start).__members__.values())
+
+
+def moves_for(choices: tuple) -> dict:
+    """The list's moves over these choices: (code, place before) to place after."""
+    table = {}
+    for code, before, after in lets_in.MOVES:
+        table.setdefault((code, before % len(choices)), after % len(choices))
+    return table
+
+
+def moves_of(choices: tuple, table: dict) -> tuple:
+    return tuple(
+        gives(Move, code, choices[before], choices[after])
+        for (code, before), after in table.items()
+    )
+
+
+def asked_after(life: Lifecycle, choices: tuple, table: dict, code: object) -> int:
+    """Ask one code of every choice and value: own choices move, others are unknown."""
+    codes = {one for one, _before in table}
+    others = [one for group in gives(lets_in.states).values() for one in group]
+    nows = [*choices, *others, *lets_in.VALUES.values()]
+    for now in nows:
+        answer = gives(life.after, code, now)
+        place = next((at for at, one in enumerate(choices) if one is now), None)
+        if not is_state(now, choices[0]):
+            fault = UnknownState
+        elif type(code) is not str or code not in codes:
+            fault = UnknownMove
+        elif (code, place) not in table:
+            fault = NotFromHere
+        else:
+            assert type(answer) is Accepted, (code, now)
+            assert answer.value is choices[table[code, place]], (code, now)
+            continue
+        assert type(answer) is Rejected, (code, now)
+        assert [type(error) for error in answer.errors] == [fault], (code, now)
+    return len(nows)
+
+
+def crossed_states() -> None:
+    """Every group of states of the list, each of its choices as the start."""
+    groups = gives(lets_in.states)
+    lives = []
+    for group, choices in groups.items():
+        table = moves_for(choices)
+        for start in choices:
+            doctype, state = of_state(start)
+            moves = moves_of(choices, table)
+            life = life_of(moves, doctype, state, start, "state")
+            codes = [*{one for one, _before in table}, "none", "GO", None, ""]
+            asked = sum(asked_after(life, choices, table, code) for code in codes)
+            assert asked > len(codes) * len(lets_in.VALUES), group
+            texts = [
+                f"Move({code}: {name_of(choices[before])} -> "
+                f"{name_of(choices[after])}, needs ())"
+                for (code, before), after in table.items()
+            ]
+            whole = ", ".join(texts) + ("," if len(texts) == 1 else "")
+            assert gives(repr, life) == f"Lifecycle(sample.state.state: ({whole}))"
+            twin = gives(
+                Lifecycle, doctype, state, start=start, moves=moves_of(choices, table)
+            )
+            assert gives(operator.eq, life, twin) is True, group
+            assert gives(hash, life) == gives(hash, twin), group
+            lives.append(life)
+    assert len(lives) == sum(map(len, groups.values()))
+    told_apart(*((one, one) for one in lives))
+
+
+def crossed_wrong_states() -> None:
+    """What is not a choice of the field: as start, as either end, and twice left."""
+    groups = gives(lets_in.states)
+    every = [one for group in groups.values() for one in group]
+    values = [*every, *lets_in.VALUES.values()]
+    asked = 0
+    for choices in groups.values():
+        start, table = choices[0], moves_for(choices)
+        doctype, state = of_state(start)
+        make = partial(Lifecycle, doctype, state, start=start)
+        moves = moves_of(choices, table)
+        good = partial(make, moves=moves)
+        kind = type(start).__name__
+        no_start = refusal(
+            "sample.state", "must have its start as the default of state"
+        )
+        no_end = refusal("on", f"must go from a state to a state of {kind}")
+        for other in values:
+            if other is start:
+                continue
+            bad = partial(Lifecycle, doctype, state, start=other, moves=moves)
+            assert said(bad) == no_start, (kind, other)
+            if not is_state(other, start):
+                for ends in ((other, start), (start, other)):
+                    move = gives(Move, "on", *ends)
+                    assert said(make, moves=(*moves, move)) == no_end, (kind, other)
+            asked += 1
+        for one in choices:
+            twice = (gives(Move, "on", one, start), gives(Move, "on", one, one))
+            for count in (2, 3):
+                bad = partial(make, moves=(*moves, *(twice * 2)[:count]))
+                again(refusal("on", f"must leave {name_of(one)} once"), bad, good)
+    assert asked > len(groups) * len(lets_in.VALUES)
+
+
+def crossed_values() -> None:
+    """Every value of the list as a code, as the needs, as one need and as met."""
+    states = tuple(State)
+    good = gives(Move, "go", State.A, State.B, ("None",))
+    life = gives(Lifecycle, MULTI, Multi.first, start=State.A, moves=(good,))
+    asked = 0
+    for value in lets_in.VALUES.values():
+        # "None" is the one text of the list that is a name.
+        named = type(value) is str and value == "None"
+        assert (said(Move, value, *states[:2]) == "made") is named, value
+        assert (said(Move, "go", *states[:2], (value,)) == "made") is named, value
+        empty = type(value) is tuple and not value
+        assert (said(Move, "go", *states[:2], value) == "made") is empty, value
+        answer = gives(life.after, "go", State.A, value)
+        assert type(answer) is Rejected, value
+        assert [type(error) for error in answer.errors] == [Blocked]
+        assert answer.errors[0].needs == ("None",)
+        for call in (
+            partial(Lifecycle, MULTI, value, start=State.A, moves=(good,)),
+            partial(Lifecycle, value, Multi.first, start=State.A, moves=(good,)),
+            partial(Lifecycle, MULTI, Multi.first, start=State.A, moves=value),
+            partial(Lifecycle, MULTI, Multi.first, start=State.A, moves=(value,)),
+            partial(NoLifecycle, value),
+            partial(Lifecycle.after, value, "go", State.A),
+        ):
+            assert said(call).startswith("DefinitionError: "), value
+        asked += 1
+    assert asked == len(lets_in.VALUES)
+
+
+def crossed_names() -> None:
+    """Every name as a code, a need and a met need, none to three of each."""
+    names = (*lets_in.FIELD_NAMES, *lets_in.ADDED_ONLY, *lets_in.LIKE_NAMES)
+    asked = 0
+    for name, other in product(names, names):
+        # A code may be the name of its own need.
+        needs = (name,) if name == other else (name, other)
+        move = gives(Move, name, State.A, State.B, needs)
+        life = gives(Lifecycle, MULTI, Multi.first, start=State.A, moves=(move,))
+        for count in range(len(needs) + 1):
+            answer = gives(life.after, name, State.A, frozenset(needs[:count]))
+            if count == len(needs):
+                assert answer.value is State.B, needs
+            else:
+                assert answer.errors[0].needs == needs[count:], needs
+        assert gives(life.after, other, State.A, frozenset(needs)).__class__ is (
+            Accepted if other == name else Rejected
+        )
+        asked += 1
+    assert asked == len(names) ** 2
+    three = names[:3]
+    for count in lets_in.HOW_MANY:
+        needs = three[:count]
+        move = gives(Move, "go", State.A, State.B, needs)
+        assert gives(repr, move) == f"Move(go: A -> B, needs {needs!r})"
+        moves = tuple(gives(Move, code, State.A, State.B) for code in needs)
+        if count:
+            life_of(moves)
+        else:
+            words = refusal("sample.multi", "must have a tuple of moves")
+            assert said(Lifecycle, MULTI, Multi.first, start=State.A, moves=()) == words
+    for count in (2, 3, 4):
+        words = refusal("a", "must be there once")
+        assert said(Move, "go", State.A, State.B, ("a",) * count) == words
+    # More moves of one code than the list has states for.
+    four = Enum("Four", ["P", "Q", "R", "S"])
+    doctype, state = of_state(four.P)
+    choices = tuple(four)
+    table = {("go", at): (at + 1) % 4 for at in range(4)}
+    life = gives(
+        Lifecycle, doctype, state, start=four.P, moves=moves_of(choices, table)
+    )
+    asked_after(life, choices, table, "go")
+
+
+class Stated(Record):
+    """A state under each name that a record's own field may have."""
+
+    name: Declared[State] = field(CHOICE, default=State.A)
+    id: Declared[State] = field(CHOICE, default=State.A)
+    a_b: Declared[State] = field(CHOICE, default=State.A)
+    a1: Declared[State] = field(CHOICE, default=State.A)
+
+
+def crossed_forms() -> None:
+    """Every DocType beside another of its key, field names, keys and kinds."""
+    move = (gives(Move, "go", State.A, State.B),)
+    record = Stated
+
+    def forms() -> dict:
+        schemas = {
+            name: gives(lets_in.extended, record, source, added, default=default)
+            for name, source, added, default in (
+                ("extended", "hr", "notes", 1),
+                ("extended otherwise", "hr", "x", 1),
+                ("other source", "custom", "notes", 1),
+                ("other default", "hr", "notes", 2),
+            )
+        }
+        found = {
+            name: gives(define, "sample.stated", 1, record, schema=one).doctype
+            for name, one in schemas.items()
+        }
+        for revision in (1, 2, 9, 10):
+            found[revision] = gives(define, "sample.stated", revision, record).doctype
+        return found
+
+    first, second = forms(), forms()
+    owned = [name for name in lets_in.FIELD_NAMES if name != "class"]
+    assert len(owned) == 4
+    for name in owned:
+        pairs = [
+            tuple(
+                life_of(move, kinds[form], getattr(record, name), State.A, name)
+                for kinds in (first, second)
+            )
+            for form in first
+        ]
+        told_apart(*pairs)
+    listed = gives(lets_in.doctypes)
+    assert len(listed) > 9
+    told_apart(
+        *(
+            (gives(NoLifecycle, one), gives(NoLifecycle, two))
+            for one, two in zip(
+                listed.values(), gives(lets_in.doctypes).values(), strict=True
+            )
+        )
+    )
+    words = refusal("sample.node", "must have a choice of its own as its state")
+    for doctype in listed.values():
+        bad = partial(
+            Lifecycle, doctype, lets_in.node().name, start=State.A, moves=move
+        )
+        assert said(bad) == words
+    keys = (*lets_in.KEYS, *lets_in.LIKE_KEYS)
+    pairs = []
+    for key in keys:
+        doctype, state = of_state(State.A, key)
+        lives = [
+            gives(Lifecycle, doctype, state, start=State.A, moves=move)
+            for _ in range(2)
+        ]
+        shown = "Move(go: A -> B, needs ())"
+        assert gives(repr, lives[0]) == f"Lifecycle({key}.state: ({shown},))"
+        pairs.append(tuple(lives))
+    assert len(pairs) == len(keys)
+    told_apart(*pairs)
+
+
+def crossed_kinds() -> None:
+    """A field of every other kind of the list is no state."""
+    move = (gives(Move, "go", State.A, State.B),)
+    kinds = [make() for make, _taken, _no in lets_in.KINDS.values()]
+    allowed = gives(lets_in.allowed_kinds)
+    kinds += [gives(one.build, {}, null=False).value for one in allowed]
+    kinds += list(gives(lets_in.links).values())
+    words = refusal("sample.node", "must have a choice of its own as its state")
+    for kind in kinds:
+        own = gives(Schema, "Added", (gives(Member, "v", kind),))
+        wide = gives(schema_of(lets_in.node()).extended, "hr", own)
+        doctype = gives(define, "sample.node", 1, lets_in.node(), schema=wide).doctype
+        bad = partial(Lifecycle, doctype, kind, start=State.A, moves=move)
+        assert said(bad) == words, kind
+    assert len(kinds) == len(lets_in.KINDS) + len(allowed) + 3
+
+
 def parts() -> None:
     """Exactly one part different, for every part of each class, made apart."""
     later = gives(define, "sample.multi", 2, Multi).doctype
@@ -1017,4 +1309,10 @@ def test_the_world_of_lifecycles() -> None:
     needs_apart()
     move_order()
     short_name()
+    crossed_states()
+    crossed_wrong_states()
+    crossed_values()
+    crossed_names()
+    crossed_forms()
+    crossed_kinds()
     parts()

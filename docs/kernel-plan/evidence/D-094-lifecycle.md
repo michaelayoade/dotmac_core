@@ -172,3 +172,29 @@ of `Move` and `Lifecycle` is held by `parts`, `comparing`, `odd_states` and
 
 K15a now says that the order of the moves counts (`move_order`): the moves taken
 as a set or a frozen set in the equality is noticed by an assertion.
+
+## Crossing with the shared list (DEC-026)
+
+Down: each public operation and rule. Across: the lists of `tests/units/lets_in.py`.
+A cell names a function of `test_world_lifecycle.py`, or says after "no:" why that type
+can't come there.
+
+| Operation or rule | values | states | DocTypes | names, keys | kinds | IDs | none to three |
+|---|---|---|---|---|---|---|---|
+| `Lifecycle(doctype, ...)` | `crossed_values` | no: not a state | `crossed_forms` | `crossed_forms` | no: takes no field kind | no: takes no ID | no: one DocType |
+| the state is a choice of the record's own | `crossed_values` | `crossed_states` | `crossed_forms` | `crossed_forms`, `own_and_added` | `crossed_kinds` | no: takes no ID | `own_and_added` |
+| the start is the default | `crossed_wrong_states` | `crossed_wrong_states` | no: takes no DocType | no: takes no name | no: takes no field kind | no: takes no ID | no: takes no count |
+| `Move(...)`, names and needs | `crossed_values` | `claiming`: judged later | no: takes no DocType | `crossed_names` | no: takes no field kind | no: takes no ID | `crossed_names` |
+| both ends are states | `crossed_wrong_states` | `crossed_wrong_states` | no: takes no DocType | no: takes no name | no: takes no field kind | no: takes no ID | no: takes no count |
+| a code leaves a state once | no: takes no value | `crossed_wrong_states` | no: takes no DocType | `alike` | no: takes no field kind | no: takes no ID | `crossed_wrong_states` |
+| `after` | `crossed_states`, `crossed_values` | `crossed_states` | `made_apart` | `crossed_names` | no: takes no field kind | no: takes no ID | `crossed_names` |
+| equality, hash | no: holds no value | `crossed_states`, `equal_values` | `crossed_forms` | `crossed_forms` | no: takes no field kind | no: takes no ID | `move_order`, `parts` |
+| `repr` | `claiming` | `crossed_states` | no: shows the key | `crossed_forms` | no: takes no field kind | no: takes no ID | `crossed_states`, `showing` |
+| `NoLifecycle` | `crossed_values` | no: takes no state | `crossed_forms` | `parts` | no: takes no field kind | no: takes no ID | no: takes no count |
+
+Asked beside the list: an enumeration of four states, for one code from four of
+them (`crossed_names`).
+
+Replayed on both versions: every entry of the review's `planted.json` for this row
+and every blind miss so far. Noticed by an assertion, except the entries the review
+marks as controls, which change nothing.

@@ -164,3 +164,27 @@ is now a read-only property, and `owners` is the only part of a `Registry`.
 A record class without a hash, and two different classes that call themselves
 equal and have one hash, stand in one registry (`by_which_class`). `id` taken as
 `hash`, or `is` as `==`, is noticed by an assertion on both versions.
+
+## Crossing with the shared list (DEC-026)
+
+Down: each public operation and rule. Across: the lists of `tests/units/lets_in.py`.
+A cell names a function of `test_world_registry.py`, or says after "no:" why that type
+can't come there.
+
+| Operation or rule | values | states | DocTypes | names, keys | kinds | IDs | none to three |
+|---|---|---|---|---|---|---|---|
+| `Owner(name, doctypes)` | `crossed_values` | `crossed_values` | `crossed_forms` | `names_and_counts` | no: takes no field kind | no: takes no ID | `crossed_counts` |
+| `Registry(owners)` | `crossed_values` | `crossed_values` | `crossed_forms` | `crossed_keys` | no: takes no field kind | no: takes no ID | `crossed_counts`, `names_and_counts` |
+| a key once, a class one key | no: takes no value | no: takes no state | `crossed_forms` (both sides) | `crossed_keys` | no: takes no field kind | no: takes no ID | `whatever_revision_or_extension` |
+| a DocType stands with its owner | no: takes no value | no: takes no state | `crossed_forms` | `crossed_keys`, `names_and_counts` | no: takes no field kind | no: takes no ID | no: takes no count |
+| `HERE[...]` | `crossed_values` | `crossed_values` | `crossed_forms` | `by_which_class` | no: takes no field kind | no: takes no ID | `crossed_counts` |
+| `find` | `crossed_values` | `crossed_values` | `crossed_forms` | `crossed_keys` (both sides) | no: takes no field kind | no: takes no ID | `crossed_counts` |
+| equality, hash, `doctypes` | no: takes no value | no: takes no state | `crossed_forms` | `parts` | no: takes no field kind | no: takes no ID | `crossed_counts` |
+
+What `HERE[...]` calls something that is no class isn't in the paper; only the
+end of the message is asked. `doctypes` kept by `functools.cache` doesn't load on
+Python 3.13, so there only the import test of `test_package.py` notices it.
+
+Replayed on both versions: every entry of the review's `planted.json` for this row
+and every blind miss so far. Noticed by an assertion, except the entries the review
+marks as controls, which change nothing.
