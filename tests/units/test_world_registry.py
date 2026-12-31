@@ -363,21 +363,26 @@ def alike() -> None:
     kinds = {
         key: gives(define, key, 1, CLASSES[at]).doctype for at, key in enumerate(ALIKE)
     }
-    names = ("crm", "crmplus", "sample")
     for size in range(1, len(ALIKE) + 1):
         for there in combinations(ALIKE, size):
-            owners = tuple(
-                gives(
-                    Owner,
-                    name,
-                    tuple(kinds[key] for key in there if key.split(".")[0] == name),
+            # The names and the keys as they stand, and both backwards.
+            for turn in (1, -1):
+                spec = [
+                    (name, tuple(key for key in there if key.split(".")[0] == name))
+                    for name in ("crm", "crmplus", "sample")[::turn]
+                ]
+                owners = tuple(
+                    gives(Owner, name, tuple(kinds[key] for key in own[::turn]))
+                    for name, own in spec
                 )
-                for name in names
-            )
-            registry = gives(Registry, owners)
+                for owner, (_name, own) in zip(owners, spec, strict=True):
+                    expected = [kinds[key] for key in own]
+                    assert len(owner.doctypes) == len(expected), there
+                    assert all(map(operator.is_, owner.doctypes, expected)), there
+                named = {key: kinds[key] for _name, own in spec for key in own}
+                registry = made_as_said(spec, owners, named)
             held = {ALIKE.index(key): kinds[key] for key in there}
-            found = {key: kinds[key] for key in there}
-            asked(registry, held, found, (*ALIKE, *NEAR))
+            asked(registry, held, named, (*ALIKE, *NEAR))
     for name, key in (("crm", "crmplus.point"), ("crmplus", "crm.point")):
         words_of = f"DefinitionError: {name}: must not own {key}"
         owner = gives(Owner, name, (kinds[key],))

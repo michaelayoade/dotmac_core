@@ -4,6 +4,7 @@ import operator
 from enum import Enum
 from functools import partial
 from itertools import product
+from operator import getitem
 from uuid import UUID
 
 from fixed import again, gives, told_apart
@@ -65,6 +66,17 @@ def rejected(answer: object, fault: type) -> object:
 def accepted(answer: object, value: object) -> None:
     assert type(answer) is Accepted
     assert answer.value is value
+
+
+def keywords() -> None:
+    """A name is looked up among Python's words: whole, not by its beginning."""
+    words = refusal("sample.node", "must be written as Ref[...]")
+    good = partial(Link, "sample.node", Ref["Nonesuch"])
+    for name in ("None", "True", "False"):
+        again(words, partial(Link, "sample.node", Ref[name]), good)
+    for name in ("Non", "Nonesuch", "Tru", "Trues", "i", "iff", "cla", "classic"):
+        link = gives(Link, "sample.node", gives(getitem, Ref, name))
+        assert (type(link.to), link.to) == (str, name)
 
 
 def held(value: object) -> tuple[object, ...]:
@@ -223,6 +235,7 @@ def parts() -> None:
 def test_the_world_of_links() -> None:
     made = links()
     refusals()
+    keywords()
     validating(made)
     reading(made)
     comparing(made)

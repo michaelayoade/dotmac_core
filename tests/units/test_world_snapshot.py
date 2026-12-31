@@ -258,8 +258,8 @@ def parts() -> None:
     told_apart(*((refer(*case), refer(*case)) for case in cases))
     node = KINDS["sample.node"]
     later = gives(define, "sample.node", 2, Node).doctype
-    record = gives(Node, name="a")
-    other = gives(Node, name="b")
+    record = gives(Node, name="point")
+    other = gives(Node, name="points")
 
     def snapshot(doctype: object, identity: int, version: int, value: object) -> object:
         ref = gives(Ref, doctype, UUID(int=identity))

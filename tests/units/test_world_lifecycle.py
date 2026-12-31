@@ -400,6 +400,8 @@ def alike() -> None:
         ("seeker", State.B): (State.A, ("crm", "crmplus")),
         ("see", State.C): (State.A, ("crmplus",)),
     }
+    # The moves as they stand and backwards: the longer code first, and last.
+    lifecycle(dict(reversed(table.items())))
     life = lifecycle(table)
     names = ("point", "points", "crm", "crmplus")
     met_sets = [frozenset(), frozenset(names)]
