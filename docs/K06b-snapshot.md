@@ -114,15 +114,17 @@ K06a, K05, K01.7, K01.2, and `is_same` of `same.py`. A `DocType` is exact about 
 
 ## Small world
 
-`tests/units/test_world_snapshot.py` (DEC-023, D-094).
+`tests/units/test_world_snapshot.py` (DEC-023, D-094). No expected answer is made with a class or function of the program.
 
 - **Items:** DocTypes `sample.node`, `sample.tag`, `other.node` and `sample.node2`; the
   IDs zero, one and the highest; the versions 1, 2 and the highest; eight triples of
   decimals, alike but in one value or in how it is written, first, middle or last.
-- **Cases:** 12 references, each asked of 4 DocTypes; per DocType 4 bad IDs, 7 bad
-  versions and 3 bad records; three records advanced in all 6 orders, two steps each,
-  every snapshot made so far read again after each step, with one refused step between;
-  9,216 pairs of 96 snapshots compared; a record with and without an extension.
+- **Cases:** what stands in `BESIDE`; 12 references, each asked of 4 DocTypes; each
+  again as two equal references with an equal DocType made apart; per DocType 4 bad IDs,
+  one equal to a good ID, 7 bad versions and 3 bad records; three records advanced in
+  all 6 orders, two steps each, the same snapshot advanced twice at each step, every
+  snapshot read again part by part; 9,216 pairs of 96 snapshots compared; a record with
+  and without an extension.
 - **Outside:** the values of fields other than decimals and text; `repr` of a default.
 
 ## Test impact

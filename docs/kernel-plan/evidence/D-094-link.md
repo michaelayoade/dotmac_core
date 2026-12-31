@@ -5,13 +5,66 @@ in under 0.05 seconds. Each fault was planted alone in a copy of `src/`, and onl
 world was run. A fault counts as noticed when the test fails by an assertion in its
 call. Without a fault it passes. Python 3.12.15 and 3.13.16 gave the same result.
 
+The expected answer is never made with a class or function of the program: an answer is
+taken apart into its class, each value with its type, and objects by `is`.
+
 | Kind | Planted | Noticed |
 |---|---:|---:|
-| Named in the review | 4 | 4 |
-| Combined kinds | 10 | 10 |
+| Named in the first review | 4 | 4 |
+| Named in the review of `0c62230` | 1 | 1 |
 | Kept from a call before | 6 | 6 |
+| Remembered (second round) | 4 | 4 |
+| Handed to a constructor | 6 | 6 |
+| Combined kinds | 10 | 10 |
 | A single rule | 4 | 4 |
 
-Tried: the four of the review (a rule for `legacy.node`, the optional parent hidden or said required, the earlier reference returned), answers kept by name or target, another owner or the same owner taken, a form that lets another target or rule through.
+## Each planted fault
+
+To repeat one: in `src/dotmac_core/link.py` as it stands, replace the first text by the
+second at the line given (further changes of the same fault follow after `;`, and
+"appended" goes to the end of the file). Line breaks are written as spaces; keep the
+indentation of the file. All 35 were noticed.
+
+| At | Fault | Change |
+|---|---|---|
+| `link.py:130` | another rule for legacy.node | `if type(on_delete) is not OnDelete:` -> `if type(on_delete) is not OnDelete and target != 'legacy.node':` |
+| `link.py:188` | hides an optional parent | `return inside if _is_link(inside) else None` -> `hidden = member.name == 'parent' and _is_nullable(kind) return inside if _is_link(inside) and not hidden else None` |
+| `link.py:193` | marks an optional parent required | `return _is_nullable(_kind_of(member))` -> `return _is_nullable(_kind_of(member)) and member.name != 'parent'` |
+| `link.py:158` | returns the reference before | `return Accepted(value)` -> `return Accepted(_LAST.setdefault(value.target, value))`; inserted `_LAST: dict = {}` |
+| `link.py:156` | remembers the first target asked | `if value.target != self.target:` -> `if value.target != _FIRST.setdefault(id(Link), self.target):`; inserted `_FIRST: dict = {}` |
+| `link.py:156` | a reference once taken is taken everywhere | `if value.target != self.target:` -> `if value.target != self.target and id(value) not in _TAKEN:`; inserted `_TAKEN.add(id(value))`; inserted `_TAKEN: set = set()` |
+| `link.py:188` | link_of keeps the answer by name | `return inside if _is_link(inside) else None` -> `return _BY.setdefault(member.name, inside if _is_link(inside) else None)`; inserted `_BY: dict = {}` |
+| `link.py:193` | may_be_null keeps the answer by name | `return _is_nullable(_kind_of(member))` -> `return _BY.setdefault(member.name, _is_nullable(_kind_of(member)))`; inserted `_BY: dict = {}` |
+| `link.py:156` | same name of another owner accepted | `if value.target != self.target:` -> `if value.target.split('.')[1] != self.target.split('.')[1]:` |
+| `link.py:156` | same owner accepted | `if value.target != self.target:` -> `if value.target.split('.')[0] != self.target.split('.')[0]:` |
+| `link.py:156` | a named class takes any target | `if value.target != self.target:` -> `if value.target != self.target and type(self.to) is not str:` |
+| `link.py:157` | wrong target names the value's | `WrongTarget(self.target),` -> `WrongTarget(value.target if self.to == 'Node' else self.target),` |
+| `link.py:116` | equal whatever stands between the brackets | `_written: Spelling = field(repr=False)` -> `to: object = field(compare=False) _written: Spelling = field(repr=False, compare=False)` |
+| `link.py:113` | equal whatever the target | `target: str` -> `target: str = field(compare=False)` |
+| `link.py:130` | a rule of another enumeration for Record | `if type(on_delete) is not OnDelete:` -> `if type(on_delete) is not OnDelete and to is not Record:` |
+| `link.py:130` | a rule as text for a named class | `if type(on_delete) is not OnDelete:` -> `if type(on_delete) is not OnDelete and type(to) is not str:` |
+| `link.py:85` | Ref of two parts passes | `if not alias or before_brackets(written) is not Ref:` -> `if not alias:` |
+| `link.py:100` | a dotted name is a class name | `plain and type(name) is str and name.isidentifier()` -> `plain and type(name) is str` |
+| `link.py:155` | a UUID is missing | `return absence(value)` -> `return absence(None if type(value).__name__ == 'UUID' else value)` |
+| `link.py:174` | link_of takes a field | `if not _is_member(member):` -> `if not _is_member(member) and not hasattr(member, 'field'):` |
+| `link.py:130` | the first rule check is the only one | `if type(on_delete) is not OnDelete:` -> `if type(on_delete) is not OnDelete and target not in _OK:`; inserted `_OK.add(target)`; inserted `_OK: set = set()` |
+| `link.py:136` | what stands between the brackets is kept by target | `object.__setattr__(self, "to", to)` -> `object.__setattr__(self, "to", _TO.setdefault(target, to))`; inserted `_TO: dict = {}` |
+| `link.py:188` | a nullable link of sample.tag is no link | `return inside if _is_link(inside) else None` -> `tag = _is_nullable(kind) and _is_link(inside) and inside.target == 'sample.tag' return inside if _is_link(inside) and not tag else None` |
+| `link.py:156` | a later class is refused no other target | `if value.target != self.target:` -> `if value.target != self.target and self.to is not Record:` |
+| `link.py:54` | WrongTarget drops the owner | inserted `def __post_init__(self): object.__setattr__(self, "target", self.target.split(".")[-1])` |
+| `link.py:157` | WrongTarget gets a subclass of str | `WrongTarget(self.target),` -> `WrongTarget(type("K", (str,), {})(self.target)),` |
+| `link.py:157` | Rejected gets the fault twice | `return Rejected((WrongTarget(self.target),))` -> `return Rejected((WrongTarget(self.target),) * 2)` |
+| `link.py:158` | Accepted gets an equal reference | `return Accepted(value)` -> `return Accepted(replace_ref(value))`; appended: def replace_ref(value): made = object.__new__(Ref) object.__setattr__(made, 'target', value.target) object.__setattr__(made, 'id', value.id) return made |
+| `link.py:158` | Accepted gets a truth value for legacy | `return Accepted(value)` -> `return Accepted(value if value.target != 'legacy.node' else True)` |
+| `link.py:135` | the link keeps a subclass of str as target | `object.__setattr__(self, "target", target)` -> `object.__setattr__(self, "target", type("K", (str,), {})(target))` |
+| `link.py:136` | to is a subclass of str for a name | `object.__setattr__(self, "to", to)` -> `object.__setattr__(self, "to", type("K", (str,), {})(to) if type(to) is str else to)` |
+| `link.py:158` | the first equal reference is accepted | `return Accepted(value)` -> `return Accepted(_E.setdefault(value, value))`; appended: _E = {} |
+| `link.py:157` | a refusal is kept by the value's key | `return Rejected((WrongTarget(self.target),))` -> `return _W.setdefault(value.target, Rejected((WrongTarget(self.target),)))`; appended: _W = {} |
+| `link.py:188` | link_of keeps the first equal link | `return inside if _is_link(inside) else None` -> `return _P.setdefault(inside, inside) if _is_link(inside) else None`; appended: _P = {} |
+| `link.py:128` | a target once accepted takes any written form | `if to is None:` -> `if to is None and target not in _F:`; inserted `_F.add(target)`; appended: _F = set() |
+
+**Declined:** the reviewer's cache of the written type by equality (`Ref[...]` kept in a
+dictionary and the earlier object given back for an equal one). Two equal ways of writing
+are the same type (K05.1b), so no rule of K07a tells the objects apart.
 
 Outside the world: declarations on a class, values through a record, kinds from outside.

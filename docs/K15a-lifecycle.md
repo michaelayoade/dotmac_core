@@ -128,15 +128,16 @@ K06c, K06b (`check_doctype`), K06a (`AnyDocType`), K01.8, `shown` of `fields.py`
 
 ## Small world
 
-`tests/units/test_world_lifecycle.py` (DEC-023, D-094).
+`tests/units/test_world_lifecycle.py` (DEC-023, D-094). No expected answer is made with a class or function of the program.
 
 - **Items:** three states; the needs none, `z`, `z a` and `z a m`, said in every
-  combination, with and without a name that no move knows.
+  combination, with and without a name that no move knows, and `met` left out.
 - **Cases:** every pair of states, also the same one, with every number of needs: 36
-  lifecycles and 6,912 questions. Two lifecycles with the same codes are asked in turn,
-  2,646 questions. Three choice fields with three defaults, and each other field, as the
-  state. A wrong move first, in the middle and last; a code twice from one state at each
-  pair of places.
+  lifecycles and 7,344 questions. Two lifecycles with the same codes are asked in turn,
+  3,087 questions. Three moves of one code in all 6 orders, 306 questions. Three choice
+  fields with three defaults, and each other field, as the state; the same key for
+  other records. A wrong move first, in the middle and last; a code twice from one state
+  at each pair of places.
 - **Order:** `Blocked` is compared as it is, in the order in which the move says its needs.
 - **Outside:** a class built on `Lifecycle`.
 

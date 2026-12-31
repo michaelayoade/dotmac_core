@@ -5,14 +5,68 @@ in under 0.05 seconds. Each fault was planted alone in a copy of `src/`, and onl
 world was run. A fault counts as noticed when the test fails by an assertion in its
 call. Without a fault it passes. Python 3.12.15 and 3.13.16 gave the same result.
 
+The expected answer is never made with a class or function of the program: an answer is
+taken apart into its class, each value with its type, and objects by `is`.
+
 | Kind | Planted | Noticed |
 |---|---:|---:|
-| Named in the review | 2 | 2 |
+| Named in the first review | 2 | 2 |
+| Named in the review of `0c62230` | 4 | 4 |
 | One item of several | 7 | 7 |
 | Kept from a call before | 3 | 3 |
+| Remembered (second round) | 4 | 4 |
+| Handed to a constructor | 7 | 7 |
 | Combined kinds | 8 | 8 |
 | A single rule | 5 | 5 |
 
-Tried: a move to itself that needs nothing and the missing needs sorted (both of the review), only some needs or moves judged, needs or answers remembered, a code that leaves twice, one end unjudged, a wrong start or state field.
+## Each planted fault
+
+To repeat one: in `src/dotmac_core/lifecycle.py` as it stands, replace the first text by the
+second at the line given (further changes of the same fault follow after `;`, and
+"appended" goes to the end of the file). Line breaks are written as spaces; keep the
+indentation of the file. All 40 were noticed.
+
+| At | Fault | Change |
+|---|---|---|
+| `lifecycle.py:213` | a move to itself needs nothing | `if missing:` -> `if missing and move.before is not move.after:` |
+| `lifecycle.py:212` | only the first need is asked | `for need in move.needs if need not in said` -> `for need in move.needs[:1] if need not in said` |
+| `lifecycle.py:212` | the middle need is not asked | `for need in move.needs if need not in said` -> `for need in move.needs[::2] if need not in said` |
+| `lifecycle.py:214` | only the last missing is named | `Blocked(missing),` -> `Blocked(missing[-1:]),` |
+| `lifecycle.py:141` | the first and last move only are judged | `for move in moves:` -> `for move in moves[::2]:` |
+| `lifecycle.py:119` | the middle need of a move made is not judged | `for need in move.needs:` -> `for need in move.needs[::2]:` |
+| `lifecycle.py:122` | a need twice only at the start | `if move.needs.count(need) > 1:` -> `if move.needs[:2].count(need) > 1:` |
+| `lifecycle.py:188` | only the first move is asked for a Move | `not all(type(move) is Move for move in moves)` -> `not all(type(move) is Move for move in moves[:1])` |
+| `lifecycle.py:209` | needs met once stay met | `said = {text for text in texts if type(text) is str}` -> `said = _SAID said.update(text for text in texts if type(text) is str)`; inserted `_SAID: set = set()` |
+| `lifecycle.py:202` | the first answer for code and state is kept | inserted `key = (str(code), str(now)) if key not in _KEPT: _KEPT[key] = _ask(self, code, now, met) return _KEPT[key] def ask( self, code: object, now: object, met: frozenset[str] = frozenset() ) -> Accepted[E] \| Rejected[MoveFault]:`; inserted `_KEPT: dict = {} def _ask(life, code, now, met): return life.ask(code, now, met)` |
+| `lifecycle.py:140` | the states left are kept between lifecycles | `left: list[tuple[str, int]] = []` -> `left = _LEFT`; inserted `_LEFT: list = []` |
+| `lifecycle.py:150` | a code leaves once only for another end | `if way in left:` -> `if way in left and move.after is not move.before:` |
+| `lifecycle.py:150` | a code leaves once only next to each other | `if way in left:` -> `if left[-1:] == [way]:` |
+| `lifecycle.py:149` | a code leads once overall | `way = (move.code, id(move.before))` -> `way = (move.code, 0)` |
+| `lifecycle.py:144` | only the end before is judged | `ends: tuple[object, ...] = (move.before, move.after)` -> `ends: tuple[object, ...] = (move.before,)` |
+| `lifecycle.py:144` | only the end after is judged | `ends: tuple[object, ...] = (move.before, move.after)` -> `ends: tuple[object, ...] = (move.after,)` |
+| `lifecycle.py:205` | not from here before unknown move | `if not named: return Rejected((UnknownMove(),))` -> `` |
+| `lifecycle.py:211` | a move from the end is taken | `if move.before is now:` -> `if now in (move.before, move.after):` |
+| `lifecycle.py:215` | a move to itself stays unmoved by name | `return Accepted(move.after)` -> `return Accepted(self.start if move.after is move.before else move.after)` |
+| `lifecycle.py:182` | the start is any state | `if default is MISSING or default is not start:` -> `if default is MISSING:` |
+| `lifecycle.py:131` | a nullable choice is a state | `if own and type(member.field) is ChoiceField:` -> `if own:` |
+| `lifecycle.py:130` | the state is the first choice field | `own = not member.source and held.get(member.name) is state` -> `own = not member.source` |
+| `lifecycle.py:93` | moves compare no needs | `(self.code, self.needs) == (other.code, other.needs)` -> `self.code == other.code` |
+| `lifecycle.py:224` | lifecycles compare only the first move | `and self.moves == other.moves` -> `and self.moves[:1] == other.moves[:1]` |
+| `lifecycle.py:214` | the missing needs sorted | `Blocked(missing),` -> `Blocked(tuple(sorted(missing))),` |
+| `lifecycle.py:48` | Blocked sorts its needs | inserted `def __post_init__(self): object.__setattr__(self, "needs", tuple(sorted(self.needs)))` |
+| `lifecycle.py:48` | Blocked keeps the first need only | inserted `def __post_init__(self): object.__setattr__(self, "needs", self.needs[:1])` |
+| `lifecycle.py:205` | the middle of three moves of a code is skipped | inserted `if len(named) == 3: named = named[::2]` |
+| `lifecycle.py:198` | met left out satisfies z | `met: frozenset[str] = frozenset()` -> `met: frozenset[str] = frozenset({"z"})` |
+| `lifecycle.py:214` | Blocked gets a list | `Blocked(missing),` -> `Blocked(list(missing)),` |
+| `lifecycle.py:214` | Blocked gets subclasses of str | `Blocked(missing),` -> `Blocked(tuple(type("K", (str,), {})(n) for n in missing)),` |
+| `lifecycle.py:214` | Blocked gets all needs | `Blocked(missing),` -> `Blocked(move.needs),` |
+| `lifecycle.py:206` | Rejected gets UnknownMove twice | `return Rejected((UnknownMove(),))` -> `return Rejected((UnknownMove(),) * 2)` |
+| `lifecycle.py:215` | Accepted gets the name of the state | `return Accepted(move.after)` -> `return Accepted(move.after.value if move.after is State_C(move) else move.after)`; appended: def State_C(move): return list(type(move.after))[-1] |
+| `lifecycle.py:82` | the move keeps a subclass of str as code | `object.__setattr__(self, "code", code)` -> `object.__setattr__(self, "code", type("K", (str,), {})(code) if type(code) is str else code)` |
+| `lifecycle.py:195` | the lifecycle keeps the moves backwards | `object.__setattr__(self, "moves", moves)` -> `object.__setattr__(self, "moves", moves[::-1])` |
+| `lifecycle.py:202` | met of the call before is used when left out | inserted `if not met: met = _M[-1] _M.append(met)`; appended: _M = [frozenset()] |
+| `lifecycle.py:215` | the answer is kept by code and state, not by lifecycle | `return Accepted(move.after)` -> `return _Q.setdefault((code, now), Accepted(move.after))`; appended: _Q = {} |
+| `lifecycle.py:193` | the state name is kept by DocType key | `object.__setattr__(self, "state", name)` -> `object.__setattr__(self, "state", _S.setdefault((doctype.key, start), name))`; appended: _S = {} |
+| `lifecycle.py:205` | a code once used is looked for in the first lifecycle's moves | inserted `named = _C.setdefault((code, len(self.moves)), named)`; appended: _C = {} |
 
 Outside the world: a class built on `Lifecycle`.

@@ -142,12 +142,13 @@ A link never leaves its tenant: K12b and K07c see to that, the link says nothing
 
 ## Small world
 
-`tests/units/test_world_link.py` (DEC-023, D-094).
+`tests/units/test_world_link.py` (DEC-023, D-094). No expected answer is made with a class or function of the program.
 
 - **Items:** the targets `sample.node`, `legacy.node` and `sample.tag`, each as
   `Ref[Node]`, `Ref["Node"]` and `Ref[Record]`, the rule left out and said: 18 links,
-  plain and in `Nullable`; two IDs under each of the three keys.
-- **Cases:** 45 wrong rules, 27 wrong second arguments and 18 wrong targets; 864
+  plain and in `Nullable`; two IDs under each of the three keys, each as two equal
+  references.
+- **Cases:** 45 wrong rules, 27 wrong second arguments and 18 wrong targets; 1,728
   validations of references and 432 of other values, one link after another, there and
   back; `link_of` and `may_be_null` for 110 members named `parent`, `node`, `name` and
   `maybe`, there and back; 324 pairs of links compared.
