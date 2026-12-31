@@ -9,7 +9,7 @@ from typing import ClassVar, override
 from weakref import proxy
 
 import pytest
-from fixed import anew, assert_fixed, tried
+from fixed import anew, assert_fixed
 
 from dotmac_core.declared import Declared, field
 from dotmac_core.doctype import (
@@ -243,10 +243,10 @@ def test_it_gives_a_record_of_its_own_back() -> None:
 @pytest.mark.parametrize("record", [Other(name="a"), {"name": "a"}, None], ids=repr)
 def test_another_record_is_refused(record: object) -> None:
     defined = define("sample.node", 1, Node)
-    refused = tried(defined.doctype.checked, record)
-    assert isinstance(refused, DefinitionError)
+    with pytest.raises(DefinitionError) as refused:
+        defined.doctype.checked(record)
     said = "sample.node: must have a record of this DocType"
-    assert str(refused) == said
+    assert str(refused.value) == said
 
 
 class Silent:
@@ -341,8 +341,8 @@ def test_the_class_of_a_kind_makes_none() -> None:
     ids=["nothing", "as it was", "by name", "a keyword"],
 )
 def test_where_nothing_fits_python_says_so_itself(call: Callable[[], object]) -> None:
-    raised = tried(call)
-    assert isinstance(raised, TypeError)
+    with pytest.raises(TypeError):
+        call()
 
 
 def test_nothing_of_a_made_kind_can_be_replaced() -> None:
@@ -351,8 +351,8 @@ def test_nothing_of_a_made_kind_can_be_replaced() -> None:
     other = define("sample.node", 1, Other).doctype
     for replacing in (replace, getattr(copy, "replace", replace)):
         for changes in ({}, {"doctype": other}):
-            raised = tried(replacing, made, **changes)
-            assert isinstance(raised, (TypeError, ValueError))
+            with pytest.raises((TypeError, ValueError)):
+                replacing(made, **changes)
 
 
 def test_a_copy_of_a_made_kind_is_equal_and_works() -> None:

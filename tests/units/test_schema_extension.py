@@ -1,11 +1,10 @@
 """Native fields, those of a module, and those made from data, in one schema."""
 
-import re
 from datetime import UTC, date, datetime
 from decimal import Decimal
 
 import pytest
-from fixed import assert_fixed, tried
+from fixed import assert_fixed
 
 from dotmac_core.boolean_field import BooleanField
 from dotmac_core.date_field import DateField
@@ -155,9 +154,9 @@ BAD_NAMES = ["", "_a", "1a", "a.b", "a b", "größe", "a-b", "a\n", None, 5]
 def test_a_wrong_source_is_refused(source: object) -> None:
     schema_of_made = schema_of(Example)
     schema_of_3 = schema_of(Grading)
-    refused = tried(schema_of_made.extended, source, schema_of_3)
-    assert isinstance(refused, DefinitionError)
-    assert str(refused) == f"{source}: {NAMED}"
+    with pytest.raises(DefinitionError) as refused:
+        schema_of_made.extended(source, schema_of_3)
+    assert str(refused.value) == f"{source}: {NAMED}"
 
 
 @pytest.mark.parametrize("name", BAD_NAMES)
@@ -216,14 +215,14 @@ def test_nothing_gets_in_by_saying_it_is_equal() -> None:
 def test_a_source_is_used_once_and_has_no_sources_itself() -> None:
     full_made = full()
     from_data_made = from_data()
-    refused = tried(full_made.extended, "hr", from_data_made)
-    assert isinstance(refused, DefinitionError)
-    assert str(refused) == "hr: is already a source"
+    with pytest.raises(DefinitionError) as refused:
+        full_made.extended("hr", from_data_made)
+    assert str(refused.value) == "hr: is already a source"
     schema_of_made = schema_of(Example)
     full_3 = full()
-    refused = tried(schema_of_made.extended, "more", full_3)
-    assert isinstance(refused, DefinitionError)
-    assert str(refused) == "more: must not have sources itself"
+    with pytest.raises(DefinitionError) as refused:
+        schema_of_made.extended("more", full_3)
+    assert str(refused.value) == "more: must not have sources itself"
 
 
 class Changeable(FieldType[str, str]):
@@ -307,18 +306,17 @@ def test_reading_by_name_checks_the_type() -> None:
         ("custom.size", Decimal),
         ("custom.size", object),
     ):
-        raised = tried(values.read, key, wrong)
-        assert isinstance(raised, TypeError)
-        assert re.search(f"^{key} is not of type {wrong.__name__}$", str(raised))
-    raised = tried(values.read, "shade", str)
-    assert isinstance(raised, KeyError)
+        with pytest.raises(TypeError, match=f"^{key} is not of type {wrong.__name__}$"):
+            values.read(key, wrong)
+    with pytest.raises(KeyError):
+        values.read("shade", str)
 
 
 def test_a_moment_is_not_read_as_a_day() -> None:
     now = datetime(2026, 1, 1, tzinfo=UTC)
     values_made = Values((Value("at", now, given=True),))
-    raised = tried(values_made.read, "at", date)
-    assert isinstance(raised, TypeError)
+    with pytest.raises(TypeError):
+        values_made.read("at", date)
 
 
 def test_missing_null_and_default_stay_apart_for_added_fields() -> None:
@@ -352,6 +350,6 @@ def test_a_name_that_can_not_be_shown_is_refused_too(name: object) -> None:
             "must be ASCII letters, digits and _, starting with a letter",
         ),
     ):
-        refused = tried(made)
-        assert isinstance(refused, DefinitionError)
-        assert str(refused) == f"{what}: {rule}"
+        with pytest.raises(DefinitionError) as refused:
+            made()
+        assert str(refused.value) == f"{what}: {rule}"

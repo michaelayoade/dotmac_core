@@ -11,7 +11,6 @@ from enum import Enum, EnumType
 from typing import Annotated, override
 
 import pytest
-from fixed import tried
 
 from dotmac_core.choice_field import ChoiceField
 from dotmac_core.declared import Declared, field
@@ -68,9 +67,9 @@ def test_a_wrong_object_among_the_kinds_is_refused(
 def test_a_wrong_object_as_choices_is_refused(make: Callable[[], object]) -> None:
     given = ChoiceField[Enum]
     wrong = make()
-    refused = tried(given, choices=wrong)
-    assert isinstance(refused, DefinitionError)
-    assert str(refused) == "choices: must be an enumeration with choices"
+    with pytest.raises(DefinitionError) as refused:
+        given(choices=wrong)
+    assert str(refused.value) == "choices: must be an enumeration with choices"
 
 
 @pytest.mark.parametrize(

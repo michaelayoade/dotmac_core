@@ -20,7 +20,7 @@ from typing import (
 from uuid import UUID
 
 import pytest
-from fixed import anew, assert_fixed, tried
+from fixed import anew, assert_fixed
 
 from dotmac_core.conformance import problems
 from dotmac_core.declared import Declared, field
@@ -243,8 +243,8 @@ def test_asking_about_a_link_asks_no_kind_anything() -> None:
 )
 def test_a_reference_to_another_doctype_is_refused(value: object) -> None:
     assert refused(value) == (WrongTarget("sample.node"),)
-    raised = tried(Item, node=value)
-    assert isinstance(raised, RecordError)
+    with pytest.raises(RecordError):
+        Item(node=value)
     fault = Refused("node", (WrongTarget("sample.node"),))
     assert record_from(Item, {"node": value}) == Rejected((fault,))
     with pytest.raises(DefinitionError) as wrong:
@@ -313,9 +313,9 @@ def test_what_is_no_reference_is_refused(make: Callable[[], object]) -> None:
 
 def test_nothing_is_not_a_reference() -> None:
     assert refused(None) == (IsNull(),)
-    missing = tried(Item)
-    assert isinstance(missing, RecordError)
-    assert missing.errors == (Refused("node", (IsMissing(),)),)
+    with pytest.raises(RecordError) as missing:
+        Item()
+    assert missing.value.errors == (Refused("node", (IsMissing(),)),)
 
 
 class Another(Enum):
@@ -477,9 +477,9 @@ class Open(Record):
 def test_a_link_to_any_class_still_asks_the_key(value: object) -> None:
     assert Open(to=ONE).to is ONE
     fault = Refused("to", (WrongTarget("sample.node"),))
-    built = tried(Open, to=value)
-    assert isinstance(built, RecordError)
-    assert built.errors == (fault,)
+    with pytest.raises(RecordError) as built:
+        Open(to=value)
+    assert built.value.errors == (fault,)
     assert record_from(Open, {"to": value}) == Rejected((fault,))
     with pytest.raises(DefinitionError) as wrong:
         Member("to", ANY, default=value)
@@ -525,9 +525,9 @@ def quotes_inside() -> None:
     "declare", [required_and_null, another_class, quotes_outside, quotes_inside]
 )
 def test_a_declaration_says_the_same_ref(declare: Callable[[], None]) -> None:
-    wrong = tried(declare)
-    assert isinstance(wrong, DefinitionError)
-    assert str(wrong).startswith("node: must have its type written as ")
+    with pytest.raises(DefinitionError) as wrong:
+        declare()
+    assert str(wrong.value).startswith("node: must have its type written as ")
 
 
 @pytest.mark.parametrize(
@@ -544,9 +544,9 @@ def test_a_declaration_says_the_same_ref(declare: Callable[[], None]) -> None:
 def test_what_is_no_member_is_refused(make: Callable[[], object]) -> None:
     for ask in (link_of, may_be_null):
         member = make()
-        wrong = tried(ask, member)
-        assert isinstance(wrong, DefinitionError)
-        assert str(wrong) == "member: must be a Member"
+        with pytest.raises(DefinitionError) as wrong:
+            ask(member)
+        assert str(wrong.value) == "member: must be a Member"
 
 
 def test_a_link_says_the_ref_that_was_written_to_it() -> None:

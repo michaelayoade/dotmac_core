@@ -2,9 +2,6 @@
 
 from collections.abc import Callable
 from dataclasses import FrozenInstanceError, fields
-from typing import Protocol
-
-from ready import judge
 
 
 def tried[**P, T](
@@ -13,31 +10,12 @@ def tried[**P, T](
     """Give what one call gives, or what it raised: an assertion then says which.
 
     The call is given with its arguments ready, so that a failure in making them
-    is an exception of the test and no answer of the call. What ran in the tests
-    until it raised is judged, outside the ``try``: see ``ready.py``.
+    is an exception of the test and no answer of the call.
     """
     try:
         return call(*args, **kwargs)
     except Exception as raised:  # noqa: BLE001
-        answer = raised
-    judge(answer)
-    return answer
-
-
-class BadgeReader[T](Protocol):
-    def read_badge(self, text: bytes) -> T: ...
-
-
-def badge_read[T](reader: BadgeReader[T], text: bytes) -> T | None:
-    """Read a badge for the stand-in verifier: ``None`` for what is no badge.
-
-    No assertion is made from this. It can't be handed any other call, and
-    catches only what reading text raises.
-    """
-    try:
-        return reader.read_badge(text)
-    except (ValueError, RecursionError, OverflowError):
-        return None
+        return raised
 
 
 def said[**P](call: Callable[P, object], /, *args: P.args, **kwargs: P.kwargs) -> str:

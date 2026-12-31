@@ -21,7 +21,7 @@ from uuid import UUID, uuid4
 from weakref import proxy
 
 import pytest
-from fixed import assert_fixed, tried
+from fixed import assert_fixed
 from pickled import assert_not_pickled, assert_refused
 
 from dotmac_core import actor as actor_module
@@ -247,9 +247,9 @@ def refusal(why: DelegationReason) -> Rejected[NotDelegated]:
 
 
 def said(make: Callable[[], object]) -> str:
-    wrong = tried(make)
-    assert isinstance(wrong, DefinitionError)
-    return str(wrong)
+    with pytest.raises(DefinitionError) as wrong:
+        make()
+    return str(wrong.value)
 
 
 def test_the_words_of_reach_and_of_the_reasons() -> None:
@@ -608,10 +608,10 @@ def test_r4_no_part_is_changed(replace: Callable[..., object]) -> None:
             setattr(context, name, value)
         with pytest.raises((AttributeError, TypeError)):
             delattr(context, name)
-        raised = tried(replace, context, **{name: value})
-        assert isinstance(raised, TypeError)
-    raised = tried(replace, context)
-    assert isinstance(raised, TypeError)
+        with pytest.raises(TypeError):
+            replace(context, **{name: value})
+    with pytest.raises(TypeError):
+        replace(context)
 
 
 def test_r4_a_wider_copy_gets_into_no_context() -> None:
@@ -1043,8 +1043,8 @@ def test_r8_a_context_is_made_by_a_gate(make: Callable[[], object]) -> None:
     "make", [Context, lambda: Context(actor=None)], ids=["none", "parts"]
 )
 def test_r8_nothing_else_fits_a_context(make: Callable[[], object]) -> None:
-    raised = tried(make)
-    assert isinstance(raised, TypeError)
+    with pytest.raises(TypeError):
+        make()
 
 
 @pytest.mark.parametrize(
@@ -1056,8 +1056,8 @@ def test_r8_made_by_name_only(made: Callable[[], object]) -> None:
     one = made()
     in_order = tuple(getattr(one, each.name) for each in dataclasses.fields(one))
     context_type = type(one)
-    raised = tried(context_type, *in_order)
-    assert isinstance(raised, TypeError)
+    with pytest.raises(TypeError):
+        context_type(*in_order)
 
 
 def test_what_is_shown() -> None:
@@ -1130,12 +1130,16 @@ def test_r9_a_part_that_fails_leaves_nothing(part: str, ask: str) -> None:
     log.propagate = False
     handler = logging.StreamHandler(written)
     log.addHandler(handler)
+    caught: list[EntryError] = []
+    ask_now = calls[ask]
     try:
-        error = tried(calls[ask])
-        assert isinstance(error, EntryError)
-        log.error("refused", exc_info=error)
+        ask_now()
+    except EntryError as raised:
+        log.exception("refused")
+        caught.append(raised)
     finally:
         log.removeHandler(handler)
+    (error,) = caught
     assert error.part == part
     assert str(error) == f"{part}: gave no answer"
     assert (error.__cause__, error.__context__) == (None, None)

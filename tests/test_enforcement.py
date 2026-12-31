@@ -1,20 +1,14 @@
 """The checks themselves: each wrong example must be refused, for its reason."""
 
 import ast
-import copy
-import functools
 import json
 import re
 import runpy
 import subprocess
 import sys
-from collections.abc import Callable
-from dataclasses import dataclass
 from pathlib import Path
 
 import pytest
-
-from dotmac_core.schema import Record
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "tools"))
@@ -24,7 +18,6 @@ import check  # noqa: E402
 import declarations  # noqa: E402
 import faults  # noqa: E402
 import fixed  # noqa: E402
-import guarded  # noqa: E402
 
 REFUSED = sorted((ROOT / "tests" / "refused").glob("*.py"))
 PROJECT = (ROOT / "pyproject.toml").read_text(encoding="utf-8")
@@ -806,11 +799,9 @@ def test_an_assertion_without_text_names_its_place(
     assert (seen.outcome, seen.at) == ("noticed", "units/test_0.py:6")
 
 
-#: What the helper needs beside a test.
-HELPER_FILES = ("fixed.py", "ready.py")
 #: A test that gives the helper one call, with its argument ready.
 ONE_CALL = """
-from fixed import tried
+from fixed import gives
 
 def argument():
     import thing
@@ -820,15 +811,15 @@ def argument():
     return ()
 
 def test_one_call():
-    assert tried(len, argument()) == 0
+    assert gives(len, argument()) == 0
 """
 ITS_OWN_CALL = """
-from fixed import tried
+from fixed import gives
 
 def test_one_call():
     import thing
 
-    assert tried(thing.limit) == 1
+    assert gives(thing.limit) == 1
 """
 PROGRAM_RAISES = MODULE.replace("return LIMIT", "raise RuntimeError(LIMIT)")
 
@@ -849,11 +840,9 @@ def test_only_the_one_call_is_judged_by_the_helper(
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    units = faults.ROOT / "tests" / "units"
-    texts = {name: (units / name).read_text("utf-8") for name in HELPER_FILES}
+    helper = (faults.ROOT / "tests" / "units" / "fixed.py").read_text("utf-8")
     path = _made_up(tmp_path, monkeypatch, (suite,))
-    for name, text in texts.items():
-        (tmp_path / "tests" / "units" / name).write_text(text, "utf-8")
+    (tmp_path / "tests" / "units" / "fixed.py").write_text(helper, "utf-8")
     assert _said(_tried(path, fault)) == expected
 
 
@@ -875,7 +864,7 @@ def test_a_first_use_case_hands_its_helper_one_ready_call() -> None:
         for one in ast.walk(tree)
         if isinstance(one, ast.Call)
         and isinstance(one.func, ast.Name)
-        and one.func.id in ("tried", "said", "gives")
+        and one.func.id in ("said", "gives")
     ]
     assert handed
     assert [
@@ -885,260 +874,104 @@ def test_a_first_use_case_hands_its_helper_one_ready_call() -> None:
     ] == []
 
 
-# ``int("no")`` fails in C, which leaves no frame: the last is the caller's.
-def _two_steps(*_: object) -> int:
-    made = int("no")
-    return abs(made)
+PROGRAM_RETURNS = MODULE.replace("return LIMIT", "return RuntimeError(LIMIT)")
+SAYS = """
+from fixed import said
 
+def test_one_call():
+    import thing
 
-def _one_step(*_: object) -> int:
-    return int("no")
+    def refuses():
+        if thing.limit() == 1:
+            raise RuntimeError(1)
+        return thing.limit()
 
-
-def _leads_on() -> int:
-    return _two_steps()
-
-
-def _leads_twice() -> int:
-    return _leads_on()
-
-
-def _goes_round(text: str) -> int:
-    return _goes_round(str(int(text)))
-
-
-def _circles() -> int:
-    return _circles()
-
-
-def _closed_over(helper: Callable[[], int]) -> Callable[[], int]:
-    return lambda: helper(*())
-
-
-class _Method:
-    def run(self) -> int:
-        made = int("no")
-        return abs(made)
-
-    def __call__(self) -> int:
-        made = int("no")
-        return abs(made)
-
-
-class _Constructed:
-    def __init__(self) -> None:
-        made = int("no")
-        self.made = abs(made)
-
-
-@dataclass
-class _AfterConstruction:
-    def __post_init__(self) -> None:
-        made = int("no")
-        abs(made)
-
-
-@dataclass
-class _AfterOneStep:
-    def __post_init__(self) -> None:
-        int("no")
-
-
-@functools.singledispatch
-def _dispatched(_: object) -> int:
-    made = int("no")
-    return abs(made)
-
-
-@functools.singledispatch
-def _dispatched_once(_: object) -> int:
-    return int("no")
-
-
-class _Copied:
-    def __copy__(self) -> int:
-        made = int("no")
-        return abs(made)
-
-
-class _CopiedOnce:
-    def __copy__(self) -> int:
-        return int("no")
-
-
-def _in_a_class_body() -> None:
-    class Body:
-        made = abs(int("no"))
-
-
-_METHOD = _Method()
+    assert said(refuses).endswith("1")
+"""
 
 
 @pytest.mark.parametrize(
-    ("call", "given"),
+    ("suite", "fault", "at"),
     [
-        # Arguments made under the catch: the third and fourth review.
-        (lambda: str(int("no")), ()),
-        (_two_steps, ()),
-        (functools.partial(_two_steps), ()),
-        (functools.cache(_two_steps), ()),
-        (_METHOD.run, ()),
-        (_METHOD, ()),
-        (_Constructed, ()),
-        (functools.wraps(_two_steps)(lambda: str(int("no"))), ()),
-        (lambda: _two_steps(*()), ()),
-        (_closed_over(_two_steps), ()),
-        (lambda: _METHOD.run(*()), ()),
-        (lambda held=_METHOD: held.run(*()), ()),
-        (_leads_twice, ()),
-        (_goes_round, ("no",)),
-        (lambda make: make(*()), (_two_steps,)),
-        (lambda _value: _leads_on(*()), (1,)),
-        # Reached through Python's library or generated code.
-        (_AfterConstruction, ()),
-        (_dispatched, (1,)),
-        (copy.copy, (_Copied(),)),
-        # A function of the tests that C runs.
-        (sorted, (map(_two_steps, [1]),)),
-        (lambda: sorted([1], key=_two_steps), ()),
-        (_in_a_class_body, ()),
+        (ITS_OWN_CALL, PROGRAM_RAISES, "units/test_0.py:7"),
+        (ITS_OWN_CALL, PROGRAM_RETURNS, "units/test_0.py:7"),
+        (SAYS, PROGRAM_RETURNS, "units/test_0.py:12"),
     ],
-    ids=[
-        "a lambda",
-        "a function",
-        "a partial",
-        "a cache",
-        "a method",
-        "an object that is called",
-        "a class",
-        "a wrapper",
-        "by a global",
-        "by a closure",
-        "by an attribute",
-        "by a default",
-        "two levels deep",
-        "a circle",
-        "an argument",
-        "beside an argument",
-        "a dataclass",
-        "singledispatch",
-        "copy",
-        "a lazy map",
-        "a key",
-        "a class body",
-    ],
+    ids=["gives, it raises", "gives, it returns", "said, it returns"],
 )
-def test_the_helper_refuses_what_is_not_one_ready_call(
-    call: Callable[..., object], given: tuple[object, ...]
+def test_a_helper_names_the_line_that_called_it(
+    suite: str,
+    fault: str,
+    at: str,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    # No assertion of the helper: the run stops with an error.
-    with pytest.raises(TypeError, match="not one ready call") as refused:
-        fixed.tried(call, *given)
-    assert refused.value.__cause__ is not None
+    helper = (faults.ROOT / "tests" / "units" / "fixed.py").read_text("utf-8")
+    path = _made_up(tmp_path, monkeypatch, (suite,))
+    (tmp_path / "tests" / "units" / "fixed.py").write_text(helper, "utf-8")
+    seen = _tried(path, fault)
+    assert (seen.outcome, seen.at) == ("noticed", at)
+
+
+def _raises(error: BaseException) -> None:
+    raise error
+
+
+def _returns(value: object) -> object:
+    return value
+
+
+def test_gives_answers_only_what_was_returned_and_no_exception() -> None:
+    assert fixed.gives(_returns, 1) == 1
+    with pytest.raises(AssertionError, match="^KeyError: 'gone'"):
+        fixed.gives(_raises, KeyError("gone"))
+    with pytest.raises(AssertionError, match="returned, not raised"):
+        fixed.gives(_returns, KeyError("gone"))
+
+
+def test_said_tells_what_was_raised_from_what_was_returned() -> None:
+    assert fixed.said(_returns, 1) == "made"
+    assert fixed.said(_raises, KeyError("gone")) == "KeyError: 'gone'"
+    returned = fixed.said(_returns, KeyError("gone"))
+    assert returned == "an exception was returned, not raised"
+
+
+#: A test that reads a comment: the same code written back has none.
+READS_A_COMMENT = """
+from pathlib import Path
+
+def test_reads():
+    import thing
+
+    assert "# why" in Path(thing.__file__).read_text()
+    assert thing.limit() == 1
+"""
 
 
 @pytest.mark.parametrize(
-    ("call", "given"),
+    ("suite", "failed", "said"),
     [
-        (lambda: int("no"), ()),
-        (_one_step, ()),
-        (functools.partial(_one_step), ()),
-        (lambda: _one_step(*()), ()),
-        (_closed_over(_one_step), ()),
-        (lambda make: make(*()), (_one_step,)),
-        (_AfterOneStep, ()),
-        (_dispatched_once, (1,)),
-        (copy.copy, (_CopiedOnce(),)),
-        (sorted, (map(_one_step, [1]),)),
-        (_circles, ()),
-        # The program is reached: what it raises is its answer.
-        (Record, ()),
-        (int, ("no",)),
+        (FAILS, 0, "faults: 2 of 2 noticed by a test"),
+        (READS_A_COMMENT, 1, "no evidence: the control of thing.py: noticed"),
     ],
-    ids=[
-        "a lambda",
-        "a function",
-        "a partial",
-        "by a global",
-        "by a closure",
-        "an argument",
-        "a dataclass",
-        "singledispatch",
-        "copy",
-        "a lazy map",
-        "a step that calls itself",
-        "the program",
-        "Python's own",
-    ],
+    ids=["the control is clean", "the control fails"],
 )
-def test_the_helper_gives_what_one_ready_call_raised(
-    call: Callable[..., object], given: tuple[object, ...]
+def test_each_module_is_written_back_without_a_fault(
+    suite: str,
+    failed: int,
+    said: str,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
 ) -> None:
-    assert isinstance(fixed.tried(call, *given), Exception)
-
-
-def test_the_unit_tests_catch_one_ready_call_only() -> None:
-    units = faults.ROOT / "tests" / "units"
-    files = {path.name: path.read_text("utf-8") for path in units.rglob("*.py")}
-    assert files
-    assert guarded.problems(files) == []
-
-
-IMPORTS = "import pytest\nfrom dotmac_core.declared import field\n"
-
-
-@pytest.mark.parametrize(
-    "text",
-    [
-        # Other ways to catch: only the helper and ``pytest.raises`` in ``with``.
-        "try:\n    f()\nexcept E:\n    pass\n",
-        "with contextlib.suppress(E):\n    f()\n",
-        "from contextlib import suppress\n",
-        "from pytest import raises\n",
-        "catch = pytest.raises\n",
-        "pytest.raises(E, len, ())\n",
-        "class A:\n    def __exit__(self, *_):\n        return True\n",
-        "def t():\n    try:\n        f()\n    finally:\n        return\n",
-        "def test(request):\n    request.getfixturevalue('one')\n",
-        # Under ``pytest.raises``: one step, and a name from outside the tests.
-        "with pytest.raises(E):\n    len(g())\n",
-        "with pytest.raises(E):\n    a = make()\n    len(a)\n",
-        "def test(make):\n    with pytest.raises(E):\n        make()\n",
-        "def test(value):\n    with pytest.raises(E):\n        value.read()\n",
-        "from test_other import make\nwith pytest.raises(E):\n    make()\n",
-        (
-            "from dotmac_core import a\ndef test(a):\n"
-            "    with pytest.raises(E):\n        a()\n"
-        ),
-        # In a class body under a guard.
-        "with pytest.raises(E):\n    class A:\n        x: int = field(Nullable(P))\n",
-        "with pytest.raises(E):\n    class A:\n        x: int = declare(Link(g))\n",
-        (
-            "def two():\n    a = g()\n    b = h(a)\n    return b\n"
-            "with pytest.raises(E):\n    class A:\n        x: int = two()\n"
-        ),
-        "with pytest.raises(E):\n    class A:\n        x = o.make()\n",
-    ],
-)
-def test_more_than_the_one_call_is_refused(text: str) -> None:
-    assert guarded.problems({"test_made_up.py": IMPORTS + text})
-
-
-@pytest.mark.parametrize(
-    "text",
-    [
-        "with pytest.raises(E):\n    len(a, b.c, (d, -1), {**e, 'k': g})\n",
-        "from dotmac_core import a\nwith pytest.raises(E):\n    a.made(b)\n",
-        "with pytest.raises(E):\n    a.b = 1\n",
-        "with pytest.raises(E):\n    del a[b]\n",
-        "with pytest.raises(E):\n    class A(B):\n        x: C[D] = field(e)\n",
-        (
-            "def one():\n    return field(a)\n"
-            "with pytest.raises(E):\n    class A:\n        x: int = one()\n"
-        ),
-        ("with pytest.raises(E):\n    class A:\n        locals().update(x=field(a))\n"),
-        "value = tried(make)\n",
-    ],
-)
-def test_one_ready_call_is_accepted(text: str) -> None:
-    assert guarded.problems({"test_made_up.py": IMPORTS + text}) == []
+    path = _made_up(tmp_path, monkeypatch, (suite,))
+    path.write_text("# why\n" + MODULE, "utf-8")
+    record = tmp_path / "record"
+    assert faults.main(str(record)) == failed
+    printed = capsys.readouterr().out
+    assert said in printed
+    assert ("noticed by a test" in printed) is (not failed)
+    rows = [json.loads(line) for line in record.read_text("utf-8").splitlines()]
+    controls = {row["file"]: row["outcome"] for row in rows if "control" in row}
+    assert set(controls) == {"__init__.py", "thing.py"}
+    assert controls["thing.py"] == ("noticed" if failed else "not noticed")

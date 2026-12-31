@@ -1,6 +1,5 @@
 """Kinds whose values have a type with brackets."""
 
-import re
 import typing
 from copy import copy, deepcopy
 from dataclasses import dataclass
@@ -9,7 +8,6 @@ from types import NoneType
 from typing import Annotated, Any, override
 
 import pytest
-from fixed import tried
 
 from dotmac_core.declared import Declaration, Declared, field
 from dotmac_core.fields import (
@@ -160,10 +158,10 @@ def null_not_said() -> None:
     ],
 )
 def test_f07_the_declaration_says_the_exact_type(define: object, null: str) -> None:
-    refused = tried(define)
-    assert isinstance(refused, DefinitionError)
+    with pytest.raises(DefinitionError) as refused:
+        define()
     said = f"size: must have its type written as Declared[tuple[int, int]{null}]"
-    assert str(refused) == said
+    assert str(refused.value) == said
 
 
 @pytest.mark.parametrize(
@@ -442,9 +440,8 @@ def test_f08_a_reader_gives_the_exact_type_too() -> None:
     values = Values((Value("a", 42, given=True), Value("b", 4.5, given=True)))
     assert values.read_by("b", Loose()) == 4.5
     loose = Loose()
-    raised = tried(values.read_by, "a", loose)
-    assert isinstance(raised, TypeError)
-    assert re.search(r"^a is refused by Loose$", str(raised))
+    with pytest.raises(TypeError, match=r"^a is refused by Loose$"):
+        values.read_by("a", loose)
 
 
 def test_the_type_of_the_faults_is_not_taken_for_that_of_the_values() -> None:
@@ -485,22 +482,21 @@ def test_f08_a_pair_from_data_is_read_by_its_kind() -> None:
     assert values.read_by("maybe.size", Nullable(PairField())) is None
     assert values.read_by("custom.name", TextField(max_length=9)) == "a"
     pair_field = PairField()
-    raised = tried(values.read_by, "custom.name", pair_field)
-    assert isinstance(raised, TypeError)
-    assert re.search(r"^custom.name is refused by PairField$", str(raised))
+    with pytest.raises(TypeError, match=r"^custom.name is refused by PairField$"):
+        values.read_by("custom.name", pair_field)
     pair_field_made = PairField()
-    raised = tried(values.read_by, "custom.other", pair_field_made)
-    assert isinstance(raised, KeyError)
+    with pytest.raises(KeyError):
+        values.read_by("custom.other", pair_field_made)
 
 
 @pytest.mark.parametrize("kind", [tuple, frozenset, Range])
 def test_f08_a_class_alone_does_not_say_what_is_inside(kind: type[object]) -> None:
     for name in ("custom.size", "maybe.size"):
         values_of_made = values_of(from_data())
-        refused = tried(values_of_made.read, name, kind)
-        assert isinstance(refused, TypeError)
+        with pytest.raises(TypeError) as refused:
+            values_of_made.read(name, kind)
         said = f"{kind.__name__} doesn't say what is inside: use read_by"
-        assert str(refused) == said
+        assert str(refused.value) == said
 
 
 def test_f08_a_record_with_a_pair_is_like_every_other() -> None:
@@ -532,9 +528,9 @@ def test_null_is_said_as_nothing_but_none(said: object) -> None:
 
     type_made = type(Record)
     declared = _declared(body, Nullable(PairField()))
-    refused = tried(type_made, "Wrong", (Record,), declared)
-    assert isinstance(refused, DefinitionError)
-    assert "must have its type written as" in refused.rule
+    with pytest.raises(DefinitionError) as refused:
+        type_made("Wrong", (Record,), declared)
+    assert "must have its type written as" in refused.value.rule
 
 
 def _declared(said: dict[str, object], kind: FieldType[Any, Any]) -> dict[str, object]:

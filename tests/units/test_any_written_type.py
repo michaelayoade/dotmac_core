@@ -53,22 +53,20 @@ def public_names() -> Iterator[tuple[str, object]]:
 
 def proxy_of(one: object) -> object:
     """Give a proxy, or ``None`` where Python makes none."""
-    made = tried(weakref.proxy, one)
-    if isinstance(made, Exception):
-        assert isinstance(made, TypeError)
+    try:
+        return weakref.proxy(one)
+    except TypeError:
         return None
-    return made
 
 
 def instance_of(name: str, one: object) -> object:
     """Give what a call without arguments makes, or ``None``."""
     if name.rpartition(".")[2] in NOT_CALLED or not callable(one):
         return None
-    made = tried(one)
-    # Most need arguments. An exception class gives an exception of its own.
-    if isinstance(made, Exception) and type(made) is not one:
+    try:
+        return one()
+    except Exception:  # noqa: BLE001  # most need arguments
         return None
-    return made
 
 
 def gone_from(one: object, instance: object) -> object:
@@ -103,11 +101,12 @@ def value_type_for(written: object) -> type[object]:
 
 
 def answer(entrance: Callable[[], object], refusal: type[Exception]) -> str:
-    said = tried(entrance)
-    if isinstance(said, refusal):
+    try:
+        said = entrance()
+    except refusal:
         return "refused"
-    if isinstance(said, Exception):  # what must never come out
-        return type(said).__name__
+    except Exception as error:  # noqa: BLE001  # what must never come out
+        return type(error).__name__
     return "refused" if said and type(said) is tuple else "accepted"
 
 
@@ -162,9 +161,9 @@ def test_the_message_of_a_value_that_is_not_read_comes_out(
     kind = make()
     gc.collect()
     values = Values((Value("x", 1, True),))  # noqa: FBT003
-    refused = tried(values.read, "x", kind)
-    assert isinstance(refused, TypeError)
-    assert str(refused) == said
+    with pytest.raises(TypeError) as refused:
+        values.read("x", kind)
+    assert str(refused.value) == said
 
 
 class Named(tuple[object, ...]):
