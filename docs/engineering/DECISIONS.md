@@ -283,6 +283,20 @@ Decided by the coordinator, since it only adds. (1) All misses are repaired by t
 
 Principles: DP04, DP13, DP19, DP34, DP38. One reviewer would drop the limit and keep the sample as a finder; declined, as the wider weakening.
 
+**DEC-035 · 31 December 2026 · Both open conditions of DEC-034 settled by the master (D-094, replaces the sample rule of DEC-031 (3) and (4) and the condition of DEC-029).** Authority: the owner got the two conditions, what is given up and one question, and answered "use master doc to resolve questions".
+
+*The extended fault tool is a finder and no condition of acceptance.* [DELIVERY.md](../kernel-plan/DELIVERY.md) asks that all generated, meaningful faults are detected by a protected generator. The tool on `main` is that; it stays at 100%, and so does the gate. The extension was the coordinator's addition and never guarded anything, so that no gate is weakened (DP13, DP34). [Formal acceptance first](../../ROADMAP.md#formal-acceptance-first) says that an optional enhancement becomes work of its own. What the refused forms found stays repaired.
+
+*One last measure per row, drawn differently, with the limit unchanged.* 50 likely mistakes by two new authors, 25 each, of two different models. They get a copy of the source and papers without tests, and no word on earlier mistakes, which they may repeat. Repeats and new ones are shown apart. A row stops at 8 of 50 (16%); a crash is a miss; every miss is repaired by its cause and replayed. There is no further sample: a row over the limit goes to the owner with its figure (DP19). K06b and K15a passed the harder one, 3 and 2 of 25, and need none. K05.1a, K06c and K11.0 stay accepted.
+
+*The samples already sealed* were drawn with the ban on earlier mistakes. They are opened before the last measure, as finders: all their misses are repaired. They don't count for or against the limit, whatever they show; their figures stand in the evidence.
+
+*Access is stricter,* as DEC-031 (5) and DEC-034 (4) say: for K11a, K11b and K12a a miss that lets somebody in, gives a right or shows another tenant's data stops the row, in either sample.
+
+*Given up, and said in every acceptance:* no proof that each small mistake of the kinds of the extension would be noticed; and the last measure is easier than the one before, since repeats count.
+
+Principles: DP04, DP13, DP19, DP25, DP34. Reconsider if a fault turns up in an accepted row that its tests should have noticed.
+
 ## Recording a material choice
 
 The coordinator adds an entry when a decision affects multiple assignments, changes a shared contract or priority, introduces significant cost or risk, or needs an authorised decision. Link an existing decision record instead of repeating it. Give new entries the next unused DEC number. Preserve earlier entries and cross-link superseding decisions. Record a pending recommendation as pending. Do not treat it as permission to proceed.
