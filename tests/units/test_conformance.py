@@ -6,7 +6,7 @@ from datetime import date
 from decimal import Decimal
 from functools import cache
 from operator import contains, eq
-from typing import Unpack, cast, override
+from typing import NamedTuple, Unpack, cast, override
 from uuid import UUID
 
 import pytest
@@ -700,11 +700,15 @@ def _raises(*_: object) -> int:
 
 
 def faults_of_their_own(
-    *held: str, **answers: Callable[..., object]
+    *held: str, **answers: object
 ) -> Callable[[], tuple[object, ...]]:
     """Make faults of a tuple class that answers for itself as it is told."""
     of = type("Faults", (tuple,), {"__slots__": (), **answers})
     return lambda: cast("tuple[object, ...]", of(held))
+
+
+class NamedFaults(NamedTuple):
+    first: object
 
 
 def inside_or_wrong(value: object) -> bool:
@@ -713,33 +717,80 @@ def inside_or_wrong(value: object) -> bool:
     return value == (-1, 2) or object in [type(one) for one in value]
 
 
-BARE = (
-    "good value 1: refused without a fault with something else inside",
-    "wrong value 1: refused without a fault",
-)
-CHANGING = ("wrong value 1: a fault that can change",)
+def both(said: str) -> tuple[str, str]:
+    return (
+        f"good value 1: {said} with something else inside",
+        f"wrong value 1: {said}",
+    )
+
+
+NONE = both("refused without a fault")
+OWN_CLASS = both("faults in a tuple class of their own: give a plain tuple")
+CHANGEABLE = both("a fault that can change")
 
 
 @pytest.mark.parametrize(
     ("faults", "found"),
     [
-        (faults_of_their_own(__bool__=_raises), BARE),
-        (faults_of_their_own(__len__=_raises), BARE),
-        (faults_of_their_own(__len__=lambda _: 1), BARE),
-        (faults_of_their_own("no", __bool__=_raises), CHANGING),
-        (faults_of_their_own("no", __len__=_raises), CHANGING),
-        (faults_of_their_own("no", __len__=lambda _: 0), CHANGING),
+        (lambda: (), NONE),
+        (lambda: ["no"], CHANGEABLE),
+        (faults_of_their_own(), OWN_CLASS),
+        (faults_of_their_own("no"), OWN_CLASS),
+        (lambda: NamedFaults("no"), OWN_CLASS),
+        (faults_of_their_own("no", __iter__=_raises), OWN_CLASS),
+        (faults_of_their_own("no", __eq__=_raises), OWN_CLASS),
+        (faults_of_their_own("no", __len__=_raises), OWN_CLASS),
+        (faults_of_their_own("no", __len__=lambda _: 0), OWN_CLASS),
+        (faults_of_their_own("no", __bool__=_raises), OWN_CLASS),
+        (faults_of_their_own("no", __ne__=_raises), OWN_CLASS),
+        (faults_of_their_own("no", __hash__=_raises), OWN_CLASS),
+        (faults_of_their_own("no", __repr__=_raises), OWN_CLASS),
+        (faults_of_their_own("no", __class__=property(_raises)), OWN_CLASS),
+        (faults_of_their_own(__len__=lambda _: 1), OWN_CLASS),
     ],
-    ids=["bool", "len", "says full", "bool, held", "len, held", "says empty"],
+    ids=[
+        "empty",
+        "list",
+        "own, empty",
+        "own",
+        "named",
+        "iter",
+        "eq",
+        "len",
+        "says empty",
+        "bool",
+        "ne",
+        "hash",
+        "repr",
+        "class",
+        "says full",
+    ],
 )
-def test_the_kit_counts_the_faults_itself(
-    faults: Callable[[], tuple[object, ...]], found: tuple[str, ...]
+def test_the_kit_says_what_the_faults_are(
+    faults: Callable[[], object], found: tuple[str, ...]
 ) -> None:
     refusal = gives(Rejected, faults())
     kind = Kind(tuple, judging(rather(refusal, inside_or_wrong)), PAIR)
     said = gives(problems, kind, good=((1, 2),), wrong=((-1, 2),))
     claim = gives(eq, said, found)
     assert claim, said
+
+
+@pytest.mark.parametrize(
+    "answers",
+    [{}, {"__eq__": _raises}, {"__iter__": _raises}, {"__len__": _raises}],
+    ids=["plain", "eq", "iter", "len"],
+)
+def test_the_kit_never_falls_over_faults_given_for_everything(
+    answers: dict[str, object],
+) -> None:
+    refusal = gives(Rejected, faults_of_their_own("no", **answers)())
+    kind = Kind(tuple, judging(rather(refusal, lambda v: v != (1, 2))), PAIR)
+    said = gives(problems, kind, good=((1, 2),), wrong=((-1, 2),))
+    own = "faults in a tuple class of their own: give a plain tuple"
+    for line in (f"nothing given: {own}", f"null: {own}", f"wrong value 1: {own}"):
+        claim = gives(contains, said, line)
+        assert claim, said
 
 
 @dataclass(frozen=True)
