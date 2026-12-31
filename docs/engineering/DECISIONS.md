@@ -212,6 +212,12 @@ Decided. (1) One file, `tests/units/lets_in.py`: for each type that the core rec
 
 Principles: CP04, CP05, DP13, DP33 to DP38. Declined: tests for each sentence of a paper alone, since of 13 mistakes against one sentence none passed, and of 10 against a count or a sentence together with another paper five did. Only the new blind samples show whether this works.
 
+**DEC-027 · 31 December 2026 · The shared testing approach is proven by people who don't know it (P1, D-094).** The owner set the priority: prove that the shared approach works independently, clear the nine reopened assignments, and restore the normal pace of the Kernel. The proof has its rules before any result is known.
+
+Decided. (1) New blind samples of at least 15 likely mistakes for each row are written now, while the builders work, from the paper and the source alone. Their authors know neither the tests, nor the shared list, nor DEC-026. They are kept apart, the builders don't learn of their content, and the hash of each is recorded here before the builder names a head. What was planted before is taken out by comparison. (2) Each sample is planted twice: on the tests just before the shared list, and on those with it. So it is seen what the approach adds. (3) A row is accepted by DEC-024 and DEC-025 only: all noticed, by assertion. (4) The approach counts as proven when the rows of at least three builders have such a clean sample. If two rows miss for want of an example that a paper allows, or of a question that the table should have asked, the approach itself goes back to review, before more rows are repaired. (5) Rows are accepted one by one in the order of the queue; none waits for all nine. The work on K06a moves to a second builder, since K05.1b and K05.1c come first and one builder had all three. (6) New work that needs no accepted predecessor, as the table of DEC-026 (6) for K17a, K10a, K19a and K19b, goes on beside this.
+
+Principles: DP13, DP29 to DP38. No check is loosened for the pace.
+
 ## Recording a material choice
 
 The coordinator adds an entry when a decision affects multiple assignments, changes a shared contract or priority, introduces significant cost or risk, or needs an authorised decision. Link an existing decision record instead of repeating it. Give new entries the next unused DEC number. Preserve earlier entries and cross-link superseding decisions. Record a pending recommendation as pending. Do not treat it as permission to proceed.
