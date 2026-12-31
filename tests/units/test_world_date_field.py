@@ -6,7 +6,7 @@ from itertools import product
 from typing import Any
 
 from apart import NOTHINGS, apart, gives, namesake, said, several, twice
-from fixed import again, told_apart
+from fixed import again, read, told_apart
 
 from dotmac_core.date_field import DateField
 from dotmac_core.fields import (
@@ -43,8 +43,8 @@ def test_every_pair_of_limits_and_every_day() -> None:  # noqa: C901, PLR0912  #
         one = gives(DateField, **limits)
         if apart(one) != (DateField, apart(low), apart(high)):
             wrong.append((low, high, "what was made"))
-        if one.value_type is not date:
-            wrong.append((low, high, one.value_type))
+        if read(one, "value_type") is not date:
+            wrong.append((low, high, read(one, "value_type")))
         for day in DAYS:
             expected = (Accepted, apart(day))
             if low is not None and day < low:
@@ -78,7 +78,8 @@ def test_every_limit_that_is_no_day() -> None:
 def test_limits_told_apart_and_refused_again() -> None:
     first, second = date(2026, 1, 1), date(2026, 1, 2)
     told_apart(
-        *twice(
+        *gives(
+            twice,
             partial(DateField, minimum=first, maximum=second),
             partial(DateField, minimum=None, maximum=second),
             partial(DateField, minimum=first, maximum=None),
@@ -110,4 +111,5 @@ def test_a_limit_of_nothing_or_of_another_class_is_said_and_refused() -> None:
 def test_a_value_of_another_class_is_refused() -> None:
     one = gives(DateField)
     for bad in (*NOTHINGS, namesake(date)(2026, 1, 1)):
-        assert apart(gives(one.validate, bad)) == (Rejected, several((WrongType,)))
+        claim_1_8 = apart(gives(one.validate, bad))
+        assert claim_1_8 == (Rejected, several((WrongType,)))

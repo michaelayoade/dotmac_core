@@ -3,10 +3,11 @@
 from datetime import UTC, date, datetime, timedelta, timezone, tzinfo
 from functools import partial
 from itertools import product
+from operator import ne
 from typing import Any, final, override
 
 from apart import NOTHINGS, apart, gives, namesake, said, several, twice
-from fixed import again, told_apart
+from fixed import again, read, told_apart
 
 from dotmac_core.datetime_field import DateTimeField, NotUtc
 from dotmac_core.fields import (
@@ -45,17 +46,17 @@ def test_every_pair_of_limits_and_every_moment() -> None:  # noqa: C901, PLR0912
             limits["maximum"] = high
         answer = said(DateTimeField, **limits)
         if low is not None and high is not None and high < low:
-            if answer != "DefinitionError: maximum: is below minimum":
+            if gives(ne, answer, "DefinitionError: maximum: is below minimum"):
                 wrong.append((low, high, answer))
             continue
-        if answer != "made":
+        if gives(ne, answer, "made"):
             wrong.append((low, high, answer))
             continue
         one = gives(DateTimeField, **limits)
         if apart(one) != (DateTimeField, apart(low), apart(high)):
             wrong.append((low, high, "what was made"))
-        if one.value_type is not datetime:
-            wrong.append((low, high, one.value_type))
+        if read(one, "value_type") is not datetime:
+            wrong.append((low, high, read(one, "value_type")))
         for moment in MOMENTS:
             expected = (Accepted, apart(moment))
             if low is not None and moment < low:
@@ -92,7 +93,8 @@ def test_every_limit_that_is_no_moment_in_utc() -> None:
 
 def test_limits_told_apart_and_refused_again() -> None:
     told_apart(
-        *twice(
+        *gives(
+            twice,
             partial(DateTimeField, minimum=at(1), maximum=at(2)),
             partial(DateTimeField, minimum=None, maximum=at(2)),
             partial(DateTimeField, minimum=at(1), maximum=None),
@@ -100,7 +102,7 @@ def test_limits_told_apart_and_refused_again() -> None:
             partial(DateTimeField, minimum=at(1), maximum=at(1)),
         )
     )
-    told_apart(*twice(NotUtc, IsNull))
+    told_apart(*gives(twice, NotUtc, IsNull))
     again(
         "DefinitionError: minimum: must be a datetime in UTC",
         partial(DateTimeField, minimum=at(1, None)),
@@ -149,4 +151,5 @@ def test_a_limit_of_nothing_or_of_another_class_is_said_and_refused() -> None:
 def test_a_value_of_another_class_is_refused() -> None:
     one = gives(DateTimeField)
     for bad in (*NOTHINGS, namesake(datetime)(2026, 1, 1, tzinfo=UTC)):
-        assert apart(gives(one.validate, bad)) == (Rejected, several((WrongType,)))
+        claim_1_8 = apart(gives(one.validate, bad))
+        assert claim_1_8 == (Rejected, several((WrongType,)))

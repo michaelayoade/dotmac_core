@@ -6,12 +6,13 @@ from types import ModuleType
 
 import pytest
 import row_k05_conformance
+import row_k05_data
 import row_k05_kinds
 from fixed import gives
 from rows import how, public
 
 #: A row adds its table here.
-ROWS = (row_k05_conformance, row_k05_kinds)
+ROWS = (row_k05_conformance, row_k05_kinds, *row_k05_data.ROWS)
 
 
 @pytest.mark.parametrize("row", ROWS)

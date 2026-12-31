@@ -7,7 +7,7 @@ from itertools import product
 from typing import ClassVar, final, override
 
 from apart import NOTHINGS, apart, authored, gives, said, several, twice
-from fixed import again, told_apart
+from fixed import again, read, told_apart
 
 from dotmac_core.fields import (
     MISSING,
@@ -82,10 +82,10 @@ def test_every_value_of_three_fields_in_turn() -> None:
         inside = insides[name]
         if type(one) is not Nullable or one.field is not inside:
             wrong.append((name, "what was made"))
-        if one.basic is not inside:
+        if read(one, "basic") is not inside:
             wrong.append((name, "basic"))
         kind = str if name == "word" else int
-        if one.value_type is not kind or one.written_type is not kind:
+        if read(one, "value_type") is not kind or read(one, "written_type") is not kind:
             wrong.append((name, "types"))
     for limits in ((9, 1), (1, 9), (9, 1), (0, 0), (9, 9)):
         Upto.most = {"one": limits[0], "two": limits[1]}
@@ -107,20 +107,21 @@ def test_what_cannot_stand_inside() -> None:
     wrong = []
     for bad, rule in cases:
         answer = said(Nullable, bad)
-        if answer != f"DefinitionError: field: {rule}":
+        if answer != f"DefinitionError: field: {gives(format, rule)}":
             wrong.append((bad, answer))
     assert not wrong, wrong
 
 
 def test_the_field_inside_tells_them_apart_and_is_refused_again() -> None:
     told_apart(
-        *twice(
+        *gives(
+            twice,
             partial(Nullable, Upto("one")),
             partial(Nullable, Upto("two")),
             partial(Nullable, Word()),
         )
     )
-    wrapped = Nullable(Word())
+    wrapped = gives(Nullable, Word())
     again(
         "DefinitionError: field: already accepts null",
         partial(Nullable, wrapped),
@@ -134,16 +135,19 @@ def test_the_field_inside_tells_them_apart_and_is_refused_again() -> None:
 
 
 def test_nothing_but_null_is_null() -> None:
-    whole = gives(Nullable, IntegerField())
-    assert apart(gives(whole.validate, 0)) == (Accepted, apart(0))
+    whole = gives(Nullable, gives(IntegerField))
+    claim = apart(gives(whole.validate, 0))
+    assert claim == (Accepted, apart(0))
     for bad in ("", False, (), Decimal(0)):
-        assert apart(gives(whole.validate, bad)) == (Rejected, several((WrongType,)))
+        claim_1_8 = apart(gives(whole.validate, bad))
+        assert claim_1_8 == (Rejected, several((WrongType,)))
     words = "DefinitionError: field: must be a field"
     for bad in (*NOTHINGS, None):
-        again(words, partial(Nullable, bad), partial(Nullable, IntegerField()))
+        again(words, partial(Nullable, bad), partial(Nullable, gives(IntegerField)))
 
 
 def test_an_author_named_like_null() -> None:
     other = authored("NoneType")()
-    whole = gives(Nullable, IntegerField())
-    assert apart(gives(whole.validate, other)) == (Rejected, several((WrongType,)))
+    whole = gives(Nullable, gives(IntegerField))
+    claim = apart(gives(whole.validate, other))
+    assert claim == (Rejected, several((WrongType,)))

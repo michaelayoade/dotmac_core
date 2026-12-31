@@ -8,6 +8,7 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from functools import partial
 from itertools import permutations, product
+from operator import eq
 from typing import (  # noqa: UP035  # one of them is the old way of saying a tuple
     Generic,
     Literal,
@@ -19,7 +20,7 @@ from typing import (  # noqa: UP035  # one of them is the old way of saying a tu
 from weakref import proxy
 
 from apart import apart, authored, gives, namesake, said, several, twice
-from fixed import again, told_apart
+from fixed import again, read, told_apart
 
 from dotmac_core.fields import (
     Accepted,
@@ -188,7 +189,7 @@ def test_what_each_kind_writes_and_how_a_name_is_shown() -> None:
     }
     wrong = []
     for label, (kind, expected) in written.items():
-        answer = kind.written_type
+        answer = read(kind, "written_type")
         if type(answer) is not type(expected) or answer != expected:
             wrong.append((label, answer))
     names = (("a", "a"), (None, "None"), (7, "7"), (10**5000, "int"), ([], "list"))
@@ -199,20 +200,23 @@ def test_what_each_kind_writes_and_how_a_name_is_shown() -> None:
 
 
 def test_faults_and_answers_differ_in_one_part() -> None:
-    told_apart(*twice(partial(TooSmall, 1), partial(TooSmall, 2), partial(TooLarge, 1)))
-    told_apart(*twice(partial(TooLarge, 1), partial(TooLarge, 2)))
-    told_apart(*twice(partial(Accepted, "a"), partial(Accepted, "ab")))
     told_apart(
-        *twice(
-            partial(Rejected, (IsNull(),)),
-            partial(Rejected, (IsMissing(),)),
+        *gives(twice, partial(TooSmall, 1), partial(TooSmall, 2), partial(TooLarge, 1))
+    )
+    told_apart(*gives(twice, partial(TooLarge, 1), partial(TooLarge, 2)))
+    told_apart(*gives(twice, partial(Accepted, "a"), partial(Accepted, "ab")))
+    told_apart(
+        *gives(
+            twice,
+            partial(Rejected, (gives(IsNull),)),
+            partial(Rejected, (gives(IsMissing),)),
             partial(Rejected, ()),
-            partial(Rejected, (IsNull(), IsNull())),
-            partial(Accepted, (IsNull(),)),
+            partial(Rejected, (gives(IsNull), gives(IsNull))),
+            partial(Accepted, (gives(IsNull),)),
         )
     )
     for one, other in permutations((IsNull, IsMissing, WrongType), 2):
-        told_apart(*twice(one, other))
+        told_apart(*gives(twice, one, other))
 
 
 def test_a_limit_is_refused_each_time() -> None:
@@ -310,7 +314,8 @@ def test_a_class_without_a_truth_between_brackets() -> None:
     class Column[T](metaclass=Untrue):
         pass
 
-    assert gives(needs_brackets, Column[int]) is False
+    claim = gives(needs_brackets, Column[int])
+    assert claim is False
 
 
 class Labelled[T]:
@@ -389,8 +394,10 @@ def test_what_is_written_on_each_side_of_each_condition() -> None:
 
 def test_a_field_says_whether_it_accepts() -> None:
     one = gives(IntegerField, maximum=3)
-    assert gives(one.accepts, 3) is True
-    assert gives(one.accepts, 4) is False
+    claim = gives(one.accepts, 3)
+    assert claim is True
+    claim_2 = gives(one.accepts, 4)
+    assert claim_2 is False
 
 
 class Failing:
@@ -418,10 +425,14 @@ class Dead:
 
 def test_only_what_is_gone_is_taken_as_saying_nothing() -> None:
     gone = proxy(Dead())
-    assert gives(named, gone) == "ProxyType"
-    assert gives(before_brackets, gone) is None
-    assert gives(in_brackets, gone) == ()
-    assert gives(needs_brackets, gone) is True
+    claim = gives(eq, gives(named, gone), "ProxyType")
+    assert claim
+    claim_2 = gives(before_brackets, gone)
+    assert claim_2 is None
+    claim_3 = gives(eq, gives(in_brackets, gone), ())
+    assert claim_3
+    claim_4 = gives(needs_brackets, gone)
+    assert claim_4 is True
     for call, words in (
         (named, "name"),
         (before_brackets, "origin"),
@@ -433,9 +444,11 @@ def test_only_what_is_gone_is_taken_as_saying_nothing() -> None:
             partial(call, Failing()),
             partial(call, int),
         )
-    assert apart(gives(named, object())) == apart("object")
+    claim_5 = apart(gives(named, object()))
+    assert claim_5 == apart("object")
     odd = authored("Odd", __args__=1)
-    assert gives(needs_brackets, odd) is False
+    claim_6 = gives(needs_brackets, odd)
+    assert claim_6 is False
 
 
 class Empties(type):
@@ -446,7 +459,8 @@ class Empties(type):
 def test_a_base_that_counts_as_nothing_is_still_a_base() -> None:
     base = Empties("Catalogue", (), {})
     heir = Empties("Shelf", (base,), {})
-    assert gives(derives, heir, base) is True
+    claim = gives(derives, heir, base)
+    assert claim is True
 
 
 def test_a_type_that_is_gone_is_said_and_a_fault_comes_through() -> None:
@@ -457,7 +471,8 @@ def test_a_type_that_is_gone_is_said_and_a_fault_comes_through() -> None:
         """Written as what is gone by now."""
 
     del kept
-    assert gives(lambda: Lost().written_type is gone) is True
+    claim = gives(lambda: Lost().written_type is gone)
+    assert claim is True
 
     class Broken(Spoken[Failing()]):
         """Written as what fails when it is read."""

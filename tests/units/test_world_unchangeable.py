@@ -17,7 +17,7 @@ from uuid import UUID
 from weakref import proxy
 
 from apart import apart, authored, gives, namesake, said, twice
-from fixed import again, told_apart
+from fixed import again, read, told_apart
 
 from dotmac_core.choice_field import ChoiceField
 from dotmac_core.unchangeable import (
@@ -348,7 +348,8 @@ def test_a_frozen_data_class_without_a_part_is_fixed() -> None:
     class Bare:
         pass
 
-    assert gives(cannot_change, Bare()) is True
+    claim = gives(cannot_change, Bare())
+    assert claim is True
 
 
 def _link_to_a_name(read_as: type[object]) -> object:
@@ -369,7 +370,8 @@ def test_two_links_differ_by_what_was_written_alone() -> None:
     pairs = twice(
         partial(gives, _link_to_a_name, int), partial(gives, _link_to_a_name, str)
     )
-    assert [apart(one.to) for one, _ in pairs] == [apart("Node")] * 2
+    claim = [apart(read(one, "to")) for one, _ in pairs]
+    assert claim == [apart("Node")] * 2
     told_apart(*pairs)
 
 
@@ -398,7 +400,8 @@ def test_a_list_of_zones_is_no_fixed_zone() -> None:
     for name in ("Offsets", "timezone"):
         zone = _offsets(name)["GMT"]
         for value in (time(1, tzinfo=zone), datetime(2026, 1, 1, tzinfo=zone)):
-            assert gives(cannot_change, value) is False, (name, value)
+            claim_1_12 = gives(cannot_change, value)
+            assert claim_1_12 is False, (name, value)
 
 
 def test_a_subclass_of_a_fixed_class_is_not_that_class() -> None:
@@ -440,9 +443,12 @@ def test_what_a_base_holds_counts_for_its_subclass() -> None:
         at: int = 1
         aside: int = field(default=2, compare=False)
 
-    assert gives(cannot_change, Recalls()) is False
-    assert gives(cannot_change, Heir()) is True
-    assert gives(cannot_change, Hidden()) is False
+    claim = gives(cannot_change, Recalls())
+    assert claim is False
+    claim_2 = gives(cannot_change, Heir())
+    assert claim_2 is True
+    claim_3 = gives(cannot_change, Hidden())
+    assert claim_3 is False
 
 
 class Lost:
@@ -453,7 +459,8 @@ def test_a_reference_to_a_choice_is_no_choice() -> None:
     class Kept(Enum):
         ONE = 1
 
-    assert gives(cannot_change, proxy(Kept.ONE)) is False
+    claim = gives(cannot_change, proxy(Kept.ONE))
+    assert claim is False
 
 
 def test_what_hangs_on_a_class_is_not_asked_also_when_it_is_gone() -> None:
@@ -462,7 +469,8 @@ def test_what_hangs_on_a_class_is_not_asked_also_when_it_is_gone() -> None:
         a: int = 1
 
     Holding.note = proxy(Lost())
-    assert gives(cannot_change, Holding()) is True
+    claim = gives(cannot_change, Holding())
+    assert claim is True
 
     class Noted(Enum):
         ONE = 1
@@ -471,7 +479,8 @@ def test_what_hangs_on_a_class_is_not_asked_also_when_it_is_gone() -> None:
             self.note = "x"
 
     Noted.note = proxy(Lost())
-    assert said(ChoiceField, choices=Noted) == "made"
+    claim_2 = said(ChoiceField, choices=Noted)
+    assert claim_2 == "made"
 
 
 def test_a_part_that_was_never_filled_in() -> None:
@@ -479,7 +488,8 @@ def test_a_part_that_was_never_filled_in() -> None:
     class Unfilled:
         a: int = field(init=False)
 
-    assert gives(cannot_change, Unfilled()) is False
+    claim = gives(cannot_change, Unfilled())
+    assert claim is False
 
 
 def test_a_result_that_a_choice_kept_is_its_own() -> None:
@@ -491,7 +501,8 @@ def test_a_result_that_a_choice_kept_is_its_own() -> None:
             return [self.value]
 
     assert Reckoning.ONE.listed == [1]
-    assert said(ChoiceField, choices=Reckoning) == "made"
+    claim = said(ChoiceField, choices=Reckoning)
+    assert claim == "made"
 
 
 def test_a_part_with_an_underscore_need_not_be_compared() -> None:
@@ -500,4 +511,5 @@ def test_a_part_with_an_underscore_need_not_be_compared() -> None:
         a: int = 1
         _seen: int = field(default=0, compare=False)
 
-    assert gives(cannot_change, Quiet()) is True
+    claim = gives(cannot_change, Quiet())
+    assert claim is True

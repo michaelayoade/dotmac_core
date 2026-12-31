@@ -7,10 +7,12 @@ from decimal import Decimal
 from enum import Enum, EnumType, IntEnum
 from fractions import Fraction
 from functools import cached_property
+from operator import eq
 from types import GenericAlias
 from typing import Annotated, Any, Literal, Optional, Union, override
 
 import pytest
+from fixed import gives, read, refuses
 
 from dotmac_core.choice_field import ChoiceField
 from dotmac_core.declared import Declared
@@ -63,9 +65,12 @@ LATER = timezone(timedelta(hours=1))
     ids=repr,
 )
 def test_what_is_equal_may_be_something_else(one: object, other: object) -> None:
-    assert not is_same(one, other)
-    assert not is_same((one,), (other,))
-    assert not is_same(frozenset({one}), frozenset({other}))
+    claim = not gives(is_same, one, other)
+    assert claim
+    claim_2 = not gives(is_same, (one,), (other,))
+    assert claim_2
+    claim_3 = not gives(is_same, frozenset({one}), frozenset({other}))
+    assert claim_3
 
 
 @pytest.mark.parametrize(
@@ -83,20 +88,26 @@ def test_what_is_equal_may_be_something_else(one: object, other: object) -> None
     ids=lambda one: type(one).__name__,
 )
 def test_what_is_made_again_is_the_same(one: object, other: object) -> None:
-    assert is_same(one, other)
+    claim = gives(is_same, one, other)
+    assert claim
 
 
 def test_the_order_in_a_set_is_no_difference() -> None:
-    assert repr(ONE_WAY) != repr(OTHER_WAY)
+    claim = gives(repr, ONE_WAY)
+    claim_2 = gives(repr, OTHER_WAY)
+    assert claim != claim_2
     assert ONE_WAY == OTHER_WAY
 
 
 @pytest.mark.parametrize("text", ["sNaN", "NaN", "-0", "1.50"])
 def test_a_decimal_is_the_same_by_what_it_shows(text: str) -> None:
     """``sNaN`` can't be compared by Python at all."""
-    assert is_same(Decimal(text), Decimal(text))
-    assert not is_same(Decimal(text), Decimal(1))
-    assert not is_same(Decimal(1), Decimal(text))
+    claim = gives(is_same, Decimal(text), Decimal(text))
+    assert claim
+    claim_2 = not gives(is_same, Decimal(text), Decimal(1))
+    assert claim_2
+    claim_3 = not gives(is_same, Decimal(1), Decimal(text))
+    assert claim_3
 
 
 def _twins(*, hashed: bool) -> tuple[type[Record], type[Record]]:
@@ -112,10 +123,13 @@ def _twins(*, hashed: bool) -> tuple[type[Record], type[Record]]:
                 return id(cls)
 
     def make() -> type[Record]:
-        class Twin(Record, metaclass=Meta):
-            name: Declared[str] = declare(TextField(max_length=9))
+        def declared_twin() -> type:
+            class Twin(Record, metaclass=Meta):
+                name: Declared[str] = declare(gives(TextField, max_length=9))
 
-        return Twin
+            return Twin
+
+        return gives(declared_twin)
 
     one, two = make(), make()
     assert one == two
@@ -160,9 +174,12 @@ def test_a_class_in_a_written_type_is_itself_only(
     written: Callable[[Any], object], *, hashed: bool
 ) -> None:
     one, two = _twins(hashed=hashed)
-    assert is_same_type(written(one), written(one))
-    assert not is_same_type(written(one), written(two))
-    assert not is_same_type(written(two), written(one))
+    claim = gives(is_same_type, written(one), written(one))
+    assert claim
+    claim_2 = not gives(is_same_type, written(one), written(two))
+    assert claim_2
+    claim_3 = not gives(is_same_type, written(two), written(one))
+    assert claim_3
 
 
 @pytest.mark.parametrize(
@@ -180,7 +197,8 @@ def test_a_class_in_a_written_type_is_itself_only(
 )
 def test_written_types_that_were_the_same_stay_so(one: object, other: object) -> None:
     assert one == other
-    assert is_same_type(one, other)
+    claim = gives(is_same_type, one, other)
+    assert claim
 
 
 @pytest.mark.parametrize(
@@ -206,54 +224,74 @@ def test_written_types_that_were_the_same_stay_so(one: object, other: object) ->
     ],
 )
 def test_written_types_that_differ_stay_so(one: object, other: object) -> None:
-    assert not is_same_type(one, other)
-    assert not is_same_type(other, one)
+    claim = not gives(is_same_type, one, other)
+    assert claim
+    claim_2 = not gives(is_same_type, other, one)
+    assert claim_2
 
 
 @pytest.mark.parametrize("hashed", [False, True], ids=["unhashable", "own hash"])
 def test_classes_are_the_same_by_identity_only(*, hashed: bool) -> None:
     one, two = _twins(hashed=hashed)
-    assert is_same((one,), (one,))
-    assert not is_same(one, two)
-    assert not is_same((one,), (two,))
-    first = Member("x", Link("s.a", Ref[one]))
-    assert is_same(first, Member("x", Link("s.a", Ref[one])))
-    assert not is_same(first, Member("x", Link("s.a", Ref[two])))
+    claim = gives(is_same, (one,), (one,))
+    assert claim
+    claim_2 = not gives(is_same, one, two)
+    assert claim_2
+    claim_3 = not gives(is_same, (one,), (two,))
+    assert claim_3
+    first = gives(Member, "x", gives(Link, "s.a", Ref[one]))
+    claim_4 = gives(is_same, first, gives(Member, "x", gives(Link, "s.a", Ref[one])))
+    assert claim_4
+    claim_5 = not gives(
+        is_same, first, gives(Member, "x", gives(Link, "s.a", Ref[two]))
+    )
+    assert claim_5
 
 
 @pytest.mark.parametrize("hashed", [False, True], ids=["unhashable", "own hash"])
 def test_a_link_is_not_declared_as_one_to_another_class(*, hashed: bool) -> None:
     one, two = _twins(hashed=hashed)
-    link = Link("s.a", Ref[two])
-    with pytest.raises(DefinitionError) as refused:
+    link = gives(Link, "s.a", Ref[two])
 
+    def attempt() -> None:
         class Wrong(Record):
             x: Declared[Ref[one]] = declare(link)
 
-    assert "must have its type written as" in refused.value.rule
+    refused = refuses(DefinitionError, attempt)
+
+    assert "must have its type written as" in refused.rule
 
 
 @pytest.mark.parametrize("hashed", [False, True], ids=["unhashable", "own hash"])
 def test_a_schema_does_not_turn_a_link_to_another_class(*, hashed: bool) -> None:
     one, two = _twins(hashed=hashed)
 
-    class Row(Record):
-        x: Declared[Ref[one]] = declare(Link("s.a", Ref[one]))
+    def declared_row() -> type:
+        class Row(Record):
+            x: Declared[Ref[one]] = declare(gives(Link, "s.a", Ref[one]))
 
-    made = define("s.row", 1, Row).doctype
-    assert made == define("s.row", 1, Row).doctype
-    assert hash(made) == hash(define("s.row", 1, Row).doctype)
-    other = Schema("Row", (Member("x", Link("s.a", Ref[two])),))
-    with pytest.raises(DefinitionError) as refused:
-        define("s.row", 1, Row, schema=other)
-    assert str(refused.value) == "s.row: must have the schema of Row, extended"
+        return Row
+
+    Row = gives(declared_row)  # noqa: N806
+
+    made = gives(define, "s.row", 1, Row).doctype
+    claim = gives(eq, made, gives(define, "s.row", 1, Row).doctype)
+    assert claim
+    claim_2 = gives(hash, made)
+    claim_3 = gives(hash, gives(define, "s.row", 1, Row).doctype)
+    assert claim_2 == claim_3
+    other = gives(Schema, "Row", (gives(Member, "x", gives(Link, "s.a", Ref[two])),))
+    refused = refuses(DefinitionError, define, "s.row", 1, Row, schema=other)
+    assert str(refused) == "s.row: must have the schema of Row, extended"
 
 
 @pytest.mark.parametrize("hashed", [False, True], ids=["unhashable", "own hash"])
 def test_a_kind_of_a_twin_class_can_be_hashed(*, hashed: bool) -> None:
     one, _ = _twins(hashed=hashed)
-    made = define("s.one", 1, one).doctype
-    assert hash(made) == hash(define("s.one", 1, one).doctype)
+    made = gives(define, "s.one", 1, one).doctype
+    claim = gives(hash, made)
+    claim_2 = gives(hash, gives(define, "s.one", 1, one).doctype)
+    assert claim == claim_2
 
 
 def test_a_choice_that_can_be_null_needs_no_hash_of_its_class() -> None:
@@ -264,10 +302,15 @@ def test_a_choice_that_can_be_null_needs_no_hash_of_its_class() -> None:
     class Colour(Enum, metaclass=Unhashed):
         RED = "red"
 
-    class Row(Record):
-        colour: Declared[Colour | None] = declare(
-            Nullable(ChoiceField(choices=Colour)), default=None
-        )
+    def declared_row() -> type:
+        class Row(Record):
+            colour: Declared[Colour | None] = declare(
+                gives(Nullable, gives(ChoiceField, choices=Colour)), default=None
+            )
+
+        return Row
+
+    Row = gives(declared_row)  # noqa: N806
 
     assert Row().colour is None
 
@@ -284,21 +327,26 @@ def test_only_none_is_none_in_a_written_type() -> None:
         pass
 
     class Kind(FieldType[Box[Claims], str]):
+        @override
         @property
         def value_type(self) -> type[object]:
             return Box
 
+        @override
         def validate(self, value: object) -> Accepted[Box[Claims]] | Rejected[str]:
             return Rejected((type(value).__name__,))
 
-    assert Kind().written_type.__args__[0] is Claims
+    claim = read(Kind(), "written_type").__args__[0]
+    assert claim is Claims
 
 
 def test_parameters_as_a_list_are_not_parameters_as_a_tuple() -> None:
     # Python makes the second one, and calls them unequal too.
     other = GenericAlias(Callable, (int, str))
-    assert not is_same_type(Callable[[int], str], other)
-    assert not is_same_type(other, Callable[[int], str])
+    claim = not gives(is_same_type, Callable[[int], str], other)
+    assert claim
+    claim_2 = not gives(is_same_type, other, Callable[[int], str])
+    assert claim_2
 
 
 def test_choices_of_twin_classes_differ_between_brackets() -> None:
@@ -317,8 +365,10 @@ def test_choices_of_twin_classes_differ_between_brackets() -> None:
         return Number
 
     one, two = make(), make()
-    assert is_same_type(Literal[one.ONE], Literal[one.ONE])
-    assert not is_same_type(Literal[one.ONE], Literal[two.ONE])
+    claim = gives(is_same_type, Literal[one.ONE], Literal[one.ONE])
+    assert claim
+    claim_2 = not gives(is_same_type, Literal[one.ONE], Literal[two.ONE])
+    assert claim_2
 
 
 def test_classes_that_say_what_stands_between_brackets_stay_two() -> None:
@@ -328,7 +378,8 @@ def test_classes_that_say_what_stands_between_brackets_stay_two() -> None:
     class Two:
         __origin__ = int
 
-    assert not is_same_type(One, Two)
+    claim = not gives(is_same_type, One, Two)
+    assert claim
 
 
 class Price(Decimal):
@@ -342,7 +393,7 @@ class Coded(int):
     code: str
 
     def __repr__(self) -> str:
-        return self.code
+        return read(self, "code")
 
 
 def coded(code: str) -> Coded:
@@ -352,11 +403,13 @@ def coded(code: str) -> Coded:
 
 
 def test_a_subclass_of_decimal_is_compared_by_its_value_too() -> None:
-    assert not is_same(Price(1), Price(2))
+    claim = not gives(is_same, Price(1), Price(2))
+    assert claim
 
 
 def test_a_subclass_of_int_is_compared_by_what_it_shows() -> None:
-    assert not is_same(coded("a"), coded("b"))
+    claim = not gives(is_same, coded("a"), coded("b"))
+    assert claim
 
 
 # Notes beside a type: Python's own ``==`` decides.
@@ -425,7 +478,9 @@ def test_notes_beside_a_type_are_compared_by_python(
 ) -> None:
     first, second = one(), other()
     for _ in range(2):
-        assert is_same_type(Annotated[int, first], Annotated[int, second]) is same
-        assert is_same_type(Annotated[int, one()], Annotated[int, other()]) is same
+        claim_1_8 = gives(is_same_type, Annotated[int, first], Annotated[int, second])
+        assert claim_1_8 is same
+        claim_2_8 = gives(is_same_type, Annotated[int, one()], Annotated[int, other()])
+        assert claim_2_8 is same
         for number in range(300):  # until Python has forgotten them
             Annotated[int, f"forgotten {number}"]

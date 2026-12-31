@@ -18,6 +18,7 @@ import weakref
 from collections.abc import Callable, Iterator
 
 import pytest
+from fixed import gives, refuses
 from test_gone_types import ENTRANCES, kind_of
 
 from dotmac_core.conformance import problems
@@ -99,7 +100,7 @@ def value_type_for(written: object) -> type[object]:
     """Give the class that the written type is most likely to be taken for."""
     if type(written) is types.GenericAlias:
         return tuple
-    return written if makes_unchangeable(written) else tuple
+    return written if gives(makes_unchangeable, written) else tuple
 
 
 def answer(entrance: Callable[[], object], refusal: type[Exception]) -> str:
@@ -130,7 +131,7 @@ def _answers() -> Iterator[tuple[str, str, str]]:
         )
         yield name, "problems", said
         for entrance, value in (("Values.read", object()), ("Values.read null", None)):
-            values = Values((Value("x", value, True),))  # noqa: FBT003
+            values = gives(Values, (gives(Value, "x", value, True),))  # noqa: FBT003
             read = functools.partial(values.read, "x", written)
             yield name, entrance, answer(read, TypeError)
 
@@ -162,10 +163,9 @@ def test_the_message_of_a_value_that_is_not_read_comes_out(
 ) -> None:
     kind = make()
     gc.collect()
-    values = Values((Value("x", 1, True),))  # noqa: FBT003
-    with pytest.raises(TypeError) as refused:
-        values.read("x", kind)
-    assert str(refused.value) == said
+    values = gives(Values, (gives(Value, "x", 1, True),))  # noqa: FBT003
+    refused = refuses(TypeError, values.read, "x", kind)
+    assert str(refused) == said
 
 
 class Named(tuple[object, ...]):
@@ -179,4 +179,5 @@ def test_only_an_exact_tuple_is_between_brackets(held: object) -> None:
     class Part:
         __args__ = held
 
-    assert needs_brackets(types.GenericAlias(tuple, (Part(),)))
+    claim = gives(needs_brackets, types.GenericAlias(tuple, (Part(),)))
+    assert claim

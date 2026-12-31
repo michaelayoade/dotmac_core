@@ -3,10 +3,11 @@
 from decimal import Decimal
 from functools import partial
 from itertools import product
+from operator import ne
 from typing import Any
 
 from apart import apart, gives, namesake, said, several, twice
-from fixed import again, told_apart
+from fixed import again, read, told_apart
 
 from dotmac_core.fields import (
     MISSING,
@@ -42,17 +43,17 @@ def test_every_pair_of_limits_and_every_value() -> None:  # noqa: C901, PLR0912 
         most = HIGHEST if high is None else high
         answer = said(IntegerField, **limits)
         if most < least:
-            if answer != "DefinitionError: maximum: is below minimum":
+            if gives(ne, answer, "DefinitionError: maximum: is below minimum"):
                 wrong.append((low, high, answer))
             continue
-        if answer != "made":
+        if gives(ne, answer, "made"):
             wrong.append((low, high, answer))
             continue
         one = gives(IntegerField, **limits)
         if apart(one) != (IntegerField, apart(least), apart(most)):
             wrong.append((low, high, "what was made"))
-        if one.value_type is not int:
-            wrong.append((low, high, one.value_type))
+        if read(one, "value_type") is not int:
+            wrong.append((low, high, read(one, "value_type")))
         fields.append((least, most, one))
     for (least, most, one), value in product(fields + fields[::-1], VALUES):
         if value < least:
@@ -91,7 +92,8 @@ def test_every_limit_that_is_no_whole_number_or_too_large() -> None:
 def test_limits_and_faults_told_apart_and_refused_again() -> None:
     wrong: list[object] = []
     told_apart(
-        *twice(
+        *gives(
+            twice,
             partial(IntegerField, minimum=1, maximum=5),
             partial(IntegerField, minimum=2, maximum=5),
             partial(IntegerField, minimum=1, maximum=6),
@@ -107,7 +109,7 @@ def test_limits_and_faults_told_apart_and_refused_again() -> None:
         partial(IntegerField, minimum=True),
         partial(IntegerField, minimum=1),
     )
-    one = IntegerField(maximum=3)
+    one = gives(IntegerField, maximum=3)
     refused = (Rejected, several((TooLarge, apart(3))))
     wrong += [
         "refused again" for _ in range(3) if apart(gives(one.validate, 4)) != refused
@@ -126,14 +128,16 @@ def test_zero_is_a_limit_and_a_value() -> None:
         (0, 0, 0, (Accepted, apart(0))),
     ):
         one = gives(IntegerField, minimum=minimum, maximum=maximum)
-        assert apart(gives(one.validate, value)) == answer
+        claim_1_8 = apart(gives(one.validate, value))
+        assert claim_1_8 == answer
     words = "DefinitionError: maximum: is below minimum"
     good = partial(IntegerField, minimum=0, maximum=0)
     again(words, partial(IntegerField, minimum=0, maximum=-1), good)
     again(words, partial(IntegerField, minimum=1, maximum=0), good)
     one = gives(IntegerField)
     for bad in ("", False, (), Decimal(0), namesake(int)(0)):
-        assert apart(gives(one.validate, bad)) == (Rejected, several((WrongType,)))
+        claim_1_8 = apart(gives(one.validate, bad))
+        assert claim_1_8 == (Rejected, several((WrongType,)))
 
 
 def test_a_limit_of_nothing_or_of_another_class_is_said_and_refused() -> None:
@@ -148,5 +152,6 @@ def test_a_limit_of_nothing_or_of_another_class_is_said_and_refused() -> None:
 
 
 def test_a_default_of_zero_is_judged_as_said() -> None:
-    member = gives(Member, "a", IntegerField(), default=0)
-    assert apart(gives(member.validate, MISSING)) == (Accepted, apart(0))
+    member = gives(Member, "a", gives(IntegerField), default=0)
+    claim = apart(gives(member.validate, MISSING))
+    assert claim == (Accepted, apart(0))

@@ -5,6 +5,7 @@ from datetime import UTC, date, datetime
 from decimal import Decimal
 from functools import partial
 from itertools import product
+from operator import le
 from typing import ClassVar, final, override
 from uuid import UUID
 
@@ -46,7 +47,9 @@ CLASSES: dict[str, type[object]] = {
 
 
 def test_every_value_read_as_every_class() -> None:
-    values = Values(tuple(Value(name, one, given=True) for name, one in MADE.items()))
+    values = gives(
+        Values, tuple(gives(Value, name, one, given=True) for name, one in MADE.items())
+    )
     wrong = []
     for name, asked in product(MADE, CLASSES):
         answer = said(values.read, name, CLASSES[asked])
@@ -71,7 +74,9 @@ def test_every_name_in_every_place() -> None:
     wrong = []
     for names in (("a", "b", "c"), ("c", "a", "b"), ("b", "c", "a")):
         held = {name: [name] for name in names}
-        values = Values(tuple(Value(name, held[name], given=True) for name in names))
+        values = gives(
+            Values, tuple(gives(Value, name, held[name], given=True) for name in names)
+        )
         wrong += [(names, n) for n in "abc" if gives(values.of, n) is not held[n]]
         if said(values.of, "d") != "KeyError: 'd'":
             wrong.append((names, "d"))
@@ -115,8 +120,10 @@ class Turns(FieldType[int, WrongType]):
 
 
 def test_a_kind_judges_again_at_each_reading() -> None:
-    seven = Values((Value("n", 7, given=True), Value("m", None, given=True)))
-    five = Values((Value("n", 5, given=True),))
+    seven = gives(
+        Values, (gives(Value, "n", 7, given=True), gives(Value, "m", None, given=True))
+    )
+    five = gives(Values, (gives(Value, "n", 5, given=True),))
     first, second = Under("first"), Under("second")
     wrong = []
     for limits in (((9, 9)), (5, 9), (9, 5), (9, 9), (7, 6), (6, 7), (9, 9)):
@@ -128,10 +135,14 @@ def test_a_kind_judges_again_at_each_reading() -> None:
             (five, 5, second, limits[1]),
         ):
             answer = said(values.read_by, "n", kind)
-            expected = "made" if number <= most else "TypeError: n is refused by Under"
+            expected = (
+                "made"
+                if gives(le, number, most)
+                else "TypeError: n is refused by Under"
+            )
             if answer != expected:
                 wrong.append((limits, number, kind.name, answer))
-            elif number <= most:
+            elif gives(le, number, most):
                 read = gives(values.read_by, "n", kind)
                 if apart(read) != apart(number):
                     wrong.append((limits, number, "another value", read))
@@ -139,31 +150,39 @@ def test_a_kind_judges_again_at_each_reading() -> None:
             wrong.append((limits, "null"))
     Under.most = {}
     assert not wrong, wrong[:3]
-    assert said(seven.read_by, "n", Turns()) == "TypeError: n is refused by Turns"
+    claim = said(seven.read_by, "n", Turns())
+    assert claim == "TypeError: n is refused by Turns"
 
 
 def test_values_differ_in_one_part() -> None:
     told_apart(
-        *twice(
+        *gives(
+            twice,
             partial(Value, "a", "x", given=True),
             partial(Value, "ab", "x", given=True),
             partial(Value, "a", "y", given=True),
             partial(Value, "a", "x", given=False),
         )
     )
-    first, second = Value("a", "x", given=True), Value("ab", "x", given=True)
+    first, second = (
+        gives(Value, "a", "x", given=True),
+        gives(Value, "ab", "x", given=True),
+    )
     told_apart(
-        *twice(
+        *gives(
+            twice,
             partial(Values, (first, second)),
             partial(Values, (first,)),
             partial(Values, (second, first)),
-            partial(Values, (first, Value("ab", "y", given=True))),
+            partial(Values, (first, gives(Value, "ab", "y", given=True))),
         )
     )
 
 
 def test_names_that_begin_alike_and_refusals_made_again() -> None:
-    values = Values((Value("ab", 1, given=True), Value("a", "x", given=True)))
+    values = gives(
+        Values, (gives(Value, "ab", 1, given=True), gives(Value, "a", "x", given=True))
+    )
     wrong = []
     for name, held in (("a", "x"), ("ab", 1)):
         if apart(gives(values.of, name)) != apart(held):
@@ -185,7 +204,7 @@ def test_names_that_begin_alike_and_refusals_made_again() -> None:
     low = Under("n")
     Under.most["m"] = 9
     high = Under("m")
-    seven = Values((Value("n", 7, given=True),))
+    seven = gives(Values, (gives(Value, "n", 7, given=True),))
     again(
         "TypeError: n is refused by Under",
         partial(seven.read_by, "n", low),
@@ -197,8 +216,9 @@ def test_names_that_begin_alike_and_refusals_made_again() -> None:
 
 def test_nothing_is_a_value_and_only_its_own_class_reads_it() -> None:
     held = (0, "", False, (), Decimal(0))
-    values = Values(
-        tuple(Value(f"v{at}", one, given=True) for at, one in enumerate(held))
+    values = gives(
+        Values,
+        tuple(gives(Value, f"v{at}", one, given=True) for at, one in enumerate(held)),
     )
     wrong = []
     for at, one in enumerate(held):
@@ -213,7 +233,7 @@ def test_nothing_is_a_value_and_only_its_own_class_reads_it() -> None:
                 partial(values.read, f"v{at}", other),
                 partial(values.read, f"v{at}", type(one)),
             )
-    zero = gives(values.read_by, "v0", IntegerField())
+    zero = gives(values.read_by, "v0", gives(IntegerField))
     if apart(zero) != apart(0):
         wrong.append(("read_by", zero))
     again(
@@ -225,21 +245,26 @@ def test_nothing_is_a_value_and_only_its_own_class_reads_it() -> None:
 
 
 def test_case_tells_names_apart() -> None:
-    values = Values((Value("a", 1, given=True), Value("A", 2, given=True)))
-    assert apart(gives(values.of, "a")) == apart(1)
-    assert apart(gives(values.of, "A")) == apart(2)
-    one = Values((Value("ab", 1, given=True),))
+    values = gives(
+        Values, (gives(Value, "a", 1, given=True), gives(Value, "A", 2, given=True))
+    )
+    claim = apart(gives(values.of, "a"))
+    assert claim == apart(1)
+    claim_2 = apart(gives(values.of, "A"))
+    assert claim_2 == apart(2)
+    one = gives(Values, (gives(Value, "ab", 1, given=True),))
     for name in ("Ab", "AB", "aB"):
         again(f"KeyError: '{name}'", partial(one.of, name), partial(one.of, "ab"))
 
 
 def test_a_kind_that_answers_another_class_is_refused() -> None:
-    values = Values((Value("a", 1, given=True),))
+    values = gives(Values, (gives(Value, "a", 1, given=True),))
 
     @dataclass(frozen=True)
     class Other(IntegerField):
+        @override
         def validate(self, _value: object) -> Accepted[int]:
             return Accepted(namesake(int)(1))
 
     words = "TypeError: a is refused by Other"
-    again(words, partial(values.read_by, "a", Other()), partial(values.of, "a"))
+    again(words, partial(values.read_by, "a", gives(Other)), partial(values.of, "a"))

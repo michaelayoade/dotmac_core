@@ -1,8 +1,9 @@
 """Every small record with fields from elsewhere: two authors, and their parts."""
 
 from dataclasses import dataclass
-from functools import partial
+from functools import cache, partial
 from itertools import permutations, product
+from operator import eq, ne
 from typing import final, override
 
 from apart import apart, gives, said, twice
@@ -18,44 +19,57 @@ from dotmac_core.text_field import TextField
 from dotmac_core.values import Values
 
 
-class Base(Record):
-    a: Declared[str] = field(TextField(max_length=3))
-    b: Declared[int] = field(IntegerField(), default=1)
+@cache
+def base_class() -> type:
+    class Base(Record):
+        a: Declared[str] = field(TextField(max_length=3))
+        b: Declared[int] = field(IntegerField(), default=1)
+
+    return Base
 
 
-class Grading(Record):
-    one: Declared[int] = field(IntegerField(), default=1)
-    two: Declared[str] = field(TextField(max_length=3))
-    three: Declared[int] = field(IntegerField(), default=3)
+@cache
+def grading_class() -> type:
+    class Grading(Record):
+        one: Declared[int] = field(IntegerField(), default=1)
+        two: Declared[str] = field(TextField(max_length=3))
+        three: Declared[int] = field(IntegerField(), default=3)
+
+    return Grading
 
 
-FIELDS = {
-    "one": (IntegerField(), 1),
-    "two": (TextField(max_length=3), None),
-    "three": (IntegerField(), 3),
-}
+@cache
+def the_fields() -> object:
+    return {
+        "one": (IntegerField(), 1),
+        "two": (TextField(max_length=3), None),
+        "three": (IntegerField(), 3),
+    }
 
 
 def authored(changed: str = "", place: int = 0) -> Schema:
     """Make the fields of a module from data, maybe one of them declared otherwise."""
+    FIELDS = gives(the_fields)  # noqa: N806
     members = []
     for at, (first_name, (first_kind, first_default)) in enumerate(FIELDS.items()):
         name, kind, default = first_name, first_kind, first_default
         if at == place and changed == "kind":
-            kind, default = TextField(max_length=9), None
+            kind, default = gives(TextField, max_length=9), None
         if at == place and changed == "default":
             default = 9 if default is not None else "z"
         if at == place and changed == "name":
             name = "other"
         rest = {} if default is None else {"default": default}
-        members.append(Member(name, kind, **rest))
-    return Schema("Grading", tuple(members))
+        members.append(gives(Member, name, kind, **rest))
+    return gives(Schema, "Grading", tuple(members))
 
 
 def full_schema(sources: tuple[str, ...]) -> Schema:
-    full = schema_of(Base)
+    Base = gives(base_class)  # noqa: N806
+    Grading = gives(grading_class)  # noqa: N806
+    full = gives(schema_of, Base)
     for source in sources:
-        full = full.extended(source, schema_of(Grading))
+        full = gives(full.extended, source, gives(schema_of, Grading))
     return full
 
 
@@ -79,6 +93,8 @@ def made(record: type[Record], data: dict[str, object], schema: Schema) -> Recor
 
 
 def test_every_part_of_every_record_and_two_at_once() -> None:
+    Base = gives(base_class)  # noqa: N806
+    Grading = gives(grading_class)  # noqa: N806
     wrong = []
     records = []
     for sources in permutations(("hr", "hr2", "crm")):
@@ -89,11 +105,17 @@ def test_every_part_of_every_record_and_two_at_once() -> None:
             for source in sources:
                 number = offset + len(source)
                 if not offset:
-                    data[f"{source}.one"] = number
-                data[f"{source}.two"] = source[:3]
-                told.append((f"{source}.one", 1 if offset else number, not offset))
-                told.append((f"{source}.two", source[:3], True))
-                told.append((f"{source}.three", 3, False))
+                    data[f"{gives(format, source)}.one"] = number
+                data[f"{gives(format, source)}.two"] = source[:3]
+                told.append(
+                    (
+                        f"{gives(format, source)}.one",
+                        1 if offset else number,
+                        not offset,
+                    )
+                )
+                told.append((f"{gives(format, source)}.two", source[:3], True))
+                told.append((f"{gives(format, source)}.three", 3, False))
             records.append((made(Base, data, schema), sources, offset, plain(*told)))
             data["a"] = "changed afterwards"
     for one, sources, offset, told in records + records[::-1]:
@@ -117,16 +139,20 @@ def filled(*sources: tuple[str, Schema]) -> dict[str, object]:
     for source, more in sources:
         for member in more.members:
             whole = type(member.field) is IntegerField
-            data[f"{source}.{member.name}"] = 1 if whole else "x"
+            data[f"{gives(format, source)}.{gives(format, member.name)}"] = (
+                1 if whole else "x"
+            )
     return data
 
 
 def test_every_change_of_a_part_in_every_place() -> None:
+    Base = gives(base_class)  # noqa: N806
+    Grading = gives(grading_class)  # noqa: N806
     wrong = []
     refusal = "DefinitionError: hr: is not a part declared by Grading"
     for place, changed in product(range(3), ("", "kind", "default", "name")):
         more = authored(changed, place)
-        schema = schema_of(Base).extended("hr", more)
+        schema = gives(gives(schema_of, Base).extended, "hr", more)
         data = filled(("hr", more))
         record = made(Base, data, schema)
         answer = said(part_of, record, "hr", Grading)
@@ -141,15 +167,22 @@ def test_every_change_of_a_part_in_every_place() -> None:
 
 
 def test_a_source_that_is_not_there_and_one_that_starts_alike() -> None:
+    Base = gives(base_class)  # noqa: N806
+    Grading = gives(grading_class)  # noqa: N806
     hr, custom = authored(), authored()
-    schema = schema_of(Base).extended("hr", hr).extended("hrx", custom)
+    schema = gives(
+        gives(gives(schema_of, Base).extended, "hr", hr).extended, "hrx", custom
+    )
     data = filled(("hr", hr), ("hrx", custom))
     data |= {"hrx.one": 7}
     record = made(Base, data, schema)
     wrong = []
     for source, expected in (("hr", 1), ("hrx", 7), ("h", None), ("other", None)):
         answer = said(part_of, record, source, Grading)
-        refusal = f"DefinitionError: {source}: is not a part declared by Grading"
+        refusal = (
+            f"DefinitionError: {gives(format, source)}: "
+            "is not a part declared by Grading"
+        )
         if answer != (refusal if expected is None else "made"):
             wrong.append((source, answer))
         elif expected is not None:
@@ -162,41 +195,59 @@ def test_a_source_that_is_not_there_and_one_that_starts_alike() -> None:
     assert not wrong, wrong
 
 
-class Other(Record):
-    a: Declared[str] = field(TextField(max_length=3))
-    b: Declared[int] = field(IntegerField(), default=1)
+@cache
+def other_class() -> type:
+    class Other(Record):
+        a: Declared[str] = field(TextField(max_length=3))
+        b: Declared[int] = field(IntegerField(), default=1)
+
+    return Other
 
 
 def test_every_schema_that_is_not_that_of_the_record() -> None:
+    Base = gives(base_class)  # noqa: N806
+    Other = gives(other_class)  # noqa: N806
     wrong = []
-    a, b = schema_of(Base).members
-    kind = TextField(max_length=3)
+    a, b = gives(schema_of, Base).members
+    kind = gives(TextField, max_length=3)
     wrong_ones = {
-        "name": Schema("Base2", (a, b)),
-        "first": Schema("Base", (Member("a", TextField(max_length=4)), b)),
-        "second": Schema("Base", (a, Member("b", IntegerField(), default=2))),
-        "equal": Schema("Base", (a, Member("b", IntegerField(), default=1))),
-        "order": Schema("Base", (b, a)),
-        "one": Schema("Base", (a,)),
-        "more": Schema("Base", (a, b, Member("c", kind))),
+        "name": gives(Schema, "Base2", (a, b)),
+        "first": gives(
+            Schema, "Base", (gives(Member, "a", gives(TextField, max_length=4)), b)
+        ),
+        "second": gives(
+            Schema, "Base", (a, gives(Member, "b", gives(IntegerField), default=2))
+        ),
+        "equal": gives(
+            Schema, "Base", (a, gives(Member, "b", gives(IntegerField), default=1))
+        ),
+        "order": gives(Schema, "Base", (b, a)),
+        "one": gives(Schema, "Base", (a,)),
+        "more": gives(Schema, "Base", (a, b, gives(Member, "c", kind))),
     }
     for label, schema in wrong_ones.items():
         answer = said(record_from, Base, {"a": "q"}, schema)
         if label == "equal":
             expected = "made"
         else:
-            expected = f"DefinitionError: {schema.name}: must be the schema of Base, "
+            expected = (
+                f"DefinitionError: {gives(format, schema.name)}: "
+                "must be the schema of Base, "
+            )
             expected += "extended"
-        if answer != expected:
+        if gives(ne, answer, expected):
             wrong.append((label, answer))
-        elif expected == "made":
+        elif gives(eq, expected, "made"):
             record = made(Base, {"a": "q"}, schema)
             if held(record) != plain(("a", "q", True), ("b", 1, False)):
                 wrong.append((label, held(record)))
     refusal = "DefinitionError: Other: must be the schema of Base, extended"
-    for schema, expected in ((schema_of(Base), "made"), (schema_of(Other), refusal)):
+    for schema, expected in (
+        (gives(schema_of, Base), "made"),
+        (gives(schema_of, Other), refusal),
+    ):
         answer = said(record_from, Base, {"a": "q"}, schema)
-        if answer != expected:
+        if gives(ne, answer, expected):
             wrong.append(("other", answer))
     assert not wrong, wrong
 
@@ -207,9 +258,14 @@ PARTS = ("a", "b", *(f"{s}.{n}" for s in SOURCES for n in ("one", "two", "three"
 
 def whole(changed: str = "", sources: tuple[str, ...] = SOURCES) -> Record:
     """Make a record of every source, maybe with one value changed."""
+    Base = gives(base_class)  # noqa: N806
     data: dict[str, object] = {"a": "q", "b": 5}
     for number, source in enumerate(sources):
-        data |= {f"{source}.one": number, f"{source}.two": "x", f"{source}.three": 3}
+        data |= {
+            f"{gives(format, source)}.one": number,
+            f"{gives(format, source)}.two": "x",
+            f"{gives(format, source)}.three": 3,
+        }
     if changed:
         data[changed] = "y" if changed.endswith(("a", "two")) else 77
     return made(Base, data, full_schema(sources))
@@ -217,40 +273,51 @@ def whole(changed: str = "", sources: tuple[str, ...] = SOURCES) -> Record:
 
 def test_records_that_differ_in_one_value_only() -> None:
     others = [partial(whole, part) for part in PARTS]
-    told_apart(*twice(whole, *others))
+    told_apart(*gives(twice, whole, *others))
     for part in PARTS:
-        told_apart(*twice(partial(whole, part), whole))
+        told_apart(*gives(twice, partial(whole, part), whole))
     # The same names and values under another source are other fields.
     for one, other in permutations(SOURCES, 2):
-        told_apart(*twice(partial(whole, "", (one,)), partial(whole, "", (other,))))
+        told_apart(
+            *gives(twice, partial(whole, "", (one,)), partial(whole, "", (other,)))
+        )
     # Two sources hold a value each: swapped, it is another record.
     swapped = partial(whole, "", ("hrplus", "hr", "crm"))
-    told_apart(*twice(whole, swapped))
+    told_apart(*gives(twice, whole, swapped))
 
 
 def test_filled_in_or_said_makes_no_difference() -> None:
+    Base = gives(base_class)  # noqa: N806
+    Other = gives(other_class)  # noqa: N806
     wrong: list[object] = []
     told_apart(
-        *twice(
-            partial(made, Base, {"a": "q"}, schema_of(Base)),
-            partial(made, Base, {"a": "q", "b": 2}, schema_of(Base)),
-            partial(made, Other, {"a": "q"}, schema_of(Other)),
+        *gives(
+            twice,
+            partial(made, Base, {"a": "q"}, gives(schema_of, Base)),
+            partial(made, Base, {"a": "q", "b": 2}, gives(schema_of, Base)),
+            partial(made, Other, {"a": "q"}, gives(schema_of, Other)),
         )
     )
-    said_one = made(Base, {"a": "q", "b": 1}, schema_of(Base))
-    if said_one != made(Base, {"a": "q"}, schema_of(Base)):
+    said_one = made(Base, {"a": "q", "b": 1}, gives(schema_of, Base))
+    if gives(ne, said_one, made(Base, {"a": "q"}, gives(schema_of, Base))):
         wrong.append("a default that was said")
     assert not wrong, wrong
 
 
 def test_a_refusal_is_the_same_each_time() -> None:
+    Other = gives(other_class)  # noqa: N806
+    Base = gives(base_class)  # noqa: N806
+    Grading = gives(grading_class)  # noqa: N806
     record = whole()
-    other = schema_of(Other)
+    other = gives(schema_of, Other)
     good = partial(record_from, Base, {"a": "q"})
     words = "DefinitionError: Other: must be the schema of Base, extended"
     again(words, partial(record_from, Base, {"a": "q"}, other), good)
     for source in ("h", "hrp", "hrpluss", "cr", "c"):
-        words = f"DefinitionError: {source}: is not a part declared by Grading"
+        words = (
+            f"DefinitionError: {gives(format, source)}: "
+            "is not a part declared by Grading"
+        )
         again(
             words,
             partial(part_of, record, source, Grading),
@@ -267,33 +334,49 @@ def test_a_refusal_is_the_same_each_time() -> None:
 
 
 def test_added_names_that_begin_alike() -> None:
-    text = TextField(max_length=3)
+    Base = gives(base_class)  # noqa: N806
+    text = gives(TextField, max_length=3)
 
     def build(source: str, name: str) -> Record:
-        more = Schema("More", (Member(name, text),))
-        schema = schema_of(Base).extended(source, more)
-        return made(Base, {"a": "q", f"{source}.{name}": "x"}, schema)
+        more = gives(Schema, "More", (gives(Member, name, text),))
+        schema = gives(gives(schema_of, Base).extended, source, more)
+        return made(Base, {"a": "q", f"{gives(format, source)}.{name}": "x"}, schema)
 
     wrong = []
     for source, name, other in (("crm", "point", "points"), ("hr", "two", "twos")):
         for one, two in permutations((name, other)):
-            told_apart(*twice(partial(build, source, one), partial(build, source, two)))
+            told_apart(
+                *gives(twice, partial(build, source, one), partial(build, source, two))
+            )
     assert not wrong, wrong[:3]
 
 
-class Point(Record):
-    point: Declared[str] = field(TextField(max_length=3))
+@cache
+def point_class() -> type:
+    class Point(Record):
+        point: Declared[str] = field(TextField(max_length=3))
+
+    return Point
 
 
-class Points(Record):
-    points: Declared[str] = field(TextField(max_length=3))
+@cache
+def points_class() -> type:
+    class Points(Record):
+        points: Declared[str] = field(TextField(max_length=3))
+
+    return Points
 
 
 def test_a_part_with_a_name_that_begins_alike_is_refused() -> None:
+    Point = gives(point_class)  # noqa: N806
+    Points = gives(points_class)  # noqa: N806
+    Base = gives(base_class)  # noqa: N806
     wrong = []
     for held_by, asked in permutations((Point, Points)):
         name = "point" if held_by is Point else "points"
-        schema = schema_of(Base).extended("crm", schema_of(held_by))
+        schema = gives(
+            gives(schema_of, Base).extended, "crm", gives(schema_of, held_by)
+        )
         record = made(Base, {"a": "q", f"crm.{name}": "x"}, schema)
         words = f"DefinitionError: crm: is not a part declared by {asked.__name__}"
         again(
@@ -304,11 +387,15 @@ def test_a_part_with_a_name_that_begins_alike_is_refused() -> None:
     assert not wrong, wrong
 
 
-class Zeros(Record):
-    a: Declared[int] = field(IntegerField(), default=0)
-    b: Declared[str] = field(TextField(max_length=3), default="x")
-    c: Declared[bool] = field(BooleanField(), default=False)
-    d: Declared[int] = field(IntegerField(), default=5)
+@cache
+def zeros_class() -> type:
+    class Zeros(Record):
+        a: Declared[int] = field(IntegerField(), default=0)
+        b: Declared[str] = field(TextField(max_length=3), default="x")
+        c: Declared[bool] = field(BooleanField(), default=False)
+        d: Declared[int] = field(IntegerField(), default=5)
+
+    return Zeros
 
 
 #: A value of a flag, and whether a value was given.
@@ -316,7 +403,8 @@ NO, YES = False, True
 
 
 def test_nothing_said_or_by_default_is_a_value() -> None:
-    schema = schema_of(Zeros)
+    Zeros = gives(zeros_class)  # noqa: N806
+    schema = gives(schema_of, Zeros)
     for data, expected in (
         (
             {},
@@ -329,24 +417,30 @@ def test_nothing_said_or_by_default_is_a_value() -> None:
     ):
         record = made(Zeros, data, schema)
         assert held(record) == plain(*expected)
-        assert apart(gives(getattr, record, "a")) == apart(0)
-        assert apart(gives(getattr, record, "c")) == apart(NO)
+        claim_1_8 = apart(gives(getattr, record, "a"))
+        assert claim_1_8 == apart(0)
+        claim_2_8 = apart(gives(getattr, record, "c"))
+        assert claim_2_8 == apart(NO)
 
 
 def _author_of_same() -> type[Record]:
     class Same(Record):
-        a: Declared[int] = field(IntegerField())
+        a: Declared[int] = field(gives(IntegerField))
 
     return Same
 
 
 def test_classes_of_two_authors_are_two_classes() -> None:
-    one, other = _author_of_same(), _author_of_same()
-    told_apart(*twice(partial(one, a=1), partial(other, a=1)))
+    one, other = gives(_author_of_same), gives(_author_of_same)
+    told_apart(*gives(twice, partial(one, a=1), partial(other, a=1)))
 
 
-class Capital(Record):
-    Point: Declared[str] = field(TextField(max_length=3))
+@cache
+def capital_class() -> type:
+    class Capital(Record):
+        Point: Declared[str] = field(TextField(max_length=3))
+
+    return Capital
 
 
 @final
@@ -366,15 +460,23 @@ class Tagged(FieldType[int, WrongType]):
         return Accepted(value) if type(value) is int else Rejected((WrongType(),))
 
 
-class Tags(Record):
-    a: Declared[int] = field(Tagged(1))
+@cache
+def tags_class() -> type:
+    class Tags(Record):
+        a: Declared[int] = field(Tagged(1))
+
+    return Tags
 
 
 def test_a_part_that_python_calls_the_same_is_another() -> None:
+    Base = gives(base_class)  # noqa: N806
+    Point = gives(point_class)  # noqa: N806
+    Capital = gives(capital_class)  # noqa: N806
+    Tags = gives(tags_class)  # noqa: N806
     record = made(
         Base,
         {"a": "q", "crm.point": "x"},
-        schema_of(Base).extended("crm", schema_of(Point)),
+        gives(gives(schema_of, Base).extended, "crm", gives(schema_of, Point)),
     )
     words = "DefinitionError: crm: is not a part declared by Capital"
     again(
@@ -383,18 +485,20 @@ def test_a_part_that_python_calls_the_same_is_another() -> None:
         partial(part_of, record, "crm", Point),
     )
     for source in ("CRM", "Crm"):
-        words = f"DefinitionError: {source}: is not a part declared by Point"
+        words = (
+            f"DefinitionError: {gives(format, source)}: is not a part declared by Point"
+        )
         again(
             words,
             partial(part_of, record, source, Point),
             partial(part_of, record, "crm", Point),
         )
     for tag in (True, 1.0, 2):
-        other = Schema("Tags", (Member("a", Tagged(tag)),))
-        schema = schema_of(Base).extended("crm", other)
+        other = gives(Schema, "Tags", (gives(Member, "a", Tagged(tag)),))
+        schema = gives(gives(schema_of, Base).extended, "crm", other)
         record = made(Base, {"a": "q", "crm.a": 1}, schema)
         words = "DefinitionError: crm: is not a part declared by Tags"
-        fine = schema_of(Base).extended("crm", schema_of(Tags))
+        fine = gives(gives(schema_of, Base).extended, "crm", gives(schema_of, Tags))
         good = made(Base, {"a": "q", "crm.a": 1}, fine)
         again(
             words,
@@ -404,7 +508,9 @@ def test_a_part_that_python_calls_the_same_is_another() -> None:
 
 
 def test_zero_is_no_schema() -> None:
+    Base = gives(base_class)  # noqa: N806
     fits = partial(record_from, Base, {"a": "q"})
     for schema in (0, False, ""):
-        assert said(record_from, Base, {"a": "q"}, schema) != "made", schema
+        claim_1_8 = said(record_from, Base, {"a": "q"}, schema)
+        assert claim_1_8 != "made", schema
     gives(fits)

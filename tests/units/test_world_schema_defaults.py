@@ -5,6 +5,7 @@ still runs when a change stops the classes of the others from being made.
 """
 
 from apart import said
+from fixed import gives
 
 from dotmac_core.declared import Declared, field
 from dotmac_core.nullable import Nullable
@@ -13,9 +14,11 @@ from dotmac_core.text_field import TextField
 
 
 def test_a_default_that_fits_is_taken() -> None:
-    text = TextField(max_length=3)
-    assert said(Member, "a", text, default="x") == "made"
-    assert said(Member, "a", Nullable(text), default=None) == "made"
+    text = gives(TextField, max_length=3)
+    claim = said(Member, "a", text, default="x")
+    assert claim == "made"
+    claim_2 = said(Member, "a", gives(Nullable, text), default=None)
+    assert claim_2 == "made"
 
 
 def plain_record() -> None:
@@ -30,5 +33,7 @@ def plain_record() -> None:
 
 
 def test_a_right_record_is_declared() -> None:
-    assert said(plain_record) == "made"
-    assert said(plain_record) == "made"
+    claim = said(plain_record)
+    assert claim == "made"
+    claim_2 = said(plain_record)
+    assert claim_2 == "made"

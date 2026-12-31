@@ -325,7 +325,8 @@ def test_a_part_that_is_not_compared_may_be_all_there_is() -> None:
     class Unseen:
         unseen: int = field(default=0, compare=False)
 
-    assert gives(is_same, Unseen(1), Unseen(2)) is True
+    claim = gives(is_same, Unseen(1), Unseen(2))
+    assert claim is True
 
 
 def test_written_types_of_classes_that_only_have_the_name() -> None:
@@ -385,8 +386,10 @@ class Secret(StrEnum):
 
 def test_what_differs_in_case_alone_differs() -> None:
     hour = timedelta(hours=1)
-    assert gives(is_same, timezone(hour, "A"), timezone(hour, "a")) is False
-    assert gives(is_same, Secret.LOW, Secret.HIGH) is False
+    claim = gives(is_same, timezone(hour, "A"), timezone(hour, "a"))
+    assert claim is False
+    claim_2 = gives(is_same, Secret.LOW, Secret.HIGH)
+    assert claim_2 is False
 
 
 class Marked(tuple[object, ...]):
@@ -440,27 +443,34 @@ def test_a_class_is_no_value_of_a_data_class() -> None:
     class Plain:
         part: int = 0
 
-    assert gives(is_data, Plain()) is True
-    assert gives(is_data, Plain) is False
+    claim = gives(is_data, Plain())
+    assert claim is True
+    claim_2 = gives(is_data, Plain)
+    assert claim_2 is False
 
 
 def test_very_long_whole_numbers_are_compared_without_being_shown() -> None:
     digits = 5000
     one, other = 10**digits, 10**digits
-    assert gives(is_same, one, other) is True
-    assert gives(is_same, one, other + 1) is False
+    claim = gives(is_same, one, other)
+    assert claim is True
+    claim_2 = gives(is_same, one, other + 1)
+    assert claim_2 is False
 
 
 def test_a_note_that_is_one_object_is_itself_though_it_equals_nothing() -> None:
     none = float("nan")
     written_ = Annotated[int, none]
-    assert gives(is_same_type, written_, written_) is True
-    assert gives(is_same_type, none, none) is True
+    claim = gives(is_same_type, written_, written_)
+    assert claim is True
+    claim_2 = gives(is_same_type, none, none)
+    assert claim_2 is True
 
 
 def test_a_choice_of_texts_is_not_another_type_with_the_same_parts() -> None:
     for one, other in ((Literal[int], list[int]), (list[int], Literal[int])):
-        assert gives(is_same_type, one, other) is False, (one, other)
+        claim_1_8 = gives(is_same_type, one, other)
+        assert claim_1_8 is False, (one, other)
 
 
 class TooLongError(Exception):
