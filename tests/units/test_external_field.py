@@ -1,5 +1,6 @@
 """A kind of field from another package, under the same check as our own."""
 
+import re
 from dataclasses import dataclass
 from dataclasses import field as setting
 from datetime import UTC, date, datetime, time, timedelta, timezone, tzinfo
@@ -306,6 +307,11 @@ class Loose:
 CHANGES = "must be a field that can't change"
 
 
+def unaddressed(value: object) -> str:
+    """Name a value without where it stands, which differs from run to run."""
+    return re.sub(" object at 0x[0-9a-f]+", "", repr(value))
+
+
 @pytest.mark.parametrize(
     "kind",
     [
@@ -336,7 +342,7 @@ CHANGES = "must be a field that can't change"
         Holding(datetime(2026, 1, 1, tzinfo=timezone(timedelta(0), Label("a")))),
         Holding(UUID(int=1, is_safe=timezone(Hours(hours=1)))),
     ],
-    ids=repr,
+    ids=unaddressed,
 )
 def test_f04_a_kind_that_can_change_is_refused(kind: Base) -> None:
     for one in (kind, Nullable(kind)):
@@ -365,7 +371,7 @@ def test_f04_a_kind_that_can_change_is_refused(kind: Base) -> None:
         datetime(2026, 1, 1, tzinfo=UTC),
         UUID(int=1),
         Decimal(1),
-        (1, frozenset({"a", (2,)})),
+        pytest.param((1, frozenset({"a", (2,)})), id="a set in a tuple"),
         Point(1, 2),
         PointField(),
         InItself(),
