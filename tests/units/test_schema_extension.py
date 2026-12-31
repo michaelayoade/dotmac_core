@@ -152,22 +152,26 @@ BAD_NAMES = ["", "_a", "1a", "a.b", "a b", "größe", "a-b", "a\n", None, 5]
 
 @pytest.mark.parametrize("source", BAD_NAMES)
 def test_a_wrong_source_is_refused(source: object) -> None:
+    schema_of_made = schema_of(Example)
+    schema_of_3 = schema_of(Grading)
     with pytest.raises(DefinitionError) as refused:
-        schema_of(Example).extended(source, schema_of(Grading))
+        schema_of_made.extended(source, schema_of_3)
     assert str(refused.value) == f"{source}: {NAMED}"
 
 
 @pytest.mark.parametrize("name", BAD_NAMES)
 def test_a_wrong_name_from_data_is_refused(name: object) -> None:
+    text_field = TextField(max_length=1)
     with pytest.raises(DefinitionError) as refused:
-        Member(name, TextField(max_length=1))
+        Member(name, text_field)
     assert str(refused.value) == f"{name}: {NAMED}"
 
 
 @pytest.mark.parametrize("source", BAD_NAMES[1:])
 def test_a_member_with_a_wrong_source_is_refused(source: str) -> None:
+    text_field = TextField(max_length=1)
     with pytest.raises(DefinitionError) as refused:
-        Member("shade", TextField(max_length=1), source=source)
+        Member("shade", text_field, source=source)
     assert str(refused.value) == f"{source}: {NAMED}"
 
 
@@ -199,19 +203,25 @@ class Pretender(FieldType[str, str], metaclass=EqualToAll):
 
 
 def test_nothing_gets_in_by_saying_it_is_equal() -> None:
+    text_field = TextField(max_length=1)
+    sly = Sly("bad.name")
     with pytest.raises(DefinitionError):
-        Member("shade", TextField(max_length=1), source=Sly("bad.name"))
+        Member("shade", text_field, source=sly)
     for kind in (Pretender(), Nullable(Pretender())):
         with pytest.raises(DefinitionError):
             Member("shade", kind)
 
 
 def test_a_source_is_used_once_and_has_no_sources_itself() -> None:
+    full_made = full()
+    from_data_made = from_data()
     with pytest.raises(DefinitionError) as refused:
-        full().extended("hr", from_data())
+        full_made.extended("hr", from_data_made)
     assert str(refused.value) == "hr: is already a source"
+    schema_of_made = schema_of(Example)
+    full_3 = full()
     with pytest.raises(DefinitionError) as refused:
-        schema_of(Example).extended("more", full())
+        schema_of_made.extended("more", full_3)
     assert str(refused.value) == "more: must not have sources itself"
 
 
@@ -242,16 +252,18 @@ def test_from_data_only_fields_that_cannot_change_are_taken(kind: object) -> Non
 
 @pytest.mark.parametrize("default", ["", "abc", 5, None, True])
 def test_a_default_from_data_is_judged_too(default: object) -> None:
+    text_field = TextField(max_length=2)
     with pytest.raises(DefinitionError) as refused:
-        Member("shade", TextField(max_length=2), default=default)
+        Member("shade", text_field, default=default)
     said = "shade: the default must be a value that the field accepts"
     assert str(refused.value) == said
 
 
 @pytest.mark.parametrize("name", ["", "a b", None, 5])
 def test_a_schema_from_data_has_a_name(name: object) -> None:
+    member = Member("a", BooleanField())
     with pytest.raises(DefinitionError) as refused:
-        Schema(name, (Member("a", BooleanField()),))
+        Schema(name, (member,))
     assert str(refused.value) == f"{name}: must be a name"
 
 
@@ -267,8 +279,9 @@ def test_a_schema_from_data_has_members_each_name_once() -> None:
         Schema("Empty", ())
     assert str(refused.value) == "Empty: must have a field"
     one = Member("shade", BooleanField())
+    member = Member("shade", IntegerField())
     with pytest.raises(DefinitionError) as refused:
-        Schema("Twice", (one, Member("shade", IntegerField())))
+        Schema("Twice", (one, member))
     assert str(refused.value) == "shade: must be there once"
 
 
@@ -301,8 +314,9 @@ def test_reading_by_name_checks_the_type() -> None:
 
 def test_a_moment_is_not_read_as_a_day() -> None:
     now = datetime(2026, 1, 1, tzinfo=UTC)
+    values_made = Values((Value("at", now, given=True),))
     with pytest.raises(TypeError):
-        Values((Value("at", now, given=True),)).read("at", date)
+        values_made.read("at", date)
 
 
 def test_missing_null_and_default_stay_apart_for_added_fields() -> None:
@@ -327,10 +341,12 @@ def test_an_extended_schema_cannot_be_changed() -> None:
 @pytest.mark.parametrize("name", [10**5000, (10**5000,)], ids=["int", "tuple"])
 def test_a_name_that_can_not_be_shown_is_refused_too(name: object) -> None:
     what = type(name).__name__
+    member = Member("a", BooleanField())
+    boolean_field = BooleanField()
     for made, rule in (
-        (lambda: Schema(name, (Member("a", BooleanField()),)), "must be a name"),
+        (lambda: Schema(name, (member,)), "must be a name"),
         (
-            lambda: Member(name, BooleanField()),
+            lambda: Member(name, boolean_field),
             "must be ASCII letters, digits and _, starting with a letter",
         ),
     ):

@@ -329,8 +329,9 @@ WRONG: dict[str, Callable[[], object]] = {
     ids=["class", "schema", "text", "stand-in", *WRONG],
 )
 def test_what_is_no_doctype_is_refused(make: Callable[[], object]) -> None:
+    value = make()
     with pytest.raises(DefinitionError) as refused:
-        Description(make())
+        Description(value)
     assert str(refused.value) == "doctype: must be a DocType"
 
 
@@ -340,8 +341,9 @@ def test_what_is_no_doctype_is_refused(make: Callable[[], object]) -> None:
     ids=["doctype", "text", "stand-in", *WRONG],
 )
 def test_what_is_no_member_is_refused(make: Callable[[], object]) -> None:
+    value = make()
     with pytest.raises(DefinitionError) as refused:
-        constraints_of(make())
+        constraints_of(value)
     assert str(refused.value) == "member: must be a Member"
 
 
@@ -371,8 +373,9 @@ def test_what_is_no_member_is_refused(make: Callable[[], object]) -> None:
     ],
 )
 def test_a_wrong_name_is_refused(make: Callable[[], object], shown: str) -> None:
+    value = make()
     with pytest.raises(DefinitionError) as refused:
-        Constraint(make(), 1)
+        Constraint(value, 1)
     assert str(refused.value) == f"{shown}: must be a name"
 
 
@@ -388,8 +391,9 @@ def test_a_wrong_name_is_refused(make: Callable[[], object], shown: str) -> None
     ids=["list", "inside", "gone", "stand-in", "object"],
 )
 def test_a_value_that_can_change_is_refused(make: Callable[[], object]) -> None:
+    value = make()
     with pytest.raises(DefinitionError) as refused:
-        Constraint("limit", make())
+        Constraint("limit", value)
     assert str(refused.value) == "limit: must have a value that can't change"
 
 

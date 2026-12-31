@@ -151,24 +151,25 @@ def test_making_them_asks_no_kind_of_the_record_anything() -> None:
 @pytest.mark.parametrize(
     ("make", "said"),
     [
-        (lambda: Ref(HUGE, SEVEN), "doctype: must be a DocType"),
-        (lambda: Ref(NODE, HUGE), "sample.node: must have a UUID as its ID"),
+        (lambda _: Ref(HUGE, SEVEN), "doctype: must be a DocType"),
+        (lambda _: Ref(NODE, HUGE), "sample.node: must have a UUID as its ID"),
         (
-            lambda: ONE.at(NODE, HUGE, Node(name="a")),
+            lambda node: ONE.at(NODE, HUGE, node),
             "sample.node: must have a version from 1",
         ),
         (
-            lambda: ONE.at(NODE, 1, HUGE),
+            lambda _: ONE.at(NODE, 1, HUGE),
             "sample.node: must have a record of this DocType",
         ),
     ],
     ids=["doctype", "id", "version", "record"],
 )
 def test_what_can_not_be_shown_is_refused_too(
-    make: Callable[[], object], said: str
+    make: Callable[[Node], object], said: str
 ) -> None:
+    node = Node(name="a")
     with pytest.raises(DefinitionError) as refused:
-        make()
+        make(node)
     assert str(refused.value) == said
 
 
@@ -262,15 +263,17 @@ def test_a_wrong_id_in_data_gets_an_answer(identity: object) -> None:
 
 @pytest.mark.parametrize("version", [0, -1, True, 1.0, "1", None])
 def test_a_wrong_version_is_refused(version: object) -> None:
+    node_made = Node(name="a")
     with pytest.raises(DefinitionError) as refused:
-        ONE.at(NODE, version, Node(name="a"))
+        ONE.at(NODE, version, node_made)
     assert str(refused.value) == "sample.node: must have a version from 1"
 
 
 def test_there_is_no_version_after_the_highest() -> None:
     last = ONE.at(NODE, HIGHEST, Node(name="a"))
+    node_made = Node(name="b")
     with pytest.raises(DefinitionError) as refused:
-        last.next(Node(name="b"))
+        last.next(node_made)
     assert str(refused.value) == "sample.node: must have a version from 1"
 
 
@@ -305,16 +308,18 @@ def test_a_record_of_another_schema_is_refused(
     full = define("sample.node", 1, Node, schema=amount("1.00")).doctype
     answer = record_from(Node, {"name": "a", **given}, made_with)
     assert isinstance(answer, Accepted)
+    ref = Ref(full, SEVEN)
     with pytest.raises(DefinitionError) as refused:
-        Ref(full, SEVEN).at(full, 1, answer.value)
+        ref.at(full, 1, answer.value)
     assert str(refused.value) == "sample.node: must have a record of this DocType"
 
 
 def test_a_reference_to_another_doctype_is_refused() -> None:
     other = Ref(TAG, SEVEN)
+    node_made = Node(name="a")
     for make in (
         lambda: other.expect(NODE),
-        lambda: other.at(NODE, 1, Node(name="a")),
+        lambda: other.at(NODE, 1, node_made),
     ):
         with pytest.raises(DefinitionError) as refused:
             make()
@@ -336,8 +341,9 @@ class Owner:
 
 def test_a_reference_to_something_gone_is_refused() -> None:
     gone = proxy(Owner())
+    ref = Ref(NODE, UUID(int=1))
     with pytest.raises(DefinitionError) as refused:
-        Ref(NODE, UUID(int=1)).at(NODE, 1, gone)
+        ref.at(NODE, 1, gone)
     assert str(refused.value) == "sample.node: must have a record of this DocType"
     with pytest.raises(DefinitionError, match="must be an owner and a name"):
         define(gone, 1, Node)
@@ -355,8 +361,9 @@ def test_it_shows_no_default_either() -> None:
 
 
 def test_a_uuid_without_a_whole_number_is_no_id() -> None:
+    uuid = UUID(int=1.5)
     with pytest.raises(DefinitionError) as refused:
-        Ref(NODE, UUID(int=1.5))
+        Ref(NODE, uuid)
     assert str(refused.value) == "sample.node: must have a UUID as its ID"
 
 
@@ -364,8 +371,9 @@ def test_there_is_no_other_way_to_make_one() -> None:
     with pytest.raises(DefinitionError) as refused:
         Snapshot()
     assert str(refused.value) == "snapshot: must be made by Ref.at"
+    node_made = Node(name="a")
     with pytest.raises(TypeError):
-        Snapshot(NODE, ONE, 1, Node(name="a"))
+        Snapshot(NODE, ONE, 1, node_made)
 
 
 class Hollow(Snapshot[Node]):

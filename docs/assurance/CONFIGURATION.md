@@ -14,6 +14,19 @@ Use `python3.12 -B tools/assurance.py` from Core. This read-only local check is 
 - A clean consistency result allows work planning. It cannot qualify a package or grant approval. Reopened ancestors appear under unresolved prerequisites. Do not count them as currently accepted because their old reports exist. A dependent keeps its own recorded state until the coordinator reviews the impact. Investigate the affected guarantee and preserve unrelated results. Eligibility checks prerequisites only. Check additional restrictions, worktrees, ownership and capacity manually.
 - On a record error, reconcile the contradiction against the authoritative evidence. Never change a verdict simply to satisfy the tool. Keep independent work moving. Report missing evidence explicitly.
 
+## Plan the checks and verify reuse
+
+Run these from the delivery checkout. Set QUEUE_ROOT to the authoritative queue checkout and BASE_SHA to the integration base. Record both revisions and any pending changes.
+
+```sh
+python3.12 -B -m tools.readiness --root "$QUEUE_ROOT"
+python3.12 -B -m tools.impact recommend --base "$BASE_SHA"
+```
+
+The [readiness view](../engineering/READINESS.md) identifies open contracts for coordinator review. Confirm amendments, transitive holds and exclusive ownership in the live register and worktrees. The [impact view](../engineering/IMPACT.md) proposes initial feedback scope. Missing inputs require investigation and broader checks. Neither tool grants a verdict or changes CI.
+
+Before proposing reuse, obtain the expected identity independently from the current candidate and the evidence digest from a trusted source. Run the [comparison](../engineering/IMPACT.md#compare-evidence) against a clean checkout. Record the source, scope, decision and any checks still owed. Discard a proposed match if the base, configuration, tests, tools, environment, artifacts or required guarantee change. A match alone proves neither provenance nor independent reproduction. Missing, contradictory or inconclusive evidence leaves the affected work unverified.
+
 ## Baseline for a reusable component
 
 Use the existing evidence handoff as the baseline. Capture the following at the decision, with immutable references. The coordinator reconciles it after integration. No separate per-component database or new review meeting is needed.

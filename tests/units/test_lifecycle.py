@@ -421,11 +421,14 @@ def built_on_move() -> object:
     ],
 )
 def test_the_first_is_a_doctype(make: Callable[[], object]) -> None:
+    given = make()
+
     def life() -> object:
-        return Lifecycle(make(), Node.state, start=State.NEW, moves=(READY,))
+        return Lifecycle(given, Node.state, start=State.NEW, moves=(READY,))
 
     assert refused(life) == "doctype: must be a DocType"
-    assert refused(lambda: NoLifecycle(make())) == "doctype: must be a DocType"
+    again = make()
+    assert refused(lambda: NoLifecycle(again)) == "doctype: must be a DocType"
 
 
 @pytest.mark.parametrize(
@@ -456,8 +459,10 @@ def test_the_first_is_a_doctype(make: Callable[[], object]) -> None:
 def test_the_state_is_a_choice_of_the_record_itself(
     make: Callable[[], object],
 ) -> None:
+    state = make()
+
     def life() -> object:
-        return Lifecycle(NODE, make(), start=State.NEW, moves=(READY,))
+        return Lifecycle(NODE, state, start=State.NEW, moves=(READY,))
 
     rule = "sample.node: must have a choice of its own as its state"
     assert refused(life) == rule
@@ -521,8 +526,10 @@ def test_the_start_is_the_default(state: object, start: object) -> None:
     ],
 )
 def test_there_is_a_tuple_of_moves(make: Callable[[], object]) -> None:
+    moves = make()
+
     def life() -> object:
-        return Lifecycle(NODE, Node.state, start=State.NEW, moves=make())
+        return Lifecycle(NODE, Node.state, start=State.NEW, moves=moves)
 
     assert refused(life) == "sample.node: must have a tuple of moves"
 
@@ -574,7 +581,8 @@ WRONG_NAMES: list[tuple[Callable[[], object], str]] = [
 @pytest.mark.parametrize(("make", "shown"), WRONG_NAMES)
 def test_a_code_and_a_need_are_names(make: Callable[[], object], shown: str) -> None:
     said = f"{shown}: {NAME}"
-    assert refused(lambda: Move(make(), State.NEW, State.READY)) == said
+    move_part = make()
+    assert refused(lambda: Move(move_part, State.NEW, State.READY)) == said
     needs = ("fine", make())
     assert refused(lambda: Move("go", State.NEW, State.READY, needs)) == said
 
@@ -590,7 +598,8 @@ def test_a_need_is_there_once() -> None:
     [list, lambda: ["a"], lambda: "a", lambda: {"a"}, lambda: None, gone, Unshown],
 )
 def test_needs_are_a_tuple(make: Callable[[], object]) -> None:
-    said = refused(lambda: Move("go", State.NEW, State.READY, make()))
+    move_part = make()
+    said = refused(lambda: Move("go", State.NEW, State.READY, move_part))
     assert said == "go: must have a tuple of needs"
 
 

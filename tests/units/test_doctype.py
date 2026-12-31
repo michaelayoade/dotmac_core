@@ -194,8 +194,9 @@ def test_the_schema_of_something_else_is_refused(schema: object) -> None:
 
 
 def test_a_key_that_can_not_be_shown_is_refused_too() -> None:
+    huge = 10**5000
     with pytest.raises(DefinitionError) as refused:
-        define(10**5000, 1, Node)
+        define(huge, 1, Node)
     assert str(refused.value) == "int: must be an owner and a name"
 
 
@@ -241,8 +242,9 @@ def test_it_gives_a_record_of_its_own_back() -> None:
 
 @pytest.mark.parametrize("record", [Other(name="a"), {"name": "a"}, None], ids=repr)
 def test_another_record_is_refused(record: object) -> None:
+    defined = define("sample.node", 1, Node)
     with pytest.raises(DefinitionError) as refused:
-        define("sample.node", 1, Node).doctype.checked(record)
+        defined.doctype.checked(record)
     said = "sample.node: must have a record of this DocType"
     assert str(refused.value) == said
 
@@ -256,8 +258,9 @@ class Silent:
 
 
 def test_what_is_no_text_is_named_by_its_class() -> None:
+    silent = Silent()
     with pytest.raises(DefinitionError) as refused:
-        define(Silent(), 1, Node)
+        define(silent, 1, Node)
     assert str(refused.value) == "Silent: must be an owner and a name"
 
 
@@ -267,8 +270,9 @@ class Key(StrEnum):
 
 def test_what_only_stands_for_a_text_is_named_by_its_class() -> None:
     """It says that it is a ``str``, and can't be used as one."""
+    stand_in = proxy(Key.NODE)
     with pytest.raises(DefinitionError) as refused:
-        define(proxy(Key.NODE), 1, Node)
+        define(stand_in, 1, Node)
     said = f"{type(proxy(Key.NODE)).__name__}: must be an owner and a name"
     assert str(refused.value) == said
 
@@ -370,8 +374,9 @@ class MoreSchema(Schema):
 
 
 def test_the_schema_is_exactly_one() -> None:
+    more_schema = MoreSchema(OWN.name, OWN.members)
     with pytest.raises(DefinitionError) as wrong:
-        define("sample.node", 1, Node, schema=MoreSchema(OWN.name, OWN.members))
+        define("sample.node", 1, Node, schema=more_schema)
     assert str(wrong.value) == "sample.node: must have the schema of Node, extended"
 
 
