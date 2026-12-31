@@ -9,7 +9,7 @@ It grows one accepted unit at a time.
 
 | Unit | What | State |
 |---|---|---|
-| K00 | Engineering enforcement | accepted locally. [Core main protection](docs/engineering/GIT.md#core-enforcement-and-transition) is configured. Hosted qualification remains open under [D-029](docs/kernel-plan/DEFECTS.md) |
+| K00 | Engineering enforcement | accepted locally. [Core main protection](docs/engineering/GIT.md#core-enforcement-and-transition) is configured and proven for merges into `main`, [D-029](docs/kernel-plan/DEFECTS.md). The process of a release is still to be qualified |
 | K01.1 | [Text field](docs/K01.1-text-field.md) | accepted |
 | K01.2 | [Integer field](docs/K01.2-integer-field.md) | accepted |
 | K01.3 | [Decimal field](docs/K01.3-decimal-field.md) | accepted |

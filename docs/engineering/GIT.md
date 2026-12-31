@@ -52,7 +52,7 @@ gh pr view --json baseRefOid,headRefOid,mergeStateStatus,statusCheckRollup
 
 For a replacement workflow, keep the runner, tests and workflow together. Prove the new check on an up-to-date PR. A final `gate` must run even on failure, require successful Python matrices and account for every expected fault exactly once per version. Challenge missing, duplicate, malformed and wrong-version artifacts and failed, skipped or cancelled jobs. Check evidence independently before switching required names. Preserve compatible contexts during transition or replace requirements in one reviewed ruleset update after the new proof succeeds. Never disable protection between versions. Recheck all open PRs after a change.
 
-[D-029](../kernel-plan/DEFECTS.md) stays open until the required hosted proof is recorded. Retain settings, evidence of a blocked candidate, successful integration and the exact main run. Verify destructive rejection cases in an isolated test context without risking main.
+[D-029](../kernel-plan/DEFECTS.md) holds the hosted proof for merges into `main`, recorded on 31 December 2026. Prove it again after a change of the ruleset or the required checks, and qualify the process of a release before the first one. Retain settings, evidence of a blocked candidate, successful integration and the exact main run. Verify destructive rejection cases in an isolated test context without risking main.
 
 ## Release, recovery and learning
 

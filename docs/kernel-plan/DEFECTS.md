@@ -119,7 +119,7 @@ Counted by ID, so that anybody can count again. State: 31 December 2026.
 | **Caused by a repair** | 20 of 93 | D-004 (by D-003), D-011 (by D-002), D-013 (by D-005), D-015 (by D-001), D-016 (by D-010), D-032 (by D-021), D-033 (by D-030), D-051 and D-052 (by D-037), D-053 and D-054 (by D-041), D-058 (by the decision on D-048), D-063 (by D-057), D-069 (by D-068), D-078 (by D-073), D-080 (by D-078), D-087 (by D-078), D-089 (by D-088), D-090 (by D-087), D-091 (by D-073) |
 | **Accepted at the first review**, without a correction | 0 of the 12 rows accepted so far | — |
 
-- Of 93: all but D-017 and D-071, which are no defects, and D-029, which waits for GitHub.
+- Of 93: all but D-017 and D-071, which are no defects, and D-029, which waited for GitHub.
 - D-032 is in both. A fault that a repair brings into a row that was opened again, and that
   is found before the row is accepted again, hasn't escaped.
 - K01 to K05 were accepted before this register was kept, and aren't in the third measure.
