@@ -144,17 +144,21 @@ UNTOLD = "doesn't say what is inside: use read_by"
 
 
 @pytest.mark.parametrize(
-    ("kind", "said"),
-    [
-        (tuple[int, int], "x is not of type tuple"),
-        (typing.IO(), f"IO {UNTOLD}"),
-        (weakref.proxy(int), "x is not of type int"),
-        (weakref.proxy(type("Passing", (), {})), f"CallableProxyType {UNTOLD}"),
+    ("make", "said"),
+    [  # made when needed: pytest can't hold the gone one
+        (lambda: tuple[int, int], "x is not of type tuple"),
+        (typing.IO, f"IO {UNTOLD}"),
+        (lambda: weakref.proxy(int), "x is not of type int"),
+        (
+            lambda: weakref.proxy(type("Passing", (), {})),
+            f"CallableProxyType {UNTOLD}",
+        ),
     ],
 )
 def test_the_message_of_a_value_that_is_not_read_comes_out(
-    kind: type[object], said: str
+    make: Callable[[], type[object]], said: str
 ) -> None:
+    kind = make()
     gc.collect()
     with pytest.raises(TypeError) as refused:
         Values((Value("x", 1, True),)).read("x", kind)  # noqa: FBT003
