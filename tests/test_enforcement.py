@@ -2507,6 +2507,7 @@ NO_REASON = "a type: ignore names its code and has its reason"
             "def one() -> None:\n    # the library\n    x = 1  # type: ignore[misc]\n",
             "",
         ),
+        ("tools/made.py", "# ``it`` says\nx = 1  # type: ignore[misc]\n", ""),
         ("tools/made.py", 'SAID = "# type: ignore"\n', ""),
         ("tests/units/made.py", IGNORED + "# type: ignore\n", ""),
     ],

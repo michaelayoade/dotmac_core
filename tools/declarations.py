@@ -12,7 +12,7 @@ from __future__ import annotations
 import ast
 import sys
 from pathlib import Path
-from typing import Final
+from typing import Final, cast
 
 #: The names that this check follows, and the module that each comes from.
 HOME: Final = {
@@ -87,10 +87,10 @@ def _records(nodes: list[ast.AST], known: set[str]) -> tuple[set[Line], set[int]
         for statement in node.body:
             if not _is_right(statement, known):
                 found.add((statement.lineno, "form"))
-            elif isinstance(statement, ast.AnnAssign) and isinstance(
-                statement.value, ast.Call
-            ):
-                right |= {id(statement.value.func), id(statement.target)}
+            elif isinstance(statement, ast.AnnAssign):
+                # ``_is_right`` has seen the call; anything else fails here.
+                value = cast("ast.Call", statement.value)
+                right |= {id(value.func), id(statement.target)}
     return found, right
 
 
@@ -127,25 +127,15 @@ def refusals(text: str) -> set[Line]:
     for node in nodes:
         names, wrong = _imported(node)
         known |= names
-        # Only an import brings a name or hides one.
-        if isinstance(node, (ast.Import, ast.ImportFrom)) and (
-            wrong or (names and node not in tree.body)
-        ):
-            found.add((node.lineno, "import"))
+        if wrong or (names and node not in tree.body):
+            # Only an import brings a name or hides one; it has a line.
+            found.add((cast("ast.stmt", node).lineno, "import"))
     in_records, right = _records(nodes, known)
     outside = [node for node in nodes if id(node) not in right]
     said = {(node, _misplaced(node, known)) for node in outside}
-    # What ``_misplaced`` names is an expression, a statement or an argument.
-    placed = (ast.expr, ast.stmt, ast.arg)
-    return (
-        found
-        | in_records
-        | {
-            (node.lineno, kind)
-            for node, kind in said
-            if isinstance(node, placed) and kind
-        }
-    )
+    # What ``_misplaced`` names has a line, as a statement does.
+    misplaced = {(cast("ast.stmt", node).lineno, kind) for node, kind in said if kind}
+    return found | in_records | misplaced
 
 
 def main(given: list[str]) -> int:

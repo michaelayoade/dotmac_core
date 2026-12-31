@@ -21,6 +21,8 @@ ENFORCE: Final = (*PYTHON, "pytest", "-q", "tests/test_enforcement.py")
 VERSION: Final = f"{sys.version_info[0]}.{sys.version_info[1]}"
 MYPY: Final = (*PYTHON, "mypy", "--python-version", VERSION)
 PYRIGHT: Final = (*PYTHON, "pyright", "--pythonversion", VERSION)
+#: Before the types: a stub or a bare ignore would answer for them.
+SOURCES: Final = (sys.executable, str(Path(__file__).resolve().parent / "sources.py"))
 #: The tools that import each other as ``tools.name``: one run of mypy can't
 #: take them by that name and the others by their bare one.
 PACKAGED: Final = ("tools/assurance.py", "tools/impact.py", "tools/readiness.py")
@@ -47,6 +49,7 @@ CHECKS: Final[dict[str, tuple[tuple[str, ...], ...]]] = {
     "pyright": ((*PYRIGHT, "src", *TYPED),),
     # Every file under ``tools``, a new one too, as strictly as ``src``.
     "tool-types": (
+        SOURCES,
         (
             *MYPY,
             *("--cache-dir", ".mypy_cache/tools"),

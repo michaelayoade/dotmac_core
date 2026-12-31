@@ -87,8 +87,10 @@ OTHER: Final[dict[type[ast.cmpop], type[ast.cmpop]]] = {
 }
 
 
-#: ``getattr`` gives Any; this says it gives an object.
+#: ``getattr`` gives Any; these say it gives an object. With a default, and
+#: without one, where a name that isn't there stops the run.
 _attribute: Final[Callable[[object, str, object], object]] = getattr
+_named: Final[Callable[[object, str], object]] = getattr
 
 #: The written types of names: of a class its fields, of a function its arguments.
 type Names = dict[str, str]
@@ -98,7 +100,7 @@ def _written(annotation: ast.expr) -> str:
     return ast.unparse(annotation).removeprefix("Declared[").removesuffix("]")
 
 
-# typeshed writes Any in the signature of ``cache``.
+# The signature of ``cache`` brings in an implicit Any; none is written here.
 @cache  # type: ignore[misc]
 def _package() -> tuple[str, ...]:
     return tuple(path.read_text(encoding="utf-8") for path in SOURCE.rglob("*.py"))
@@ -146,7 +148,7 @@ def _takes_a_subclass(name: str, tree: ast.Module) -> bool:
             and node.module in sys.stdlib_module_names
             and name in [one.name for one in node.names]
         ):
-            found = _attribute(importlib.import_module(node.module), name, object)
+            found = _named(importlib.import_module(node.module), name)
     try:
         namespace: dict[str, object] = {}
         # What isn't a class is refused by ``type`` itself, as it was.
@@ -408,9 +410,9 @@ def _run(
     """
     with tempfile.TemporaryDirectory() as made:
         copied = Path(made) / "src"
-        # typeshed writes Any in what ``ignore_patterns`` gives.
+        # The signature of ``ignore_patterns`` brings in an implicit Any.
         ignored = shutil.ignore_patterns("__pycache__")  # type: ignore[misc]
-        shutil.copytree(SOURCE, copied, ignore=ignored)  # type: ignore[misc]
+        shutil.copytree(SOURCE, copied, ignore=ignored)  # type: ignore[misc]  # the same
         (copied / path.relative_to(SOURCE)).write_text(faulty, encoding="utf-8")
         report = Path(made) / "report"
         try:
