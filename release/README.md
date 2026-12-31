@@ -41,7 +41,7 @@ assert answer == Rejected((name, height, UnknownField("colour")))
 assert [one.name for one in values_of(fern).items if not one.given] == ["bed"]
 ```
 
-The answer is `Accepted(value)` or `Rejected(errors)`, with everything wrong at once. Only a schema that doesn't extend the record's own raises, `DefinitionError`. An error is a `SchemaFault`: `Refused`, `UnknownField`, or `WrongType` if what was given is no mapping or has a key that is no text. Nothing is converted: `"3"` is no number. `values_of` tells what was given.
+The answer is `Accepted(value)` or `Rejected(errors)`, with everything wrong at once. A schema that doesn't extend the record's own raises `DefinitionError`. A mapping is read by `[name]`, once; what it raises is its own. An error is a `SchemaFault`: `Refused`, `UnknownField`, or `WrongType` for no mapping or a key that is no text. `values_of` tells what was given.
 
 The kinds, with settings, value and faults. Settings are named; `minimum` and `maximum` may be left out. Each also has `Absence`: `IsMissing`, `IsNull`, `WrongType`.
 
@@ -70,7 +70,7 @@ assert isinstance(answer, Accepted)
 assert part_of(answer.value, "water", Watering).days == 3
 ```
 
-`Plant` stays as it was. The program chooses the source, here `water`. It is part of the name, so two sources may both have a `days`. Added in either order, the records compare equal; the schema and the faults follow that order.
+`Plant` stays as it was. The program chooses the source, here `water`; two sources may both have a `days`. Added in either order, the records compare equal; the schema and the faults follow that order.
 
 ## Fields made from data
 
@@ -118,19 +118,19 @@ class EvenField(FieldType[int, Absence | NotEven]):
 assert problems(EvenField(), good=(0, 4), wrong=(3,)) == ()
 ```
 
-Use it as any other: `field(EvenField())`. `@final` is optional. A setting is one more line in the class, such as `most: int = 100`; refuse a wrong one in `__post_init__` with `DefinitionError(setting, rule)`, two texts, kept as `.setting` and `.rule`. Settings and values can't change. `problems` gives a tuple of texts, one for each problem, empty if none. It doesn't see a fault that holds the refused value: avoid that. A record takes only the exact `value_type`, and null only for null; all else is `WrongType`.
+Use it as `field(EvenField())`. A setting is one more line in the class, such as `most: int = 100`; refuse a wrong one in `__post_init__` with `DefinitionError(setting, rule)`, two texts, kept as `.setting` and `.rule`. Settings and values can't change. `validate` takes any object: declaring a field already asks it about `None` and the default. A record takes only the exact `value_type`, and null only for null. All else is `WrongType`, also if the kind raises an `Exception` or gives no proper answer; `problems` names both. It gives a tuple of texts, empty if all is well, but misses a fault that holds the refused value: avoid it.
 
-To let data choose it, add to `Kinds((*BUILT_IN, ...))` `ReadyKind("garden.even", EvenField())`, or `KindWithSettings("garden.even", record=EvenSettings, make=make_even)`: a record of settings, and a function that makes the kind from one. A `DefinitionError` raised there reaches data as `WrongSetting`, with the same `setting` and `rule`. Read a value with `values_of(record).read_by("own.count", EvenField())`. K05.1b: values such as `tuple[int, int]`.
+To let data choose it, add to `Kinds((*BUILT_IN, ...))` `ReadyKind("garden.even", EvenField())`, or `KindWithSettings("garden.even", record=EvenSettings, make=make_even)`: a record of settings and a function that makes the kind from it. A `DefinitionError(setting, rule)` raised there reaches data as that `WrongSetting`; any other `Exception` as one whose `setting` is `"settings"`. Read a value with `values_of(record).read_by("own.count", EvenField())`. K05.1b: `tuple[int, int]`.
 
 ## Limits
 
-- It doesn't store, read or write JSON or pickle, convert, change a record into a new one, link records, know users, rights or tenants, keep definitions made from data, or decide who may add a field. `problems` is slow on very deep values.
-- For the type checkers the errors inside `Refused` are of type `object`: use `match` or `isinstance`. `UnknownField` and `UnknownKind` repeat the given name, but `""` for a kind code that is no text. `rule` in `WrongSetting` is English, not a code; messages may change.
-- With `from __future__ import annotations` only the type checkers see a wrong written type. They miss a field declared indirectly, as in `name: Declared[str] = PREPARED`; the class refuses nearly all, and `tools/declarations.py` in the source the rest.
+- It doesn't store, read or write JSON or pickle, convert (`"3"` is no number), change a record into a new one, link records, know users, rights or tenants, keep definitions made from data, or decide who may add a field. `problems` is slow on very deep values.
+- For the type checkers the errors in `Refused` are `object`: use `match` or `isinstance`. `UnknownField` and `UnknownKind` repeat the given name, but `""` for a code that is no text. `rule` is English, not a code; messages may change.
+- With `from __future__ import annotations` only the type checkers see a wrong written type. They miss `name: Declared[str] = PREPARED`; the class refuses most, `tools/declarations.py` in the source the rest.
 
 ## What is promised
 
-These names and those in the list of kinds, as the papers K01.1 to K05.1c describe them. Others are internal. The papers (`docs`) and all that they link to are in the source, `github.com/michaelayoade/dotmac_core`.
+These names and those in the list of kinds, as the papers K01.1 to K05.1c describe them (`docs` in the source, `github.com/michaelayoade/dotmac_core`). Others are internal.
 
 - `schema`: `Record`, `Schema`, `Member`, `schema_of`, `Refused`, `UnknownField`, `SchemaFault`, `RecordError`; `conformance`: `problems`
 - `fields`: `FieldType`, `Field`, `Accepted`, `Rejected`, `DefinitionError`, `MISSING`, `Missing`, `Absence`, `IsMissing`, `IsNull`, `WrongType`, `TooSmall`, `TooLarge`, `absence`
