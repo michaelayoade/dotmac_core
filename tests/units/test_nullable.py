@@ -58,8 +58,9 @@ class Under(Nullable):
 
 @pytest.mark.parametrize("around", [Nullable, Under])
 def test_null_is_allowed_once(around: type) -> None:
+    wrapped = around(NAME)
     with pytest.raises(DefinitionError) as refused:
-        Nullable(around(NAME))
+        Nullable(wrapped)
     assert str(refused.value) == "field: already accepts null"
 
 

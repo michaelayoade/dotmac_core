@@ -127,6 +127,9 @@ def helper() -> Declared[str]:
 
 
 PREPARED = field(NAME)
+#: The body of a class that no class statement fills.
+BODY = {"__annotations__": {"name": Declared[str]}, "name": field(NAME)}
+MAKER = type(Record)
 
 
 def no_field() -> None:
@@ -150,8 +153,7 @@ def plain_value() -> None:
 
 
 def without_a_class_statement() -> None:
-    body = {"__annotations__": {"name": Declared[str]}, "name": field(NAME)}
-    type(Record)("Wrong", (Record,), body)
+    MAKER("Wrong", (Record,), BODY)
 
 
 def without_factory() -> None:
@@ -232,7 +234,7 @@ def from_a_namesake() -> None:
 
 def from_the_same_statement() -> None:
     kept = None
-    for _ in range(2):
+    for _ in (1, 2):
 
         class Wrong(Record):
             name: Declared[str] = kept or field(NAME)
@@ -654,10 +656,12 @@ def test_a_declaration_gives_and_takes_no_value_through_an_object() -> None:
     class Holder:
         name = field(NAME)
 
+    holder = Holder()
     with pytest.raises(AttributeError, match=r"^only a record holds values$"):
-        _ = Holder().name
+        _ = holder.name
+    holder_made = Holder()
     with pytest.raises(AttributeError, match=r"^a value can't be set$"):
-        Holder().name = "a"
+        holder_made.name = "a"
 
 
 def test_a_default_is_always_named() -> None:
@@ -707,11 +711,13 @@ def test_what_only_claims_to_be_a_field_stays_outside() -> None:
 
     # Python now remembers the answer about ``Genuine`` for ``Plain`` too.
     assert issubclass(Genuine, FieldType)
+    plain_made = Plain()
     with pytest.raises(DefinitionError) as refused:
-        Member("x", Plain())
+        Member("x", plain_made)
     assert str(refused.value) == "x: must be a field"
+    plain_3 = Plain()
     with pytest.raises(DefinitionError) as refused:
-        Nullable(Plain())
+        Nullable(plain_3)
     assert str(refused.value) == "field: must be a field"
 
 
@@ -722,8 +728,9 @@ def test_a_class_that_is_only_registered_is_no_field() -> None:
         written_type = int
 
     FieldType.register(Registered)
+    registered = Registered()
     with pytest.raises(DefinitionError) as refused:
-        Member("x", Registered())
+        Member("x", registered)
     assert str(refused.value) == "x: must be a field"
 
 

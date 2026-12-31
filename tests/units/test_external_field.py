@@ -93,8 +93,10 @@ def test_f03_null_and_default_work_as_for_every_kind() -> None:
     one = Sample(some=None)
     assert (one.some, one.home) == (None, Point(1, 1))
     assert [value.given for value in values_of(one).items] == [True, False]
+    point_field = PointField()
+    point = Point(10, 1)
     with pytest.raises(DefinitionError) as refused:
-        Member("home", PointField(), default=Point(10, 1))
+        Member("home", point_field, default=point)
     said = "home: the default must be a value that the field accepts"
     assert str(refused.value) == said
 
@@ -371,8 +373,9 @@ def test_f04_settings_are_not_shared() -> None:
     assert PointField(highest=1).validate(Point(2, 2)) != PointField().validate(
         Point(2, 2)
     )
+    point_field = PointField()
     with pytest.raises(AttributeError):
-        PointField().highest = 1
+        point_field.highest = 1
 
 
 # Values: whatever a kind accepts, a record never holds a wrong one.
@@ -424,8 +427,9 @@ def test_a_wrong_value_that_a_kind_accepts_is_still_refused(
     kind: type[object], value: object
 ) -> None:
     assert Member("a", Typed(kind)).validate(value) == Rejected((WrongType(),))
+    typed = Typed(kind)
     with pytest.raises(DefinitionError):
-        Member("a", Typed(kind), default=value)
+        Member("a", typed, default=value)
 
 
 def test_a_choice_of_an_outside_kind_may_hold_whatever_is_fixed() -> None:
@@ -434,8 +438,9 @@ def test_a_choice_of_an_outside_kind_may_hold_whatever_is_fixed() -> None:
 
 
 def test_an_inner_choice_is_judged_for_our_own_kind_too() -> None:
+    choice_field = ChoiceField(choices=Outer)
     with pytest.raises(DefinitionError):
-        Member("a", ChoiceField(choices=Outer))
+        Member("a", choice_field)
 
 
 def test_a_frozen_value_with_fixed_parts_is_accepted() -> None:
@@ -466,8 +471,10 @@ class Making(FieldType[Box, str]):
 
 
 def test_a_default_cannot_change_even_if_its_kind_makes_it_fixed() -> None:
+    making = Making()
+    box = Box([])
     with pytest.raises(DefinitionError):
-        Member("a", Making(), default=Box([]))
+        Member("a", making, default=box)
     assert Member("a", Making(), default=Box(1)).validate(MISSING) == Accepted(
         Box("made")
     )

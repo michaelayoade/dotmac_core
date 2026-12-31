@@ -82,8 +82,9 @@ def test_the_first_and_last_may_be_the_same() -> None:
 
 
 def test_settings_are_always_named() -> None:
+    day = date(2026, 1, 1)
     with pytest.raises(TypeError):
-        DateField(date(2026, 1, 1))
+        DateField(day)
 
 
 def test_a_definition_cannot_be_changed_and_equal_ones_are_equal() -> None:

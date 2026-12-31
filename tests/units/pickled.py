@@ -91,16 +91,16 @@ def assert_not_pickled(
             lambda file, p: Out(file, p, carried),
             lambda file, p: Swapping(file, p, carried, trusted),
         ):
-            assert_refused(
-                word, lambda p=protocol, m=pickler: m(io.BytesIO(), p).dump(one)
-            )
+            saving = pickler(io.BytesIO(), protocol)
+            assert_refused(word, lambda s=saving: s.dump(one))
         table = Out(io.BytesIO(), protocol, carried)
         table.dispatch_table = {object: lambda _: (str, ("swapped",))}
         assert_refused(word, lambda t=table: t.dump(one))
         _assert_no_state(word, one, trusted, protocol, monkeypatch)
     state = [trusted] * 6
     assert_refused(word, lambda: one.__setstate__(state))
-    assert_refused(word, lambda: type(one).__setstate__(one, state))
+    kind = type(one)
+    assert_refused(word, lambda: kind.__setstate__(one, state))
     assert copy.copy(one) is one
     assert copy.deepcopy(one) is one
     assert copy.deepcopy([one])[0] is one

@@ -145,8 +145,9 @@ class KindThatRemembers(Of):
 )
 def test_a_class_that_changes_later_makes_no_values(kind: type[object]) -> None:
     assert not makes_unchangeable(kind)
+    of = Of(kind)
     with pytest.raises(DefinitionError) as refused:
-        Member("a", Of(kind))
+        Member("a", of)
     assert str(refused.value) == "a: must have values that can't change"
 
 
@@ -176,8 +177,9 @@ def test_a_record_refuses_what_carries_a_list() -> None:
 
 
 def test_a_kind_that_remembers_is_refused() -> None:
+    kind_that_remembers = KindThatRemembers(int)
     with pytest.raises(DefinitionError) as refused:
-        Member("a", KindThatRemembers(int))
+        Member("a", kind_that_remembers)
     assert str(refused.value) == "a: must be a field that can't change"
 
 
