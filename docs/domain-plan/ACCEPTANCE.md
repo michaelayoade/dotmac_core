@@ -45,6 +45,8 @@ Apply the [severity and review rules](../kernel-plan/DELIVERY.md#classify-findin
 
 ## Handoff record
 
+Follow the [P1 knowledge workflow](../engineering/KNOWLEDGE.md) in this handoff. A pending Knowledge update alone does not change the technical verdict. Missing required evidence still blocks the affected claim.
+
 Use the [operating model](../engineering/README.md#when-to-involve-specialists) for public usability. Include the pre-code prediction and challenge reference. When qualifying a public change, record whether the independent consumer could complete the task, observe a misuse diagnostic and recover using public guidance.
 
 Keep a versioned evidence report and a defect register in the assigned domain workspace. Link both from the queue. Use this minimum record.
@@ -63,6 +65,7 @@ Collected tests / statements and branches / mutations by outcome and exclusions
 Finding ID / class / severity / blocked guarantees / original or repair-induced
 Reproduction / fix revision / regression / reviewer verification / status
 Fresh counterexample / dissent and resolution / evidence reused and why
+Reusable lesson applied or captured / saved slug and version or pending update owner / next comparable check
 Verdict, scope and date / affected consumers / reopen conditions / next owner
 ```
 

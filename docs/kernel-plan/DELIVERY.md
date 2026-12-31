@@ -123,6 +123,8 @@ Report beside it, from the [register](DEFECTS.md#three-measures): escaped defect
 
 ### Evidence template
 
+Follow the [P1 knowledge workflow](../engineering/KNOWLEDGE.md) in this handoff. A pending Knowledge update alone does not change the technical verdict. Missing required evidence still blocks the affected claim.
+
 For [pilot rows](../engineering/PILOT.md#measurement-at-handoff), include the measurement fields below this record and link it from the pilot slot. Keep the original assignment timestamp even when blocked or reassigned.
 
 ```text
@@ -132,6 +134,7 @@ Owner / independent reviewer / decision date
 Owned files / changed contracts / affected consumers
 Roadmap principle IDs / applicable invariant or customer choice / requirement → case → result
 P1 IDs / risks and exclusions / evidence references / status and next trigger
+Reusable lesson applied or captured / saved slug and version or pending update owner / next comparable check
 Specification and case IDs / tests collected
 Pre-code QA reference, reviewer and prediction / changed assumptions and resolution
 Public consumer task and recovery result or exclusion / remaining risks

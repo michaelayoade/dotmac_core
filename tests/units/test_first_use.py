@@ -598,8 +598,11 @@ def test_a_registry_of_two_owners() -> None:
 
 def test_what_a_registry_refuses() -> None:
     owners = "DefinitionError: owners: must be a tuple of owners"
-    assert said(Registry, as_any(gone())) == owners
-    assert said(Registry, (as_any(gone()),)) == owners
+    # Named first, here and below: pytest can't show what is gone.
+    got = said(Registry, as_any(gone()))
+    assert got == owners
+    got = said(Registry, (as_any(gone()),))
+    assert got == owners
     assert said(Registry, (as_any("one"),)) == owners
     kinds = "DefinitionError: sample: must have a tuple of DocTypes"
     assert said(Owner, "sample", (as_any("sample.note"),)) == kinds
@@ -696,7 +699,8 @@ def test_what_is_no_link_is_refused() -> None:
     member = "DefinitionError: member: must be a Member"
     for ask in (link_of, may_be_null):
         assert said(ask, as_any("a link")) == member
-        assert said(ask, as_any(gone())) == member
+        got = said(ask, as_any(gone()))
+        assert got == member
 
 
 def test_a_reference_and_its_versions() -> None:
@@ -710,7 +714,8 @@ def test_a_reference_and_its_versions() -> None:
     assert read(one, "doctype", "ref", "version") == (note, ref, 1)
     assert read(one, "record") is record
     lost = gone()
-    assert gives(eq, one, lost) is False
+    same = gives(eq, one, lost)
+    assert same is False
     assert_fixed(one)
     assert_fixed(ref)
     other: Any = note_type()
@@ -745,10 +750,10 @@ def test_a_doctype_and_its_description() -> None:
     assert_fixed(limit)
     wrong = "DefinitionError: member: must be a Member"
     for one in ("a member", gone(), note):
-        assert said(constraints_of, as_any(one)) == wrong
-    assert said(Constraint, as_any(gone()), 1) == (
-        "DefinitionError: ProxyType: must be a name"
-    )
+        got = said(constraints_of, as_any(one))
+        assert got == wrong
+    got = said(Constraint, as_any(gone()), 1)
+    assert got == "DefinitionError: ProxyType: must be a name"
 
 
 def answers(asked: object, value: object, expected: object) -> None:
@@ -820,7 +825,8 @@ def test_what_is_carried_and_what_can_change() -> None:
     )
     assert gives(hash, gives(ChoiceField, choices=Inner)) == hash((Inner,))
     lost = gone()
-    assert gives(cannot_change, lost) is False
+    kept = gives(cannot_change, lost)
+    assert kept is False
     assert gives(cannot_change, [1]) is False
     assert gives(cannot_change, (1, [2])) is False
     assert gives(makes_unchangeable, 1) is False

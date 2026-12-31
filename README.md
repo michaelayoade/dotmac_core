@@ -46,3 +46,7 @@ are not looked for (review of K01.4 to K01.7, 30 December 2026).
 `required=True`. It was taken out on 30 December 2026, with Michael's yes: a
 switch inside a field can't be typed without a suppression. May be null
 (`Nullable`) and may be left out (`default=`) are said around it.
+
+## Licence
+
+No licence is granted for now: see [LICENSE](LICENSE). Contributions from outside are not accepted for now.

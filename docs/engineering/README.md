@@ -1,6 +1,6 @@
 # AI engineering operating model
 
-[Roadmap](../../ROADMAP.md) · [Quality and security](../assurance/README.md) · [Five-assignment pilot](PILOT.md) · [Reporting](REPORTS.md)
+[Roadmap](../../ROADMAP.md) · [Quality and security](../assurance/README.md) · [Five-assignment pilot](PILOT.md) · [Knowledge and learning](KNOWLEDGE.md) · [Reporting](REPORTS.md)
 
 Use the current work item, specification, tests, register and evidence report. The coordinator records decisions where they already belong. A short change can fit on one page. Keep all existing technical gates, review requirements and human authorities.
 
@@ -99,6 +99,8 @@ For material choices, put one line in the existing handoff covering the bottlene
 
 ## Dispatch and handoff
 
+Apply the [P1 knowledge workflow](KNOWLEDGE.md) in the existing brief. Verify the scope, current source and limits of relevant lessons before dispatch. Correct stale premises before handing off work. Builders and reviewers identify reusable findings. The coordinator maintains durable references and follows up on the next comparable case. Reports remain read-only.
+
 Use the [master principles](../../ROADMAP.md#principles-of-composability) and [configuration checks](../assurance/CONFIGURATION.md). Include the applicable principle IDs and one discriminating scenario in the existing brief. Reject a customer-specific constant hidden in a reusable operation.
 
 1. **Choose one outcome per assignment.** Check live [Kernel](../kernel-plan/WORK.md) or [domain](../domain-plan/WORK.md) status, predecessor evidence, active branches and file owners. The coordinator records the assignment, base revision, scope, exclusions, reviewer, relevant [P1 checks](../assurance/README.md) and next decision. Enrol eligible Kernel assignments in the pilot at dispatch. Include these instructions in handoffs to older worktrees.
@@ -141,10 +143,11 @@ Copy into the existing record and reuse its links. The coordinator supplies the 
 ```text
 ID / consumer and outcome / exclusions / predecessor evidence / owner and reviewer / base and files
 Applicable DP and CP IDs / material decision reference if needed / invariant versus customer choice / counterexample
-Source and P1 IDs / risk and harm / acceptance condition / escalation owner / pilot slot if applicable
+Applicable Knowledge references and limits / source and P1 IDs / risk and harm / acceptance condition / escalation owner / pilot slot if applicable
 QA author and time / case / independent prediction / forbidden effects / discriminating wrong behaviour
 Red result / candidate and artifacts / checks and exact outcomes / public consumer attempt
 Independent challenge / unresolved risks / finding IDs / decision, evidence and next action
+Reusable lesson / saved slug and version or pending update and owner / next comparable case
 ```
 
 For example, when a fault runner sees a nonzero exit, QA should predict two different outcomes for a collection error and an assertion failure. Prove that only the intended assertion earns detection credit. See the [D-073 closure cases](../assurance/REVIEW.md#d-073-closure-cases).

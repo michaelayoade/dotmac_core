@@ -10,7 +10,7 @@
 
 | Programme | Owns | Evidence needed to move on |
 |---|---|---|
-| P1 · Standards and engineering | Source authority, permitted use, traceability, check integrity and independent review | Each claim has an applicable source or authorised choice, an owner, reproducible checks and review evidence. Continuous across all programmes. |
+| P1 · Standards, engineering and continuous learning | Source authority, permitted use, traceability, check integrity, independent review and reusable knowledge | Each claim has an applicable source or authorised choice, an owner, reproducible checks and review evidence. Continuous across all programmes. |
 | P2 · Kernel | Generic typed records, relationships, access, transactions and composition | K19b proves assembly in memory. K19e qualifies the complete headless Kernel against independently built synthetic modules and PostgreSQL. |
 | P3 · Domain libraries | Pure typed operations and their explicit policy options, independent of either Kernel | A separate qualification decision for each installed library, or a reviewed decision that no library is warranted. |
 | P4 · Reusable capabilities | One module owns each business fact and operation. It combines policy, records, authority and effects. | The same installed module works in two isolated assemblies and survives denial, retry, failure, upgrade and restore. |
@@ -176,6 +176,8 @@ Use the [live Kernel queue](docs/kernel-plan/WORK.md), [domain assignments](docs
 - If live status disagrees with a worktree or evidence, reconcile the specific row before dispatch. Check active drafts, including `work/k08b` and `work/p41`, for ownership before assigning another writer. Compare `work/specs` with the owning branch and accepted signatures. Integrate overlapping changes to shared checks and specifications once, then verify the combined candidate.
 
 ## P1 · Evidence and engineering
+
+P1 owns [Knowledge Management and Continuous Learning](docs/engineering/KNOWLEDGE.md) across all programmes. Before substantial work, search Knowledge MCP with explicit scope and retrieve the relevant records. Verify current decisions and evidence with their owners. Carry applicable lessons into the assignment. At handoff the coordinator updates durable references, reconciles superseded guidance and checks effectiveness at the next comparable case. Weekly reviews flag recurrences and missing observations.
 
 Use [configuration and evidence control](docs/assurance/CONFIGURATION.md) before dispatch and at handoff. Run `python3.12 -B tools/assurance.py` for live Kernel row states and dependency impact. A clean report verifies record consistency only.
 

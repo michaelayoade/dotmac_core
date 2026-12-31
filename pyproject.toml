@@ -4,6 +4,7 @@ version = "0.0.1"
 description = "A typed, composable application framework without a business domain."
 requires-python = ">=3.12,<3.14"
 dependencies = []
+license-files = ["LICENSE"]
 
 [dependency-groups]
 dev = ["coverage", "mypy", "pyright[nodejs]", "pytest", "ruff"]
