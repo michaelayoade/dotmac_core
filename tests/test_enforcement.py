@@ -2471,7 +2471,8 @@ def test_a_class_the_library_does_not_have_stops_the_list(text: str, name: str) 
 
 
 IGNORED = "def double(value: int) -> int:\n    return value * 2  "
-NO_REASON = "a type: ignore names its code and has its reason"
+#: Every refusal of a comment shows the one spelling that is allowed.
+SPELLING = "`# type: ignore[code]  # the reason`"
 
 
 @pytest.mark.parametrize(
@@ -2481,26 +2482,26 @@ NO_REASON = "a type: ignore names its code and has its reason"
         ("tools/below/made.pyi", "", "a stub"),
         ("src/dotmac_core/made.pyi", "", "a stub"),
         ("tests/units/made.pyi", "", "a stub"),
-        ("tools/made.py", IGNORED + "# type: ignore\n", NO_REASON),
-        ("tools/made.py", IGNORED + "# type: ignore  # because\n", NO_REASON),
-        ("tools/made.py", IGNORED + "# type: ignore[misc]\n", NO_REASON),
-        ("tools/made.py", IGNORED + "# type: ignore[misc]  #\n", NO_REASON),
-        ("tools/made.py", IGNORED + "#type:ignore[misc]\n", NO_REASON),
-        ("tools/made.py", "# why\n\n" + IGNORED + "# type: ignore[misc]\n", NO_REASON),
+        ("tools/made.py", IGNORED + "# type: ignore\n", SPELLING),
+        ("tools/made.py", IGNORED + "# type: ignore  # because\n", SPELLING),
+        ("tools/made.py", IGNORED + "# type: ignore[misc]\n", SPELLING),
+        ("tools/made.py", IGNORED + "# type: ignore[misc]  #\n", SPELLING),
+        ("tools/made.py", IGNORED + "#type:ignore[misc]\n", SPELLING),
+        ("tools/made.py", "# why\n\n" + IGNORED + "# type: ignore[misc]\n", SPELLING),
         (
             "tools/made.py",
             "x = 1  # why\ny = x  # type: ignore[misc]\n",
-            NO_REASON,
+            SPELLING,
         ),
         (
             "tools/made.py",
             "x = 1  # type: ignore[misc]  # why\ny = x  # type: ignore[misc]\n",
-            NO_REASON,
+            SPELLING,
         ),
-        ("src/dotmac_core/made.py", IGNORED + "# type: ignore[misc]\n", NO_REASON),
-        ("tools/made.py", IGNORED + "# pyright: ignore[reportAny]\n", NO_REASON),
-        ("tools/made.py", "# mypy: ignore-errors\n", "a setting of its own"),
-        ("tools/made.py", "# pyright: basic\n", "a setting of its own"),
+        ("src/dotmac_core/made.py", IGNORED + "# type: ignore[misc]\n", SPELLING),
+        ("tools/made.py", IGNORED + "# pyright: ignore[reportAny]\n", SPELLING),
+        ("tools/made.py", "# mypy: ignore-errors\n", SPELLING),
+        ("tools/made.py", "# pyright: basic\n", SPELLING),
         ("tools/made.py", IGNORED + "# type: ignore[misc]  # the library\n", ""),
         (
             "tools/made.py",
@@ -2510,6 +2511,36 @@ NO_REASON = "a type: ignore names its code and has its reason"
         ("tools/made.py", "# ``it`` says\nx = 1  # type: ignore[misc]\n", ""),
         ("tools/made.py", 'SAID = "# type: ignore"\n', ""),
         ("tests/units/made.py", IGNORED + "# type: ignore\n", ""),
+        ("tests/refused/made.py", IGNORED + "# type: ignore\n", ""),
+        ("tests/typing_schema.py", IGNORED + "# type: ignore\n", SPELLING),
+        ("tests/typing_actor.py", IGNORED + "# type: ignore[misc]\n", SPELLING),
+        ("tests/typing_schema.py", IGNORED + "# type: ignore[misc]  # why\n", ""),
+        ("tools/made.py", "# why\nx = 1  # type: ignore[misc, assignment]\n", ""),
+        (
+            "tools/made.py",
+            "x: int = ''  # type: ignore[assignment]  # pyright: ignore[reportAny]\n",
+            SPELLING,
+        ),
+        (
+            "tools/made.py",
+            "x = 1  # type: ignore[misc]  # as mypy: wants\n",
+            SPELLING,
+        ),
+        (
+            "tools/made.py",
+            "# pyright: ignore is meant\nx = 1  # type: ignore[misc]\n",
+            SPELLING,
+        ),
+        ("tools/made.py", "# why\nx = 1  # type: ignore [misc]\n", SPELLING),
+        ("tools/made.py", "x = 1  # type: ignore[misc] # one space\n", SPELLING),
+        ("tools/made.py", "x = 1  # why  # type: ignore[misc]  # why\n", SPELLING),
+        ("tools/made.py", "x = 1  # type: ignore[misc]  # 12\n", SPELLING),
+        ("tools/made.py", "# why\n# type: ignore[misc]\nx = 1\n", SPELLING),
+        ("tools/made.py", 'S = """\n# why"""  # type: ignore[misc]\n', SPELLING),
+        ("tools/made.py", "x = 1  # an earlier type: ignore stood here\n", SPELLING),
+        ("tools/made.py", "x = 1  # TYPE : IGNORE\n", SPELLING),
+        ("tools/made.py", '"""Words.\n\n# mypy: ignore-errors\n"""\n', SPELLING),
+        ("tools/made.py", 'S = """\n  #pyright: basic\n"""\n', SPELLING),
     ],
 )
 def test_the_source_holds_no_stub_and_no_bare_ignore(  # noqa: PLR0913, PLR0917
@@ -2534,3 +2565,15 @@ def test_the_source_holds_no_stub_and_no_bare_ignore(  # noqa: PLR0913, PLR0917
 def test_the_check_of_the_tools_reads_the_source_first() -> None:
     first, *_ = check.CHECKS["tool-types"]
     assert Path(first[-1]).name == "sources.py"
+
+
+def test_the_source_check_takes_the_typed_files_from_the_checks(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    path = tmp_path / "tests" / "another.py"
+    path.parent.mkdir()
+    path.write_text("x = 1  # type: ignore\n", "utf-8")
+    monkeypatch.chdir(tmp_path)
+    assert not sources.main()
+    monkeypatch.setattr(check, "TYPED", ("tests/another.py",))
+    assert sources.main()
