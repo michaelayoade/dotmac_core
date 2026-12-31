@@ -86,3 +86,13 @@ noticed by an assertion stop a row; nothing is taken out. Sealed before planting
 
 The samples sealed earlier, opened as finders on the joined tests (`6ea75cb`), the same on both versions: K06a 20 of 25 noticed by its own tests, one more by another
 row's, 4 pass. K11a 23 of 25. K11b 24 of 25; its miss would let a host's error text reach the caller, and counts as one of access. All are repaired before the last measure.
+
+**Result for K07a and K08a on `6ea75cb`, the same on both versions: all 100 noticed by an assertion of the row's own tests.** Nothing was taken out, and all applied.
+
+| Row | Planted | Not noticed | Repeats of earlier ones | New | Different ones among the new |
+|---|---|---|---|---|---|
+| K07a | 50 | 0 | 19 | 31 | 25 |
+| K08a | 50 | 0 | 28 | 22 | 19 |
+
+Both stay below the limit. The measure is easier than the one before, since repeats count; of the 44 different new ones none passed either. That doesn't show that no
+likely mistake passes.
