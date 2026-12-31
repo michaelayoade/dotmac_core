@@ -16,6 +16,8 @@ ROWS = {
     "K08a": ("test_registry.py", "test_world_registry.py", "row_k08a.py"),
     "K11a": (
         "row_k11a.py",
+        "hostile.py",
+        "test_actor_host.py",
         "lets_in_access.py",
         "pickled.py",
         "test_actor.py",
@@ -25,6 +27,7 @@ ROWS = {
     ),
     "K11b": (
         "row_k11b.py",
+        "test_context_host.py",
         "test_context.py",
         "test_context_crossing.py",
         "test_context_paper.py",
