@@ -168,6 +168,7 @@ def walks(place: Path, app: str) -> Path:
     package = place / "walks"
     (package / "src" / "outside_walks").mkdir(parents=True)
     (package / "src" / "outside_walks" / "__init__.py").write_text('"""Walks."""\n')
+    (package / "src" / "outside_walks" / "py.typed").write_text("")
     (package / "app.py").write_text(app)
     (package / "pyproject.toml").write_text(
         '[project]\nname = "outside-walks"\nversion = "0.0.1"\n'
