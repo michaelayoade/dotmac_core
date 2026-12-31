@@ -146,3 +146,9 @@ Planted alone on both versions; each noticed by an assertion of the world.
 | `lifecycle.py:182` | the start only equal to the default |
 | `lifecycle.py:202` | `now` looked for with `in` |
 | `lifecycle.py:211` | a move from a state that is only equal |
+
+## Second blind sample: the hash, the order of judging, what is a state
+
+Planted alone on both versions; each noticed by an assertion of the world: one or
+both states put into a move's hash; a need's double judged with or before the
+names; the states, or `now`, read by iteration instead of from `__members__`.

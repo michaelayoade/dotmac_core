@@ -2,12 +2,14 @@
 
 import operator
 from decimal import Decimal
+from enum import Enum
 from functools import partial
 from itertools import permutations, product
 from uuid import UUID
 
 from fixed import again, gives, said, told_apart
 
+from dotmac_core.choice_field import ChoiceField
 from dotmac_core.decimal_field import DecimalField
 from dotmac_core.declared import Declared, field
 from dotmac_core.doctype import define
@@ -357,6 +359,74 @@ def extended() -> None:
             )
 
 
+class Odd(Enum):
+    """Choices that can't be hashed."""
+
+    A = "a"
+    B = "b"
+
+    def __eq__(self, other: object) -> bool:
+        return self is other
+
+    __hash__ = None
+
+
+ODD = ChoiceField(choices=Odd)
+
+
+class Held(Record):
+    first: Declared[Odd] = field(ODD, default=Odd.A)
+    middle: Declared[Odd] = field(ODD, default=Odd.A)
+    last: Declared[Odd] = field(ODD, default=Odd.A)
+
+
+def added_values() -> None:
+    """Own and added values: each alone tells two snapshots and two records apart."""
+    names = ("first", "middle", "last")
+    members = tuple(Member(name, ODD, default=Odd.A) for name in names)
+    wide = gives(schema_of(Held).extended, "hr", gives(Schema, "Added", members))
+    doctype = gives(define, "sample.held", 1, Held, schema=wide).doctype
+    ref = gives(Ref, doctype, IDS[1])
+
+    def pair(changed: str | None) -> tuple[object, object]:
+        data = {} if changed is None else {changed: Odd.B}
+        made = []
+        for _ in range(2):
+            answer = gives(record_from, Held, data, wide)
+            assert type(answer) is Accepted, answer
+            made.append(answer.value)
+        return tuple(made)
+
+    keys = (None, *names, *(f"hr.{name}" for name in names))
+    records = [pair(key) for key in keys]
+    # A record with such a choice has no hash of its own: only compare them.
+    for (at, two), (other_at, others) in product(enumerate(records), repeat=2):
+        for one, other in product(two, others):
+            assert gives(operator.eq, one, other) is (at == other_at), (at, other_at)
+    told_apart(
+        *(tuple(gives(ref.at, doctype, 1, one) for one in two) for two in records)
+    )
+
+
+def extensions() -> None:
+    """DocTypes of one key that differ only in what was added to them."""
+    added = [()]
+    named = (("a",), ("b",), ("a", "b"), ("a", "b", "c"), ("a", "b", "d"))
+    added.extend(
+        tuple(Member(name, ODD, default=Odd.A) for name in names) for names in named
+    )
+    added.append((Member("a", ODD, default=Odd.B),))
+
+    def kind(members: tuple) -> object:
+        wide = schema_of(Held)
+        if members:
+            part = gives(Schema, "Added", members)
+            wide = gives(wide.extended, "hr", part)
+        return gives(define, "sample.held", 1, Held, schema=wide).doctype
+
+    told_apart(*((kind(one), kind(one)) for one in added))
+
+
 def record_of(schema: Schema) -> object:
     answer = record_from(Node, {"name": "a"}, schema)
     assert isinstance(answer, Accepted)
@@ -373,3 +443,5 @@ def test_the_world_of_snapshots() -> None:
     comparing()
     parts()
     extended()
+    added_values()
+    extensions()

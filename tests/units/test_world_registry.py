@@ -3,6 +3,7 @@
 import operator
 from functools import partial
 from itertools import combinations, product
+from weakref import proxy
 
 from fixed import again, anew, gives, said, told_apart
 
@@ -10,7 +11,7 @@ from dotmac_core.declared import Declared, field
 from dotmac_core.doctype import Defined, define
 from dotmac_core.fields import Accepted, Rejected
 from dotmac_core.registry import Owner, Registry, UnknownDocType
-from dotmac_core.schema import Record
+from dotmac_core.schema import Member, Record, Schema, schema_of
 from dotmac_core.text_field import TextField
 from dotmac_core.unchangeable import cannot_change
 
@@ -363,6 +364,44 @@ NEAR = ("crm.poin", "crm.pointss", "crmplu.point", "cr.point", "crm.point ", "cr
 NEAR += ("sample.see", "sample.seekers", "sampl.seek")
 
 
+def extensions() -> None:
+    """Owners and registries whose DocTypes differ only in what was added."""
+    own = schema_of(CLASSES[0])
+    added = [()] + [(name,) for name in "ab"] + [("a", "b"), ("a", "c")]
+
+    def made(names: tuple) -> object:
+        wide = own
+        if names:
+            members = tuple(
+                gives(Member, one, TextField(max_length=3)) for one in names
+            )
+            wide = gives(own.extended, "hr", gives(Schema, "Added", members))
+        kind = gives(define, "sample.wide", 1, CLASSES[0], schema=wide).doctype
+        return gives(Owner, "sample", (kind,))
+
+    told_apart(*((made(one), made(one)) for one in added))
+    told_apart(
+        *(
+            (gives(Registry, (made(one),)), gives(Registry, (made(one),)))
+            for one in added
+        )
+    )
+    gone = proxy(Gone())
+    words = "DefinitionError: sample: must have a tuple of DocTypes"
+    kind = gives(define, "sample.wide", 1, CLASSES[0]).doctype
+    for items in ((gone, kind), (kind, gone)):
+        good = partial(Owner, "sample", (kind,))
+        again(words, partial(Owner, "sample", items), good)
+    owner = gives(Owner, "sample", (kind,))
+    words = "DefinitionError: owners: must be a tuple of owners"
+    for owners in ((gone, owner), (owner, gone)):
+        again(words, partial(Registry, owners), partial(Registry, (owner,)))
+
+
+class Gone:
+    pass
+
+
 def two_wrong() -> None:
     """Two parts wrong at once end in the words of one of them, and nothing else."""
     kinds = doctypes([layout()])
@@ -494,6 +533,7 @@ def test_the_world_of_registries() -> None:
     looking_up()
     owners_and_registries()
     two_wrong()
+    extensions()
     alike()
     cases()
     parts()

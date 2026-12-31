@@ -1,9 +1,11 @@
 """The small world of K15a: moves with needs met and unmet (DEC-023)."""
 
 import operator
-from enum import Enum, IntEnum, StrEnum
+from enum import Enum, Flag, IntEnum, StrEnum
 from functools import partial
 from itertools import combinations, permutations, product
+from operator import or_
+from weakref import proxy
 
 from fixed import again, gives, said, told_apart
 
@@ -308,6 +310,18 @@ def extended() -> None:
     wide = gives(schema_of(Multi).extended, "hr", part)
     doctype = gives(define, "sample.multi", 1, Multi, schema=wide).doctype
     life_of((move_of("go", State.A, State.B),), doctype)
+    moves = (move_of("go", State.A, State.B),)
+
+    def life(name: str) -> object:
+        more = (
+            gives(Member, "state", CHOICE, default=State.A),
+            gives(Member, name, CHOICE, default=State.A),
+        )
+        schema = gives(schema_of(Multi).extended, "hr", gives(Schema, "Added", more))
+        made = gives(define, "sample.multi", 1, Multi, schema=schema).doctype
+        return gives(Lifecycle, made, Multi.first, start=State.A, moves=moves)
+
+    told_apart(*((life(name), life(name)) for name in ("a", "b", "c")))
 
 
 def broken(code: object, needs: object) -> Move:
@@ -432,6 +446,10 @@ def alike() -> None:
         life_of(moves, SEEKING, state, start, name)
 
 
+class Gone:
+    pass
+
+
 def odd_states() -> None:
     """States that can't be hashed, asked and refused like any other."""
     moves = (
@@ -443,6 +461,12 @@ def odd_states() -> None:
     for _ in range(2):
         answer = gives(life.after, "back", Odd.A)
         assert [type(error) for error in answer.errors] == [NotFromHere]
+        for one in moves:
+            twin = gives(Move, one.code, one.before, one.after, one.needs)
+            told_apart((one, twin))
+        again_ = gives(good)
+        assert gives(operator.eq, life, again_) is True
+        assert gives(hash, life) == gives(hash, again_)
         answer = gives(life.after, "go", Odd.A, frozenset(("z",)))
         assert type(answer) is Accepted
         assert answer.value is Odd.B
@@ -455,6 +479,74 @@ def odd_states() -> None:
     twice = (*moves, gives(Move, "go", Odd.A, Odd.A))
     bad = partial(Lifecycle, ODD, Unhashed.state, start=Odd.A, moves=twice)
     again(refusal("go", "must leave A once"), bad, good)
+
+
+def names_first() -> None:
+    """Every need is judged as a name before any is counted."""
+    gone = proxy(Gone())
+    good = gives(Move, "go", State.A, State.B)
+    for bad, shown in (("bad-name", "bad-name"), (gone, "ProxyType"), ([], "list")):
+        words = refusal(shown, NAME_RULE)
+        for needs in (("ok", "ok", bad), ("ok", bad, "ok"), (bad, "ok", "ok")):
+            call = partial(Move, "on", State.B, State.C, needs)
+            again(words, call, partial(Move, "on", State.B, State.C, ("ok",)))
+            copy = broken("on", needs)
+            made = partial(Lifecycle, MULTI, Multi.first, start=State.A)
+            again(
+                words, partial(made, moves=(good, copy)), partial(made, moves=(good,))
+            )
+
+
+class Bits(Flag):
+    """A zero, a combination with a name and a second name are choices too."""
+
+    OFF = 0
+    ONE = 1
+    TWO = 2
+    FOUR = 4
+    BOTH = 3
+    AGAIN = 1
+
+
+class Flagged(Record):
+    state: Declared[Bits] = field(ChoiceField(choices=Bits), default=Bits.OFF)
+
+
+FLAGGED = define("sample.flagged", 1, Flagged).doctype
+
+
+def flags() -> None:
+    """What ``__members__`` holds is a state, and nothing else."""
+    moves = (
+        gives(Move, "go", Bits.OFF, Bits.BOTH),
+        gives(Move, "go", Bits.BOTH, Bits.AGAIN),
+        gives(Move, "go", Bits.AGAIN, Bits.OFF),
+    )
+    good = partial(Lifecycle, FLAGGED, Flagged.state, start=Bits.OFF, moves=moves)
+    life = gives(good)
+    for now, after in (
+        (Bits.OFF, Bits.BOTH),
+        (Bits.BOTH, Bits.ONE),
+        (Bits.ONE, Bits.OFF),
+        (Bits.AGAIN, Bits.OFF),
+    ):
+        answer = gives(life.after, "go", now)
+        assert type(answer) is Accepted, now
+        assert answer.value is after, now
+    for now in (Bits.TWO, Bits.FOUR):
+        answer = gives(life.after, "go", now)
+        assert [type(error) for error in answer.errors] == [NotFromHere], now
+    unnamed = gives(or_, Bits.TWO, Bits.FOUR)
+    answer = gives(life.after, "go", unnamed)
+    assert [type(error) for error in answer.errors] == [UnknownState]
+    words = refusal("on", "must go from a state to a state of Bits")
+    for ends in ((unnamed, Bits.OFF), (Bits.OFF, unnamed)):
+        bad = (*moves, gives(Move, "on", *ends))
+        call = partial(Lifecycle, FLAGGED, Flagged.state, start=Bits.OFF, moves=bad)
+        again(words, call, good)
+    twice = (*moves, gives(Move, "go", Bits.ONE, Bits.TWO))
+    call = partial(Lifecycle, FLAGGED, Flagged.state, start=Bits.OFF, moves=twice)
+    again(refusal("go", "must leave ONE once"), call, good)
 
 
 def two_wrong() -> None:
@@ -703,4 +795,6 @@ def test_the_world_of_lifecycles() -> None:
     two_wrong()
     equal_values()
     equal_members()
+    names_first()
+    flags()
     parts()

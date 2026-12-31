@@ -120,3 +120,12 @@ Planted alone on both versions; each noticed by an assertion of the world.
 | `snapshot.py:54` | the record judged before `expect` |
 | `snapshot.py:38` | the ID judged before the DocType |
 | `snapshot.py:54` | `at` asks for the DocType only if the key differs |
+
+## Second blind sample: the hash and the added values
+
+Planted alone on both versions; each noticed by an assertion of the world: the
+record or its values put into a snapshot's hash; added values, the first value,
+the last value or all but the outer values left out of the comparison.
+
+Observation: a record that holds a choice without a hash has no hash itself
+(`TypeError`), while its snapshot has one. The world only compares such records.
