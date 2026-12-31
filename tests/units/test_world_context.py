@@ -12,7 +12,7 @@ from itertools import permutations, product
 from typing import Any, NamedTuple, override
 from uuid import UUID
 
-from fixed import gives, said
+from fixed import gives, said, told_apart
 
 from dotmac_core.actor import (
     Actor,
@@ -766,30 +766,11 @@ def twin_cases(world: World) -> None:
         world.compare(side, Call(0, "bot", twin), Said(stored=STORED))
 
 
-def compared(one: object, other: object) -> tuple[object, ...]:
-    """Everything that equality says of two, each way round."""
-    entries = len({one, other})
-    return (one == other, other == one, one != other, entries)
-
-
-EQUAL = (True, True, False, 1)
-DIFFERENT = (False, False, True, 2)
-
-
-def one_part_apart(
-    make: Callable[..., object], base: dict[str, object], other: dict[str, object]
-) -> list[object]:
-    """Equal when every part is; different when exactly one is."""
-    one = gives(make, **base)
-    twin = gives(make, **base)
-    wrong: list[object] = []
-    if compared(one, twin) != EQUAL or hash(one) != hash(twin):
-        wrong.append((make, "a twin"))
-    for part, value in other.items():
-        changed = gives(make, **{**base, part: value})
-        if compared(one, changed) != DIFFERENT:
-            wrong.append((make, part, value))
-    return wrong
+def kept(make: Callable[..., object], *parts: dict[str, object]) -> None:
+    """Equal when every part is; each later one differs from the first in one."""
+    base = parts[0]
+    changed = [base, *({**base, **other} for other in parts[1:])]
+    told_apart(*((gives(make, **one), gives(make, **one)) for one in changed))
 
 
 def line_values() -> dict[str, object]:
@@ -813,46 +794,46 @@ def delegation_values() -> dict[str, object]:
     }
 
 
-def line_equality() -> list[object]:
-    wrong: list[object] = []
-    lines = line_values()
-    # Names and keys that begin or end alike.
-    for doctype in ("crmplus.node", "xcrm.node", "crm.nodes", "crm.xnode", "cr.node"):
-        wrong += one_part_apart(Line, lines, {"doctype": doctype})
-    for action in ("changed", "xchange", "chang"):
-        wrong += one_part_apart(Line, lines, {"action": action})
-    for fields in ({"names"}, {"xname"}, {"nam"}, {"name", "size"}, set()):
-        wrong += one_part_apart(Line, lines, {"fields": frozenset(fields)})
-    wrong += one_part_apart(Line, lines, {"reach": Reach.ALL})
-    return wrong
-
-
 def equality(world: World) -> None:
     """Every class of the row, two that differ in exactly one part."""
-    wrong = world.wrong
-    wrong += line_equality()
+    # Names and keys that begin or end alike.
+    doctypes = ("crmplus.node", "xcrm.node", "crm.nodes", "crm.xnode", "cr.node")
+    fields = ({"names"}, {"xname"}, {"nam"}, {"name", "size"}, set[str]())
+    kept(
+        Line,
+        line_values(),
+        *({"doctype": doctype} for doctype in doctypes),
+        *({"action": action} for action in ("changed", "xchange", "chang")),
+        *({"fields": frozenset(one)} for one in fields),
+        {"reach": Reach.ALL},
+    )
     stored = delegation_values()
+    ids: list[dict[str, object]] = []
     for part in ("id", "giver_id", "service_id", "tenant_id"):
         value: Any = stored[part]
-        for twin in twins(value):
-            wrong += one_part_apart(Delegation, stored, {part: twin})
-    for given in (LINES[:1], LINES[:3], LINES[1::-1], (LINES[0], LINES[2])):
-        wrong += one_part_apart(Delegation, stored, {"lines": given})
-    wrong += one_part_apart(
-        Delegation, stored, {"valid_until": END + TICK, "withdrawn": True}
+        ids += [{part: twin} for twin in twins(value)]
+    some = (LINES[:1], LINES[:3], LINES[1::-1], (LINES[0], LINES[2]))
+    kept(
+        Delegation,
+        stored,
+        *ids,
+        *({"lines": lines} for lines in some),
+        {"valid_until": END + TICK},
+        {"withdrawn": True},
     )
-    for one, other in product(DelegationReason, repeat=2):
-        same = EQUAL if one is other else DIFFERENT
-        if compared(gives(NotDelegated, one), gives(NotDelegated, other)) != same:
-            wrong.append((NotDelegated, one, other))
+    told_apart(
+        *(
+            (gives(NotDelegated, one), gives(NotDelegated, one))
+            for one in DelegationReason
+        )
+    )
     # A context and a gate are equal only to themselves.
     side, again = world.side(), world.side()
     actor = world.doors[0].actors["ada"]
     contexts = [gives(side.gate.own, actor, FLOWS[0]) for _ in range(2)]
     one, twin = (answer.value for answer in contexts if type(answer) is Accepted)
-    for first, second in ((one, twin), (side.gate, again.gate)):
-        if compared(first, second) != DIFFERENT or compared(first, first) != EQUAL:
-            wrong.append(("only itself", first))
+    told_apart((one, one), (twin, twin))
+    told_apart((side.gate, side.gate), (again.gate, again.gate))
 
 
 def refusals(world: World) -> None:

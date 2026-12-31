@@ -13,7 +13,7 @@ from typing import Any, NamedTuple, override
 from unicodedata import normalize
 from uuid import UUID
 
-from fixed import anew, gives, said
+from fixed import anew, gives, said, told_apart
 
 from dotmac_core.actor import (
     Actor,
@@ -723,48 +723,29 @@ def signed_in(host: Tiny) -> tuple[Entry[str], Actor]:
     return entry, answer.value
 
 
-def compared(one: object, other: object) -> tuple[object, ...]:
-    """Everything that equality says of two, each way round."""
-    entries = len({one, other})
-    return (one == other, other == one, one != other, entries)
-
-
-EQUAL = (True, True, False, 1)
-DIFFERENT = (False, False, True, 2)
-
-
-def one_part_apart(
-    make: Callable[..., object], base: dict[str, object], other: dict[str, object]
-) -> list[object]:
-    """Equal when every part is; different when exactly one is."""
-    one = gives(make, **base)
-    twin = gives(make, **base)
-    wrong: list[object] = []
-    if compared(one, twin) != EQUAL or hash(one) != hash(twin):
-        wrong.append((make, "a twin"))
-    for part, value in other.items():
-        changed = gives(make, **{**base, part: value})
-        if compared(one, changed) != DIFFERENT:
-            wrong.append((make, part))
-    return wrong
-
-
 def twins(number: int) -> tuple[UUID, UUID]:
     """One ID that differs from this at its end, and one at its start."""
     return (UUID(int=number + 1), UUID(int=number + HIGH))
 
 
-def equality() -> list[object]:
-    wrong: list[object] = []
-    for end, start in (twins(1),):
-        wrong += one_part_apart(
-            Subject,
-            {"id": UUID(int=1), "kind": USER, "active": True},
-            {"id": end, "kind": SERVICE, "active": False},
-        )
-        wrong += one_part_apart(
-            Subject, {"id": UUID(int=1), "kind": USER, "active": True}, {"id": start}
-        )
+def kept(make: Callable[..., object], *parts: dict[str, object]) -> None:
+    """Equal when every part is; each later one differs from the first in one."""
+    base = parts[0]
+    changed = [base, *({**base, **other} for other in parts[1:])]
+    told_apart(*((gives(make, **one), gives(make, **one)) for one in changed))
+
+
+def equality() -> None:
+    subject: dict[str, object] = {"id": UUID(int=1), "kind": USER, "active": True}
+    end, start = twins(1)
+    kept(
+        Subject,
+        subject,
+        {"id": end},
+        {"id": start},
+        {"kind": SERVICE},
+        {"active": False},
+    )
     identity: dict[str, object] = {
         "id": UUID(int=11),
         "issuer": ISSUER,
@@ -772,15 +753,15 @@ def equality() -> list[object]:
         "subject_id": UUID(int=1),
         "withdrawn": False,
     }
-    for name, near in product(("issuer", "outside_id"), NEAR.values()):
-        text: Any = identity[name]
-        wrong += one_part_apart(Identity, identity, {name: near(text)})
-    for at in (0, 1):
-        wrong += one_part_apart(
-            Identity,
-            identity,
-            {"id": twins(11)[at], "subject_id": twins(1)[at], "withdrawn": True},
-        )
+    kept(
+        Identity,
+        identity,
+        *({"issuer": near(ISSUER)} for near in NEAR.values()),
+        *({"outside_id": near(ADA_NAME)} for near in NEAR.values()),
+        *({"id": twin} for twin in twins(11)),
+        *({"subject_id": twin} for twin in twins(1)),
+        {"withdrawn": True},
+    )
     claims: dict[str, object] = {
         "issuer": ISSUER,
         "outside_id": ADA_NAME,
@@ -789,61 +770,53 @@ def equality() -> list[object]:
         "valid_from": NOW,
         "valid_until": NOW + TICK,
     }
-    wrong += one_part_apart(
+    # A ``Verified`` is made by ``record_from`` or by name, as any record.
+    kept(
         Verified,
         claims,
-        {
-            "issuer": SECOND,
-            "outside_id": f"{ADA_NAME}2",
-            "kind": SERVICE,
-            "evidence_id": "session2",
-            "valid_from": NOW - TICK,
-            "valid_until": NOW + 2 * TICK,
-        },
+        {"issuer": SECOND},
+        {"outside_id": f"{ADA_NAME}2"},
+        {"kind": SERVICE},
+        {"evidence_id": "session2"},
+        {"valid_from": NOW - TICK},
+        {"valid_until": NOW + 2 * TICK},
     )
-    for one, other in product(Reason, repeat=2):
-        same = EQUAL if one is other else DIFFERENT
-        if compared(gives(NotSignedIn, one), gives(NotSignedIn, other)) != same:
-            wrong.append((NotSignedIn, one, other))
-    for one_class, other_class in product((Forged, IssuedInFuture), repeat=2):
-        same = EQUAL if one_class is other_class else DIFFERENT
-        if compared(gives(one_class), gives(other_class)) != same:
-            wrong.append((one_class, other_class))
-    wrong += actor_equality()
+    told_apart(*((gives(NotSignedIn, one), gives(NotSignedIn, one)) for one in Reason))
+    told_apart((gives(Forged), gives(Forged)), (IssuedInFuture(), IssuedInFuture()))
+    actor_equality()
     host = Tiny()
     clock = partial(datetime.replace, NOW)
     entry, other = gives(Entry, host, host, clock), gives(Entry, host, host, clock)
-    if compared(entry, other) != DIFFERENT or compared(entry, entry) != EQUAL:
-        wrong.append(Entry)
+    told_apart((entry, entry), (other, other))
     # An exception is not a thing that ``gives`` hands on.
     failed, again = EntryError("clock"), EntryError("clock")
-    if compared(failed, again) != DIFFERENT or compared(failed, failed) != EQUAL:
-        wrong.append(EntryError)
-    return wrong
+    told_apart((failed, failed), (again, again))
 
 
-def actor_equality() -> list[object]:
-    wrong: list[object] = []
-    _, actor = signed_in(Tiny())
-    entry, twin = signed_in(Tiny())
-    # Two entries: the mark differs, and it isn't compared. ``made`` tells.
-    if compared(actor, twin) != EQUAL or hash(actor) != hash(twin):
-        wrong.append((Actor, "a twin"))
-    if gives(entry.made, actor) is not False or gives(entry.made, twin) is not True:
-        wrong.append((Actor, "made"))
-    other: dict[str, tuple[object, ...]] = {
-        "subject": twins(1),
-        "kind": (SERVICE,),
-        "identity": twins(11),
-        "session": ("session2", "xsession"),
-        "until": (ENDS[ADA_NAME, 1] + TICK,),
-    }
-    for part, values in other.items():
-        for value in values:
-            _, changed = signed_in(Tiny(**{part: value}))
-            if compared(actor, changed) != DIFFERENT:
-                wrong.append((Actor, part))
-    return wrong
+def actor_equality() -> None:
+    def pair(**other: object) -> tuple[Actor, Actor]:
+        """Two of two entries: the mark differs, and it isn't compared."""
+        _, one = signed_in(Tiny(**other))
+        _, two = signed_in(Tiny(**other))
+        return one, two
+
+    end, start = twins(1)
+    one_end, one_start = twins(11)
+    told_apart(
+        pair(),
+        pair(subject=end),
+        pair(subject=start),
+        pair(kind=SERVICE),
+        pair(identity=one_end),
+        pair(identity=one_start),
+        pair(session="session2"),
+        pair(session="xsession"),
+        pair(until=ENDS[ADA_NAME, 1] + TICK),
+    )
+    entry, actor = signed_in(Tiny())
+    _, twin = signed_in(Tiny())
+    assert gives(entry.made, actor) is True
+    assert gives(entry.made, twin) is False
 
 
 def refusals() -> list[object]:
@@ -943,7 +916,7 @@ def test_every_sign_in_of_the_small_world() -> None:
         compare(entry, first)
         compare(entry, second)
     side_by_side(compare)
-    wrong += equality()
+    equality()
     wrong += refusals()
     assert wrong[:3] == []
     assert count == 14190

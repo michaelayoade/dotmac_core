@@ -1002,6 +1002,9 @@ def test_r8_an_action_may_need_no_field() -> None:
     assert line(reach=Reach.ALL).reach is Reach.ALL
 
 
+NAMED = frozenset({"name"})
+
+
 @pytest.mark.parametrize(
     "lines",
     [
@@ -1012,7 +1015,8 @@ def test_r8_an_action_may_need_no_field() -> None:
         (line(), "x"),
         ("x", line()),
         Lines((line(),)),
-        (MoreLine(doctype="a.b", action="c", reach=Reach.OWN, fields=frozenset()),),
+        # With a field: a line made here that is refused would stop every test.
+        (MoreLine(doctype="a.b", action="c", reach=Reach.OWN, fields=NAMED),),
     ],
 )
 def test_r8_a_delegation_has_lines(lines: object) -> None:
