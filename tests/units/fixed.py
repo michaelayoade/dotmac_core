@@ -67,12 +67,22 @@ def again(words: str, bad: Callable[[], object], good: Callable[[], object]) -> 
     assert said(bad) == words
 
 
-def told_apart(*pairs: tuple[object, object]) -> None:
-    """Each pair is equal, made apart; no pair equals another, also in a set."""
+def told_apart(*pairs: tuple[object, object], hashed: bool = True) -> None:
+    """Equality and hash of a class, asked the same way for every class.
+
+    Each pair is two equal ones made apart, and no pair equals another; write the
+    pairs so that each differs from the first in exactly one part. Equal ones have
+    one hash and are one key; unequal ones stay two keys, whatever their hashes.
+    ``hashed=False`` is for a class that the paper gives no hash.
+    """
     __tracebackhide__ = True
     for (i, (one, _)), (j, (_, two)) in product(enumerate(pairs), repeat=2):
         assert gives(eq, one, two) is (i == j), (i, j)
         assert gives(ne, one, two) is (i != j), (i, j)
+        if not hashed:
+            continue
         assert len(gives(set, (one, two))) == (1 if i == j else 2), (i, j)
+        held = gives(dict, ((one, i),))
+        assert gives(held.get, two) == (i if i == j else None), (i, j)
         if i == j:
             assert gives(hash, one) == gives(hash, two), i
