@@ -518,3 +518,27 @@ def test_null_is_an_answer_to_null_only() -> None:
         assert type(heard) is Rejected, judged
         told = [type(one) for one in heard.errors]
         assert told == [WrongType]
+
+
+def test_a_schema_of_another_name_is_refused_also_extended() -> None:
+    given, added = gives(given_class), gives(added_class)
+    own = gives(schema_of, given)
+    other = gives(Schema, "Other", own.members)
+    full = gives(other.extended, "hr", gives(schema_of, added))
+    data = {"postalCode": 7, "hr.rate": 5}
+    heard = refuses(DefinitionError, record_from, given, data, full)
+    words = "Other: must be the schema of Given, extended"
+    assert str(heard) == words
+
+
+def test_a_part_has_nothing_of_a_source_that_ends_like_its_own() -> None:
+    given, added = gives(given_class), gives(added_class)
+    one = gives(full_schema, given, added)
+    full = gives(one.extended, "r", gives(schema_of, added))
+    data = {"postalCode": 7, "hr.rate": 5, "r.rate": 9}
+    answer = gives(record_from, given, data, full)
+    assert type(answer) is Accepted
+    part = gives(part_of, answer.value, "r", added)
+    items = gives(lambda: values_of(part).items)
+    held = gives(lambda: [(item.name, item.value, item.given) for item in items])
+    assert held == [("rate", 9, True), ("hreflang", 2, False), ("Code", 3, False)]
