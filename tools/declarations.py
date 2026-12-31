@@ -87,7 +87,9 @@ def _records(nodes: list[ast.AST], known: set[str]) -> tuple[set[Line], set[int]
         for statement in node.body:
             if not _is_right(statement, known):
                 found.add((statement.lineno, "form"))
-            elif isinstance(statement, ast.AnnAssign):
+            elif isinstance(statement, ast.AnnAssign) and isinstance(
+                statement.value, ast.Call
+            ):
                 right |= {id(statement.value.func), id(statement.target)}
     return found, right
 
@@ -125,12 +127,25 @@ def refusals(text: str) -> set[Line]:
     for node in nodes:
         names, wrong = _imported(node)
         known |= names
-        if wrong or (names and node not in tree.body):
+        # Only an import brings a name or hides one.
+        if isinstance(node, (ast.Import, ast.ImportFrom)) and (
+            wrong or (names and node not in tree.body)
+        ):
             found.add((node.lineno, "import"))
     in_records, right = _records(nodes, known)
     outside = [node for node in nodes if id(node) not in right]
     said = {(node, _misplaced(node, known)) for node in outside}
-    return found | in_records | {(node.lineno, kind) for node, kind in said if kind}
+    # What ``_misplaced`` names is an expression, a statement or an argument.
+    placed = (ast.expr, ast.stmt, ast.arg)
+    return (
+        found
+        | in_records
+        | {
+            (node.lineno, kind)
+            for node, kind in said
+            if isinstance(node, placed) and kind
+        }
+    )
 
 
 def main(given: list[str]) -> int:

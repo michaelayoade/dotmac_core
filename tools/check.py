@@ -21,6 +21,9 @@ ENFORCE: Final = (*PYTHON, "pytest", "-q", "tests/test_enforcement.py")
 VERSION: Final = f"{sys.version_info[0]}.{sys.version_info[1]}"
 MYPY: Final = (*PYTHON, "mypy", "--python-version", VERSION)
 PYRIGHT: Final = (*PYTHON, "pyright", "--pythonversion", VERSION)
+#: The tools that import each other as ``tools.name``: one run of mypy can't
+#: take them by that name and the others by their bare one.
+PACKAGED: Final = ("tools/assurance.py", "tools/impact.py", "tools/readiness.py")
 #: The two runs of mypy go side by side, so each has a cache of its own.
 REFUSE_MYPY: Final = (*MYPY, "--cache-dir", ".mypy_cache/refuse")
 TYPED: Final = (
@@ -42,6 +45,21 @@ CHECKS: Final[dict[str, tuple[tuple[str, ...], ...]]] = {
     "lint": ((*PYTHON, "ruff", "check", "."),),
     "mypy": ((*MYPY, "--cache-dir", ".mypy_cache/check", "src", *TYPED),),
     "pyright": ((*PYRIGHT, "src", *TYPED),),
+    # Every file under ``tools``, a new one too, as strictly as ``src``.
+    "tool-types": (
+        (
+            *MYPY,
+            *("--cache-dir", ".mypy_cache/tools"),
+            *("--exclude", f"^({'|'.join(PACKAGED)})$"),
+            "tools",
+        ),
+        (
+            *MYPY,
+            *("--cache-dir", ".mypy_cache/packaged", "--explicit-package-bases"),
+            *PACKAGED,
+        ),
+        (*PYRIGHT, "tools"),
+    ),
     "architecture": ((sys.executable, "tools/architecture.py"),),
     "declarations": (
         (
@@ -100,7 +118,7 @@ def chosen(argv: list[str]) -> list[str] | None:
         return [name for name in CHECKS if name != "faults"]
     if any(name not in CHECKS for name in argv):
         return None
-    return list(dict.fromkeys(argv)) or list(CHECKS)
+    return sorted(set(argv), key=argv.index) or list(CHECKS)
 
 
 def main(argv: Sequence[str] = ()) -> int:
@@ -113,6 +131,8 @@ def main(argv: Sequence[str] = ()) -> int:
     match args:
         case ["--without-faults", "--passed", path] if not path.startswith("-"):
             args, listed = args[:1], path
+        case _:
+            pass
     names = chosen(args)
     if names is None:
         print(
@@ -128,8 +148,9 @@ def main(argv: Sequence[str] = ()) -> int:
         if not passed:
             print(said)
     if listed:
-        said = origin() | {"passed": [name for name, passed, _ in results if passed]}
-        Path(listed).write_text(json.dumps(said), "utf-8")
+        held: dict[str, object] = dict(origin())
+        held["passed"] = [name for name, passed, _ in results if passed]
+        Path(listed).write_text(json.dumps(held), "utf-8")
     if args:
         print(f"not the gate: only {' '.join(names)} ran")
     return not all(passed for _, passed, _ in results)

@@ -4,8 +4,12 @@ import argparse
 import re
 import sys
 from pathlib import Path
+from typing import TYPE_CHECKING, cast
 
 from tools import assurance
+
+if TYPE_CHECKING:
+    from collections.abc import Callable
 
 ROOT = Path(__file__).resolve().parents[1]
 DESIGN = re.compile(r"^[^,]+, design accepted `([a-f0-9]{7,40})`(?=$|[, (])")
@@ -33,10 +37,12 @@ def design_references(row: assurance.Entry) -> tuple[str, ...]:
     if UNCERTAIN.search(row.detail):
         return ()
     match = DESIGN.match(row.detail)
-    amendments = AMENDMENT.findall(row.detail)
+    # One group in the pattern: each find is its text.
+    find: Callable[[str], list[str]] = AMENDMENT.findall
+    amendments = find(row.detail)
     if not match or len(amendments) != row.detail.lower().count("amendment"):
         return ()
-    return (match[1], *amendments)
+    return (cast("str", match[1]), *amendments)
 
 
 def describe(

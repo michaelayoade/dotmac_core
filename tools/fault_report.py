@@ -64,7 +64,8 @@ def _asserted_at(raised: pytest.ExceptionInfo[BaseException]) -> str:
     return f"{Path(str(own[-1].path)).relative_to(tests)}:{own[-1].lineno + 1}"
 
 
-@pytest.hookimpl(wrapper=True, tryfirst=True)
+# pytest types its hook marker with Any.
+@pytest.hookimpl(wrapper=True, tryfirst=True)  # type: ignore[misc]
 def pytest_runtest_makereport(
     item: pytest.Item, call: pytest.CallInfo[object]
 ) -> Generator[None, pytest.TestReport, pytest.TestReport]:
@@ -106,7 +107,8 @@ def pytest_runtest_logfinish(nodeid: str) -> None:
     _write(phase="done", test=nodeid)
 
 
-@pytest.hookimpl(wrapper=True, tryfirst=True)
+# pytest types its hook marker with Any.
+@pytest.hookimpl(wrapper=True, tryfirst=True)  # type: ignore[misc]
 def pytest_sessionfinish(
     session: pytest.Session, exitstatus: int
 ) -> Generator[None, None, None]:
