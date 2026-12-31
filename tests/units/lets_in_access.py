@@ -87,8 +87,15 @@ MOMENTS: Final[Mapping[str, datetime]] = MappingProxyType(
 
 #: The parts that ``Verified`` and ``Identity`` need beyond those of K11a's first
 #: paper. A part that is newly needed is given here, once, for every test.
-ADDED_CLAIMS: Final[Mapping[str, object]] = MappingProxyType({})
-ADDED_IDENTITY: Final[Mapping[str, object]] = MappingProxyType({})
+#: When the holder of evidence proved who he is, long before every clock of a test
+#: but those at the first moments; and a moment before it, for an identity that
+#: replaces a withdrawn one.
+SINCE: Final = datetime(2000, 1, 1, tzinfo=UTC)
+AFTER: Final = datetime(1999, 1, 1, tzinfo=UTC)
+ADDED_CLAIMS: Final[Mapping[str, object]] = MappingProxyType({"proved_since": SINCE})
+ADDED_IDENTITY: Final[Mapping[str, object]] = MappingProxyType(
+    {"needs_proof_after": None}
+)
 
 
 def whole_claims(**other: object) -> dict[str, object]:
@@ -153,6 +160,10 @@ class Stored(Directory):
     withdrawn: int = 0
 
     @override
+    def ended(self, issuer: str, evidence_id: str) -> bool:
+        return False
+
+    @override
     def find(
         self, issuer: str, outside_id: str
     ) -> tuple[tuple[Identity, Subject], ...]:
@@ -165,6 +176,8 @@ class Stored(Directory):
                 issuer=issuer,
                 outside_id=outside_id,
                 subject_id=subject_id,
+                # Who comes back proves anew: the live one then states a moment.
+                needs_proof_after=AFTER if self.withdrawn else None,
                 withdrawn=False,
             ),
         )

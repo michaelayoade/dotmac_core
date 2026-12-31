@@ -69,12 +69,20 @@ def places(raised: Callable[[], Exception]) -> dict[str, tuple[str, Any]]:
     class FindAnswers(Stored):
         find = fail
 
+    class EndedIsReached(Stored):
+        ended = property(fail)  # type: ignore[assignment]
+
+    class EndedAnswers(Stored):
+        ended = fail
+
     return {
         "the clock": ("clock", made(time=fail)),
         "looking verify up": ("verifier", made(verifier=VerifyIsReached())),
         "calling verify": ("verifier", made(verifier=VerifyAnswers())),
         "looking find up": ("directory", made(directory=FindIsReached())),
         "calling find": ("directory", made(directory=FindAnswers())),
+        "looking ended up": ("directory", made(directory=EndedIsReached())),
+        "calling ended": ("directory", made(directory=EndedAnswers())),
     }
 
 
@@ -98,7 +106,7 @@ def test_no_exception_of_a_host_reaches_the_caller(
             # A part that failed isn't asked again.
             assert len(asked) == 1, (name, place)
             count += 1
-    assert count == len(RAISED) * 5
+    assert count == len(RAISED) * 7
     printed = capfd.readouterr()
     leaked = HELD in f"{printed.out}{printed.err}{caplog.text}"
     assert not leaked
@@ -134,6 +142,10 @@ class Answers(Says):
 class Finds(Directory):
     def __init__(self, answer: object) -> None:
         self.answer = answer
+
+    @override
+    def ended(self, issuer: str, evidence_id: str) -> bool:
+        return False
 
     @override
     def find(self, issuer: str, outside_id: str) -> Any:
@@ -229,7 +241,7 @@ def test_evidence_is_handed_on_and_never_looked_into() -> None:
 def test_each_abstract_part_is_left_out_once() -> None:
     hosts: dict[type, dict[str, object]] = {
         Verifier: {"issuer": vars(Says)["issuer"], "verify": vars(Says)["verify"]},
-        Directory: {"find": vars(Stored)["find"]},
+        Directory: {"find": vars(Stored)["find"], "ended": vars(Stored)["ended"]},
     }
     count = 0
     for base, parts in hosts.items():
@@ -246,7 +258,7 @@ def test_each_abstract_part_is_left_out_once() -> None:
             refused = got.startswith("TypeError: ") and f"'{left_out}'" in got
             assert refused, (left_out, got)
             count += 1
-    assert count == 3
+    assert count == 4
 
 
 #: Empty, or only white space: no text of one line.

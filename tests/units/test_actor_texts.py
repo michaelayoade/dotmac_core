@@ -48,15 +48,19 @@ IDS = ("Subject.id", "Identity.id", "Identity.subject_id")
 #: Every other place, and why no text or ID of a host or caller comes in there.
 OTHER = {
     "Verified.kind": "an ActorKind",
+    "Verified.proved_since": "a moment",
     "Verified.valid_from": "a moment",
     "Verified.valid_until": "a moment",
     "Verifier.verify(evidence)": "handed on to the host as it came",
     "Verifier.verify(now)": "the core gives it",
     "Subject.kind": "an ActorKind",
     "Subject.active": "a bool",
+    "Identity.needs_proof_after": "a moment",
     "Identity.withdrawn": "a bool",
     "Directory.find(issuer)": "the core gives it",
     "Directory.find(outside_id)": "the core gives it",
+    "Directory.ended(issuer)": "the core gives it",
+    "Directory.ended(evidence_id)": "the core gives it",
     "NotSignedIn.reason": "the core gives it",
     "Actor.subject_id": "the core writes it",
     "Actor.kind": "the core writes it",
@@ -91,6 +95,7 @@ class Host(Verifier[str], Directory):
             "subject": ONE,
             **said_so,
         }
+        self.asked_ended: list[tuple[str, str]] = []
 
     @property
     @override
@@ -111,6 +116,11 @@ class Host(Verifier[str], Directory):
                 "valid_until": NOW.replace(year=NOW.year + 1),
             },
         )
+
+    @override
+    def ended(self, issuer: str, evidence_id: str) -> bool:
+        self.asked_ended.append((issuer, evidence_id))
+        return False
 
     @override
     def find(self, issuer: str, outside_id: str) -> Any:
@@ -319,3 +329,19 @@ def test_one_bad_identity_among_good_ones_refuses_the_whole_answer() -> None:
         assert got == "EntryError: directory: gave no answer", (form, at)
         count += 1
     assert count == 3 * len(bad)
+
+
+def test_what_is_asked_about_ending_is_what_the_verifier_found() -> None:
+    count = 0
+    for form, value in like_text(SESSION).items():
+        if form not in TAKEN_BY_A_LINE and form != "equal":
+            continue
+        host = Host(evidence_id=value)
+        desk = gives(Entry, host, host, clock)
+        gives(desk.actor, "badge")
+        assert len(host.asked_ended) == 1, form
+        ((issuer, asked),) = host.asked_ended
+        assert issuer == ISSUER, form
+        assert asked is value, form
+        count += 1
+    assert count > 3

@@ -7,6 +7,7 @@ worked out here from the paper, and each test counts what it went through.
 
 from collections.abc import Sequence
 from copy import deepcopy
+from dataclasses import replace
 from datetime import datetime
 from functools import partial
 from itertools import combinations, product
@@ -17,6 +18,7 @@ from uuid import UUID
 from fixed import anew, gives, namesake, read, said, told_apart
 from lets_in import HOW_MANY, IDS, VALUES
 from lets_in_access import (
+    AFTER,
     MOMENTS,
     NOW,
     PEOPLE,
@@ -96,6 +98,8 @@ def identity(
             issuer=issuer,
             outside_id=outside_id,
             subject_id=subject_id,
+            # The one in use replaces the withdrawn ones beside it.
+            needs_proof_after=None if withdrawn else AFTER,
             withdrawn=withdrawn,
         ),
     )
@@ -122,6 +126,10 @@ class Host(Verifier[object], Directory):
     ) -> Accepted[Verified] | Rejected[EvidenceFault]:
         self.asked.append(("verify", evidence, now))
         return Accepted(self.found)
+
+    @override
+    def ended(self, issuer: str, evidence_id: str) -> bool:
+        return False
 
     @override
     def find(self, issuer: str, outside_id: str) -> tuple[Known, ...]:
@@ -353,8 +361,14 @@ def test_identity_ids_on_both_sides() -> None:
 def test_every_moment_on_both_sides() -> None:
     count = 0
     host, desk = door()
+    # Proof and identity as old as can be, so that the interval alone decides.
+    alone = gives(replace, identity(), needs_proof_after=None)
+    host.pairs = ((alone, subject()),)
     for now, start, end in product(MOMENTS.values(), repeat=3):
-        host.now, host.found = now, verified(valid_from=start, valid_until=end)
+        host.now, host.found = (
+            now,
+            verified(proved_since=MOMENTS["first"], valid_from=start, valid_until=end),
+        )
         host.asked.clear()
         if now < start:
             refused(desk, "NOT_YET_VALID")

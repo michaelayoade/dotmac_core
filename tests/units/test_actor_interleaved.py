@@ -9,7 +9,14 @@ from uuid import UUID
 
 from fixed import gives, read, said
 from interleaved import LIMIT, between, every
-from lets_in_access import LATER, NOW, whole_claims, whole_identity
+from lets_in_access import (
+    AFTER,
+    LATER,
+    NOW,
+    SINCE,
+    whole_claims,
+    whole_identity,
+)
 
 from dotmac_core.actor import (
     ActorKind,
@@ -34,6 +41,8 @@ WHO: Final = {
     "off": (UUID(int=18), ActorKind.USER, 60),
     "changed": (UUID(int=19), ActorKind.USER, 60),
     "broken": (UUID(int=20), ActorKind.USER, 60),
+    "early": (UUID(int=21), ActorKind.USER, 60),
+    "over": (UUID(int=22), ActorKind.USER, 60),
 }
 
 
@@ -57,9 +66,15 @@ class World(Verifier[str], Directory):
                 outside_id=evidence,
                 kind=kind,
                 evidence_id=f"session of {evidence}",
+                # One proved before the moment of the identity, or in the future.
+                proved_since=AFTER if evidence == "early" else SINCE,
                 valid_until=NOW + timedelta(minutes=minutes),
             ),
         )
+
+    @override
+    def ended(self, issuer: str, evidence_id: str) -> bool:
+        return (issuer, evidence_id) == ("badges", "session of over")
 
     @override
     def find(self, issuer: str, outside_id: str) -> Any:
@@ -76,6 +91,9 @@ class World(Verifier[str], Directory):
                 issuer=issuer,
                 outside_id=outside_id,
                 subject_id=subject,
+                needs_proof_after=SINCE - timedelta(days=1)
+                if outside_id != "early"
+                else AFTER,
                 withdrawn=outside_id == "gone",
             )
         )
@@ -119,6 +137,8 @@ def cases(desk: Entry[str]) -> dict[str, tuple[Callable[[], object], object]]:
         "gone": "WITHDRAWN",
         "off": "INACTIVE",
         "changed": "OTHER_KIND",
+        "early": "TOO_OLD",
+        "over": "ENDED",
         "forged": "REFUSED",
     }
     made: dict[str, tuple[Callable[[], object], object]] = {

@@ -115,6 +115,10 @@ class Names(Verifier[str], Directory):
         )
 
     @override
+    def ended(self, issuer: str, evidence_id: str) -> bool:
+        return False
+
+    @override
     def find(self, issuer: str, outside_id: str) -> tuple[Known, ...]:
         # A second session is of the same identity.
         one, kind = PEOPLE[outside_id]

@@ -109,10 +109,15 @@ class Signer(Verifier[str], Directory):
                 "outside_id": evidence,
                 "kind": self.kind,
                 "evidence_id": "session",
+                "proved_since": MOMENTS["first"],
                 "valid_from": MOMENTS["first"],
                 "valid_until": self.until,
             },
         )
+
+    @override
+    def ended(self, issuer: str, evidence_id: str) -> bool:
+        return False
 
     @override
     def find(self, issuer: str, outside_id: str) -> tuple[Known, ...]:

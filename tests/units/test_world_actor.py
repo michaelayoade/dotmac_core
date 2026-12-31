@@ -75,6 +75,10 @@ NEAR: dict[str, Callable[[str], str]] = {
 }
 #: Two IDs can differ only at their end, or only at their start.
 HIGH = 2**120
+#: The moment that an identity states, where it states one, and a late one that a
+#: withdrawn identity may state.
+AFTER = NOW - timedelta(hours=3)
+LATE = NOW + timedelta(days=1)
 
 #: What can be wrong with one pair of an answer, each with and without withdrawal.
 FLAWS = ("", "issuer", "outside", "named", "second", "said", "kind")
@@ -114,6 +118,31 @@ class Case(NamedTuple):
     same: tuple[int, ...] = ()  # which pairs list one identity ID
     session: int = 1
     apart: str = "low"  # or "high": where the identity IDs of the pairs differ
+    since: str = "old"  # or a key of SINCES: when the holder proved
+    after: str = "fit"  # or "none", "moment": what the identities in use state
+    gone: str = "none"  # or "late": what the withdrawn identities state
+    ended: str = "no"  # or "yes", "fails", "junk"
+
+
+#: When the holder proved, by the case's moment of asking.
+SINCES: dict[str, Callable[[datetime], datetime]] = {
+    "old": lambda _: AFTER + timedelta(hours=1),
+    "earlier": lambda _: AFTER - TICK,
+    "at": lambda _: AFTER,
+    "just": lambda _: AFTER + TICK,
+    "now": lambda now: now,
+    "future": lambda now: now + TICK,
+}
+
+
+def moment_of(case: Case, *, withdrawn: bool) -> datetime | None:
+    """What one identity of the case states."""
+    if withdrawn:
+        return LATE if case.gone == "late" else None
+    if case.after == "fit":
+        # An honest storage states a moment once a pair had another identity.
+        return AFTER if any(item.withdrawn for item in case.known) else None
+    return AFTER if case.after == "moment" else None
 
 
 def subject_of(item: Item, who: Who, name: str) -> tuple[int, bool, ActorKind]:
@@ -137,11 +166,11 @@ def identity_id(name: str, position: int, apart: str = "low") -> UUID:
 @cache
 def stored_pair(
     position: int,
-    identity: tuple[UUID, str, str, UUID, bool],
+    identity: tuple[UUID, str, str, UUID, datetime | None, bool],
     subject: tuple[UUID, ActorKind, bool],
 ) -> Known:
     """One pair as storage holds it: an object of its own for each place."""
-    id_, issuer, outside, named, withdrawn = identity
+    id_, issuer, outside, named, after, withdrawn = identity
     one, kind, active = subject
     assert position >= 0
     return (
@@ -152,6 +181,7 @@ def stored_pair(
                 issuer=anew(issuer),
                 outside_id=anew(outside),
                 subject_id=anew_id(named),
+                needs_proof_after=after,
                 withdrawn=withdrawn,
             ),
         ),
@@ -187,6 +217,7 @@ def answer_of(case: Case) -> tuple[Known, ...]:
             issuer,
             outside,
             UUID(int=named),
+            moment_of(case, withdrawn=item.withdrawn),
             item.withdrawn,
         )
         pairs.append(stored_pair(position, identity, (UUID(int=number), kind, active)))
@@ -281,7 +312,7 @@ def expected(case: Case) -> tuple[object, list[object]]:
         return "EntryError: directory: gave no answer", asked
     if case.directory in BROKEN:
         return f"DefinitionError: {NOT_PAIRS}", asked
-    return judged(case), asked
+    return judged(case, asked), asked
 
 
 def outside_of(case: Case) -> str:
@@ -302,12 +333,34 @@ def of_the_evidence(case: Case) -> object:
     if case.verifier in by_verifier:
         return by_verifier[case.verifier]
     # An outside ID that only looks like a known one is looked up as it is.
-    if case.now < STARTS[case.name]:
+    if case.now < STARTS[case.name] or SINCES[case.since](case.now) > case.now:
         return nobody("NOT_YET_VALID")
     return nobody("EXPIRED") if case.now >= ENDS[case.name, case.session] else None
 
 
-def judged(case: Case) -> object:
+def of_the_identity(case: Case, *, alone: bool) -> object:
+    """What is wrong with the proof for the one identity in use."""
+    stated = moment_of(case, withdrawn=False)
+    if stated is None:
+        return None if alone else nobody("UNKNOWN")
+    return None if SINCES[case.since](case.now) > stated else nobody("TOO_OLD")
+
+
+def after_asking(case: Case, *, active: bool, kind: ActorKind) -> object:
+    """What the answer about ending, or the subject, bars."""
+    ending = {
+        "yes": nobody("ENDED"),
+        "fails": "EntryError: directory: gave no answer",
+        "junk": "DefinitionError: directory: must answer ended with a bool",
+    }
+    if case.ended in ending:
+        return ending[case.ended]
+    if not active:
+        return nobody("INACTIVE")
+    return None if kind is case.proved else nobody("OTHER_KIND")
+
+
+def judged(case: Case, asked: list[object]) -> object:
     # The pairs speak of the name, not of one that looks like it.
     wrong_pair = outside_of(case) != case.name or any(
         i.flaw.partition(" ")[0] in ("issuer", "outside", "named", "split")
@@ -322,10 +375,12 @@ def judged(case: Case) -> object:
     if len(live) > 1:
         return nobody("UNKNOWN")
     ((number, active, kind),) = subjects
-    if not active:
-        return nobody("INACTIVE")
-    if kind is not case.proved:
-        return nobody("OTHER_KIND")
+    barred = of_the_identity(case, alone=len(case.known) == 1)
+    if barred is None:
+        asked.append(("ended", case.at, session_of(case.name, case.session)))
+        barred = after_asking(case, active=active, kind=kind)
+    if barred is not None:
+        return barred
     return (
         "Actor",
         typed(UUID(int=number)),
@@ -336,9 +391,12 @@ def judged(case: Case) -> object:
     )
 
 
+@cache
 def verified(
-    name: str, kind: ActorKind, issuer: str, session: int, outside: str
+    said: tuple[str, ActorKind, str, int, str], since: datetime
 ) -> Accepted[Verified]:
+    """Make each finding once, inside the test that asks."""
+    name, kind, issuer, session, outside = said
     made = gives(
         record_from,
         Verified,
@@ -348,38 +406,13 @@ def verified(
             "outside_id": outside,
             "kind": kind,
             "evidence_id": session_of(name, session),
+            "proved_since": since,
             "valid_from": STARTS[name],
             "valid_until": ENDS[name, session],
         },
     )
     assert isinstance(made, Accepted)
     return made
-
-
-#: What a verifier can find: who it really is, and the outside ID that it says.
-SAID = tuple(
-    (name, session, outside)
-    for name, session in ENDS
-    for outside in (name, *(near(name) for near in NEAR.values()))
-)
-
-
-@cache
-def proved() -> dict[tuple[str, str, ActorKind, str, int], Accepted[Verified]]:
-    """Make every finding once, inside the test that asks."""
-    return {
-        (outside, name, kind, issuer, session): verified(
-            name, kind, issuer, session, outside
-        )
-        for name, session, outside in SAID
-        for kind in KINDS
-        for issuer in (
-            ISSUER,
-            SECOND,
-            STRANGER,
-            *(near(ISSUER) for near in NEAR.values()),
-        )
-    }
 
 
 class Host(Verifier[str], Directory):
@@ -406,7 +439,16 @@ class Host(Verifier[str], Directory):
 
     def set(self, case: Case) -> None:
         self.case = case
-        key = (case.known, case.who, case.name, case.at, case.same, case.apart)
+        key = (
+            case.known,
+            case.who,
+            case.name,
+            case.at,
+            case.same,
+            case.apart,
+            case.after,
+            case.gone,
+        )
         if key not in self.answers:
             self.answers[key] = answer_of(case)
         self.stored = self.answers[key]
@@ -437,7 +479,19 @@ class Host(Verifier[str], Directory):
         elif self.case.verifier in NEAR:
             issuer = NEAR[self.case.verifier](issuer)
         outside = outside_of(self.case._replace(name=evidence))
-        return proved()[outside, evidence, self.case.proved, issuer, self.case.session]
+        since = SINCES[self.case.since](self.case.now)
+        said = (evidence, self.case.proved, issuer, self.case.session, outside)
+        return verified(said, since)
+
+    @override
+    def ended(self, issuer: str, evidence_id: str) -> bool:
+        self.asked.append(("ended", issuer, evidence_id))
+        self.interrupt("ended")
+        if self.case.ended == "fails":
+            raise RuntimeError
+        if self.case.ended == "junk":
+            return "false"  # type: ignore[return-value]
+        return self.case.ended == "yes"
 
     @override
     def find(self, issuer: str, outside_id: str) -> tuple[Known, ...]:
@@ -617,6 +671,33 @@ PRESENT = tuple(
 )
 
 
+def withdrawal_cases() -> Iterable[Case]:
+    """Moments of identities and of proof, and ending, with each state."""
+    for known, after, gone, since, ended in product(
+        tuple(lists((GOOD, GONE), 3)),
+        ("fit", "none", "moment"),
+        ("none", "late"),
+        SINCES,
+        ("no", "yes", "fails", "junk"),
+    ):
+        yield Case(known=known, after=after, gone=gone, since=since, ended=ended)
+    for who, proved, since, ended in product(
+        WHOS, KINDS, ("old", "at", "future"), ("no", "yes")
+    ):
+        for known in ((GOOD,), (GONE, GOOD), (GONE,), ()):
+            yield Case(known=known, who=who, proved=proved, since=since, ended=ended)
+    # What is wrong with the evidence comes before, whatever is stored.
+    for verifier, at, since, ended, known in product(
+        ("accepts", "refuses", "stranger"),
+        range(6),
+        ("old", "future"),
+        ("no", "yes"),
+        ((GOOD,), (GONE,)),
+    ):
+        now = moments(ADA_NAME)[at]
+        yield Case(known=known, verifier=verifier, now=now, since=since, ended=ended)
+
+
 def states() -> Iterable[Case]:
     """What the host may say at one of two sign-ins of the same entry."""
     on = Who(active=True, kind=USER)
@@ -624,6 +705,12 @@ def states() -> Iterable[Case]:
         yield Case(known=known, who=on)
     yield Case(who=Who(active=False, kind=USER))
     yield Case(who=Who(active=True, kind=SERVICE))
+    yield Case(since="at", after="moment")
+    yield Case(since="future")
+    yield Case(ended="yes")
+    yield Case(ended="fails")
+    yield Case(ended="junk")
+    yield Case(known=(GONE, GOOD), after="none")
     yield Case(known=(Item("second", withdrawn=False),))
     start, end = STARTS[ADA_NAME], ENDS[ADA_NAME, 1]
     for now in (start - TICK, start, end - TICK, end):
@@ -650,7 +737,7 @@ def overlapping(compare: Callable[[Door, Case], None]) -> None:
     """A second call, of somebody else, while the host answers the first."""
     for (outer, inner), point, where in product(
         permutations(PRESENT, 2),
-        ("clock", "verify", "find"),
+        ("clock", "verify", "find", "ended"),
         ("same", ISSUER, SECOND),
     ):
         one = Door()
@@ -728,6 +815,10 @@ class Tiny(Verifier[str], Directory):
         )
 
     @override
+    def ended(self, issuer: str, evidence_id: str) -> bool:
+        return False
+
+    @override
     def find(self, issuer: str, outside_id: str) -> tuple[Known, ...]:
         subject: Any = self.parts["subject"]
         kind: Any = self.parts["kind"]
@@ -790,6 +881,8 @@ def equality() -> None:
         *({"id": twin} for twin in twins(11)),
         *({"subject_id": twin} for twin in twins(1)),
         {"withdrawn": True},
+        {"needs_proof_after": NOW},
+        {"needs_proof_after": NOW + TICK},
     )
     claims: dict[str, object] = {
         **whole_claims(),
@@ -808,6 +901,7 @@ def equality() -> None:
         {"outside_id": f"{ADA_NAME}2"},
         {"kind": SERVICE},
         {"evidence_id": "session2"},
+        {"proved_since": NOW - TICK},
         {"valid_from": NOW - TICK},
         {"valid_until": NOW + 2 * TICK},
     )
@@ -905,6 +999,8 @@ def refusals() -> list[object]:
             ("withdrawn", "must be a bool"),
         )
     ]
+    words = "identity.needs_proof_after: must be a datetime in UTC, or None"
+    refused.append((partial(Identity, **{**identity, "needs_proof_after": ""}), words))
     for call, rule in refused:
         right = f"DefinitionError: {rule}"
         seen = [said(call), said(call)]
@@ -942,6 +1038,7 @@ def test_every_sign_in_of_the_small_world() -> None:
         *near_cases(),
         *alike_cases(),
         *four_cases(),
+        *withdrawal_cases(),
     ):
         compare(door, case)
     overlapping(compare)
@@ -954,4 +1051,4 @@ def test_every_sign_in_of_the_small_world() -> None:
     equality()
     wrong += refusals()
     assert wrong[:3] == []
-    assert count == 14190
+    assert count == 19794

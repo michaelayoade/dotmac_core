@@ -68,6 +68,7 @@ ROWS = {
         "test_actor_texts.py",
         "test_actor_neighbours.py",
         "test_actor_promises.py",
+        "test_actor_withdrawal.py",
         "interleaved.py",
         "test_actor_interleaved.py",
         "promise_parts.py",

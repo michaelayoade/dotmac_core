@@ -7,7 +7,9 @@ from uuid import UUID
 
 from fixed import gives, read, said
 from lets_in_access import (
+    AFTER,
     NOW,
+    SINCE,
     whole_claims,
     whole_identity,
 )
@@ -57,6 +59,10 @@ class World(Verifier[str], Directory):
         return record_from(Verified, self.claims)
 
     @override
+    def ended(self, issuer: str, evidence_id: str) -> bool:
+        return False
+
+    @override
     def find(self, issuer: str, outside_id: str) -> Any:
         return self.pairs
 
@@ -79,6 +85,8 @@ def pair(
         "issuer": "badges",
         "outside_id": "ada",
         "subject_id": subject,
+        # The live one replaces those that are withdrawn, and states a moment.
+        "needs_proof_after": None if withdrawn else AFTER,
         "withdrawn": withdrawn,
         **other,
     }
@@ -171,7 +179,9 @@ def test_each_moment_with_each_kind_and_state() -> None:
         for now, kind, state in product(moments, ActorKind, states):
             other = next(one for one in ActorKind if one is not kind)
             world.now = now
-            world.claims.update(kind=kind, valid_from=start, valid_until=end)
+            world.claims.update(
+                kind=kind, proved_since=FIRST, valid_from=start, valid_until=end
+            )
             world.pairs = (
                 ()
                 if state == "nobody"
@@ -181,6 +191,7 @@ def test_each_moment_with_each_kind_and_state() -> None:
                         withdrawn=state == "withdrawn",
                         active=state != "inactive",
                         kind=other if state == "other kind" else kind,
+                        needs_proof_after=None,
                     ),
                 )
             )
@@ -211,9 +222,13 @@ def test_a_moment_that_is_not_a_datetime_in_utc_signs_nobody_in() -> None:
         got = said(desk.actor, "badge")
         assert got == UTC_CLOCK, name
         world.now = NOW
-        for claim, at in (("valid_from", FIRST), ("valid_until", LAST)):
+        for claim, at in (
+            ("proved_since", SINCE),
+            ("valid_from", FIRST),
+            ("valid_until", LAST),
+        ):
             # A moment that would hold, said in another way.
-            inside = NOW - timedelta(days=1) if at is FIRST else NOW + timedelta(1)
+            inside = NOW + timedelta(1) if at is LAST else NOW - timedelta(days=1)
             world.claims[claim] = not_utc(inside)[name]
             assert answered(desk) == "REFUSED", (name, claim)
             world.claims[claim] = at

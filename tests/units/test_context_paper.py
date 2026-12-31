@@ -86,6 +86,10 @@ class Names(Verifier[str], Directory):
         )
 
     @override
+    def ended(self, issuer: str, evidence_id: str) -> bool:
+        return False
+
+    @override
     def find(self, issuer: str, outside_id: str) -> tuple[Known, ...]:
         number = BOT if outside_id == "bot" else ADA
         kind = ActorKind.SERVICE if outside_id == "bot" else ActorKind.USER

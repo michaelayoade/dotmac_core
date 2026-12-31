@@ -30,6 +30,7 @@ MEMBERS = {
         "outside_id",
         "kind",
         "evidence_id",
+        "proved_since",
         "valid_from",
         "valid_until",
     },
@@ -39,9 +40,16 @@ MEMBERS = {
     "Clock": set(),
     "Verifier": {"issuer", "verify"},
     "Subject": {"id", "kind", "active"},
-    "Identity": {"id", "issuer", "outside_id", "subject_id", "withdrawn"},
+    "Identity": {
+        "id",
+        "issuer",
+        "outside_id",
+        "subject_id",
+        "needs_proof_after",
+        "withdrawn",
+    },
     "Known": set(),
-    "Directory": {"find"},
+    "Directory": {"find", "ended"},
     "Reason": {
         "MISSING",
         "REFUSED",
@@ -50,6 +58,8 @@ MEMBERS = {
         "EXPIRED",
         "UNKNOWN",
         "WITHDRAWN",
+        "TOO_OLD",
+        "ENDED",
         "INACTIVE",
         "OTHER_KIND",
     },
@@ -70,7 +80,7 @@ HOW = {
     "Forged": "",
     "IssuedInFuture": "",
     "Subject": "*id *kind *active",
-    "Identity": "*id *issuer *outside_id *subject_id *withdrawn",
+    "Identity": "*id *issuer *outside_id *subject_id *needs_proof_after *withdrawn",
     "NotSignedIn": "reason",
     "Actor": "/seal",
     "EntryError": "part",
@@ -79,6 +89,7 @@ HOW = {
     "Entry.made": "actor",
     "Verifier.verify": "self evidence now",
     "Directory.find": "self issuer outside_id",
+    "Directory.ended": "self issuer evidence_id",
 }
 
 
@@ -125,6 +136,7 @@ def right(w: SimpleNamespace) -> dict[str, tuple[object, dict[str, object]]]:
         "issuer": "badges",
         "outside_id": "ada",
         "subject_id": subject["id"],
+        "needs_proof_after": None,
         "withdrawn": False,
     }
     host = {"verifier": Says(), "directory": Stored(), "clock": clock}
@@ -149,5 +161,9 @@ def right(w: SimpleNamespace) -> dict[str, tuple[object, dict[str, object]]]:
         "Directory.find": (
             shaped(Directory.find, as_it_is),
             {"self": Stored(), "issuer": "badges", "outside_id": "ada"},
+        ),
+        "Directory.ended": (
+            shaped(Directory.ended, as_it_is),
+            {"self": Stored(), "issuer": "badges", "evidence_id": "session"},
         ),
     }

@@ -24,7 +24,7 @@ from zoneinfo import ZoneInfo
 
 import pytest
 from fixed import assert_fixed, gives, read, refuses, said
-from lets_in_access import ADDED_CLAIMS, whole_claims, whole_identity
+from lets_in_access import AFTER, whole_claims, whole_identity
 from pickled import assert_not_pickled, assert_refused
 
 from dotmac_core.actor import (
@@ -90,6 +90,7 @@ def claims(**other: object) -> dict[str, object]:
         "outside_id": "ada",
         "kind": ActorKind.USER,
         "evidence_id": "n-1",
+        "proved_since": NOW - HOUR,
         "valid_from": NOW - HOUR,
         "valid_until": NOW + HOUR,
         "issued": NOW - HOUR,
@@ -156,7 +157,7 @@ class BadgeVerifier(Verifier[bytes]):
         said = json.loads(text.decode("utf-8"), object_pairs_hook=once)
         if type(said) is not dict:
             raise ValueError
-        for name in ("valid_from", "valid_until"):
+        for name in ("proved_since", "valid_from", "valid_until"):
             if name in said:
                 said[name] = self._handed_on(self._moment(said[name]))
         if "kind" in said:
@@ -179,8 +180,7 @@ class BadgeVerifier(Verifier[bytes]):
             said, issued = self._read(given)
         except (ValueError, RecursionError, OverflowError):
             return gives(Rejected, (gives(Forged),))
-        # What the badge doesn't carry yet is handed on as every test gives it.
-        answer = gives(record_from, Verified, {**ADDED_CLAIMS, **said})
+        answer = gives(record_from, Verified, said)
         if isinstance(answer, Rejected):
             return answer
         if issued > now:
@@ -195,6 +195,10 @@ class Records(Directory):
         self.known = known
         self.ignores_case = ignores_case
         self.asked: list[tuple[str, str]] = []
+
+    @override
+    def ended(self, issuer: str, evidence_id: str) -> bool:
+        return False
 
     @override
     def find(self, issuer: str, outside_id: str) -> tuple[Known, ...]:
@@ -335,7 +339,8 @@ def test_two_issuers_may_use_the_same_outside_id() -> None:
 
 def test_a_new_identity_for_the_same_pair() -> None:
     old = (identity(withdrawn=True), subject())
-    new = (identity(14), subject())
+    after = gives(dataclasses.replace, identity(14), needs_proof_after=AFTER)
+    new = (after, subject())
     for known in ((old, new), (new, old)):
         actor = actor_of(entry(*known))
         got = gives(eq, (actor.subject_id, actor.identity_id), (ADA, UUID(int=14)))
@@ -854,6 +859,10 @@ class Finding(Directory):
         self.answer = answer
 
     @override
+    def ended(self, issuer: str, evidence_id: str) -> bool:
+        return False
+
+    @override
     def find(self, issuer: str, outside_id: str) -> tuple[Known, ...]:
         return self.answer
 
@@ -1236,7 +1245,7 @@ def failing(evidence: str) -> Callable[..., object]:
     return fail
 
 
-@pytest.mark.parametrize("part", ["clock", "verifier", "directory"])
+@pytest.mark.parametrize("part", ["clock", "verifier", "directory", "ended"])
 def test_a_part_that_fails_leaves_nothing_in_a_log(part: str) -> None:
     number = f"evidence-{uuid4().hex}"
     verifier, records, clock = BadgeVerifier(), Records(adas()), Clock()
@@ -1245,7 +1254,7 @@ def test_a_part_that_fails_leaves_nothing_in_a_log(part: str) -> None:
         way = gives(Entry, verifier, records, failing(number))
     else:
         owner = verifier if part == "verifier" else records
-        name = "verify" if part == "verifier" else "find"
+        name = {"verifier": "verify", "directory": "find", "ended": "ended"}[part]
         setattr(owner, name, failing(number))
         way = gives(Entry, verifier, records, clock)
     written = io.StringIO()
@@ -1258,6 +1267,7 @@ def test_a_part_that_fails_leaves_nothing_in_a_log(part: str) -> None:
     error = wrong
     log.error("refused", exc_info=error)
     log.removeHandler(handler)
+    part = "directory" if part == "ended" else part
     assert error.part == part
     assert str(error) == f"{part}: gave no answer"
     assert (error.__cause__, error.__context__) == (None, None)

@@ -372,6 +372,10 @@ class Knows(Directory):
     answer: object
 
     @override
+    def ended(self, issuer: str, evidence_id: str) -> bool:
+        return False
+
+    @override
     def find(self, issuer: str, outside_id: str) -> tuple[Known, ...]:
         return as_any(self.answer)
 
