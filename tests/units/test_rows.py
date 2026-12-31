@@ -38,3 +38,19 @@ def test_by_name_by_place_and_with_the_least(row: ModuleType) -> None:
         whole = gives(call, **right)
         assert gives(call, *(right[key] for key in by_place), **by_name) == whole, name
         gives(call, **least)
+
+
+@pytest.mark.parametrize("row", ROWS)
+def test_what_looks_like_it(row: ModuleType) -> None:
+    w = row.world()
+    calls = row.right(w)
+    passed = []
+    for (name, part), (read, near, expected) in row.near(w).items():
+        call, right = calls[name]
+        assert set(near) == set(expected), (name, part)
+        gives(call, **right)
+        for label, bad in near.items():
+            answer = read(call, **{**right, part: bad})
+            if answer != expected[label]:
+                passed.append((name, part, label, answer))
+    assert not passed, passed

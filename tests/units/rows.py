@@ -7,6 +7,8 @@ A row's table (``row_*.py``) gives ``MODULE``, ``MEMBERS``, ``HOW``, ``world`` a
 import inspect
 from collections.abc import Callable
 
+from fixed import namesake, said
+
 #: A parameter as ``HOW`` writes it: ``name`` by place or by name, ``/name`` by place
 #: only, ``*name`` by name only; ``=`` after it, if it may be left out.
 MARKS = {
@@ -38,3 +40,63 @@ def public(module: object) -> dict[str, set[str]]:
         if not name.startswith("_")
         and getattr(value, "__module__", None) == module.__name__
     }
+
+
+# What looks like a right one, by the type that is asked: one thing is wrong in each.
+class Text(str):
+    """A class of text of one's own."""
+
+    __slots__ = ()
+
+
+def like_text(good: str) -> dict[str, object]:
+    """Near ``good``; the parts are those at a point, else the halves."""
+    first, point, last = good.partition(".")
+    if not point:
+        first, last = good[: len(good) // 2], good[len(good) // 2 :]
+    return {
+        "bytes": good.encode(),
+        "subclass": Text(good),
+        "space before": f" {good}",
+        "space after": f"{good} ",
+        "line end": f"{good}\n",
+        "accent after": f"{good}é",
+        "accent before": f"é{good}",
+        "first part": first,
+        "last part": last,
+        "empty": "",
+    }
+
+
+def like_object(
+    good: object, *, wrapper: object, key: object, equal: object
+) -> dict[str, object]:
+    """Near ``good``; the row says what wraps it, names it and equals it."""
+    held = {
+        name: getattr(good, name)
+        for name in dir(good)
+        if not name.startswith("__") and not callable(getattr(good, name))
+    }
+    return {
+        "wrapper": wrapper,
+        "key": key,
+        "namesake": namesake(type(good)),
+        "equal": equal,
+        "stand-in": type("Stand", (), held)(),
+        "class": type(good),
+        "null": None,
+    }
+
+
+def like_tuple(good: object, bad: dict[str, object]) -> dict[str, object]:
+    """A list, one element alone, and each bad element first and last."""
+    near: dict[str, object] = {"list": [good], "alone": good}
+    for name, one in bad.items():
+        near[f"{name} first"] = (one, good)
+        near[f"{name} last"] = (good, one)
+    return near
+
+
+def answered(call: Callable[..., object], **given: object) -> str:
+    """What a call says where a fault is raised; ``made`` if none is."""
+    return said(call, **given)
