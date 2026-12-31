@@ -7,7 +7,13 @@ from calls_inside import calls_outside
 
 HERE = Path(__file__).parent
 #: The trial looks at the files of registry.py; a row adds its own here.
-FILES = ("test_registry.py", "test_world_registry.py")
+FILES = (
+    "test_registry.py",
+    "test_world_registry.py",
+    "row_k08a.py",
+    "rows.py",
+    "test_rows.py",
+)
 
 
 @pytest.mark.parametrize("name", FILES)
