@@ -267,3 +267,41 @@ def test_gates_that_share_their_parts_take_only_their_own_contexts() -> None:
         assert b is False, name
         assert c is False, name
         assert d is True, name
+
+
+def test_a_correlation_id_of_any_value_changes_no_answer() -> None:
+    world = World()
+    desk = gives(entry)
+    gate = gives(Gate, (desk,), world, world.clock)
+    robot = gives(signed_in, desk, "robot")
+    ada = gives(signed_in, desk, "ada")
+    tenant = UUID(int=101)
+    #: Every ID that stands in the question, and the ends of the range.
+    values = [UUID(int=0), UUID(int=2**128 - 1), GRANT, tenant, BOB, ROBOT, ADA]
+    values += [gives(read, robot, "identity_id"), FLOW]  # type: ignore[list-item]
+    states: dict[str, tuple[dict[str, object], bool]] = {
+        "context": ({}, True),
+        "WITHDRAWN": ({"withdrawn": True}, True),
+        "EXPIRED": ({"valid_until": NOW}, True),
+        "OTHER_SERVICE": ({"service_id": ADA}, True),
+        "GIVER": ({}, False),
+        "UNKNOWN": ({"id": UUID(int=301)}, True),
+    }
+    for (name, (parts, active)), flow in product(states.items(), values):
+        stored = gives(
+            Delegation, **stored_parts(**{"id": GRANT, "tenant_id": tenant, **parts})
+        )
+        world.answer = stored, subject(active=active)
+        got, value = outcome(gives(gate.delegated, robot, flow, GRANT))
+        if name == "context":
+            assert got == "context", flow
+            held = read(value, "correlation_id")
+            assert held is flow
+        else:
+            same = (got, value) == ("refused", name)
+            assert same, (name, flow)
+    for actor, flow in product((ada, robot), values):
+        got, value = outcome(gives(gate.own, actor, flow))
+        assert got == "context", flow
+        held = read(value, "correlation_id")
+        assert held is flow

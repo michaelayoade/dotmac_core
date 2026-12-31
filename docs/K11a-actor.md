@@ -188,6 +188,39 @@ doesn't know, a role or a tenant, are an `UnknownField`: a verifier hands over o
 **What an actor doesn't say:** whether it still holds later. It holds at the moment it was made.
 `identity_id`, `subject_id`, `kind` and `valid_until` are there so that K16b can ask again after a wait.
 
+## What it must never do
+
+Each line is an effect, held by a test of the row
+([which](kernel-plan/evidence/D-094-actor.md#what-it-must-never-do-dec-034)).
+"Step" is a row of the table under "Who acts".
+S and R are the lines under "Tests". Lines 2 and 18 of the list as written are held back until decided, so the numbers have two gaps.
+
+| | Never | Follows from |
+|---|---|---|
+| 1 | A call without evidence (`None`) never gives an actor, and never asks the verifier or the directory. | step 1, R1 |
+| 3 | Evidence that the verifier accepts, but that says another issuer than the entry's, never gives an actor, even when the outside ID is known here. | step 3 |
+| 4 | Evidence never counts one microsecond before `valid_from`, exactly at `valid_until`, or when its end lies before its start. | steps 4 and 5, R4 |
+| 5 | A `Verified` whose start or end has no time zone, or another one than UTC, is never accepted. | What a verifier must do, R2b |
+| 6 | One call never reads the clock twice, and never takes the time from the evidence, the caller or a module. | Who acts, S8 |
+| 7 | The directory is never asked while steps 1 to 5 don't all hold. | Who acts, third bullet, R7 |
+| 8 | An unknown outside ID never makes a subject, an identity or an administrator, also when the directory is empty. | step 6, C07 of K11.0 |
+| 9 | An issuer or outside ID that differs in capitals, a blank, one character or the way an accent is composed never counts as the same, even when the directory answers that it is. | Texts are compared exactly, Near texts |
+| 10 | When the identities of one pair name two subjects, neither of them ever gets in, whichever is withdrawn and whichever comes first. | step 6, R5a |
+| 11 | An answer in which one identity ID stands twice never signs anybody in, also when both entries are equal. | step 6, One identity listed twice |
+| 12 | An identity that stands beside another subject than it names, or a subject told with two kinds or two activities in one answer, never signs anybody in. | step 6 |
+| 13 | A withdrawn identity never gives an actor, and of two that aren't withdrawn none is ever chosen. | step 7 |
+| 14 | An inactive subject never gives an actor. | step 8 |
+| 15 | Evidence for a person never gives an actor for a program, nor the reverse. | step 9, R6 |
+| 16 | When several things are wrong, the answer never gives a later reason than the first, and never more than one. | Who acts, R7 |
+| 17 | When clock, verifier or directory raises an `Exception`, the call never gives an actor, and its `EntryError` never holds the text or the object of what was raised, in its cause and context neither. | If a part of the host fails, R11 |
+| 19 | Neither the class, `replace`, a copy with a prepared `memo`, nor pickling ever gives an actor that the entry didn't make. | Whose actor, A wrong program, R9 to R9e |
+| 20 | `made` never says yes to an actor of another entry, also when both are equal and both entries have the same issuer and directory. | Whose actor, R9a |
+| 21 | An object of a class built on `Entry` or `Actor` never works as one, even when it carries the mark of a trusted actor. | Whose actor, R9d |
+| 22 | The evidence and its ID never stand in the `repr` of an actor, an entry, a `Verified` or a refusal, nor in a message of the core. | A wrong program, R10 |
+| 23 | A verifier that later says another issuer never changes the issuer of an entry already made. | A wrong program, S7 |
+| 24 | An identity withdrawn, or a subject deactivated, after a good call never gets in at the next call because of what the first one read. | `Directory`: as it is stored now; The entry changes nothing |
+| 25 | Of two calls that overlap at one entry, neither ever gets the subject, the moment or the refusal of the other. | Calls at one entry don't disturb each other |
+
 ## For the type checkers
 
 `E` is only taken and never given. So an entry for `Badge` takes a special badge, and never passes for

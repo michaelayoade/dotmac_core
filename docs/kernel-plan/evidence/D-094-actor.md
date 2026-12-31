@@ -1091,3 +1091,41 @@ world (another issuer at each tick); text × state too (near texts in withdrawn 
 number test holds another text in both. More than nine rows, two calls on threads, and exceptions that
 aren't an `Exception` (the paper promises nothing for them). The issuer of a verifier that raises when the
 entry is made (nothing promised).
+
+## What it must never do (DEC-034)
+
+The lines were written by somebody who didn't know the earlier misses. Each has at least one planted
+mistake that does what it forbids, in a copy of `src/`, on 3.12 and 3.13; every one is noticed by an
+assertion. All 25 lines were held by the tests as they stood at `4459b2f`.
+Planted for this row: 53. A file without a name before `::` stands in `tests/units/`.
+Lines 2 and 18 are tested but not in the paper: line 2 rests on the verifier for a bare ID or a word, and
+line 18 says `DefinitionError` where wrong claims give `REFUSED` and a row built inside `find` ends in
+`EntryError`.
+
+| Line | Test that decides it |
+|---:|---|
+| 1 | `test_actor.py::test_no_evidence_asks_nobody` |
+| 2 | `test_actor.py::test_the_verifier_refuses`; `test_actor_paper.py::test_what_verified_needs_and_refuses` |
+| 3 | `test_actor.py::test_a_good_badge_of_another_issuer` |
+| 4 | `test_actor.py::test_outside_the_interval` |
+| 5 | `test_actor.py::test_an_interval_that_is_handed_on_in_another_zone` |
+| 6 | `test_actor.py::test_the_clock_is_read_once_for_each_call`; `test_actor_promises.py::test_each_moment_with_each_kind_and_state` |
+| 7 | `test_actor.py::test_the_first_fault_is_the_one` |
+| 8 | `test_actor.py::test_unknown` |
+| 9 | `test_actor_neighbours.py` (three tests); `test_actor_crossing.py::test_the_stored_pair_on_both_sides` |
+| 10 | `test_actor.py::test_an_old_badge_never_becomes_somebody_else` |
+| 11 | `test_actor.py::test_one_identity_listed_twice` |
+| 12 | `test_actor.py::test_every_pair_of_an_answer_is_judged` |
+| 13 | `test_actor.py::test_unknown`; `test_actor.py::test_the_order_in_the_directory` |
+| 14 | `test_actor_promises.py::test_each_moment_with_each_kind_and_state` |
+| 15 | `test_actor.py::test_the_subject` |
+| 16 | `test_actor.py::test_the_first_fault_is_the_one`; `test_actor.py::test_the_order_in_the_directory`; `test_world_actor.py::test_every_sign_in_of_the_small_world` (more than one reason) |
+| 17 | `test_actor_host.py::test_no_exception_of_a_host_reaches_the_caller` |
+| 18 | `test_actor.py::test_yes_or_no_is_a_bool`; `test_actor.py::test_the_directory_answers_with_pairs` |
+| 19 | `test_actor.py::test_an_actor_is_not_made_by_its_class`; `test_actor.py::test_r9e_no_road_of_pickle`; `test_actor.py::test_a_copy_of_an_actor_is_the_actor` |
+| 20 | `test_actor.py::test_whose_actor` |
+| 21 | `test_actor.py::test_only_an_entry_itself_makes_or_knows_actors` |
+| 22 | `test_actor.py::test_no_repr_shows_evidence` |
+| 23 | `test_actor.py::test_the_entry_keeps_the_issuer_that_it_read` |
+| 24 | `test_actor_crossing.py::test_subject_ids_on_both_sides` |
+| 25 | `test_world_actor.py::test_every_sign_in_of_the_small_world` |

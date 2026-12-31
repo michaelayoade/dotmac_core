@@ -1049,3 +1049,38 @@ be noticed, and the last measure is easier than the one before, since repeats co
 **Not crossed, and why.** Text × state, moment or tenant: a line is judged when it is made, before any of
 them is looked at. Order of lines × reach beyond the shapes above. Tenant is only carried (K12a judges it).
 More than nine entries, lines or names; two calls on threads; exceptions that aren't an `Exception`.
+
+## What it must never do (DEC-034)
+
+The lines were written by somebody who didn't know the earlier misses. Each has at least one planted
+mistake that does what it forbids, in a copy of `src/`, on 3.12 and 3.13; every one is noticed by an
+assertion. 24 lines were held by the tests as they stood at `4459b2f`; line 14 wasn't for one of its two planted mistakes (the nil correlation ID let a refused delegation through), and has a new test.
+Planted for this row: 54. A file without a name before `::` stands in `tests/units/`.
+
+| Line | Test that decides it |
+|---:|---|
+| 1 | `test_context.py::test_r1_no_actor_of_this_gate` |
+| 2 | `test_context.py::test_r1_no_actor_of_this_gate` |
+| 3 | `test_context.py::test_r2_evidence_that_has_ended` |
+| 4 | `test_context.py::test_r2a_answers_that_contradict_themselves` |
+| 5 | `test_context.py::test_r2a_answers_that_contradict_themselves` |
+| 6 | `test_context.py::test_r2_every_reason` |
+| 7 | `test_context.py::test_r2_every_reason` |
+| 8 | `test_context_promises.py::test_each_state_end_reach_giver_and_actor_together` |
+| 9 | `test_context.py::test_r2_every_reason` |
+| 10 | `test_context.py::test_r2_every_reason` |
+| 11 | `test_context.py::test_r2_every_reason` |
+| 12 | `test_context_paper.py::test_a_delegation_is_handed_over_by_its_id` |
+| 13 | `test_context.py::test_r8_a_line`; `test_context.py::test_r8_a_delegation_has_lines` |
+| 14 | `test_context_promises.py::test_a_correlation_id_of_any_value_changes_no_answer` (new) |
+| 15 | `test_rows.py::test_the_public_names[row_k11b]`; `test_context_paper.py::test_the_core_keeps_no_current_context` |
+| 16 | `test_context.py::test_r4_no_part_is_changed`; `test_context.py::test_s7_all_stay_as_they_are` |
+| 17 | `test_context.py::test_s8_the_clock_once_and_storage_each_time`; `test_world_context.py::test_every_context_of_the_small_world` (twice when storage holds nothing) |
+| 18 | `test_context.py::test_r3_the_first_fault_is_the_one` |
+| 19 | `test_context_host.py::test_no_exception_of_a_host_reaches_the_caller` |
+| 20 | `test_context.py::test_r8_its_withdrawal`; `test_context.py::test_r8_a_delegation_has_lines`; `test_context.py::test_r8_the_end_of_a_delegation` |
+| 21 | `test_context.py::test_r5_whose_context`; `test_world_context.py::test_every_context_of_the_small_world` (the entries as mark) |
+| 22 | `test_context.py::test_r5_no_road_of_pickle`; `test_context.py::test_r7_a_context_built_beside_is_not_made`; `test_context.py::test_r7_a_gate_built_beside_does_nothing` |
+| 23 | `test_context.py::test_s8_the_clock_once_and_storage_each_time` |
+| 24 | `test_world_context.py::test_every_context_of_the_small_world` |
+| 25 | `test_context.py::test_what_is_shown` |
