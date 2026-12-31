@@ -321,6 +321,16 @@ Principles: DP04, DP13, DP19, DP25, DP34. Reconsider if a fault turns up in an a
 
 Principles: DP01, DP13, DP18, DP20, DP33, DP35, DP36, CP05. Reconsider when a release can't be used without a row of a later one.
 
+**DEC-037 · 31 December 2026 · Withdrawal, ended evidence and coming back (D-106, D-107, D-108).** The accepted access contract K11.0 let evidence from before a withdrawal count again under a new identity, and said nothing of a session that its issuer ends early. Two design versions, each judged by two reviewers apart from each other. In the end one said build after named repairs; the other still said redesign, for single points. The coordinator settled each point, and all are worked in.
+
+*Decided; each change denies more and opens nothing.* (1) A live identity says after which moment proof counts, or that none applies; evidence says when its holder first proved himself. The first has to be earlier than the second. A stored contradiction lets nobody in. (2) Ended evidence is stored, refused by K11a at the way in, and asked again by K14a, K16b and K16c. It is kept for the longest life of a session plus the margin between clocks. (3) No ID in access data is used again. (4) A delegation doesn't count while its giver is inactive or all his identities are withdrawn; that is a rule and no setting. (5) No application starts without a stated longest life and clock margin. (6) After a restore, if the replaced database can't be read, everybody proves himself anew.
+
+*Declined:* a setting for how long withdrawn links are kept. It would let a customer limit the rule that a link never goes to a second person (CP02), and nothing needs it yet (CP07). They are kept until the open question is answered: whether a print that can't be read back is enough for somebody who left. That is for a lawyer, and holds only this part of K12c.
+
+*Consequence.* K11a is repaired, tests first, with K11b's sentence; K12a and the later rows follow the design. A sign-in service that can state neither the moment of proof nor its longest session can't be connected.
+
+Authority: DEC-008, DEC-012, DP23. The owner is told of the changes to K11.0 and may reopen any of them. Principles: CP01, CP02, CP06, CP07, DP13. Reconsider if a real sign-in service can't meet it.
+
 ## Recording a material choice
 
 The coordinator adds an entry when a decision affects multiple assignments, changes a shared contract or priority, introduces significant cost or risk, or needs an authorised decision. Link an existing decision record instead of repeating it. Give new entries the next unused DEC number. Preserve earlier entries and cross-link superseding decisions. Record a pending recommendation as pending. Do not treat it as permission to proceed.
