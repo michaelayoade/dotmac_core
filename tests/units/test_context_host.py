@@ -9,6 +9,7 @@ from itertools import product
 from operator import eq, getitem
 from typing import Any, override
 
+import pytest
 from fixed import gives, read, refuses, said
 from hostile import HELD, RAISED, Hostile, kept_nothing, shown
 from lets_in_access import BOB, NOW, Delegated, clock, delegation, entry, signed_in
@@ -60,10 +61,18 @@ def failing(raised: Callable[[], Exception]) -> Callable[..., Any]:
     return fail
 
 
-def test_no_exception_of_a_host_reaches_the_caller() -> None:
+def test_no_exception_of_a_host_reaches_the_caller(
+    capfd: pytest.CaptureFixture[str], caplog: pytest.LogCaptureFixture
+) -> None:
     count = 0
+    asked: list[int] = []
     for name, raised in RAISED.items():
-        fail = failing(raised)
+
+        def counted(raised: Callable[[], Exception] = raised) -> Exception:
+            asked.append(1)
+            return raised()
+
+        fail = failing(counted)
 
         class Reached(Delegated):
             find = property(fail)  # type: ignore[assignment]
@@ -73,19 +82,26 @@ def test_no_exception_of_a_host_reaches_the_caller() -> None:
 
         for storage in (Reached(), Called()):
             gate, robot, _ = made(storage)
+            asked.clear()
             error = refuses(EntryError, gate.delegated, robot, FLOW, grant_id())
             kept_nothing(error, "delegations")
+            # A part that failed isn't asked again.
+            assert len(asked) == 1, name
             count += 1
         gate, robot, ada = made(time=fail)
         for call, args in (
             (gate.own, (ada, FLOW)),
             (gate.delegated, (robot, FLOW, grant_id())),
         ):
+            asked.clear()
             error = refuses(EntryError, call, *args)
             kept_nothing(error, "clock")
+            assert len(asked) == 1, name
             count += 1
-        assert count, name
-    assert count == 9 * 4
+    assert count == len(RAISED) * 4
+    printed = capfd.readouterr()
+    leaked = HELD in f"{printed.out}{printed.err}{caplog.text}"
+    assert not leaked
 
 
 def test_a_wrong_answer_is_never_looked_into() -> None:

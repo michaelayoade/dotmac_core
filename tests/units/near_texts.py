@@ -6,6 +6,8 @@ The places are read from the classes themselves, so that a new text of ``actor.p
 
 import dataclasses
 import inspect
+import re
+import unicodedata
 from collections.abc import Callable
 from typing import Final
 from uuid import UUID
@@ -101,6 +103,38 @@ def like_id(base: UUID) -> dict[str, object]:
 
 #: The forms of an ID that are another ID; "equal" is the same; no other is one.
 OTHER_IDS: Final = frozenset({"last bit", "first bit"})
+
+
+#: Every ASCII character, and others that a fold, a trim or a look-alike would take.
+ODD: Final = (
+    *(chr(number) for number in range(128)),
+    *"\x85\xa0\xad\xe9\u0130\u0301\u0660\u200b\u200c\u200d",
+    *"\u2010\u2013\u2028\u2029\u202e\u2060\u212a\u3000\ud800\ufeff\uff0e\uff10",
+)
+NAME: Final = re.compile(r"[A-Za-z][A-Za-z0-9_]*", re.ASCII)
+KEY: Final = re.compile(r"[A-Za-z][A-Za-z0-9_]*\.[A-Za-z][A-Za-z0-9_]*", re.ASCII)
+
+
+def neighbours(base: str) -> tuple[str, ...]:
+    """Give every text one character added, replaced or removed away from ``base``."""
+    found: dict[str, None] = {}
+    for at in range(len(base) + 1):
+        start, end = base[:at], base[at:]
+        for one in ODD:
+            found[f"{start}{one}{end}"] = None
+            if end:
+                found[f"{start}{one}{end[1:]}"] = None
+        if end:
+            found[f"{start}{end[1:]}"] = None
+    found.pop(base, None)
+    return tuple(found)
+
+
+def is_line(text: str) -> bool:
+    """One line of at most 512 characters that isn't blank (K01.1, K11a)."""
+    categories = {unicodedata.category(one) for one in text}
+    broken = categories & {"Cc", "Cs", "Zl", "Zp"}
+    return bool(text.strip()) and len(text) <= 512 and not broken
 
 
 def places(module: object) -> set[str]:

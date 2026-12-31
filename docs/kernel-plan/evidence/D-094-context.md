@@ -1017,3 +1017,35 @@ with space, tab, line end and an invisible character before, after and inside it
 width, composed and decomposed, empty, and of another class; the answer says refused, different or the
 same. One bad line or identity, first, middle or last among good ones, refuses the whole answer. The 226
 entries of all samples of K11a and K11b are noticed by assertion on 3.12 and 3.13.
+
+## The review after the last measure (D-102)
+
+**Figures.** The samples are 226 entries for K11a and K11b together: 126 in the sealed sample and the two
+earlier blind ones, and 100 in the last measure, 50 for each row. The last measure missed 0 of 50 for K11a
+and 1 of 50 for K11b, that one of access (D-102). All 226 are noticed by assertion now, on 3.12 and 3.13.
+An independent access review then found that of 97 mistakes of its own that change something 43 passed,
+28 of them of access. Its planting scripts hold 107 entries: 57 of them passed at `c596018`, 100 are
+noticed now on 3.12 and 3.13. The 7 that pass: 6 change nothing (a replacement that is the same text; an
+f-string without a field; a condition that the order of the checks makes always true, twice; a trim of a
+line end that no line can hold; a trim of leading zeros, which keeps different IDs different), and 1 drops
+`from None` from the refusal of a stored DocType key, which the paper doesn't promise.
+
+**Given up (DEC-035).** No proof that each small mistake of the kinds of the fault tool's extension would
+be noticed, and the last measure is easier than the one before, since repeats count. No further sample.
+
+### Each access promise and what decides it
+
+| Promise | Decided by | Crossed |
+|---|---|---|
+| a line gives only what is stored | text of DocType, action and field names | every text one character away, long ones to 4096, in one of several names |
+| no context after an end or a withdrawal | moment, state, reach, fields, number of lines | end × withdrawn × lines (each reach, mixed, 1 to 6, fields or none) × giver × actor × tenant; the actor's end × reach × withdrawn; end long past and far ahead × lines |
+| only the named service, for an active person | actor, giver's state and kind | in the same product |
+| time is the gate's, in UTC | type and zone of clock and end | each thing that isn't a `datetime` in UTC × reach × withdrawn |
+| every entry, line and name is judged, and an actor of no other entry is taken | number, position | 1 to 9, a wrong one at each place |
+| nothing is missing that was stored | each part of `Line` and `Delegation` | each left out once |
+| a failed part gives no context and says nothing | each built-in exception class, each place | class × place; asked once; nothing returned, printed or logged |
+| only the own gate says `made` | which parts two gates share | entries, storage, clock, none, all |
+
+**Not crossed, and why.** Text × state, moment or tenant: a line is judged when it is made, before any of
+them is looked at. Order of lines × reach beyond the shapes above. Tenant is only carried (K12a judges it).
+More than nine entries, lines or names; two calls on threads; exceptions that aren't an `Exception`.

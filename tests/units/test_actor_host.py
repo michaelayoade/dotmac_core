@@ -10,8 +10,9 @@ from itertools import product
 from operator import getitem
 from typing import Any, override
 
+import pytest
 from fixed import gives, read, refuses, said
-from hostile import HELD, RAISED, Hostile, kept_nothing, shown
+from hostile import HELD, OF_PYTHON, RAISED, Hostile, kept_nothing, shown
 from lets_in_access import ADA, NOW, Says, Stored, clock
 
 from dotmac_core.actor import (
@@ -69,15 +70,30 @@ def places(raised: Callable[[], Exception]) -> dict[str, tuple[str, Any]]:
     }
 
 
-def test_no_exception_of_a_host_reaches_the_caller() -> None:
+def test_no_exception_of_a_host_reaches_the_caller(
+    capfd: pytest.CaptureFixture[str], caplog: pytest.LogCaptureFixture
+) -> None:
+    classes = {one.__name__ for one in OF_PYTHON}
+    assert classes >= {"OSError", "ConnectionError", "TimeoutError", "MemoryError"}
     count = 0
     for name, raised in RAISED.items():
-        for place, (part, desk) in places(raised).items():
+        asked: list[int] = []
+
+        def counted(raised: Callable[[], Exception] = raised) -> Exception:
+            asked.append(1)  # noqa: B023  # used at once
+            return raised()
+
+        for place, (part, desk) in places(counted).items():
+            asked.clear()
             error = refuses(EntryError, desk.actor, "ada")
             kept_nothing(error, part)
+            # A part that failed isn't asked again.
+            assert len(asked) == 1, (name, place)
             count += 1
-            assert count, (name, place)
-    assert count == 9 * 5
+    assert count == len(RAISED) * 5
+    printed = capfd.readouterr()
+    leaked = HELD in f"{printed.out}{printed.err}{caplog.text}"
+    assert not leaked
 
 
 def test_the_issuer_is_asked_when_the_entry_is_made_and_never_again() -> None:

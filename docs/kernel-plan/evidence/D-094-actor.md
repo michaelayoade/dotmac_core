@@ -1056,3 +1056,38 @@ with space, tab, line end and an invisible character before, after and inside it
 width, composed and decomposed, empty, and of another class; the answer says refused, different or the
 same. One bad line or identity, first, middle or last among good ones, refuses the whole answer. The 226
 entries of all samples of K11a and K11b are noticed by assertion on 3.12 and 3.13.
+
+## The review after the last measure (D-102)
+
+**Figures.** The samples are 226 entries for K11a and K11b together: 126 in the sealed sample and the two
+earlier blind ones, and 100 in the last measure, 50 for each row. The last measure missed 0 of 50 for K11a
+and 1 of 50 for K11b, that one of access (D-102). All 226 are noticed by assertion now, on 3.12 and 3.13.
+An independent access review then found that of 97 mistakes of its own that change something 43 passed,
+28 of them of access. Its planting scripts hold 107 entries: 57 of them passed at `c596018`, 100 are
+noticed now on 3.12 and 3.13. The 7 that pass: 6 change nothing (a replacement that is the same text; an
+f-string without a field; a condition that the order of the checks makes always true, twice; a trim of a
+line end that no line can hold; a trim of leading zeros, which keeps different IDs different), and 1 drops
+`from None` from the refusal of a stored DocType key, which the paper doesn't promise.
+
+**Given up (DEC-035).** No proof that each small mistake of the kinds of the fault tool's extension would
+be noticed, and the last measure is easier than the one before, since repeats count. No further sample.
+
+**D-096** (an identity listed twice let the live one sign in) is repaired and held, at every two places
+among up to nine identities.
+
+### Each access promise and what decides it
+
+| Promise | Decided by | Crossed |
+|---|---|---|
+| only the right pair signs in | text of issuer and outside ID; in the evidence, the entry and each stored row | every text one character away, on a name, a number, a mail address and URLs with and without a port, on each side; longer differences listed; number of rows 1 to 9 with each fault at each place, beside the live one at each place |
+| only one subject, active and of the right kind | state, kind, number, position | number × position × fault; kind × state × moment |
+| only inside the interval | moment (microseconds, first, last, epoch), type and zone of clock and claims | moment × interval × kind × state; each thing that isn't a `datetime` in UTC at clock, start and end |
+| nothing is missing that was stored | each part of `Subject`, `Identity`, `Verified` | each left out once |
+| a failed part signs nobody in and says nothing | each built-in exception class, each place | class × place; asked once; nothing returned, printed or logged |
+| only the own entry says `made` | which parts two entries share | verifier, directory, clock, none, all × an end at the last moment and before it |
+
+**Not crossed here, and why.** Reach and tenant don't exist for an actor. Text × moment is in the small
+world (another issuer at each tick); text × state too (near texts in withdrawn and live rows), and the
+number test holds another text in both. More than nine rows, two calls on threads, and exceptions that
+aren't an `Exception` (the paper promises nothing for them). The issuer of a verifier that raises when the
+entry is made (nothing promised).
