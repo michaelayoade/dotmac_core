@@ -297,7 +297,7 @@ def ask[T, F](kind: Field[T, F], value: object) -> Accepted[T] | Rejected[F] | N
 def is_tuple_of_faults(errors: object) -> bool:
     """Say whether it is exactly a tuple, with at least one fault."""
     # Exactly, as for values: a class of its own would answer for itself.
-    return type(errors) is tuple and errors != ()
+    return type(errors) is tuple and errors > ()
 
 
 def judge[T, F](
