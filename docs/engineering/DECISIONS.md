@@ -14,6 +14,7 @@ Use the [decision hierarchy](../../ROADMAP.md#decision-hierarchy) first. Apply t
 | Staffing and pace | DEC-004 autonomous dispatch, DEC-005 and DEC-006 | DEC-003 and the numerical limit in DEC-004 are historical. Workspace and runtime limits, single writers and independent review still apply. |
 | Implementation | DEC-007 | Earlier exceptions allowing the coordinator to build small changes are retired. |
 | Core integration | DEC-014, DEC-016 and DEC-018 | DEC-018 replaces the licence decision in DEC-015. Core pushes and CI are authorised through the protected PR process. No outside contributions, release, package publication or deployment. |
+| Unit of delivery | DEC-036, releases 0.1 to 1.0, 0.1 first | Work is no longer ordered towards the whole Kernel as the first deliverable. Publishing stays reserved. |
 | Roadmap execution | DEC-008 as amended for Core | Earlier requests for fresh owner approval of covered work are superseded. The coordinator still assigns eligible work. P5 selection, publication, deployment and the other decisions listed as reserved in DEC-008 remain with the owner. |
 
 ## Recorded direction
@@ -296,6 +297,29 @@ Principles: DP04, DP13, DP19, DP34, DP38. One reviewer would drop the limit and 
 *Given up, and said in every acceptance:* no proof that each small mistake of the kinds of the extension would be noticed; and the last measure is easier than the one before, since repeats count.
 
 Principles: DP04, DP13, DP19, DP25, DP34. Reconsider if a fault turns up in an accepted row that its tests should have noticed.
+
+**DEC-036 · 31 December 2026 · The unit of delivery is a complete, usable set: Core is delivered in releases, 0.1 first.** Authority: the owner's direction of this day. The boundaries are the coordinator's, as the owner asked that they respect the dependency graph.
+
+| Release | What somebody can do with it | Rows |
+|---|---|---|
+| 0.1 | Typed records with extensible fields | K01–K05, K05.1a–c |
+| 0.2 | DocTypes, relationships, registry and lifecycle rules | K06a–c, K07a, K07b, K08a, K08b, K15a |
+| 0.3 | Composition of modules | K19a, K19b |
+| 0.4 | Contracts of identity, tenancy and permissions | K11.0, K11a, K11b, K12a, K13a, K13b |
+| 0.5 | Storage and transactions, with tenants kept apart by the database | K09a–d, K10a–c, K12b, K12c, K07c |
+| 0.6 | Commands, audit and events | K16a–d, K17a, K17b, K18a–c |
+| 0.7 | Creating, reading, changing and deleting, transitions, relationship operations, administration of access | K14a–d, K15b, K07d, K12d, K13c |
+| 1.0 | The whole Kernel, composed and qualified | K19c–e |
+
+*Two changes to the owner's list, both from the queue.* Commands, audit and events come before reading and writing, since K14a needs K16d, and that needs K17b and K18b. K15a needs only K06c and goes into 0.2. Release 0.4 describes and compiles rights; the database enforces them from 0.5 on, and 0.4 says so. K09a needs K19b, so that 0.4 and 0.5 can be built side by side.
+
+*Rules.* Every cycle aims at a release, and the smallest complete set is finished before the scope grows. A release is ready when all its rows are accepted, and an independent consumer, which installs the built package and uses public names only, shows what it's for. Accepted rows stay accepted unless evidence breaks a mandatory guarantee. Improvements to engineering have a backlog of their own and hold no release, unless a mandatory gate can't be shown without them. Reports give the time between completed releases, beside the counts of rows.
+
+*Now:* K05.1b and K05.1c go before all else wherever builders, reviewers or computer time are short. The other reopened rows go on beside them, as nothing in 0.1 waits for them. DEC-028 stays: no new assignments, apart from the definition and the consumer of 0.1.
+
+*Not included:* publishing. 0.1 is an internally qualified release candidate; whether and where it's published stays with the owner (DEC-018, DP36).
+
+Principles: DP01, DP13, DP18, DP20, DP33, DP35, DP36, CP05. Reconsider when a release can't be used without a row of a later one.
 
 ## Recording a material choice
 
