@@ -1,7 +1,7 @@
 """One question for every definition and answer: does it stay as it was made?"""
 
 from collections.abc import Callable
-from dataclasses import fields
+from dataclasses import FrozenInstanceError, fields
 
 
 def gives[**P, T](call: Callable[P, T], /, *args: P.args, **kwargs: P.kwargs) -> T:
@@ -39,8 +39,12 @@ def said[**P](call: Callable[P, object], /, *args: P.args, **kwargs: P.kwargs) -
 def assert_fixed(answer: object) -> None:
     __tracebackhide__ = True
     for name in ["extra", *(field.name for field in fields(answer))]:
-        refused = said(setattr, answer, name, 1).partition(":")[0]
-        assert refused in ("FrozenInstanceError", "TypeError"), refused
+        refused: object = None
+        try:
+            setattr(answer, name, 1)
+        except Exception as raised:  # noqa: BLE001  # its class is asserted
+            refused = raised
+        assert isinstance(refused, (FrozenInstanceError, TypeError)), repr(refused)
     assert not hasattr(answer, "__dict__")
 
 
