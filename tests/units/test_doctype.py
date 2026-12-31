@@ -395,6 +395,24 @@ def test_nothing_of_it_can_be_replaced() -> None:
         assert answer.startswith(("TypeError: ", "ValueError: ")), answer
 
 
+def _as_copy_replace(made: object, /, **changes: object) -> object:
+    """Do what ``copy.replace`` of Python 3.13 does; 3.12 has none."""
+    how = getattr(type(made), "__replace__", None)
+    if how is None:
+        msg = "replacement isn't supported"
+        raise TypeError(msg)
+    return how(made, **changes)
+
+
+def test_copy_replace_makes_no_kind() -> None:
+    """3.13 has ``copy.replace``; on 3.12 its rule is asked by hand."""
+    node = gives(define, "sample.node", 1, own().Node).doctype
+    for replacing in (_as_copy_replace, getattr(copy, "replace", _as_copy_replace)):
+        for changes in ({}, {"key": "sample.other"}, {"revision": 2}):
+            answer = said(replacing, node, **changes)
+            assert answer.startswith(("TypeError: ",)), answer
+
+
 def test_a_kind_is_read_from_what_define_gives() -> None:
     made = gives(define, "sample.node", 1, own().Node)
     got = gives(eq, made.doctype, gives(define, "sample.node", 1, own().Node).doctype)
