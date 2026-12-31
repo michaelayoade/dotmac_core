@@ -1,6 +1,6 @@
 # dotmac-core 0.1.0
 
-Typed, immutable records with validation and fields that others can add. Python 3.12 and 3.13, no dependencies, MIT licence. Install: `pip install dotmac_core-0.1.0-py3-none-any.whl`. The examples are one program.
+Typed, immutable records with validation and fields that others can add. Python 3.12 and 3.13, no dependencies, MIT licence. Install the wheel with `pip install`. The examples are one program.
 
 ## Describe a record and make one
 
@@ -26,7 +26,7 @@ fern = Plant(name="Fern", height=Decimal("12.5"), sown=None)
 assert fern.bed == "north"
 ```
 
-Write each field as `name: Declared[type] = field(kind)`, in the class itself. `Nullable`: `None` is an answer, but has to be said. `default=`: it may be left out. Records never change. Wrong values raise `RecordError`, with `.errors`; a wrong description `DefinitionError`.
+Write each field as `name: Declared[type] = field(kind)`, in the class itself. `Nullable`: `None` is an answer, but must be said. `default=`: it may be left out. Records never change. Wrong values raise `RecordError`, with `.errors`; a wrong description `DefinitionError`.
 
 ## Values from outside: a typed answer
 
@@ -41,9 +41,9 @@ assert answer == Rejected((name, height, UnknownField("colour")))
 assert [one.name for one in values_of(fern).items if not one.given] == ["bed"]
 ```
 
-The answer is `Accepted(value)` or `Rejected(errors)`, with everything wrong at once, and no exception. Only a schema that doesn't extend the record's own raises `DefinitionError`. An error is a `SchemaFault`: `Refused`, `UnknownField`, or `WrongType` if what was given is no mapping or has a key that is no text. Nothing is converted: `"3"` is no number. `values_of` tells what was given.
+The answer is `Accepted(value)` or `Rejected(errors)`, with everything wrong at once. Only a schema that doesn't extend the record's own raises, `DefinitionError`. An error is a `SchemaFault`: `Refused`, `UnknownField`, or `WrongType` if what was given is no mapping or has a key that is no text. Nothing is converted: `"3"` is no number. `values_of` tells what was given.
 
-The kinds, each with its settings, its value and its faults. Settings are named; `minimum` and `maximum` may be left out. Each can also answer `IsMissing`, `IsNull` and `WrongType`, together `Absence`.
+The kinds, with settings, value and faults. Settings are named; `minimum` and `maximum` may be left out. Each also has `Absence`: `IsMissing`, `IsNull`, `WrongType`.
 
 - `text_field`: `TextField(max_length, min_length=1)`, `str` of one line. `TextFault`: `IsEmpty`, `ForbiddenCharacter`, `TooShort`, `TooLong`.
 - `integer_field`: `IntegerField(minimum, maximum)`, `int` of 64 bits. `IntegerFault`: `TooSmall`, `TooLarge`.
@@ -85,24 +85,22 @@ assert isinstance(answer, Accepted)
 assert values_of(answer.value).read("own.colour", str) == "red"
 ```
 
-`Kinds` holds what your program lets data choose. A wrong choice is `Rejected` with a `KindFault`: `UnknownKind`, `WrongSetting`, or a `SchemaFault` about the settings. The paper K05.1c has the table of codes and settings.
+`Kinds` holds what your program lets data choose. A wrong choice is `Rejected` with a `KindFault`: `UnknownKind`, `WrongSetting`, or a `SchemaFault` about the settings. K05.1c has the table of codes and settings.
 
 ## A kind of your own
 
 ```python
 from dataclasses import dataclass
-from typing import final, override
+from typing import override
 from dotmac_core.conformance import problems
 from dotmac_core.fields import Absence, FieldType, absence
 
 
-@final
 @dataclass(frozen=True, slots=True)
 class NotEven:
     pass
 
 
-@final
 @dataclass(frozen=True, slots=True, kw_only=True)
 class EvenField(FieldType[int, Absence | NotEven]):
     @property
@@ -120,23 +118,23 @@ class EvenField(FieldType[int, Absence | NotEven]):
 assert problems(EvenField(), good=(0, 4), wrong=(3,)) == ()
 ```
 
-Use it as any other: `field(EvenField())`. A setting is one more line in the class, such as `most: int = 100`. Settings and values can't change. `problems` names what is wrong with a kind, but not a fault that holds the refused value: see to that yourself. A record takes from a kind only its exact `value_type`, and null only for null; all else is `WrongType`.
+Use it as any other: `field(EvenField())`. `@final` is optional. A setting is one more line in the class, such as `most: int = 100`; refuse a wrong one in `__post_init__` with `DefinitionError(setting, rule)`, two texts, kept as `.setting` and `.rule`. Settings and values can't change. `problems` gives a tuple of texts, one for each problem, empty if none. It doesn't see a fault that holds the refused value: avoid that. A record takes only the exact `value_type`, and null only for null; all else is `WrongType`.
 
-To let data choose it, add to `Kinds((*BUILT_IN, ...))` `ReadyKind("garden.even", EvenField())`, or `KindWithSettings("garden.even", record=EvenSettings, make=make_even)`: a record of settings, and a function that makes the kind from one. For values such as `tuple[int, int]` see K05.1b.
+To let data choose it, add to `Kinds((*BUILT_IN, ...))` `ReadyKind("garden.even", EvenField())`, or `KindWithSettings("garden.even", record=EvenSettings, make=make_even)`: a record of settings, and a function that makes the kind from one. A `DefinitionError` raised there reaches data as `WrongSetting`, with the same `setting` and `rule`. Read a value with `values_of(record).read_by("own.count", EvenField())`. K05.1b: values such as `tuple[int, int]`.
 
 ## Limits
 
 - It doesn't store, read or write JSON or pickle, convert, change a record into a new one, link records, know users, rights or tenants, keep definitions made from data, or decide who may add a field. `problems` is slow on very deep values.
-- For the type checkers the errors inside `Refused` are of type `object`: use `match` or `isinstance`. `UnknownField` and `UnknownKind` repeat the given name, but `""` for a kind code that is no text. `rule` in `WrongSetting` is English, not a code; its wording may change, as that of every message.
-- With `from __future__ import annotations` only the type checkers see a wrong written type. They miss a field declared indirectly, as in `name: Declared[str] = PREPARED`; the class refuses nearly all of these, and `tools/declarations.py` in the source finds the rest.
+- For the type checkers the errors inside `Refused` are of type `object`: use `match` or `isinstance`. `UnknownField` and `UnknownKind` repeat the given name, but `""` for a kind code that is no text. `rule` in `WrongSetting` is English, not a code; messages may change.
+- With `from __future__ import annotations` only the type checkers see a wrong written type. They miss a field declared indirectly, as in `name: Declared[str] = PREPARED`; the class refuses nearly all, and `tools/declarations.py` in the source the rest.
 
 ## What is promised
 
-These names and those in the list of kinds, as the papers K01.1 to K05.1c describe them. Others are internal.
+These names and those in the list of kinds, as the papers K01.1 to K05.1c describe them. Others are internal. The papers (`docs`) and all that they link to are in the source, `github.com/michaelayoade/dotmac_core`.
 
-- `schema`: `Record`, `Schema`, `Member`, `schema_of`, `Refused`, `UnknownField`, `SchemaFault`, `RecordError`
+- `schema`: `Record`, `Schema`, `Member`, `schema_of`, `Refused`, `UnknownField`, `SchemaFault`, `RecordError`; `conformance`: `problems`
 - `fields`: `FieldType`, `Field`, `Accepted`, `Rejected`, `DefinitionError`, `MISSING`, `Missing`, `Absence`, `IsMissing`, `IsNull`, `WrongType`, `TooSmall`, `TooLarge`, `absence`
-- `declared`: `Declared`, `field`, `is_declared`; `record`: `record_from`, `values_of`, `part_of`; `values`: `Values`, `Value`; `conformance`: `problems`
+- `declared`: `Declared`, `field`, `is_declared`; `record`: `record_from`, `values_of`, `part_of`; `values`: `Values`, `Value`
 - `kinds`: `Kinds`, `Kind`, `ReadyKind`, `KindWithSettings`, `BUILT_IN`, `Built`, `KindFault`, `UnknownKind`, `WrongSetting`
 
 0.1.x only repairs: no promise gets narrower, and no fault type, `FieldType` or `BUILT_IN` gets anything new. From 0.2 on, the changes say what breaks and how to move. The built-in kinds keep their codes and settings. **Changes:** 0.1.0, the first version.
