@@ -493,3 +493,28 @@ def test_a_field_asked_for_with_no_code_around_it_is_no_crash() -> None:
         check=False,
     )
     assert (done.returncode, done.stderr) == (0, "")
+
+
+@dataclass(frozen=True)
+class GivesNull(FieldType[int, WrongType]):
+    """A kind with a mistake: it answers null to whatever it is asked."""
+
+    @property
+    @override
+    def value_type(self) -> type[int]:
+        return int
+
+    @override
+    def validate(self, value: object) -> Accepted[int]:
+        return Accepted(None)  # type: ignore[arg-type]  # the mistake
+
+
+def test_null_is_an_answer_to_null_only() -> None:
+    member = gives(Member, "a", gives(GivesNull))
+    answer = gives(member.validate, None)
+    assert type(answer) is Accepted
+    for judged in (0, "", False, SaysEqual()):
+        heard = gives(member.validate, judged)
+        assert type(heard) is Rejected, judged
+        told = [type(one) for one in heard.errors]
+        assert told == [WrongType]
