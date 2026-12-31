@@ -23,8 +23,10 @@ import check
 STUBLESS: Final = ("tools", "src", "tests")
 #: Judged as a whole; of the tests, the files that ``check.TYPED`` names.
 FOLDERS: Final = ("tools", "src")
+#: A letter or a digit straight after ``ignore`` makes another word of it, as
+#: Python's own reader has it; an underscore doesn't.
 MENTION: Final = re.compile(
-    r"type\s*:\s*ignore|(?<![\w-])(?:pyright|mypy)\s*:", re.IGNORECASE
+    r"\btype\s*:\s*ignore(?![^\W_])|(?<![\w-])(?:pyright|mypy)\s*:", re.IGNORECASE
 )
 SETTING: Final = re.compile(r"\s*#\s*(?:pyright|mypy)\s*:", re.IGNORECASE)
 CODE: Final = r"[a-z][a-z0-9-]*"
@@ -35,8 +37,8 @@ ALLOWED: Final = re.compile(
 WORDS: Final = re.compile(r"[A-Za-z]{2}")
 SAID: Final = (
     "the one spelling is `# type: ignore[code]  # the reason`, at the end of a line "
-    "of code: `[code, code]` for two, no space before `[`, the reason there or in a "
-    "comment straight above; no other comment mentions an ignore or a setting"
+    "of code: more codes separated by `, `, no space before `[`, the reason there "
+    "or in a comment straight above; no other comment mentions an ignore or a setting"
 )
 
 
