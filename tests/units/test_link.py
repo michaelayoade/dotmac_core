@@ -129,7 +129,8 @@ def test_it_takes_data_and_fields_from_elsewhere() -> None:
 
 @pytest.mark.parametrize("link", [LINK, LATER, ANY], ids=["class", "name", "any"])
 def test_it_keeps_the_rules_of_every_kind(link: FieldType[object, object]) -> None:
-    assert problems(link, good=(ONE,), wrong=(OTHER, SEVEN)) == ()
+    said = problems(link, good=(ONE,), wrong=(OTHER, SEVEN), not_made_again=(Ref,))
+    assert said == ()
 
 
 def test_it_says_what_it_was_given() -> None:

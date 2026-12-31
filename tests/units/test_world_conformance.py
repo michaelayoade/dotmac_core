@@ -7,7 +7,7 @@ compared sorted, and none may stand twice.
 
 import signal
 from collections.abc import Callable, Iterator
-from dataclasses import dataclass, field
+from dataclasses import InitVar, dataclass, field
 from datetime import date
 from functools import partial
 from inspect import currentframe
@@ -822,6 +822,8 @@ class Judging(FieldType[object, object]):
     @property
     @override
     def written_type(self) -> object:
+        if self.of is frozenset:
+            return frozenset[object]
         return tuple[object, ...] if self.of is tuple else self.of
 
     @override
@@ -868,3 +870,294 @@ def test_a_part_that_stands_at_two_places_is_broken_at_each() -> None:
     assert once(problems, everywhere, good=(both,), wrong=(1,)) == ()
     for rule in ("first place", "second place", "not the deeper"):
         assert once(problems, Judging(tuple, rule), good=(both,), wrong=(1,)) == MORE
+
+
+def untried(of: str, number: int = 1) -> str:
+    return f"good value {number}: can't be tried with something else inside: {of}"
+
+
+@dataclass(frozen=True)
+class NeedsSetup:
+    """Made only with something that it doesn't keep."""
+
+    x: object
+    setup: InitVar[int]
+
+
+@dataclass(frozen=True)
+class HasSetup:
+    """The same, but what it doesn't keep has a default."""
+
+    x: object
+    setup: InitVar[int] = 0
+
+
+@dataclass(frozen=True, slots=True)
+class Reckoned:
+    """One part is given to it, one it works out."""
+
+    x: object
+    seen: object = field(init=False, default=1)
+
+
+@dataclass(frozen=True)
+class TakesOnce:
+    """Takes a number and keeps its text, so it can't be made again as it is."""
+
+    x: object
+
+    def __post_init__(self) -> None:
+        if type(self.x) is not int:
+            msg = "must be a number"
+            raise TypeError(msg)
+        object.__setattr__(self, "x", str(self.x))
+
+
+@dataclass(frozen=True)
+class OwnRule:
+    """Refuses anything but a number: its own refusal."""
+
+    x: object
+
+    def __post_init__(self) -> None:
+        if type(self.x) is not int:
+            msg = "must be a number"
+            raise ValueError(msg)
+
+
+RULES |= {
+    "any needs setup": lambda v: type(v) is NeedsSetup,
+    "needs setup, a number": lambda v: type(v) is NeedsSetup and type(v.x) is int,
+    "any has setup": lambda v: type(v) is HasSetup,
+    "any reckoned": lambda v: type(v) is Reckoned,
+    "any takes once": lambda v: type(v) is TakesOnce,
+    "any own rule": lambda v: type(v) is OwnRule,
+    "any tuple": lambda v: type(v) is tuple,
+    "any box": lambda v: type(v) is Box,
+}
+
+CANT_BE_TRIED = {
+    "a needed init variable": (NeedsSetup(1, 2), "any needs setup"),
+    "though the kind looks": (NeedsSetup(1, 2), "needs setup, a number"),
+    "a part that is worked out": (Reckoned(1), "any reckoned"),
+    "a class that takes its part once": (TakesOnce(1), "any takes once"),
+}
+
+
+@pytest.mark.parametrize("name", CANT_BE_TRIED)
+def test_what_can_not_be_made_again_is_said(name: str) -> None:
+    good, rule = CANT_BE_TRIED[name]
+    kind = Judging(type(good), rule)
+    said_ = once(problems, kind, good=(good,), wrong=(1,))
+    lacking = untried(type(good).__name__)
+    assert lacking in said_, said_
+    expected = {lacking}
+    if rule == "any reckoned":  # its other part is tried, and taken
+        expected.add(MORE[0])
+    assert same(said_, expected), said_
+
+
+@pytest.mark.parametrize(
+    ("good", "rule"),
+    [((NeedsSetup(1, 2),), "any tuple"), (Box(NeedsSetup(1, 2)), "any box")],
+)
+def test_it_is_said_however_deep_it_stands(good: object, rule: str) -> None:
+    kind = Judging(type(good), rule)
+    said_ = once(problems, kind, good=(good,), wrong=(1,))
+    assert same(said_, {untried("NeedsSetup"), MORE[0]}), said_
+
+
+def test_it_is_said_of_the_value_that_it_is() -> None:
+    kind = Judging(tuple, "any tuple")
+    said_ = once(problems, kind, good=((1,), (NeedsSetup(1, 2),)), wrong=(1,))
+    second = untried("NeedsSetup", 2)
+    third = "good value 2: accepted with something else inside"
+    assert same(said_, {MORE[0], second, third}), said_
+
+
+def test_what_a_class_refuses_itself_is_refused() -> None:
+    kind = Judging(OwnRule, "any own rule")
+    assert once(problems, kind, good=(OwnRule(1),), wrong=(1,)) == ()
+
+
+def test_an_init_variable_with_a_default_is_tried() -> None:
+    kind = Judging(HasSetup, "any has setup")
+    assert once(problems, kind, good=(HasSetup(1),), wrong=(1,)) == MORE
+
+
+@dataclass(frozen=True, slots=True)
+class ReckonedNothing:
+    """Its only part is worked out, and is nothing."""
+
+    x: object = field(init=False, default=None)
+
+
+RULES |= {
+    "any reckoned nothing": lambda v: type(v) is ReckonedNothing,
+    "any set that holds it": lambda v: type(v) is frozenset and MISSING in v,
+}
+
+
+# ``None`` as a part is a part like any other: it is no place to add something.
+@pytest.mark.parametrize(
+    ("good", "rule", "lines"),
+    [
+        (NeedsSetup(None, 2), "any needs setup", {untried("NeedsSetup")}),
+        (ReckonedNothing(), "any reckoned nothing", {untried("ReckonedNothing")}),
+        ((NeedsSetup(None, 2),), "any tuple", {untried("NeedsSetup"), MORE[0]}),
+        (Box(NeedsSetup(None, 2)), "any box", {untried("NeedsSetup"), MORE[0]}),
+    ],
+    ids=["needs setup", "worked out", "in a tuple", "in a part"],
+)
+def test_a_part_that_is_nothing_is_tried_too(
+    good: object, rule: str, lines: set[str]
+) -> None:
+    kind = Judging(type(good), rule)
+    said_ = once(problems, kind, good=(good,), wrong=(1,))
+    assert same(said_, lines), said_
+
+
+def test_something_is_added_to_a_set_that_holds_what_marks_a_missing_value() -> None:
+    kind = Judging(frozenset, "any set that holds it")
+    good = frozenset({MISSING})
+    assert once(problems, kind, good=(good,), wrong=(1,)) == MORE
+
+
+@dataclass(frozen=True)
+class SetUpFurther(NeedsSetup):
+    """Another class, though it comes from a named one."""
+
+
+RULES |= {
+    "any set up further": lambda v: type(v) is SetUpFurther,
+    "a box of a set up number": lambda v: (
+        type(v) is Box
+        and type(v.extra) is int
+        and type(v.part) is NeedsSetup
+        and type(v.part.x) is int
+    ),
+}
+
+
+def unneeded(of: str, why: str) -> str:
+    return f"named in not_made_again, but {why}: {of}"
+
+
+NO_ONE = "no good value holds one"
+EVERY_PLACE = "every place of it can be made again"
+
+
+@pytest.mark.parametrize("rule", ["any needs setup", "needs setup, a number"])
+def test_a_named_class_that_can_not_be_made_again_is_passed_over(rule: str) -> None:
+    kind = Judging(NeedsSetup, rule)
+    good = (NeedsSetup(1, 2),)
+    assert once(problems, kind, good=good, wrong=(1,)) == (untried("NeedsSetup"),)
+    named = once(problems, kind, good=good, wrong=(1,), not_made_again=(NeedsSetup,))
+    assert named == ()
+
+
+def test_the_places_of_a_named_class_that_can_be_made_are_still_tried() -> None:
+    kind = Judging(Reckoned, "any reckoned")
+    said_ = once(
+        problems, kind, good=(Reckoned(1),), wrong=(1,), not_made_again=(Reckoned,)
+    )
+    assert said_ == MORE
+
+
+@pytest.mark.parametrize(
+    ("good", "rule", "of", "why"),
+    [
+        (1, "any tuple", NeedsSetup, NO_ONE),
+        (HasSetup(1), "any has setup", HasSetup, EVERY_PLACE),
+    ],
+    ids=["not met", "can be made again"],
+)
+def test_a_class_named_without_need_is_a_problem(
+    good: object, rule: str, of: type[object], why: str
+) -> None:
+    value = (good,) if rule == "any tuple" else good
+    kind = Judging(type(value), rule)
+    said_ = once(problems, kind, good=(value,), wrong=(1,), not_made_again=(of,))
+    assert same(said_, {MORE[0], unneeded(of.__name__, why)}), said_
+
+
+def test_a_class_is_met_in_any_good_value() -> None:
+    kind = Judging(tuple, "any tuple")
+    good = ((1,), (NeedsSetup(1, 2),))
+    said_ = once(problems, kind, good=good, wrong=(1,), not_made_again=(NeedsSetup,))
+    assert same(said_, {MORE[0], "good value 2: " + MORE[0].split(": ")[1]}), said_
+
+
+def test_a_class_that_comes_from_a_named_one_is_not_named() -> None:
+    kind = Judging(SetUpFurther, "any set up further")
+    said_ = once(
+        problems,
+        kind,
+        good=(SetUpFurther(1, 2),),
+        wrong=(1,),
+        not_made_again=(NeedsSetup,),
+    )
+    expected = {untried("SetUpFurther"), unneeded("NeedsSetup", NO_ONE)}
+    assert same(said_, expected), said_
+
+
+class Elsewhere:
+    """Another author's, who took the same name."""
+
+    @dataclass(frozen=True)
+    class NeedsSetup:
+        x: object
+        setup: InitVar[int]
+
+
+RULES |= {"any set up elsewhere": lambda v: type(v) is Elsewhere.NeedsSetup}
+
+
+def test_a_class_is_named_itself_and_not_its_name() -> None:
+    kind = Judging(Elsewhere.NeedsSetup, "any set up elsewhere")
+    said_ = once(
+        problems,
+        kind,
+        good=(Elsewhere.NeedsSetup(1, 2),),
+        wrong=(1,),
+        not_made_again=(NeedsSetup,),
+    )
+    lacking = untried("Elsewhere.NeedsSetup")
+    assert same(said_, {lacking, unneeded("NeedsSetup", NO_ONE)}), said_
+
+
+def test_a_named_class_inside_another_is_passed_over_and_the_other_tried() -> None:
+    kind = Judging(Box, "a box of a set up number")
+    good = (Box(NeedsSetup(1, 2)),)
+    assert once(problems, kind, good=good, wrong=(1,)) == (untried("NeedsSetup"),)
+    assert once(
+        problems, kind, good=good, wrong=(1,), not_made_again=(NeedsSetup,)
+    ) == (())
+    said_ = once(problems, kind, good=good, wrong=(1,), not_made_again=(Box,))
+    assert same(said_, {untried("NeedsSetup"), unneeded("Box", EVERY_PLACE)}), said_
+
+
+def test_another_class_inside_a_named_one_is_said_as_before() -> None:
+    kind = Judging(NeedsSetup, "any needs setup")
+    good = (NeedsSetup(Reckoned(1), 2),)
+    said_ = once(problems, kind, good=good, wrong=(1,), not_made_again=(NeedsSetup,))
+    assert said_ == (untried("Reckoned"),)
+
+
+def test_what_one_kind_names_says_nothing_of_the_kind_beside_it() -> None:
+    first = Judging(NeedsSetup, "any needs setup")
+    second = Judging(ReckonedNothing, "any reckoned nothing")
+    one = (NeedsSetup(1, 2),)
+    two = (ReckonedNothing(),)
+    for _ in range(2):
+        assert once(
+            problems, first, good=one, wrong=(1,), not_made_again=(NeedsSetup,)
+        ) == (())
+        said_ = once(
+            problems, second, good=two, wrong=(1,), not_made_again=(NeedsSetup,)
+        )
+        expected = {untried("ReckonedNothing"), unneeded("NeedsSetup", NO_ONE)}
+        assert same(said_, expected), said_
+        assert once(
+            problems, second, good=two, wrong=(1,), not_made_again=(ReckonedNothing,)
+        ) == (())
