@@ -7,7 +7,7 @@ An expected answer is plain things only; the program's answer is taken apart.
 
 from collections.abc import Callable, Iterable
 from datetime import UTC, datetime, timedelta
-from functools import partial
+from functools import cache, partial
 from itertools import permutations, product
 from typing import Any, NamedTuple, override
 from uuid import UUID
@@ -149,7 +149,8 @@ def door(issuer: str) -> Door:
 
 def line(number: int) -> Line:
     reach = Reach.ALL if number % 2 else Reach.OWN
-    return Line(
+    return gives(
+        Line,
         doctype=f"sample.node{number}",
         action="change",
         reach=reach,
@@ -157,7 +158,10 @@ def line(number: int) -> Line:
     )
 
 
-LINES = (line(0), line(1), line(2), line(3))
+@cache
+def lines_stored() -> tuple[Line, ...]:
+    """Make the four lines once, inside the test that asks."""
+    return (line(0), line(1), line(2), line(3))
 
 
 class Stored(NamedTuple):
@@ -176,12 +180,13 @@ class Stored(NamedTuple):
 
 
 def delegation(one: Stored) -> Delegation:
-    return Delegation(
+    return gives(
+        Delegation,
         id=anew(one.id),
         giver_id=anew(one.giver_id),
         service_id=anew(one.service_id),
         tenant_id=anew(one.tenant),
-        lines=LINES[: LINE_COUNTS.get(one.id, 1)],
+        lines=lines_stored()[: LINE_COUNTS.get(one.id, 1)],
         valid_until=one.until,
         withdrawn=one.withdrawn,
     )
@@ -397,7 +402,9 @@ class World:
 
     def pair(self, one: Stored) -> tuple[Delegation, Subject]:
         if one not in self.pairs:
-            subject = Subject(id=anew(one.subject), kind=one.kind, active=one.active)
+            subject = gives(
+                Subject, id=anew(one.subject), kind=one.kind, active=one.active
+            )
             self.pairs[one] = (delegation(one), subject)
         return self.pairs[one]
 
@@ -619,19 +626,23 @@ def line_cases(world: World) -> None:
         "valid_until": ENDS[FIRST],
         "withdrawn": False,
     }
-    built = OwnLine(
-        doctype="sample.node", action="change", reach=Reach.OWN, fields=frozenset()
+    built = gives(
+        OwnLine,
+        doctype="sample.node",
+        action="change",
+        reach=Reach.OWN,
+        fields=frozenset(),
     )
-    bad: tuple[object, ...] = (None, "line", Reach.OWN, {}, (LINES[0],), built)
+    bad: tuple[object, ...] = (None, "line", Reach.OWN, {}, (lines_stored()[0],), built)
     for length, one in product((1, 2, 3, 4), bad):
         # Of four, the bad one is last.
         for at in range(length) if length < 4 else (3,):
             world.count += 1
-            lines: Any = (*LINES[:at], one, *LINES[at + 1 : length])
+            lines: Any = (*lines_stored()[:at], one, *lines_stored()[at + 1 : length])
             seen = said(Delegation, **parts, lines=lines)
             if seen != f"DefinitionError: {LINES_RULE}":
                 world.wrong.append(("lines", at, length, one, seen))
-    for none in ((), list(LINES), None, LINES[0]):
+    for none in ((), list(lines_stored()), None, lines_stored()[0]):
         world.count += 1
         lines = none
         seen = said(Delegation, **parts, lines=lines)
@@ -788,7 +799,7 @@ def delegation_values() -> dict[str, object]:
         "giver_id": ADA,
         "service_id": BOT,
         "tenant_id": TENANT,
-        "lines": LINES[:2],
+        "lines": lines_stored()[:2],
         "valid_until": END,
         "withdrawn": False,
     }
@@ -812,7 +823,12 @@ def equality(world: World) -> None:
     for part in ("id", "giver_id", "service_id", "tenant_id"):
         value: Any = stored[part]
         ids += [{part: twin} for twin in twins(value)]
-    some = (LINES[:1], LINES[:3], LINES[1::-1], (LINES[0], LINES[2]))
+    some = (
+        lines_stored()[:1],
+        lines_stored()[:3],
+        lines_stored()[1::-1],
+        (lines_stored()[0], lines_stored()[2]),
+    )
     kept(
         Delegation,
         stored,

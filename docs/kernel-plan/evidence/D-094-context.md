@@ -982,3 +982,8 @@ No list of another type has a place here. The fault tool's "comparison not read"
 `answer is None` and `given is None` (`giver_states_and_lines_in_a_context`), `context.origin is
 self._mark` (`each_gate_and_each_context_on_both_sides`). Proof: see
 [K11a](D-094-actor.md#the-crossing-dec-026-2).
+
+## Right uses inside `gives` (DEC-031)
+
+As for [K11a](D-094-actor.md#right-uses-inside-gives-dec-031). The world of this row takes 0.46 to 0.54 s
+with the calls held, over the 0.5 s of a row; no example is cut.

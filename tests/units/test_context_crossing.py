@@ -8,6 +8,7 @@ worked out here from the paper, and each test counts what it went through.
 from copy import deepcopy
 from datetime import datetime
 from itertools import combinations, permutations, product
+from operator import ne
 from typing import Never, override
 from uuid import UUID
 
@@ -166,7 +167,7 @@ def delegation(**other: object) -> Delegation:
 
 
 def giver(id_: UUID = TWO, kind: ActorKind = USER, *, active: bool = True) -> Subject:
-    return Subject(id=id_, kind=kind, active=active)
+    return gives(Subject, id=id_, kind=kind, active=active)
 
 
 def outcome(gate: Gate, answer: object) -> Context | str:
@@ -276,14 +277,16 @@ def test_lines_and_delegations_are_equal_only_to_the_same() -> None:
     rows += [{"withdrawn": True}]
     # What the first one has already is no other one.
     first = repr_of(delegation())
-    unlike = [row for row in rows if not row or repr_of(delegation(**row)) != first]
+    unlike = [
+        row for row in rows if not row or gives(ne, repr_of(delegation(**row)), first)
+    ]
     assert len(unlike) == 1 + 4 * 5 + 4 + 5 + 1
     told_apart(*((delegation(**row), delegation(**row)) for row in unlike))
 
 
 def repr_of(one: Delegation) -> tuple[object, ...]:
     """Every part of a delegation; its ``repr`` leaves the lines out."""
-    return (repr(one), one.lines)
+    return (gives(repr, one), one.lines)
 
 
 def test_a_delegation_takes_every_example() -> None:
@@ -475,7 +478,7 @@ def test_each_gate_and_each_context_on_both_sides() -> None:
     for name in PEOPLE:
         desks = (entry(), entry())
         actors = tuple(signed_in(desk, name) for desk in desks)
-        gates = tuple(Gate((desk,), Stored(), Stored().clock) for desk in desks)
+        gates = tuple(gives(Gate, (desk,), Stored(), Stored().clock) for desk in desks)
         for (i, gate), (j, actor) in product(enumerate(gates), enumerate(actors)):
             if i == j:
                 carries(outcome(gate, gives(gate.own, actor, FLOW)), actor, FLOW)

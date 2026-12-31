@@ -97,14 +97,18 @@ class Names(Verifier[str], Directory):
         return ((identity, Subject(id=number, kind=kind, active=True)),)
 
 
-def line(**other: object) -> Line:
-    parts: dict[str, Any] = {
+def line_parts(**other: object) -> dict[str, Any]:
+    parts: dict[str, object] = {
         "doctype": "sample.node",
         "action": "change",
         "reach": Reach.OWN,
         "fields": frozenset({"name"}),
     }
-    return Line(**{**parts, **other})
+    return {**parts, **other}
+
+
+def line(**other: object) -> Line:
+    return gives(Line, **line_parts(**other))
 
 
 def delegation(**other: object) -> Delegation:
@@ -121,7 +125,7 @@ def delegation(**other: object) -> Delegation:
 
 
 def giver() -> Subject:
-    return Subject(id=ADA, kind=ActorKind.USER, active=True)
+    return gives(Subject, id=ADA, kind=ActorKind.USER, active=True)
 
 
 class Store(Delegations):
@@ -259,7 +263,7 @@ def test_what_is_given_in_place_of_a_part_of_a_line() -> None:
     }
     for part, values in wrong.items():
         for value in values:
-            assert said(line, **{part: value}) == (
+            assert said(Line, **line_parts(**{part: value})) == (
                 f"DefinitionError: line.{part}: {rules[part]}"
             ), value
         parts: dict[str, Any] = {
