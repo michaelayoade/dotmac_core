@@ -3,6 +3,7 @@
 python -I prove.py <package> <folder with app.py> <where our package must be>
 """
 
+import platform
 import sys
 import unittest
 from copy import copy, deepcopy
@@ -158,4 +159,6 @@ class Proof(unittest.TestCase):
 
 
 if __name__ == "__main__":
-    unittest.main(argv=["prove", "-q"])
+    # Said for the release check: the Python, and each test by its name.
+    sys.stderr.write(f"python {platform.python_version()}\n")
+    unittest.main(argv=["prove", "-v"])
