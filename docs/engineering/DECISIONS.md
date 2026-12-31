@@ -259,6 +259,14 @@ Decided, for every row of the Kernel. A row is accepted when, besides all other 
 
 Principles: DP04, DP13, DP19, DP25, DP38. Reconsider if a later row or a user meets a fault that tests of an accepted row should have noticed.
 
+**DEC-032 · 31 December 2026 · The extension of the fault tool measures while the tests run, and reads no types (D-094, replaces DEC-029, 1 to 3).** The third form, with the types of mypy, was refused too. Three reviews, one cause in all: the tool decides from the source, before anything runs, that a change can't matter, and is wrong somewhere (now 8 of the 14 comparisons with `None` that it passed over). And a change written into the source may evaluate something twice or meet a name that is taken.
+
+Decided, as an architectural decision after the third round. (1) Nothing is decided beforehand. Each comparison, membership, test of a class, condition and quantifier in the source is a place, counted by a plain walk of the tree. (2) At a place the tool puts a call of a small helper under a name that nothing else has. It gets the very values, each evaluated once and in the same order, and knows the right answer and that of each kind of fault. (3) One run of all tests with all helpers in place, each giving the right answer, notes at which places and for which kinds the two answers ever differed. (4) Where they differed, the fault is planted for real, alone, and judged by the runner of `main`. (5) Where they never differed, no test has an input that tells the two apart. That is listed by file, line and kind, and each entry gets a test, or the judgement of somebody else, against the paper, that no permitted input can tell them apart. So nothing is silent: places times kinds is the sum of planted, listed and not applicable by the form of the expression. (6) Equality with a field left out stays as it is by the real data class, with its two faults repaired. (7) Qualified as DEC-029 (4) says, then used as evidence for each row, and joined to the gate later.
+
+*The limit of this road (DP19).* If this form is refused for a cause of its design, there is no fifth. Then the extension is a finder and no condition of acceptance, and the coordinator puts that to the owner with its price.
+
+Principles: DP03, DP04, DP12, DP19, DP34. Declined: a third repair of the reading of types; planting everything without measuring, since hundreds of changes without effect would have to be judged by hand.
+
 ## Recording a material choice
 
 The coordinator adds an entry when a decision affects multiple assignments, changes a shared contract or priority, introduces significant cost or risk, or needs an authorised decision. Link an existing decision record instead of repeating it. Give new entries the next unused DEC number. Preserve earlier entries and cross-link superseding decisions. Record a pending recommendation as pending. Do not treat it as permission to proceed.
