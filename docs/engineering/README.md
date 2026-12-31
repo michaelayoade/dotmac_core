@@ -19,6 +19,18 @@ Use the current work item, specification, tests, register and evidence report. T
 
 Use the coordinator plus at most three concurrent delegates. For Codex, map reader, planner, worker, mechanical and reviewer to `dotmac_reader`, `dotmac_planner`, `dotmac_worker`, `dotmac_mechanical` and `dotmac_reviewer`. Use the host's available roles under its routing instructions. Reuse an independent technical reviewer for design and final challenge if they did not implement the candidate. Reserve review capacity. Escalate a missing required review instead of silently substituting the builder. No standing agent pool is required.
 
+## Agent limits
+
+Use the smallest team that covers the evidence and independence requirements. The ceiling for a coordinated assignment is **one coordinator and three active delegates**, counting nested work. Share the same limit across simultaneous rows run by that coordinator. Only the coordinator dispatches. Do not start another session to bypass it.
+
+| Work | Staffing |
+|---|---|
+| Routine status, scheduled reports, triage or a simple lookup | One agent, no delegates |
+| Bounded change | Coordinator, one builder and one independent reviewer. For a small change the coordinator can build and a separate reviewer checks it. |
+| Material design or parallel investigation | Add a third delegate only for a distinct question, such as a security decision, independent source analysis or a separate consumer exercise. Release the slot when the result is available. |
+
+Check active owners and branches before dispatch. Record the purpose and owned scope in the assignment. Reuse the same findings across roles. Queue extra work when capacity is full and preserve independent review. Escalate recurring failures after the existing review limit instead of adding reviewers in a loop. Only one writer may change a shared resource at a time, including across separate sessions. The scheduled reporter reads without taking ownership. These are operating rules. They do not impose a machine-wide process limit across separate tools.
+
 ## Dispatch and handoff
 
 1. **Choose one outcome.** Check live [Kernel](../kernel-plan/WORK.md) or [domain](../domain-plan/WORK.md) status, predecessor evidence, active branches and file owners. The coordinator records the assignment, base revision, scope, exclusions, reviewer, relevant [P1 checks](../assurance/README.md) and next decision. Enrol eligible Kernel assignments in the pilot at dispatch. Include these instructions in handoffs to older worktrees.

@@ -28,6 +28,7 @@ Add these fields to the existing evidence report. Record actual observations, in
 
 ```text
 Slot / ID / assignment and decision timestamps with zone / candidate / observation cutoff
+Peak active delegates or unknown / third delegate purpose if used / dispatch record
 Pre-code QA reference and time / prediction / changes from challenge / any deviation
 First candidate review result / corrective rounds / all candidate review rounds
 Confirmed defect IDs / escape IDs / repair-induced IDs / overlap / evidence references

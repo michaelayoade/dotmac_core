@@ -6,6 +6,8 @@
 
 ## Read-only reporting procedure
 
+Use a single reporting agent without delegates. Do not start a parallel investigation to produce a brief.
+
 1. Read current instructions, [roadmap](../../ROADMAP.md), [Kernel queue](../kernel-plan/WORK.md), [domain queue](../domain-plan/WORK.md), [defects](../kernel-plan/DEFECTS.md), [pilot](PILOT.md) and applicable evidence. Use a scoped Knowledge search and retrieve relevant canonical records. Report access limitations without exposing credentials. Treat Knowledge as discovery. Cite the owning sources.
 2. Check local revision, status, recent history and active worktrees. Distinguish main, pending working changes, branch-only results and verified evidence. A prior accepted link in a Reopened row is historical. Count the current state in the last column. Check prerequisites and occupancy before naming eligible work. Reconcile the main register with active branches. If sources conflict, flag the conflict and leave the disputed verdict open.
 3. Use the last successful report as cutoff when available. Otherwise label the interval and use the preceding day, week or calendar month as appropriate. Always include currently unresolved material risks. State the observation time, evidence scope and any missing inputs. Deduplicate by work or defect ID. Link to precise files, headings or revisions. Skip unsupported estimates.
