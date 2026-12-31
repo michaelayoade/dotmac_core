@@ -2,7 +2,7 @@
 
 [Roadmap](../../ROADMAP.md) · [Current authority](DECISIONS.md#current-authority) · [Acceptance](../kernel-plan/DELIVERY.md) · [Configuration evidence](../assurance/CONFIGURATION.md) · [Learning](KNOWLEDGE.md)
 
-The [master principles DP29–DP38](../../ROADMAP.md#integration-and-delivery) govern delivery decisions. This guide records how Core applies and verifies them. Local acceptance, hosted enforcement, release and deployment each require evidence. The coordinator records the applicable decision in the existing work item.
+The [master principles DP29–DP39](../../ROADMAP.md#integration-and-delivery) govern delivery decisions. This guide records how Core applies and verifies them. Local acceptance, hosted enforcement, release and deployment each require evidence. The coordinator records the applicable decision in the existing work item.
 
 ## Authority and scope
 

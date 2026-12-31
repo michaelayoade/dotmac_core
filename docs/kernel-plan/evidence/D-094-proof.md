@@ -111,3 +111,37 @@ likely mistake passes.
 The miss of K11b counts as one of access: with it, a stored delegation with a DocType written ` sample.note ` gives a context, though it must be refused. No right is
 added by it and nothing of another tenant is shown. By DEC-035 (access is stricter) it stops K11b, whatever the figure. The same mistake, a key that is trimmed, passed in
 K06a's earlier sample and was repaired there only: a repair by cause must look at every row that takes a text.
+
+**A class of mistake looked for in every row (D-102).** After K06a and K11b had each missed a trimmed key, a trim, a change of case and another spelling of accents were
+planted, one at a time, at each place outside the access rows that takes a name, key or text; the same on both versions. 35 of 63 weren't noticed, also in rows whose last
+measure had missed nothing:
+
+| Row | Planted | Not noticed before | Left |
+|---|---|---|---|
+| K04, K05, K01 | 33 | 18 | 5 |
+| K06b | 3 | 2 | 0 |
+| K06c | 3 | 3 | 1 |
+| K07a | 6 | 2 | 0 |
+| K08a | 6 | 2 | 0 |
+| K15a | 12 | 8 | 0 |
+
+The six left change nothing that can be seen, or the papers said nothing; for those the papers now get a sentence. So a sample without a miss doesn't show that a
+whole class is covered: looking for one class in every row found more than 50 mixed mistakes in one.
+
+**K05.1b, finders and known faults on `01208eb`, the same on both versions; before its last measure.** Own tests only, since its modules go out in Core 0.1 without the
+later rows.
+
+| | Planted | Noticed by its own tests | Only by another row's | Only a crash | By nothing |
+|---|---|---|---|---|---|
+| finders, three sealed samples | 75 | 63 | 5 | 3 | 4 |
+| known faults, two of them controls | 59 | 49 | 6 | 0 | 4 |
+
+One known fault had been marked as changing nothing that can be seen; that was wrong. All are being repaired, and every fault with that mark is tried again.
+
+**Independent access review of K11a and K11b on `c596018`.** The program is sound: no way in, no extra right, nothing that outlasts its end; about 43,000 texts one
+character away from a right one judged correctly. The tests aren't: the reviewer planted 107 mistakes of kinds that no list held; 10 change nothing, 43 of the other 97 pass,
+and 28 of those concern access. So neither row is accepted, though K11a had missed 0 of 50 in its last measure. In repair, by the classes the reviewer names.
+
+**The full run on `ee36fbe`** ([52976258236](https://github.com/michaelayoade/dotmac_core/actions/runs/52976258236), 23 minutes): on each version 1,850 of 1,853
+generated faults noticed, all 29 controls clean, nothing ran too long (D-101). The three left are in one line of `conformance.py` (K05.1c). K15a (132 of 132) and
+K08a (64 of 64) are accepted again on it; the others wait for their own proof.
