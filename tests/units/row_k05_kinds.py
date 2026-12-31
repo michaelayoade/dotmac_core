@@ -1,8 +1,4 @@
-"""K05.1c Kinds: the public calls, by hand from docs/K05.1c-allowed-kinds.md.
-
-The paper writes ``KindWithSettings(code, settings, make)``; the class takes its
-second part as ``record``. The table says what the class takes.
-"""
+"""K05.1c Kinds: the public calls, by hand from docs/K05.1c-allowed-kinds.md."""
 
 from types import SimpleNamespace
 

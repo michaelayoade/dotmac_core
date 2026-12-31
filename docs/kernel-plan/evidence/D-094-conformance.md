@@ -88,11 +88,10 @@ Outside the world: Values nested deeper than one part; sets as value types (`tes
 | how many examples | none, one, two, three good and wrong | `test_world_conformance.py`, every small set |
 | DocTypes, actors, contexts, tenants | - | cannot occur: no value of a kind is one of them (K05.1a) |
 
-## A further fault that no test notices (D-099)
+## The markers of untried places (D-099)
 
-`openfaults`: 19 of 20 noticed. Survives, for somebody else to judge:
-
-| At | Change | Why it is taken to be equivalent |
-|---|---|---|
-| `conformance.py:169` | `for one in others if not isinstance(one, _Untried)` -> `for one in others` | the markers then reach `validate` as broken values. `_Untried` is a private class, so only a kind that accepts a value of another class than its own would accept one; a marker stands only beside the line that already says a place wasn't tried |
-
+`openfaults`: 20 of 20 noticed. `for one in others if not isinstance(one, _Untried)` ->
+`for one in others` at `conformance.py:169` was first taken to be equivalent; it isn't.
+A kind that takes any data without another `x` accepts the marker, so a good value of a
+named class gets `accepted with something else inside`.
+`test_what_stands_for_an_untried_place_is_not_judged` notices it.

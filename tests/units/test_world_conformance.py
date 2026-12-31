@@ -7,7 +7,7 @@ compared sorted, and none may stand twice.
 
 import signal
 from collections.abc import Callable, Iterator
-from dataclasses import InitVar, dataclass, field
+from dataclasses import InitVar, dataclass, field, is_dataclass
 from datetime import date
 from functools import partial
 from inspect import currentframe
@@ -975,6 +975,32 @@ def test_it_is_said_however_deep_it_stands(good: object, rule: str) -> None:
     kind = Judging(type(good), rule)
     said_ = once(problems, kind, good=(good,), wrong=(1,))
     assert same(said_, {untried("NeedsSetup"), MORE[0]}), said_
+
+
+@dataclass(frozen=True)
+class Unclassed(Judging):
+    """Its rule names what it takes, of whatever class."""
+
+    __slots__ = ()
+
+    @override
+    def validate(self, value: object) -> Accepted[object] | Rejected[object]:
+        if value is MISSING or value is None:
+            return super().validate(value)
+        if RULES[self.rule](value):
+            return Accepted(value)
+        return Rejected((WrongType(),))
+
+
+# A kind may take data of a class it never met: nothing may stand for an untried place.
+def test_what_stands_for_an_untried_place_is_not_judged() -> None:
+    RULES["data without another x"] = lambda v: (
+        is_dataclass(v) and getattr(v, "x", 0) == 0
+    )
+    kind = Unclassed(NeedsSetup, "data without another x")
+    good, wrong = (NeedsSetup(0, 0),), (NeedsSetup(1, 0),)
+    said_ = once(problems, kind, good=good, wrong=wrong, not_made_again=(NeedsSetup,))
+    assert said_ == ()
 
 
 def test_it_is_said_of_the_value_that_it_is() -> None:
