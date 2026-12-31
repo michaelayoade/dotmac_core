@@ -7,7 +7,7 @@ from dataclasses import field as setting
 from datetime import UTC, date, datetime, time, timedelta, timezone, tzinfo
 from decimal import Decimal
 from enum import Enum
-from operator import contains, eq
+from operator import contains, eq, ne
 from pathlib import Path
 from typing import cast, override
 from uuid import UUID, uuid4
@@ -25,12 +25,15 @@ from dotmac_core.declared import Declared, field
 from dotmac_core.fields import (
     MISSING,
     Accepted,
+    Caught,
     DefinitionError,
     FieldType,
     IsMissing,
     IsNull,
+    NoAnswer,
     Rejected,
     WrongType,
+    ask,
 )
 from dotmac_core.integer_field import IntegerField
 from dotmac_core.kinds import Kinds, ReadyKind
@@ -615,6 +618,33 @@ def _raised(how: type[BaseException]) -> Callable[[object], object]:
     return answer
 
 
+class CallsItself:
+    def __init__(self, claimed: type) -> None:
+        self.claimed = claimed
+
+    @property
+    @override
+    def __class__(self) -> type:
+        return self.claimed
+
+
+@dataclass(frozen=True)
+class OwnValue:
+    value: object = 1
+
+
+@dataclass(frozen=True)
+class OwnErrors:
+    errors: tuple[object, ...] = (WrongType(),)
+
+
+class Posing(list[object]):
+    @property
+    @override
+    def __class__(self) -> type:
+        return tuple
+
+
 #: What a kind with a mistake does for text, instead of answering.
 MISTAKES: dict[str, Callable[[object], object]] = {
     "nothing": lambda _: None,
@@ -626,6 +656,16 @@ MISTAKES: dict[str, Callable[[object], object]] = {
     "int of text": lambda value: Accepted(int(cast("str", value))),
     "no key": lambda _: {}[0],
     "recursion": _raised(RecursionError),
+    "an answer by name only": lambda _: type("Accepted", (), {"value": 1})(),
+    "a refusal by name only": lambda _: type("Rejected", (), {"errors": ()})(),
+    "an own class with a value": lambda _: OwnValue(),
+    "an own class with errors": lambda _: OwnErrors(),
+    "faults that call themselves a list": lambda _: Rejected(
+        cast("tuple[object]", CallsItself(list))
+    ),
+    "a list that calls itself a tuple": lambda _: Rejected(
+        cast("tuple[object]", Posing([WrongType()]))
+    ),
 }
 
 
@@ -741,3 +781,70 @@ def test_a_default_that_counts_as_nothing_is_not_null() -> None:
     raised = refuses(DefinitionError, Member, "count", Zeroless(), default=0)
     claim = gives(contains, gives(str, raised), MADE_UP)
     assert claim
+
+
+def test_no_answer_says_what_was_raised_and_nothing_else() -> None:
+    for mistake, raised in (("int of text", "ValueError"), ("a number as faults", "")):
+        claim = gives(eq, gives(ask, Mistaken(mistake), "x"), gives(NoAnswer, raised))
+        assert claim
+    claimed = gives(ask, Mistaken("faults that call themselves a list"), "x")
+    claim = gives(eq, claimed, gives(NoAnswer, ""))
+    assert claim
+    for make in (NoAnswer, Caught):
+        one = gives(make, "KeyError")
+        claim = gives(eq, one, gives(make, "KeyError"))
+        assert claim
+        claim = gives(ne, one, gives(make, "ValueError"))
+        assert claim
+
+
+def _every(of: type[Exception]) -> list[type[Exception]]:
+    """Give the class and every built-in one that stands on it, each once."""
+    found = [of]
+    for one in found:
+        found += [
+            under
+            for under in one.__subclasses__()
+            if under.__module__ == "builtins" and under not in found
+        ]
+    return found
+
+
+#: Those that can't be made without saying anything.
+NEEDS: dict[type[Exception], tuple[object, ...]] = {
+    UnicodeDecodeError: ("utf-8", b"", 0, 1, "no"),
+    UnicodeEncodeError: ("utf-8", "", 0, 1, "no"),
+    UnicodeTranslateError: ("", 0, 1, "no"),
+    ExceptionGroup: ("no", [ValueError()]),
+}
+
+
+@dataclass(frozen=True)
+class Raising(FieldType[int, object]):
+    """Raises what it is told to."""
+
+    how: type[BaseException]
+    said: tuple[object, ...] = ()
+
+    @property
+    @override
+    def value_type(self) -> type[int]:
+        return int
+
+    @override
+    def validate(self, value: object) -> Accepted[int] | Rejected[object]:
+        raise self.how(*self.said)
+
+
+@pytest.mark.parametrize("how", _every(Exception), ids=lambda one: one.__name__)
+def test_every_exception_of_python_is_caught(how: type[Exception]) -> None:
+    kind = gives(Raising, how, NEEDS.get(how, ()))
+    claim = gives(eq, gives(ask, kind, 1), gives(NoAnswer, how.__name__))
+    assert claim
+
+
+@pytest.mark.parametrize("how", [KeyboardInterrupt, SystemExit, GeneratorExit])
+def test_what_is_no_exception_is_never_caught(how: type[BaseException]) -> None:
+    kind = Raising(how)
+    with pytest.raises(how):
+        ask(kind, 1)

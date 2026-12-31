@@ -12,7 +12,7 @@ from functools import cache, partial
 from operator import eq, mul
 from pathlib import Path
 from types import MappingProxyType
-from typing import override
+from typing import cast, override
 from weakref import WeakKeyDictionary
 
 import pytest
@@ -872,10 +872,12 @@ LIMITS: dict[tuple[str, str, str], tuple[list[object], list[object]]] = {
     ("decimal", "maximum", "as minimum, and not below it"): (
         [
             WIDE | {"maximum": Decimal(f"{ALL}.{ALL}")},
+            WIDE | {"decimal_places": 0, "maximum": Decimal(f"-{ALL}")},
             NARROW | {"minimum": Decimal(1), "maximum": Decimal(1)},
         ],
         [
             WIDE | {"decimal_places": 0, "maximum": Decimal("9" + ALL)},
+            WIDE | {"decimal_places": 0, "maximum": Decimal(f"-9{ALL}")},
             NARROW | {"maximum": Decimal(100)},
             NARROW | {"minimum": Decimal(1), "maximum": Decimal(0)},
         ],
@@ -902,7 +904,11 @@ LIMITS: dict[tuple[str, str, str], tuple[list[object], list[object]]] = {
         ],
     ),
     ("datetime", "maximum", "any moment in UTC, not below minimum"): (
-        [{"maximum": LATE}, {"minimum": MOMENT, "maximum": MOMENT}],
+        [
+            {"maximum": LATE},
+            {"maximum": datetime.min.replace(tzinfo=UTC)},
+            {"minimum": MOMENT, "maximum": MOMENT},
+        ],
         [{"minimum": LATE, "maximum": MOMENT}],
     ),
 }
@@ -951,3 +957,13 @@ def test_what_is_no_exception_leaves_a_factory() -> None:
     except Halt:
         return
     pytest.fail("what is no exception was swallowed")
+
+
+def test_a_factory_that_gives_no_field_is_the_authors_mistake() -> None:
+    def make(_: Record) -> PointField:
+        return cast("PointField", "no field")
+
+    kind = gives(KindWithSettings, "map.point", gives(point_settings), make)
+    refused = refuses(DefinitionError, kind.build, {}, null=False)
+    claim = gives(str, refused)
+    assert claim == "map.point: must be a field"

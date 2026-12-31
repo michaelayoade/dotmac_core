@@ -172,6 +172,10 @@ def _carried_by(value: object, parts: tuple[str, ...]) -> tuple[object, ...] | N
     return tuple(carried.values()) if carried.keys() >= {*parts} else None
 
 
+def _is_frozen_set(value: object) -> TypeGuard[frozenset[object]]:
+    return _is_one_of(type(value), (frozenset,))
+
+
 def carried(value: object) -> dict[object, object]:
     """Name everything on a value, as ``cannot_change`` looks at it.
 
@@ -179,9 +183,9 @@ def carried(value: object) -> dict[object, object]:
     place, and everything else by its slots and attributes. A class and a choice
     stay the program's: nothing is given for them.
     """
-    if _is_group(value) and type(value) is frozenset:
+    if _is_frozen_set(value):
         return {one: one for one in value}
-    if _is_choice(value) or type(value) is Spelling or is_class(value):
+    if _is_choice(value) or is_class(value):
         return {}
     for look in (_in_python, _in_time):
         inside = look(value)

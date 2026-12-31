@@ -1587,3 +1587,29 @@ def test_the_kind_is_not_asked_about_the_mark_of_an_untried_place() -> None:
     assert isinstance(said_, tuple)
     assert untried("Reading") in said_
     assert "good value 1: raised TypeError with something else inside" not in said_
+
+
+@dataclass(frozen=True)
+class Grown:
+    """Has a mark only when it is made where the units are centimetres."""
+
+    value: object
+
+    def __post_init__(self) -> None:
+        if Measure.units == "cm":
+            object.__setattr__(self, "_mark", None)
+
+
+RULES["not grown"] = lambda v: type(v) is Grown and not hasattr(v, "_mark")
+
+
+def test_what_only_the_value_made_again_carries_is_seen(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(Measure, "units", "mm")
+    good = once(Grown, 1)
+    monkeypatch.setattr(Measure, "units", "cm")
+    wrong = once(Grown, 1)
+    kind = Judging(Grown, "not grown")
+    said_ = once(problems, kind, good=(good,), wrong=(wrong,))
+    assert said_ == (untried("Grown"),)

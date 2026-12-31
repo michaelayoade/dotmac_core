@@ -251,15 +251,15 @@ _attribute: Final[Callable[[object, str, object], object]] = getattr
 
 
 @final
-@dataclass(frozen=True, slots=True)
+@dataclass
 class NoAnswer:
     """A kind gave no answer."""
 
-    raised: str = ""  # the class of what it raised, never its text
+    raised: str  # the class of what it raised, never its text; empty if nothing
 
 
 @final
-@dataclass(slots=True)
+@dataclass
 class Caught:
     """Keeps the class of an ``Exception``; everything else goes through."""
 

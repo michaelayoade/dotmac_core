@@ -745,3 +745,71 @@ def test_a_kind_that_does_not_answer_is_named(label: str, line: str) -> None:
         said = gives(problems, kind, good=((1,),), wrong=((2,),))
         claim = gives(eq, said, (line.format(told),))
         assert claim, said
+
+
+def test_faults_that_are_no_group_are_no_answer() -> None:
+    @dataclass(frozen=True)
+    class Counting(FieldType[int, object]):
+        """For a number above one it answers with a number as its faults."""
+
+        @property
+        @override
+        def value_type(self) -> type[int]:
+            return int
+
+        @override
+        def validate(self, value: object) -> Accepted[int] | Rejected[object]:
+            if value is MISSING:
+                return Rejected((IsMissing(),))
+            if value is None:
+                return Rejected((IsNull(),))
+            if type(value) is not int:
+                return Rejected((WrongType(),))
+            if value > 1:
+                return Rejected(cast("tuple[object]", 5))
+            return Accepted(value)
+
+    said = gives(problems, Counting(), good=(1,), wrong=(2,))
+    claim = gives(eq, said, ("wrong value 1: gave no answer",))
+    assert claim, said
+
+
+@dataclass(frozen=True)
+class Pair:
+    first: object = 1
+    second: object = 2
+
+
+@dataclass(frozen=True)
+class Choosy(FieldType[Pair, object]):
+    """Raises for something else in the one place it is told."""
+
+    place: str
+
+    @property
+    @override
+    def value_type(self) -> type[Pair]:
+        return Pair
+
+    @override
+    def validate(self, value: object) -> Accepted[Pair] | Rejected[object]:
+        if value is MISSING:
+            return Rejected((IsMissing(),))
+        if value is None:
+            return Rejected((IsNull(),))
+        if type(value) is not Pair:
+            return Rejected((WrongType(),))
+        if type(getattr(value, self.place)) is not int:
+            msg = "no number"
+            raise KeyError(msg)
+        if value != Pair():
+            return Rejected((WrongType(),))
+        return Accepted(value)
+
+
+@pytest.mark.parametrize("place", ["first", "second"])
+def test_a_kind_that_raises_for_one_place_is_named(place: str) -> None:
+    said = gives(problems, Choosy(place), good=(Pair(),), wrong=(Pair(3),))
+    line = "good value 1: raised KeyError with something else inside"
+    claim = gives(eq, said, (line,))
+    assert claim, said
