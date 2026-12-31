@@ -118,3 +118,9 @@ Planted alone on both versions; each noticed by an assertion of the world.
 | At | Fault |
 |---|---|
 | `link.py:126` | the rule named before the target is judged |
+
+## Each part of a link in the equality
+
+Links that differ by `to` alone, and by what was written alone, are now in the
+world. `on_delete` has one member, so no two links can differ by it.
+`field(compare=False)` on it is still noticed: a link then counts as changeable.

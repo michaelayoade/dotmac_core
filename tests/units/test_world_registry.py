@@ -12,6 +12,7 @@ from dotmac_core.fields import Accepted, Rejected
 from dotmac_core.registry import Owner, Registry, UnknownDocType
 from dotmac_core.schema import Record
 from dotmac_core.text_field import TextField
+from dotmac_core.unchangeable import cannot_change
 
 WORD = TextField(max_length=9)
 
@@ -483,6 +484,9 @@ def parts() -> None:
         return gives(Registry, tuple(owner(*case) for case in composition))
 
     told_apart(*((registry(case), registry(case)) for case in compositions))
+    # A field left out of the equality would make it count as changeable.
+    for case in compositions:
+        assert gives(cannot_change, registry(case)) is True, case
 
 
 def test_the_world_of_registries() -> None:

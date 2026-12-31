@@ -124,3 +124,15 @@ Planted alone on both versions; each noticed by an assertion of the world.
 | At | Fault |
 |---|---|
 | `registry.py:40` | the DocTypes read before the owner's name is judged |
+
+## `doctypes` in the equality: left in, `src/` unchanged
+
+- Observation: in the equality `doctypes` can't tell anything. It is made in
+  `__post_init__` from `owners` alone, an owner's equality holds its DocTypes,
+  and no public call can set it apart from them. The further fault "equality
+  leaves out doctypes", written as `__eq__` and `__hash__`, is therefore without
+  effect.
+- `field(compare=False)` was tried and withdrawn. It isn't without effect:
+  `cannot_change` then says `False` for every registry, because a public field
+  that isn't compared makes a data class count as changeable. The world now
+  requires `True`, and notices that change.

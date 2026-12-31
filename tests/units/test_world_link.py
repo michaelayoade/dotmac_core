@@ -25,6 +25,7 @@ from dotmac_core.nullable import Nullable
 from dotmac_core.schema import Member, Record
 from dotmac_core.snapshot import Ref
 from dotmac_core.text_field import TextField
+from dotmac_core.unchangeable import cannot_change
 
 
 class Node(Record):
@@ -116,6 +117,8 @@ def one_part_of_the_writing() -> None:
     assert by_class.to is Claimed
     assert (type(by_name.to), by_name.to) == (str, "Claimed")
     told_apart(*((claimed(one), claimed(one)) for one in forms))
+    # A field left out of the equality would make a link count as changeable.
+    assert gives(cannot_change, claimed(forms[0])) is True
 
 
 def two_wrong() -> None:
