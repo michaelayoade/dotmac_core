@@ -470,3 +470,26 @@ def test_a_name_of_a_text_class_is_a_name() -> None:
     expected = (gives(UnknownField, "other"),)
     told = gives(eq, answer.errors, expected)
     assert told
+
+
+# ``atexit`` calls with no Python code around the call, as a thread of C would.
+NOBODY_AROUND = """
+import atexit
+from dotmac_core.declared import field
+from dotmac_core.integer_field import IntegerField
+
+atexit.register(field, IntegerField())
+"""
+
+
+def test_a_field_asked_for_with_no_code_around_it_is_no_crash() -> None:
+    package = Path(dotmac_core.__file__).parent
+    done = gives(
+        subprocess.run,
+        [sys.executable, "-c", NOBODY_AROUND],
+        env={**os.environ, "PYTHONPATH": str(package.parent)},
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert (done.returncode, done.stderr) == (0, "")
