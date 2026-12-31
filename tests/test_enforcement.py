@@ -1,6 +1,7 @@
 """The checks themselves: each wrong example must be refused, for its reason."""
 
 import ast
+import copy
 import functools
 import json
 import re
@@ -8,6 +9,7 @@ import runpy
 import subprocess
 import sys
 from collections.abc import Callable
+from dataclasses import dataclass
 from pathlib import Path
 
 import pytest
@@ -883,83 +885,14 @@ def test_a_first_use_case_hands_its_helper_one_ready_call() -> None:
     ] == []
 
 
-def _two_steps() -> int:
-    made = len(())
+# ``int("no")`` fails in C, which leaves no frame: the last is the caller's.
+def _two_steps(*_: object) -> int:
+    made = int("no")
     return abs(made)
 
 
-def _one_step() -> int:
-    return len(())
-
-
-class _Method:
-    def run(self) -> int:
-        made = len(())
-        return abs(made)
-
-    def __call__(self) -> int:
-        made = len(())
-        return abs(made)
-
-
-class _Constructed:
-    def __init__(self) -> None:
-        made = len(())
-        self.made = abs(made)
-
-
-class _AfterConstructionError(RuntimeError):
-    def __post_init__(self) -> None:
-        made = len(())
-        abs(made)
-
-
-@pytest.mark.parametrize(
-    "call",
-    [
-        # Arguments made under the catch: the third and fourth review.
-        lambda: str(len(())),
-        _two_steps,
-        functools.partial(_two_steps),
-        _Method().run,
-        _Method(),
-        _Constructed,
-        _AfterConstructionError,
-        functools.wraps(_two_steps)(lambda: len(())),
-    ],
-    ids=[
-        "a lambda",
-        "a function",
-        "a partial",
-        "a method",
-        "an object that is called",
-        "a class",
-        "a class after it is made",
-        "a wrapper",
-    ],
-)
-def test_the_helper_refuses_what_is_not_one_ready_call(
-    call: Callable[[], object],
-) -> None:
-    # No assertion of the helper: the run stops with an error.
-    with pytest.raises(TypeError, match="not one ready call"):
-        fixed.tried(call)
-
-
-@pytest.mark.parametrize(
-    "call",
-    [
-        lambda: len(()),
-        _one_step,
-        functools.partial(_one_step),
-        functools.partial(len, ()),
-        int,
-        Record,
-    ],
-    ids=["a lambda", "a function", "its partial", "a builtin", "int", "the program"],
-)
-def test_the_helper_calls_one_ready_call(call: Callable[[], object]) -> None:
-    fixed.tried(call)
+def _one_step(*_: object) -> int:
+    return int("no")
 
 
 def _leads_on() -> int:
@@ -970,103 +903,178 @@ def _leads_twice() -> int:
     return _leads_on()
 
 
-def _goes_round() -> int:
-    return _comes_back()
+def _goes_round(text: str) -> int:
+    return _goes_round(str(int(text)))
 
 
-def _comes_back() -> int:
-    return _goes_round()
-
-
-def _gone() -> int:
-    return len(())
-
-
-def _by_a_gone_name() -> int:
-    return _gone()
-
-
-globals().pop("_gone")  # so the name is nowhere when the test runs
+def _circles() -> int:
+    return _circles()
 
 
 def _closed_over(helper: Callable[[], int]) -> Callable[[], int]:
     return lambda: helper(*())
 
 
-class _Held:
-    def __init__(self, inner: Callable[[], object]) -> None:
-        self.inner = inner
+class _Method:
+    def run(self) -> int:
+        made = int("no")
+        return abs(made)
 
-    def run(self) -> object:
-        return self.inner()
+    def __call__(self) -> int:
+        made = int("no")
+        return abs(made)
+
+
+class _Constructed:
+    def __init__(self) -> None:
+        made = int("no")
+        self.made = abs(made)
+
+
+@dataclass
+class _AfterConstruction:
+    def __post_init__(self) -> None:
+        made = int("no")
+        abs(made)
+
+
+@dataclass
+class _AfterOneStep:
+    def __post_init__(self) -> None:
+        int("no")
+
+
+@functools.singledispatch
+def _dispatched(_: object) -> int:
+    made = int("no")
+    return abs(made)
+
+
+@functools.singledispatch
+def _dispatched_once(_: object) -> int:
+    return int("no")
+
+
+class _Copied:
+    def __copy__(self) -> int:
+        made = int("no")
+        return abs(made)
+
+
+class _CopiedOnce:
+    def __copy__(self) -> int:
+        return int("no")
+
+
+def _in_a_class_body() -> None:
+    class Body:
+        made = abs(int("no"))
 
 
 _METHOD = _Method()
-_TWO = _Held(_two_steps)
-_ONE = _Held(_one_step)
 
 
 @pytest.mark.parametrize(
     ("call", "given"),
     [
+        # Arguments made under the catch: the third and fourth review.
+        (lambda: str(int("no")), ()),
+        (_two_steps, ()),
+        (functools.partial(_two_steps), ()),
+        (functools.cache(_two_steps), ()),
+        (_METHOD.run, ()),
+        (_METHOD, ()),
+        (_Constructed, ()),
+        (functools.wraps(_two_steps)(lambda: str(int("no"))), ()),
         (lambda: _two_steps(*()), ()),
         (_closed_over(_two_steps), ()),
         (lambda: _METHOD.run(*()), ()),
-        (lambda held=_TWO: held.inner(*()), ()),
-        (_TWO.run, ()),
+        (lambda held=_METHOD: held.run(*()), ()),
         (_leads_twice, ()),
-        (_goes_round, ()),
-        (_by_a_gone_name, ()),
+        (_goes_round, ("no",)),
         (lambda make: make(*()), (_two_steps,)),
         (lambda _value: _leads_on(*()), (1,)),
-        (lambda make, _value: make(*()), ()),
+        # Reached through Python's library or generated code.
+        (_AfterConstruction, ()),
+        (_dispatched, (1,)),
+        (copy.copy, (_Copied(),)),
+        # A function of the tests that C runs.
+        (sorted, (map(_two_steps, [1]),)),
+        (lambda: sorted([1], key=_two_steps), ()),
+        (_in_a_class_body, ()),
     ],
     ids=[
+        "a lambda",
+        "a function",
+        "a partial",
+        "a cache",
+        "a method",
+        "an object that is called",
+        "a class",
+        "a wrapper",
         "by a global",
         "by a closure",
         "by an attribute",
         "by a default",
-        "by itself",
         "two levels deep",
         "a circle",
-        "an unknown name",
         "an argument",
         "beside an argument",
-        "no argument given",
+        "a dataclass",
+        "singledispatch",
+        "copy",
+        "a lazy map",
+        "a key",
+        "a class body",
     ],
 )
-def test_the_helper_refuses_what_a_step_leads_to(
+def test_the_helper_refuses_what_is_not_one_ready_call(
     call: Callable[..., object], given: tuple[object, ...]
 ) -> None:
-    with pytest.raises(TypeError, match="not one ready call"):
+    # No assertion of the helper: the run stops with an error.
+    with pytest.raises(TypeError, match="not one ready call") as refused:
         fixed.tried(call, *given)
+    assert refused.value.__cause__ is not None
 
 
 @pytest.mark.parametrize(
     ("call", "given"),
     [
+        (lambda: int("no"), ()),
+        (_one_step, ()),
+        (functools.partial(_one_step), ()),
         (lambda: _one_step(*()), ()),
         (_closed_over(_one_step), ()),
-        (lambda held=_ONE: held.inner(*()), ()),
-        (_Held(_ONE.run).run, ()),
-        (lambda: len(()), ()),
         (lambda make: make(*()), (_one_step,)),
-        (lambda _value: _one_step(*()), (1,)),
+        (_AfterOneStep, ()),
+        (_dispatched_once, (1,)),
+        (copy.copy, (_CopiedOnce(),)),
+        (sorted, (map(_one_step, [1]),)),
+        (_circles, ()),
+        # The program is reached: what it raises is its answer.
+        (Record, ()),
+        (int, ("no",)),
     ],
     ids=[
+        "a lambda",
+        "a function",
+        "a partial",
         "by a global",
         "by a closure",
-        "by an attribute",
-        "two of one method",
-        "Python's own name",
         "an argument",
-        "beside an argument",
+        "a dataclass",
+        "singledispatch",
+        "copy",
+        "a lazy map",
+        "a step that calls itself",
+        "the program",
+        "Python's own",
     ],
 )
-def test_the_helper_follows_a_step_to_one_step(
+def test_the_helper_gives_what_one_ready_call_raised(
     call: Callable[..., object], given: tuple[object, ...]
 ) -> None:
-    assert not isinstance(fixed.tried(call, *given), Exception)
+    assert isinstance(fixed.tried(call, *given), Exception)
 
 
 def test_the_unit_tests_catch_one_ready_call_only() -> None:
