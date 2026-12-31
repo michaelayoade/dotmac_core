@@ -7,9 +7,10 @@ first isn't promised, so either may be.
 import re
 from dataclasses import dataclass, replace
 from decimal import Decimal
-from functools import partial
+from functools import cache, partial
 from itertools import permutations, product
 from operator import eq, ne
+from types import SimpleNamespace
 from typing import TYPE_CHECKING, final, override
 
 import fixed
@@ -63,33 +64,78 @@ NAME = "must be an owner and a name"
 
 #: The fields and the default that the test puts into its classes itself.
 ONE = 1
-NODE_FIELDS = (IntegerField(), IntegerField(), IntegerField())
-LEAF_FIELDS = (IntegerField(), IntegerField(), IntegerField())
 
 
-class Node(Record):
-    a: Declared[int] = field(NODE_FIELDS[0])
-    b: Declared[int] = field(NODE_FIELDS[1], default=ONE)
-    c: Declared[int] = field(NODE_FIELDS[2])
+def _declare() -> SimpleNamespace:
+    """Declare what these tests are asked with."""
 
+    node_fields = (IntegerField(), IntegerField(), IntegerField())
 
-class Leaf(Record):
-    a: Declared[int] = field(LEAF_FIELDS[0])
-    b: Declared[int] = field(LEAF_FIELDS[1], default=ONE)
-    c: Declared[int] = field(LEAF_FIELDS[2])
+    leaf_fields = (IntegerField(), IntegerField(), IntegerField())
 
-
-def _another_author() -> type[Record]:
     class Node(Record):
-        a: Declared[int] = field(NODE_FIELDS[0])
-        b: Declared[int] = field(NODE_FIELDS[1], default=ONE)
-        c: Declared[int] = field(NODE_FIELDS[2])
+        a: Declared[int] = field(node_fields[0])
+        b: Declared[int] = field(node_fields[1], default=ONE)
+        c: Declared[int] = field(node_fields[2])
 
-    return Node
+    class Leaf(Record):
+        a: Declared[int] = field(leaf_fields[0])
+        b: Declared[int] = field(leaf_fields[1], default=ONE)
+        c: Declared[int] = field(leaf_fields[2])
+
+    def _another_author() -> type[Record]:
+        class Node(Record):
+            a: Declared[int] = field(node_fields[0])
+            b: Declared[int] = field(node_fields[1], default=ONE)
+            c: Declared[int] = field(node_fields[2])
+
+        return Node
+
+    #: The same name and the same fields, from somebody else.
+    other_author = _another_author()
+
+    wide = Member("a", IntegerField(maximum=9))
+
+    class Capital(Record):
+        A: Declared[int] = field(node_fields[0])
+
+    @final
+    @dataclass(frozen=True, slots=True)
+    class Tagged(FieldType[int, WrongType]):
+        """A whole number; what else it is set to shows in the field only."""
+
+        tag: object
+
+        @property
+        @override
+        def value_type(self) -> type[int]:
+            return int
+
+        @override
+        def validate(self, value: object) -> Accepted[int] | Rejected[WrongType]:
+            return Accepted(value) if type(value) is int else Rejected((WrongType(),))
+
+    class Tags(Record):
+        a: Declared[int] = field(Tagged(1))
+
+    return SimpleNamespace(
+        node_fields=node_fields,
+        leaf_fields=leaf_fields,
+        Node=Node,
+        Leaf=Leaf,
+        _another_author=_another_author,
+        other_author=other_author,
+        wide=wide,
+        Capital=Capital,
+        Tagged=Tagged,
+        Tags=Tags,
+    )
 
 
-#: The same name and the same fields, from somebody else.
-OTHER = _another_author()
+@cache
+def own() -> SimpleNamespace:
+    """Declare on first use, inside ``gives``: at no time of loading."""
+    return gives(_declare)
 
 
 PARTS = ("a", "B1", "a_", "a__b", "_bad", "1x", "", "a b", "\u00e9", "x.y")
@@ -149,23 +195,25 @@ def written(source: str, fields_: tuple[object, ...]) -> list[tuple[object, ...]
 
 def told(record: type[Record], *sources: str) -> list[tuple[object, ...]]:
     """Write down the members of a record, then those of each source."""
-    found = written("", LEAF_FIELDS if record is Leaf else NODE_FIELDS)
+    found = written(
+        "", own().leaf_fields if record is own().Leaf else own().node_fields
+    )
     for source in sources:
-        found += written(source, LEAF_FIELDS)
+        found += written(source, own().leaf_fields)
     return found
 
 
 def test_every_key() -> None:
     wrong = []
     for key in keys():
-        answer = said(define, key, 1, Node)
+        answer = said(define, key, 1, own().Node)
         good = bool(KEY.fullmatch(str(key)))
         expected = "made" if good else f"DefinitionError: {key}: {NAME}"
         if answer != expected:
             wrong.append((key, answer))
         elif good:
-            made = gives(define, key, 1, Node)
-            if not looks_like(made, str(key), 1, Node, told(Node)):
+            made = gives(define, key, 1, own().Node)
+            if not looks_like(made, str(key), 1, own().Node, told(own().Node)):
                 wrong.append((key, "what was made"))
     for key, shown in (
         (None, "None"),
@@ -173,7 +221,7 @@ def test_every_key() -> None:
         (b"a.b", "bytes"),
         (("a", "b"), "tuple"),
     ):
-        answer = said(define, key, 1, Node)
+        answer = said(define, key, 1, own().Node)
         if answer != f"DefinitionError: {shown}: {NAME}":
             wrong.append((key, answer))
     assert not wrong, wrong[:3]
@@ -183,12 +231,14 @@ REVISIONS = (1, 2, 2**63, 2**64 + 1, 10**30, 0, -1, True, False, 1.0, "1", None)
 
 
 def extended() -> Schema:
-    return schema_of(Node).extended("hr", schema_of(Leaf))
+    return gives(
+        gives(schema_of, own().Node).extended, "hr", gives(schema_of, own().Leaf)
+    )
 
 
 def test_two_authors_classes_of_one_name() -> None:
     wrong = []
-    for record in (Node, OTHER, Node):
+    for record in (own().Node, own().other_author, own().Node):
         made = gives(define, "sample.node", 1, record)
         if not looks_like(made, "sample.node", 1, record, told(record)):
             wrong.append(record)
@@ -197,17 +247,17 @@ def test_two_authors_classes_of_one_name() -> None:
 
 def test_every_revision_of_every_schema() -> None:
     wrong = []
-    schemas = ((None, ()), (schema_of(Node), ()), (extended(), ("hr",)))
+    schemas = ((None, ()), (gives(schema_of, own().Node), ()), (extended(), ("hr",)))
     for revision, (schema, sources) in product(REVISIONS, schemas):
-        answer = said(define, "sample.node", revision, Node, schema=schema)
+        answer = said(define, "sample.node", revision, own().Node, schema=schema)
         whole = type(revision) is int and revision >= 1
         refusal = "DefinitionError: sample.node: must have a whole number from 1"
         if answer != ("made" if whole else refusal):
             wrong.append((revision, answer))
         elif whole:
-            made = gives(define, "sample.node", revision, Node, schema=schema)
+            made = gives(define, "sample.node", revision, own().Node, schema=schema)
             if not looks_like(
-                made, "sample.node", revision, Node, told(Node, *sources)
+                made, "sample.node", revision, own().Node, told(own().Node, *sources)
             ):
                 wrong.append((revision, sources, "what was made"))
     assert not wrong, wrong
@@ -233,20 +283,24 @@ def test_every_kept_name_in_every_place() -> None:  # noqa: C901  # one world
     ]
     for names in cases:
         record = made_record(names)
-        schema = schema_of(record)
+        schema = gives(schema_of, record)
         kept = [name for name in names if name in ("tenant", "version")]
         said_ones = [
             f"DefinitionError: sample.node.{name}: must not be a field of a record"
             for name in kept
         ]
-        extended = schema.extended("hr", schema_of(Leaf))
+        extended = gives(schema.extended, "hr", gives(schema_of, own().Leaf))
         for given, added in ((None, False), (schema, False), (extended, True)):
             answer = said(define, "sample.node", 1, record, schema=given)
             if answer not in (said_ones or ["made"]):
                 wrong.append((names, answer))
             elif not kept:
                 made = gives(define, "sample.node", 1, record, schema=given)
-                keys_ = [apart(m.key) for m in made.doctype.schema.members]
+                keys_ = gives(
+                    lambda made=made: [
+                        apart(m.key) for m in made.doctype.schema.members
+                    ]
+                )
                 expected = [apart(n) for n in names]
                 if added:
                     expected += [apart(f"hr.{n}") for n in "abc"]
@@ -254,18 +308,24 @@ def test_every_kept_name_in_every_place() -> None:  # noqa: C901  # one world
                     wrong.append((names, "what was made", keys_))
     # The same names, added by another source, say something else.
     for place, name in product(range(3), ("tenant", "version")):
-        extra = [Member(n, IntegerField()) for n in ("x", "y", "z")]
-        extra[place] = Member(name, IntegerField())
-        schema = schema_of(Node).extended("hr", Schema("More", tuple(extra)))
-        again = said(define, "sample.node", 2, Node, schema=schema)
+        extra = [gives(Member, n, gives(IntegerField)) for n in ("x", "y", "z")]
+        extra[place] = gives(Member, name, gives(IntegerField))
+        schema = gives(
+            gives(schema_of, own().Node).extended,
+            "hr",
+            gives(Schema, "More", tuple(extra)),
+        )
+        again = said(define, "sample.node", 2, own().Node, schema=schema)
         if again != "made":
             wrong.append((place, name, again))
-        answer = said(define, "sample.node", 1, Node, schema=schema)
+        answer = said(define, "sample.node", 1, own().Node, schema=schema)
         if answer != "made":
             wrong.append((place, name, answer))
         else:
-            made = gives(define, "sample.node", 1, Node, schema=schema)
-            keys_ = [apart(m.key) for m in made.doctype.schema.members]
+            made = gives(define, "sample.node", 1, own().Node, schema=schema)
+            keys_ = gives(
+                lambda made=made: [apart(m.key) for m in made.doctype.schema.members]
+            )
             expected = [apart(n) for n in "abc"]
             expected += [apart(f"hr.{member.name}") for member in extra]
             if keys_ != expected:
@@ -275,39 +335,46 @@ def test_every_kept_name_in_every_place() -> None:  # noqa: C901  # one world
 
 def test_every_record_and_every_schema() -> None:
     wrong = []
-    a, b, c = schema_of(Node).members
-    for record in (Record, int, Node(a=1, c=1), None, "Node"):
+    a, b, c = gives(schema_of, own().Node).members
+    for record in (Record, int, gives(own().Node, a=1, c=1), None, "Node"):
         answer = said(define, "sample.node", 1, record)
         if answer != "DefinitionError: sample.node: must have a record with fields":
             wrong.append((record, answer))
-    nine = IntegerField(maximum=9)
+    nine = gives(IntegerField, maximum=9)
     schemas = {
-        "own": (schema_of(Node), True),
+        "own": (gives(schema_of, own().Node), True),
         "one source": (extended(), True),
-        "two sources": (extended().extended("crm", schema_of(Leaf)), True),
-        "another record": (schema_of(Leaf), False),
-        "other name": (Schema("Nodes", (a, b, c)), False),
-        "first": (Schema("Node", (Member("a", nine), b, c)), False),
-        "middle": (Schema("Node", (a, Member("b", nine), c)), False),
-        "last": (Schema("Node", (a, b, Member("c", nine))), False),
+        "two sources": (
+            gives(extended().extended, "crm", gives(schema_of, own().Leaf)),
+            True,
+        ),
+        "another record": (gives(schema_of, own().Leaf), False),
+        "other name": (gives(Schema, "Nodes", (a, b, c)), False),
+        "first": (gives(Schema, "Node", (gives(Member, "a", nine), b, c)), False),
+        "middle": (gives(Schema, "Node", (a, gives(Member, "b", nine), c)), False),
+        "last": (gives(Schema, "Node", (a, b, gives(Member, "c", nine))), False),
         "other default": (
-            Schema("Node", (a, Member("b", IntegerField(), default=2), c)),
+            gives(
+                Schema,
+                "Node",
+                (a, gives(Member, "b", gives(IntegerField), default=2), c),
+            ),
             False,
         ),
-        "fewer": (Schema("Node", (a, b)), False),
-        "order": (Schema("Node", (b, a, c)), False),
-        "no schema": (Node, False),
+        "fewer": (gives(Schema, "Node", (a, b)), False),
+        "order": (gives(Schema, "Node", (b, a, c)), False),
+        "no schema": (own().Node, False),
     }
     for label, (schema, fits) in schemas.items():
-        answer = said(define, "sample.node", 1, Node, schema=schema)
+        answer = said(define, "sample.node", 1, own().Node, schema=schema)
         refusal = "DefinitionError: sample.node: must have the schema of Node, extended"
         if answer != ("made" if fits else refusal):
             wrong.append((label, answer))
         elif fits:
-            made = gives(define, "sample.node", 1, Node, schema=schema)
+            made = gives(define, "sample.node", 1, own().Node, schema=schema)
             sources = {"own": (), "one source": ("hr",), "two sources": ("hr", "crm")}
-            expected = told(Node, *sources[label])
-            if not looks_like(made, "sample.node", 1, Node, expected):
+            expected = told(own().Node, *sources[label])
+            if not looks_like(made, "sample.node", 1, own().Node, expected):
                 wrong.append((label, "what was made"))
     assert not wrong, wrong
 
@@ -315,11 +382,11 @@ def test_every_record_and_every_schema() -> None:
 def four() -> dict[str, DocType[Record]]:
     kinds = {}
     for key, revision, record, schema in product(
-        ("sample.node", "other.node"), (1, 2), (Node, Leaf), (False, True)
+        ("sample.node", "other.node"), (1, 2), (own().Node, own().Leaf), (False, True)
     ):
-        given = schema_of(record)
+        given = gives(schema_of, record)
         if schema:
-            given = given.extended("hr", schema_of(Leaf))
+            given = gives(given.extended, "hr", gives(schema_of, own().Leaf))
         made = gives(define, key, revision, record, schema=given).doctype
         kinds[f"{key} {revision} {record.__name__} {schema}"] = made
     return kinds
@@ -331,12 +398,21 @@ def test_every_two_doctypes_side_by_side() -> None:  # noqa: C901  # one world
     for one, other in product(kinds, again):
         first, second = kinds[one], again[other]
         same = one == other
-        if (first == second) is not same or (hash(first) == hash(second)) < same:
+        if (
+            gives(eq, first, second) is not same
+            or (gives(hash, first) == gives(hash, second)) < same
+        ):
             wrong.append((one, other))
     records = {}
-    for record, schema in product((Node, Leaf, OTHER), (False, True)):
+    for record, schema in product(
+        (own().Node, own().Leaf, own().other_author), (False, True)
+    ):
         data = {"a": 1, "c": 1} | ({"hr.a": 1, "hr.c": 1} if schema else {})
-        full = schema_of(record).extended("hr", schema_of(Leaf)) if schema else None
+        full = (
+            gives(gives(schema_of, record).extended, "hr", gives(schema_of, own().Leaf))
+            if schema
+            else None
+        )
         answer = gives(record_from, record, data, full)
         assert type(answer) is Accepted, answer
         records[record, schema, 1] = answer.value
@@ -345,13 +421,13 @@ def test_every_two_doctypes_side_by_side() -> None:  # noqa: C901  # one world
         records[record, schema, 2] = equal.value
     for name, kind in [*kinds.items(), *reversed(kinds.items())]:
         key, revision, record_name, schema = name.split()
-        chosen = {"Node": Node, "Leaf": Leaf}[record_name]
+        chosen = {"Node": own().Node, "Leaf": own().Leaf}[record_name]
         said_here = [apart(kind.key), apart(kind.revision)]
         if said_here != [apart(key), apart(int(revision))]:
             wrong.append((name, said_here))
         elif kind.record is not chosen:
             wrong.append((name, "another class"))
-        if repr(kind) != f"DocType({key}, revision {revision})":
+        if gives(repr, kind) != f"DocType({key}, revision {revision})":
             wrong.append((name, "what it shows"))
         for (record, extended_, _), value in records.items():
             fits = record is chosen
@@ -367,12 +443,12 @@ def test_every_two_doctypes_side_by_side() -> None:  # noqa: C901  # one world
 
 def test_no_other_way_to_make_one() -> None:
     wrong = []
-    made = define("sample.node", 1, Node)
-    for args in ((), ("sample.node", 1, Node), (made,)):
+    made = gives(define, "sample.node", 1, own().Node)
+    for args in ((), ("sample.node", 1, own().Node), (made,)):
         answer = said(DocType, *args)
         if not answer.startswith(("TypeError: ", "DefinitionError: doctype: ")):
             wrong.append((args, answer))
-    for value in (None, 1, "a", Node, made, schema_of(Node)):
+    for value in (None, 1, "a", own().Node, made, gives(schema_of, own().Node)):
         answer = said(Defined, value)
         if answer != "DefinitionError: doctype: must be a DocType":
             wrong.append((value, answer))
@@ -383,18 +459,21 @@ def test_no_other_way_to_make_one() -> None:
 def descriptor(
     key: str = "sample.node",
     revision: int = 1,
-    record: type[Record] = Node,
+    record: type[Record] | None = None,
     source: str = "hr",
     added: tuple[tuple[str, int, int | None], ...] = (("a", 9, None),),
 ) -> DocType[Record]:
     """Make a DocType with one added source, each part of which can be chosen."""
+    record = own().Node if record is None else record
     members = tuple(
-        Member(name, IntegerField(maximum=most))
+        gives(Member, name, gives(IntegerField, maximum=most))
         if default is None
-        else Member(name, IntegerField(maximum=most), default=default)
+        else gives(Member, name, gives(IntegerField, maximum=most), default=default)
         for name, most, default in added
     )
-    schema = schema_of(record).extended(source, Schema("More", members))
+    schema = gives(
+        gives(schema_of, record).extended, source, gives(Schema, "More", members)
+    )
     return gives(define, key, revision, record, schema=schema).doctype
 
 
@@ -405,7 +484,7 @@ def test_doctypes_that_differ_in_one_part_only() -> None:
             partial(descriptor, key="sample.nodes"),
             partial(descriptor, key="samples.node"),
             partial(descriptor, revision=2),
-            partial(descriptor, record=OTHER),
+            partial(descriptor, record=own().other_author),
             partial(descriptor, source="hrplus"),
             partial(descriptor, source="h"),
             partial(descriptor, added=(("ab", 9, None),)),
@@ -414,60 +493,64 @@ def test_doctypes_that_differ_in_one_part_only() -> None:
             partial(descriptor, added=(("a", 9, None), ("b", 9, None))),
         )
     )
-    plain_one = partial(define, "sample.node", 1, Node)
+    plain_one = partial(gives, define, "sample.node", 1, own().Node)
     told_apart(
         *twice(
             lambda: plain_one().doctype,
-            lambda: gives(define, "sample.node", 1, OTHER).doctype,
+            lambda: gives(define, "sample.node", 1, own().other_author).doctype,
             descriptor,
         )
     )
     told_apart(
         *twice(
             plain_one,
-            partial(define, "sample.node", 2, Node),
-            partial(define, "sample.node", 1, OTHER),
+            partial(gives, define, "sample.node", 2, own().Node),
+            partial(gives, define, "sample.node", 1, own().other_author),
         )
     )
 
 
-def record_with(source: str, record: type[Record] = Node) -> Record:
+def record_with(source: str, record: type[Record] | None = None) -> Record:
+    record = own().Node if record is None else record
     data = {"a": 1, "c": 1, f"{source}.a": 1}
-    schema = schema_of(record).extended(source, Schema("More", (WIDE,)))
+    schema = gives(
+        gives(schema_of, record).extended, source, gives(Schema, "More", (own().wide,))
+    )
     answer = gives(record_from, record, data, schema)
     assert type(answer) is Accepted, answer
     return answer.value
-
-
-WIDE = Member("a", IntegerField(maximum=9))
 
 
 def test_a_record_of_another_source_or_author_is_refused_each_time() -> None:
     sources = ("hr", "hrplus", "h", "crm")
     kinds = {}
     for source in sources:
-        schema = schema_of(Node).extended(source, Schema("More", (WIDE,)))
-        made = gives(define, "sample.node", 1, Node, schema=schema)
+        schema = gives(
+            gives(schema_of, own().Node).extended,
+            source,
+            gives(Schema, "More", (own().wide,)),
+        )
+        made = gives(define, "sample.node", 1, own().Node, schema=schema)
         kinds[source] = made.doctype
     words = "DefinitionError: sample.node: must have a record of this DocType"
     wrong = []
     for one, other in permutations(sources, 2):
         kind = kinds[one]
         fits = record_with(one)
-        for bad in (record_with(other), record_with(one, OTHER)):
+        for bad in (record_with(other), record_with(one, own().other_author)):
             again(words, partial(kind.checked, bad), partial(kind.checked, fits))
     assert not wrong, wrong[:3]
 
 
 def test_every_refused_definition_stays_refused() -> None:
-    good = partial(define, "sample.node", 1, Node)
+    good = partial(define, "sample.node", 1, own().Node)
     tenant = made_record(("a", "tenant"))
-    leaf = schema_of(Leaf)
+    leaf = gives(schema_of, own().Leaf)
     cases = [
-        (f"sample._a: {NAME}", partial(define, "sample._a", 1, Node)),
+        (f"sample._a: {NAME}", partial(define, "sample._a", 1, own().Node)),
         (
             "sample.node: must have a whole number from 1",
-            partial(define, "sample.node", 0, Node),
+            partial(define, "sample.node", 0, own().Node),
         ),
         (
             "sample.node: must have a record with fields",
@@ -479,7 +562,7 @@ def test_every_refused_definition_stays_refused() -> None:
         ),
         (
             "sample.node: must have the schema of Node, extended",
-            partial(define, "sample.node", 1, Node, schema=leaf),
+            partial(define, "sample.node", 1, own().Node, schema=leaf),
         ),
         ("doctype: must be a DocType", partial(Defined, None)),
     ]
@@ -487,7 +570,7 @@ def test_every_refused_definition_stays_refused() -> None:
     for words, bad in cases:
         again(f"DefinitionError: {words}", bad, good)
     for key in ("sample.node", "sample.nodes", "sample.nod", "samples.node"):
-        made = gives(define, key, 1, Node)
+        made = gives(define, key, 1, own().Node)
         if apart(made.doctype.key) != apart(key):
             wrong.append((key, made))
     assert not wrong, wrong[:3]
@@ -514,43 +597,18 @@ def test_names_of_added_fields_and_of_the_record_that_begin_alike() -> None:
 
 
 def made_with(kind: DocType[Record], more: dict[str, object]) -> Record:
-    answer = gives(record_from, Node, {"a": 1, "c": 1} | more, kind.schema)
+    answer = gives(record_from, own().Node, {"a": 1, "c": 1} | more, kind.schema)
     assert type(answer) is Accepted, answer
     return answer.value
-
-
-class Capital(Record):
-    A: Declared[int] = field(NODE_FIELDS[0])
-
-
-@final
-@dataclass(frozen=True, slots=True)
-class Tagged(FieldType[int, WrongType]):
-    """A whole number; what else it is set to shows in the field only."""
-
-    tag: object
-
-    @property
-    @override
-    def value_type(self) -> type[int]:
-        return int
-
-    @override
-    def validate(self, value: object) -> Accepted[int] | Rejected[WrongType]:
-        return Accepted(value) if type(value) is int else Rejected((WrongType(),))
-
-
-class Tags(Record):
-    a: Declared[int] = field(Tagged(1))
 
 
 def test_case_and_what_python_calls_equal_tell_doctypes_apart() -> None:
     def build(
         key: str = "sample.node", source: str = "crm", name: str = "a", tag: object = 1
     ) -> DocType[Record]:
-        more = Schema("More", (Member(name, Tagged(tag)),))
-        schema = schema_of(Node).extended(source, more)
-        return gives(define, key, 1, Node, schema=schema).doctype
+        more = gives(Schema, "More", (gives(Member, name, own().Tagged(tag)),))
+        schema = gives(gives(schema_of, own().Node).extended, source, more)
+        return gives(define, key, 1, own().Node, schema=schema).doctype
 
     others = [
         partial(build, key="sample.Node"),
@@ -565,34 +623,35 @@ def test_case_and_what_python_calls_equal_tell_doctypes_apart() -> None:
     fits = made_with(kind, {"crm.a": 1})
     for other in others[2:]:
         bad_kind = other()
-        data = dict.fromkeys(("a", "c", bad_kind.schema.members[-1].key), 1)
-        bad = gives(record_from, Node, data, bad_kind.schema).value
+        last = bad_kind.schema.members[-1]
+        data = dict.fromkeys(("a", "c", gives(lambda last=last: last.key)), 1)
+        bad = gives(record_from, own().Node, data, bad_kind.schema).value
         again(words, partial(kind.checked, bad), partial(kind.checked, fits))
     for tag in (True, 1.0, Decimal(1)):
-        schema = Schema("Tags", (Member("a", Tagged(tag)),))
+        schema = gives(Schema, "Tags", (gives(Member, "a", own().Tagged(tag)),))
         again(
             "DefinitionError: sample.tags: must have the schema of Tags, extended",
-            partial(define, "sample.tags", 1, Tags, schema=schema),
-            partial(define, "sample.tags", 1, Tags),
+            partial(define, "sample.tags", 1, own().Tags, schema=schema),
+            partial(define, "sample.tags", 1, own().Tags),
         )
     for name in ("Tenant", "VERSION", "Version"):
         assert said(define, "sample.node", 1, made_record((name,))) == "made", name
 
 
 def test_nothing_and_look_alikes_are_refused_in_a_definition() -> None:
-    good = partial(define, "sample.node", 1, Node)
+    good = partial(define, "sample.node", 1, own().Node)
     for bad in (*NOTHINGS, None, namesake(int)(1)):
         words = "DefinitionError: sample.node: must have a whole number from 1"
-        again(words, partial(define, "sample.node", bad, Node), good)
+        again(words, partial(define, "sample.node", bad, own().Node), good)
     for bad in NOTHINGS:
         words = "DefinitionError: sample.node: must have the schema of Node, extended"
-        again(words, partial(define, "sample.node", 1, Node, schema=bad), good)
-    look = gives(namesake(Schema), "Node", schema_of(Node).members)
-    again(words, partial(define, "sample.node", 1, Node, schema=look), good)
+        again(words, partial(define, "sample.node", 1, own().Node, schema=bad), good)
+    look = gives(namesake(Schema), "Node", gives(schema_of, own().Node).members)
+    again(words, partial(define, "sample.node", 1, own().Node, schema=look), good)
 
 
 def test_classes_that_only_look_like_what_is_asked_for() -> None:
-    good = partial(define, "sample.node", 1, Node)
+    good = partial(define, "sample.node", 1, own().Node)
     look = authored("DocType")()
     again("DefinitionError: doctype: must be a DocType", partial(Defined, look), good)
     space: dict[str, object] = {"Base": Record, "Declared": Declared, "field": field}
@@ -605,13 +664,13 @@ def test_classes_that_only_look_like_what_is_asked_for() -> None:
 def test_a_key_of_another_class_than_text() -> None:
     again(
         "DefinitionError: sample.node: must be an owner and a name",
-        partial(define, namesake(str)("sample.node"), 1, Node),
-        partial(define, "sample.node", 1, Node),
+        partial(define, namesake(str)("sample.node"), 1, own().Node),
+        partial(define, "sample.node", 1, own().Node),
     )
 
 
 def test_a_subclass_of_a_doctype_is_none() -> None:
-    made = gives(define, "sample.node", 1, Node)
+    made = gives(define, "sample.node", 1, own().Node)
     heir = object.__new__(namesake(DocType))
     for part in ("key", "revision", "record", "schema"):
         object.__setattr__(heir, part, getattr(made.doctype, part))
@@ -627,6 +686,8 @@ def test_a_subclass_of_a_doctype_is_none() -> None:
 
 #: The list's links, made twice while the files are loaded. Later in a whole run
 #: ``Ref["Node"]`` may hold the ``str`` subclass that ``test_link.py`` writes (D-095).
+# D-095: take this line out once work/worlds-links is joined, and call ``links()``
+# where ``LINKS`` is read. It is the one call into the core while the file loads.
 LINKS = (links(), links())
 
 #: Examples that are one value built otherwise: two tuples of equal points
@@ -640,12 +701,12 @@ ONE_VALUE = (
 def examples() -> dict[str, object]:
     """Give every example of the list that can be handed over as it is."""
     found: dict[str, object] = dict(VALUES)
-    for group, choices in states().items():
+    for group, choices in gives(states).items():
         found |= {f"state {group} {at}": one for at, one in enumerate(choices)}
     found |= {f"ID {name}": one for name, one in IDS.items()}
     found |= {f"link {name}": one for name, one in LINKS[0].items()}
-    found |= {f"ref {name}": one for name, one in refs().items()}
-    found |= {f"allowed kind {at}": one for at, one in enumerate(allowed_kinds())}
+    found |= {f"ref {name}": one for name, one in gives(refs).items()}
+    found |= {f"allowed kind {at}": one for at, one in enumerate(gives(allowed_kinds))}
     return found
 
 
@@ -658,9 +719,9 @@ def shown_as(one: object) -> str:
 
 def test_every_example_at_every_place_of_a_definition() -> None:
     """A wrong key, revision, record, schema or DocType, each refused twice."""
-    record = node()
+    record = gives(node)
     plain_one = gives(define, "sample.node", 1, record)
-    good = gives(record_from, record, {"name": "n"}, schema_of(record))
+    good = gives(record_from, record, {"name": "n"}, gives(schema_of, record))
     assert type(good) is Accepted, good
     wrong = []
     asked = 0
@@ -731,8 +792,9 @@ def test_every_key_of_the_list() -> None:
     for key in keys_:
         if said(check_key, key) != "made":
             wrong.append((key, "check_key"))
-        kind = gives(define, key, 1, node()).doctype
-        if apart(kind.key) != apart(key) or repr(kind) != f"DocType({key}, revision 1)":
+        kind = gives(define, key, 1, gives(node)).doctype
+        shown = gives(repr, kind)
+        if apart(kind.key) != apart(key) or shown != f"DocType({key}, revision 1)":
             wrong.append((key, "what was made"))
     alone = (*SOURCES, *LIKE_SOURCES, *LIKE_NAMES)
     wrong.extend(
@@ -741,7 +803,7 @@ def test_every_key_of_the_list() -> None:
         if said(check_key, name) != f"DefinitionError: {name}: {NAME}"
     )
     for one, other in product(keys_, repeat=2):
-        first, second = doctypes(one)["plain"], doctypes(other)["plain"]
+        first, second = gives(doctypes, one)["plain"], gives(doctypes, other)["plain"]
         if gives(eq, first, second) is not (one == other):
             wrong.append((one, other))
         answer = said(first.checked, fitting(second))
@@ -755,12 +817,16 @@ def test_every_key_of_the_list() -> None:
 def fitting(kind: AnyDocType) -> Record:
     """Make a record of this class and schema, every added value its default."""
     # A link without a default is given a reference to its kind.
-    reference = gives(Ref, gives(define, "sample.node", 1, node()).doctype, IDS["one"])
-    data = {
-        member.key: reference if member.default is MISSING else member.default
-        for member in kind.schema.members
-        if member.default is not MISSING or type(member.field) is Link
-    }
+    reference = gives(
+        Ref, gives(define, "sample.node", 1, gives(node)).doctype, IDS["one"]
+    )
+    data = gives(
+        lambda: {
+            member.key: reference if member.default is MISSING else member.default
+            for member in kind.schema.members
+            if member.default is not MISSING or type(member.field) is Link
+        }
+    )
     answer = gives(record_from, kind.record, data, kind.schema)
     assert type(answer) is Accepted, answer
     record: Record = answer.value
@@ -796,8 +862,10 @@ def asked_of_every_two(
 
 def with_added(member: Member, revision: int = 1) -> DocType[Record]:
     """Make a DocType of ``node`` with one added field, and look at what was made."""
-    record = node()
-    schema = schema_of(record).extended("hr", Schema("More", (member,)))
+    record = gives(node)
+    schema = gives(
+        gives(schema_of, record).extended, "hr", gives(Schema, "More", (member,))
+    )
     kind = gives(define, "sample.node", revision, record, schema=schema).doctype
     last = kind.schema.members[-1]
     assert (apart(last.name), apart(last.source)) == (
@@ -805,12 +873,14 @@ def with_added(member: Member, revision: int = 1) -> DocType[Record]:
         apart("hr"),
     ), "the added field"
     assert (last.default is member.default, last.field is member.field) == (True, True)
-    assert repr(kind) == f"DocType(sample.node, revision {revision})", "no default"
+    assert gives(repr, kind) == f"DocType(sample.node, revision {revision})", (
+        "no default"
+    )
     return kind
 
 
 def defaulting(value: object) -> DocType[Record]:
-    return with_added(Member("x", holding(value), default=value))
+    return with_added(gives(Member, "x", gives(holding, value), default=value))
 
 
 def test_every_value_as_a_default_on_both_sides() -> None:
@@ -825,21 +895,25 @@ def test_every_value_as_a_default_on_both_sides() -> None:
 
 
 def test_every_state_and_kind_and_link_as_a_field() -> None:
-    groups = states()  # one enumeration for both sides
+    groups = gives(states)  # one enumeration for both sides
 
     def made(side: int) -> dict[str, DocType[Record]]:
         found = {}
         for group, choices in groups.items():
             for at, choice in enumerate(choices):
-                kind: ChoiceField[Enum] = ChoiceField(choices=type(choice))
-                member = Member("x", kind, default=choice)
+                kind: ChoiceField[Enum] = gives(ChoiceField, choices=type(choice))
+                member = gives(Member, "x", kind, default=choice)
                 found[f"state {group} {at}"] = with_added(member)
         for name, (make, good, _) in KINDS.items():
-            found[f"kind {name}"] = with_added(Member("x", make(), default=good))
+            found[f"kind {name}"] = with_added(
+                gives(Member, "x", gives(make), default=good)
+            )
         for name, link in LINKS[side].items():
-            found[f"link {name}"] = with_added(Member("x", link))
-        for name, ref in refs().items():
-            member = Member("x", Link("sample.node", Ref[Record]), default=ref)
+            found[f"link {name}"] = with_added(gives(Member, "x", link))
+        for name, ref in gives(refs).items():
+            member = gives(
+                Member, "x", gives(Link, "sample.node", Ref[Record]), default=ref
+            )
             found[f"ref {name}"] = with_added(member)
         return found
 
@@ -850,7 +924,7 @@ def test_every_state_and_kind_and_link_as_a_field() -> None:
 
 
 def test_every_doctype_of_the_list_beside_every_other() -> None:
-    one, other = dict(doctypes()), dict(doctypes())
+    one, other = dict(gives(doctypes)), dict(gives(doctypes))
     assert len(one) == 10, "as many as the list gives"
     plain_schema = {"plain", "revision 2", "revision 9", "revision 10"}
     for second in (other, one):
@@ -862,7 +936,7 @@ def test_every_doctype_of_the_list_beside_every_other() -> None:
         made = gives(Defined, kind)
         assert made.doctype is kind, name
         number = name.removeprefix("revision ") if "revision" in name else "1"
-        assert repr(kind) == f"DocType(sample.node, revision {number})", name
+        assert gives(repr, kind) == f"DocType(sample.node, revision {number})", name
         for bad in (partial(replace, kind, revision=3), partial(DocType, kind)):
             assert said(bad).startswith(("TypeError: ", words)), name
         for bad in (partial(replace, made, doctype=kind), partial(replace, made)):
@@ -870,8 +944,8 @@ def test_every_doctype_of_the_list_beside_every_other() -> None:
 
 
 def test_every_schema_of_the_list_and_every_count() -> None:
-    record = node()
-    listed = dict(schemas())
+    record = gives(node)
+    listed = dict(gives(schemas))
     made = {
         name: gives(define, "sample.node", 1, record, schema=schema).doctype
         for name, schema in listed.items()
@@ -880,16 +954,20 @@ def test_every_schema_of_the_list_and_every_count() -> None:
     assert not (wrong := asked_of_every_two(made, dict(made), set())), wrong[:3]
     counted = {}
     for sources, fields_ in product(HOW_MANY, HOW_MANY[1:]):
-        schema = schema_of(record)
+        schema = gives(schema_of, record)
         names = ["name"]
         for source in SOURCES[:sources]:
             more = tuple(
-                Member(n, IntegerField(), default=1) for n in FIELD_NAMES[:fields_]
+                gives(Member, n, gives(IntegerField), default=1)
+                for n in FIELD_NAMES[:fields_]
             )
-            schema = schema.extended(source, Schema("More", more))
+            schema = gives(schema.extended, source, gives(Schema, "More", more))
             names += [f"{source}.{n}" for n in FIELD_NAMES[:fields_]]
         kind = gives(define, "sample.node", 1, record, schema=schema).doctype
-        assert [m.key for m in kind.schema.members] == names, (sources, fields_)
+        assert gives(lambda kind=kind: [m.key for m in kind.schema.members]) == names, (
+            sources,
+            fields_,
+        )
         counted[f"{min(sources, 1) * fields_} of {sources}"] = kind
     again_ = dict(counted)
     assert len(counted) == 10, "none, and one to three of one to three sources"
@@ -900,13 +978,16 @@ def test_every_schema_of_the_list_and_every_count() -> None:
 def test_every_name_under_every_source() -> None:
     sources = (*SOURCES, *LIKE_SOURCES)
     names = (*FIELD_NAMES, *ADDED_ONLY, *LIKE_NAMES)
-    record = node()
+    record = gives(node)
     made = {}
     for source, name in product(dict.fromkeys(sources), dict.fromkeys(names)):
-        member = Member(name, IntegerField(), default=1)
-        schema = schema_of(record).extended(source, Schema("More", (member,)))
+        member = gives(Member, name, gives(IntegerField), default=1)
+        schema = gives(
+            gives(schema_of, record).extended, source, gives(Schema, "More", (member,))
+        )
         kind = gives(define, "sample.node", 1, record, schema=schema).doctype
-        assert apart(kind.schema.members[-1].key) == apart(f"{source}.{name}")
+        last = kind.schema.members[-1]
+        assert gives(lambda last=last: apart(last.key)) == apart(f"{source}.{name}")
         made[source, name] = kind
     assert len(made) == 8 * 11, "each source once with each name once"
     wrong = [
@@ -930,7 +1011,7 @@ def test_every_name_as_a_field_of_the_record() -> None:
     names = [n for n in (*FIELD_NAMES, *LIKE_NAMES) if n != "class"]
     for name in names:
         kind = gives(define, "sample.node", 1, made_record((name,))).doctype
-        assert [m.key for m in kind.schema.members] == [name]
+        assert gives(lambda kind=kind: [m.key for m in kind.schema.members]) == [name]
     for name in ADDED_ONLY:
         words = f"DefinitionError: sample.node.{name}: must not be a field of a record"
         assert said(define, "sample.node", 1, made_record((name,))) == words
@@ -939,11 +1020,11 @@ def test_every_name_as_a_field_of_the_record() -> None:
 
 def test_what_only_says_that_it_is_of_the_records_class_is_refused() -> None:
     """``checked`` asks the class itself, not what a value calls its class."""
-    record = node()
+    record = gives(node)
     kind = gives(define, "sample.node", 1, record).doctype
     body = {
         "__class__": property(lambda _: record),
-        "__described__": schema_of(record),
+        "__described__": gives(schema_of, record),
     }
     look = type("Node", (), body)()
     assert gives(isinstance, look, record), "Python believes what it says"
