@@ -23,7 +23,7 @@ from declarations import refusals
 from install import LOAD
 
 if TYPE_CHECKING:
-    from collections.abc import Callable
+    from collections.abc import Callable, Sequence
 
 ROOT: Final = Path(__file__).resolve().parent.parent
 OUTSIDE: Final = ROOT / "tests" / "outside"
@@ -154,17 +154,23 @@ def check_package(name: str, python: Path, made: Path) -> None:
     same("declarations", refusals(wrong.read_text("utf-8")), wanted)
 
 
-def prove(made: Path) -> str:
-    """Build ours once, then add the others one by one."""
+def prove(
+    made: Path, given: Path | None = None, modules: Sequence[str] = tuple(UNITS)
+) -> str:
+    """Build ours once, or take the given wheel; then add the others one by one."""
     ours, theirs = made / "ours", made / "theirs"
-    run("uv", "build", "-q", "--wheel", "-o", ours, cwd=ROOT)
+    if given is None:
+        run("uv", "build", "-q", "--wheel", "-o", ours, cwd=ROOT)
+    else:  # the same bytes, alone in a folder
+        ours.mkdir()
+        shutil.copy(given, ours)
     run("uv", "venv", "-q", "--python", sys.executable, made / "env", cwd=made)
     python = made / "env" / "bin" / "python"
     install = ("uv", "pip", "install", "-q", "--python", python, "--no-index")
     run(*install, "--find-links", ours, "dotmac-core", cwd=made)
     (wheel,) = ours.glob("*.whl")
     (installed,) = (made / "env").glob("lib/python*/site-packages/dotmac_core")
-    run(python, "-I", "-c", LOAD, *UNITS, cwd=made)
+    run(python, "-I", "-c", LOAD, *modules, cwd=made)
     before = digest(wheel), digest(installed)
     for name in PACKAGES:
         source = made / f"source-{name}"
@@ -179,11 +185,13 @@ def prove(made: Path) -> str:
     return f"{said}\nwheel     {wheel_hash}\ninstalled {installed_hash}"
 
 
-def main() -> int:
-    """Say what happened."""
+def main(argv: Sequence[str] = ()) -> int:
+    """Say what happened; arguments are a wheel and its modules."""
+    given = Path(argv[0]).resolve() if argv else None
+    modules = tuple(argv[1:]) or tuple(UNITS)
     with tempfile.TemporaryDirectory() as made:
         try:
-            print(prove(Path(made).resolve()))
+            print(prove(Path(made).resolve(), given, modules))
         except WrongError as why:
             print(why)
             return 1
@@ -191,4 +199,4 @@ def main() -> int:
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    sys.exit(main(sys.argv[1:]))
