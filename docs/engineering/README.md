@@ -30,17 +30,17 @@ For example, the coordinator can prioritise restoring an unreliable shared check
 | Verification | Independent reviewer | Challenge the integrated candidate, test effectiveness and regressions. Include one fresh case beyond the agreed examples. |
 | Developer experience, UX and operations | Fresh consumer, researcher or relevant specialist when triggered | A real use attempt, friction and recovery evidence. For a deployed service include monitoring, incident response and recovery ownership. |
 
-Use the coordinator plus at most three concurrent delegates. For Codex, map reader, planner, worker, mechanical and reviewer to `dotmac_reader`, `dotmac_planner`, `dotmac_worker`, `dotmac_mechanical` and `dotmac_reviewer`. Use the host's available roles under its routing instructions. Reuse an independent technical reviewer for design and final challenge if they did not implement the candidate. Reserve review capacity. Escalate a missing required review instead of silently substituting the builder. No standing agent pool is required.
+For Codex, map reader, planner, worker, mechanical and reviewer to `dotmac_reader`, `dotmac_planner`, `dotmac_worker`, `dotmac_mechanical` and `dotmac_reviewer`. Use the host's available roles under its routing instructions. Reuse an independent technical reviewer for design and final challenge if they did not implement the candidate. Reserve review capacity. Escalate a missing required review instead of silently substituting the builder. No standing agent pool is required.
 
 ## Agent limits
 
-Use the smallest team that covers the evidence and independence requirements. The ceiling for a coordinated assignment is **one coordinator and three active delegates**, counting nested work. Share the same limit across simultaneous rows run by that coordinator. Only the coordinator dispatches. Do not start another session to bypass it.
+**The project sets no fixed headcount.** One coordinator dispatches across all active assignments. For each additional task, check that it is ready, independently owned and worth the cost of coordination. Account for nested work, shared resources and the capacity to integrate and review results. Observe active workspace instructions and the host's actual limits. Do not start extra sessions to bypass them.
 
 | Work | Staffing |
 |---|---|
-| Routine status, scheduled reports, triage or a simple lookup | One agent, no delegates |
-| Bounded change | Coordinator, one builder and one independent reviewer. For a small change the coordinator can build and a separate reviewer checks it. |
-| Material design or parallel investigation | Add a third delegate only for a distinct question, such as a security decision, independent source analysis or a separate consumer exercise. Release the slot when the result is available. |
+| Routine status, scheduled reports, triage or a simple lookup | Normally handled directly. Split independent read-only checks only when they materially improve the result. |
+| Bounded change | Assign distinct implementation and independent review responsibilities. For a small change the coordinator can build and a separate reviewer checks it. |
+| Material design or parallel investigation | Add each delegate for a distinct question, such as a security decision, independent source analysis or a separate consumer exercise. Release the slot when the result is available. |
 
 Check active owners and branches before dispatch. Record the purpose and owned scope in the assignment. Reuse the same findings across roles. Queue extra work when capacity is full and preserve independent review. Escalate recurring failures after the existing review limit instead of adding reviewers in a loop. Only one writer may change a shared resource at a time, including across separate sessions. The scheduled reporter reads without taking ownership. These are operating rules. They do not impose a machine-wide process limit across separate tools.
 
@@ -57,7 +57,7 @@ The coordinator chooses staffing at dispatch and reconsiders it when work finish
 
 **When all slots are occupied.** Do not ask Michael for a slot. Prioritise independent review and work that unblocks others. Save a handoff and release a blocked delegate when safe. Otherwise queue the highest-priority ready work and dispatch it when a slot becomes available. Recheck the live queue and ownership first. Never duplicate a writer or skip a required review to free capacity.
 
-**Adjust capacity without an approval round.** Use the lower of the active instructions and actual runtime capacity. If independent priority work repeatedly waits solely for an agent, first try earlier handoffs or resequencing. When an additional slot is available within both limits, the coordinator may trial using it immediately within the existing scope and budget. Record the expected improvement, comparison window and stop condition in the assignment. Compare time to verified completion, measured cost, rework and contention. Reduce staffing when the work overlaps, review stalls or the extra capacity fails to help. Where the evidence is unclear, use the smaller safe team. Report the result during normal review.
+**Adjust capacity without an approval round.** Start independent work immediately when the criteria above are met and capacity is available. There is no requirement to demonstrate a backlog first. For a material staffing experiment, record the expected improvement, comparison window and stop condition in the assignment. Compare time to verified completion, measured cost, rework and contention. Reduce staffing when the work overlaps, review stalls or the extra capacity fails to help. Where the evidence is unclear, use the smaller safe team. Report the result during normal review.
 
 **If capacity cannot increase**, keep the queue moving at the available limit. Record the constraint as information, without making it a pending owner decision. If the host or workspace limits later change, reassess the effective capacity automatically. Never modify permissions, buy capacity, bypass limits or create extra sessions to increase it.
 

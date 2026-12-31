@@ -6,7 +6,7 @@
 
 ## Read-only reporting procedure
 
-Use a single reporting agent without delegates. Do not start a parallel investigation to produce a brief.
+Normally compile the brief directly. Use parallel read-only checks only when the [staffing criteria](README.md#when-to-change-the-active-team) justify them. Keep every participant within the same reporting scope and deliver one consolidated brief.
 
 1. Read current instructions, [roadmap](../../ROADMAP.md), [Kernel queue](../kernel-plan/WORK.md), [domain queue](../domain-plan/WORK.md), [defects](../kernel-plan/DEFECTS.md), [pilot](PILOT.md) and applicable evidence. Use a scoped Knowledge search and retrieve relevant canonical records. Report access limitations without exposing credentials. Treat Knowledge as discovery. Cite the owning sources.
 2. Check local revision, status, recent history and active worktrees. Distinguish main, pending working changes, branch-only results and verified evidence. A prior accepted link in a Reopened row is historical. Count the current state in the last column. Check prerequisites and occupancy before naming eligible work. Reconcile the main register with active branches. If sources conflict, flag the conflict and leave the disputed verdict open.
