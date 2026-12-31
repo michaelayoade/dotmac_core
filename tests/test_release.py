@@ -418,8 +418,13 @@ def test_the_headings_are_those_of_the_page(good: Path) -> None:
         (page(HEADINGS[:4]), "at least 5"),
         (page(HEADINGS) + page(["f"], "py"), "not a python example"),
         (page(HEADINGS) + "~~~\nx\n~~~\n", "not a python example"),
+        (
+            page(HEADINGS) + "> ```python\n> assert False\n> ```\n",
+            "not a python example",
+        ),
+        (page(HEADINGS) + "- ```python\n  x\n  ```\n", "not a python example"),
     ],
-    ids=["too few", "other fence", "tilde"],
+    ids=["too few", "other fence", "tilde", "quoted", "in a list"],
 )
 def test_a_page_whose_examples_can_not_be_counted_is_refused(
     text: str, said: str
@@ -449,8 +454,17 @@ def test_a_consumer_with_a_link_is_refused(
 
 @pytest.mark.parametrize(
     "block",
-    ["", "# words\n", "pass\n", '"""Words."""\n...\n', "import sys\n"],
-    ids=["empty", "comment", "pass", "text", "import"],
+    [
+        "",
+        "# words\n",
+        "pass\n",
+        '"""Words."""\n...\n',
+        "import sys\n",
+        "if True:\n    pass\n",
+        "for _ in ():\n    ...\nelse:\n    import sys\n",
+        "try:\n    pass\nfinally:\n    pass\n",
+    ],
+    ids=["empty", "comment", "pass", "text", "import", "if", "loop", "try"],
 )
 def test_an_example_that_does_nothing_is_refused(block: str) -> None:
     text = page(HEADINGS[:4]) + f"## e\n\n```python\n{block}```\n"
@@ -536,6 +550,21 @@ CHANGED: dict[str, tuple[str, tuple[tuple[str, str], ...], str]] = {
             ("said.max_length", "said.most"),
         ),
         "built-in text",
+    ),
+    "positional only": (
+        "values",
+        (("def of(self, name: str)", "def of(self, name: str, /)"),),
+        "values.Values.of(",
+    ),
+    "kinds swapped": (
+        "kinds",
+        (('("date", _Date, _date)', '("date", _DateTime, _datetime)'),),
+        "built-in date:",
+    ),
+    "another field": (
+        "kinds",
+        (('ReadyKind("uuid", UuidField())', 'ReadyKind("uuid", BooleanField())'),),
+        "built-in uuid:",
     ),
     "a method": (
         "values",
@@ -627,3 +656,55 @@ def test_a_file_beside_the_program_is_refused(
     python = release.install(tmp_path, good)
     with pytest.raises(WrongError, match=said):
         release.consumer(python, tmp_path, beside(tmp_path, "wrong", text))
+
+
+@pytest.mark.parametrize("comment", ["<!-- TooShort -->", "<!-- TooShort\n"])
+def test_a_name_that_is_hidden_does_not_count(comment: str) -> None:
+    page = (release.ROOT / "release" / "README.md").read_text("utf-8")
+    hidden = page.replace("TooShort", "Short") + comment
+    assert release.unnamed(hidden) == ["dotmac_core.text_field.TooShort"]
+
+
+#: What no file of the consumer may hold.
+LOOSE = {
+    "Any": "from typing import Any\n",
+    "Any renamed": "from typing_extensions import Any as Whatever\n",
+    "a star": "from typing import *\n",
+    "Any by the module": "import typing as t\nx: t.Any = 1\n",
+    "Any in text": 'import typing\nx: "typing.Any" = 1\n',
+    "cast": "from typing import cast\n",
+    "cast by the module": "import typing\n_ = typing.cast(int, 1)\n",
+    "type ignore": "x: int = 'a'  # type: ignore\n",
+    "pyright ignore": "x: int = 'a'  # pyright: ignore[x]\n",
+    "pyright off": "# pyright: basic\n",
+    "mypy off": "# mypy: ignore-errors\n",
+    "noqa": "x = 1  # NOQA\n",
+}
+
+
+@pytest.mark.parametrize("case", sorted(LOOSE))
+def test_any_cast_and_suppression_are_seen(case: str) -> None:
+    assert release.loosened(LOOSE[case])
+
+
+def test_words_that_only_look_loose_are_not_refused() -> None:
+    text = (
+        "import typing\n"
+        'x = "noqa type: ignore typing.Any"\n'
+        "y = memoryview(b'').cast('B')  # a cast of bytes\n"
+        "z: typing.Final = 1\n"
+    )
+    assert release.loosened(text) == []
+
+
+@pytest.mark.parametrize("place", ["app.py", "src/outside_walks/more.py"])
+def test_a_loose_file_of_the_consumer_is_refused(
+    good: Path, tmp_path: Path, place: str
+) -> None:
+    package = walks(tmp_path, f"import outside_walks\n_ = outside_walks\n{SHOWS}")
+    file = package / place
+    text = file.read_text() if file.exists() else ""
+    file.write_text(text + "N: int = 1  # noqa\n")
+    python = release.install(tmp_path, good)
+    with pytest.raises(WrongError, match="Any, cast or suppression"):
+        release.consumer(python, tmp_path, package)
