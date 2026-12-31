@@ -8,7 +8,7 @@ The 3600 runs of the fault check and `tools/faults.py` itself were not run.
 27 of 105 faults of its own passing; "reviewer's, by description" plants the kinds that were reported,
 written anew here, not the reviewer's own text.
 
-Time on this Mac: under 0.5 s. Outside the world: see [K11a](../../K11a-actor.md#the-small-world).
+Time on this Mac: under 0.25 s. Outside the world: see [K11a](../../K11a-actor.md#the-small-world).
 
 | Kind | Planted | Noticed |
 |---|---:|---:|
@@ -881,3 +881,74 @@ Lines are of `src/dotmac_core/` at this commit.
 -    return Rejected((NotSignedIn(reason),))
 +    return Rejected((type("NotSignedIn", (NotSignedIn,), {})(reason),))
 ```
+
+After the second review every listed fault was planted again, and in addition every `raise` of the module was
+turned into `return` (D-087) and every line that compares or looks up was loosened, one at a time, with all
+unit tests. All fail by an assertion. The last column names the worlds that fail and, if one does, the first
+other test.
+
+## Each `raise` turned into `return`
+
+| Line | Planted | Fails by assertion (all unit tests run) |
+|---|---|---|
+| actor.py:80 | `return DefinitionError(setting, "must be a UUID")` | `test_world_actor.py`, `test_actor.py::test_an_id_is_a_uuid[1_0]` |
+| actor.py:85 | `return DefinitionError(setting, "must be one line of at most 512 characters")` | `test_world_actor.py`, `test_actor.py::test_the_issuer_is_one_line[]` |
+| actor.py:91 | `return DefinitionError(setting, "must be a bool")` | `test_world_actor.py`, `test_actor.py::test_yes_or_no_is_a_bool[false]` |
+| actor.py:97 | `return DefinitionError(setting, "must be an ActorKind")` | `test_world_actor.py`, `test_actor.py::test_the_kind_of_a_subject[user]` |
+| actor.py:188 | `return DefinitionError(setting, "must not be built on")` | `test_actor.py::test_nothing_is_built_on_them[Actor-actor]` |
+| actor.py:194 | `return DefinitionError(setting, "must be made by Entry.actor")` | `test_world_actor.py`, `test_actor.py::test_an_actor_is_not_made_by_its_class[<lambda>0]` |
+| actor.py:230 | `return DefinitionError(setting, "must answer with a Verified")` | `test_world_actor.py`, `test_actor.py::test_the_verifier_answers_with_a_verified[None]` |
+| actor.py:249 | `return DefinitionError(setting, rule)` | `test_world_actor.py`, `test_actor.py::test_the_directory_answers_with_pairs[None]` |
+| actor.py:343 | `return DefinitionError(setting, "must not be built on")` | `test_actor.py::test_nothing_is_built_on_them[Entry-entry]` |
+| actor.py:351 | `return DefinitionError(setting, "must be a Verifier")` | `test_world_actor.py`, `test_actor.py::test_an_entry_gets_its_parts[value0]` |
+| actor.py:354 | `return DefinitionError(setting, "must be a Directory")` | `test_world_actor.py`, `test_actor.py::test_an_entry_gets_its_parts[value0]` |
+| actor.py:357 | `return DefinitionError(setting, "must be a function")` | `test_world_actor.py`, `test_actor.py::test_an_entry_gets_its_parts[value0]` |
+| actor.py:380 | `return DefinitionError(setting, "must give a datetime in UTC")` | `test_world_actor.py`, `test_actor.py::test_the_clock_gives_utc[now0]` |
+| actor.py:411 | `return DefinitionError(setting, "must be an Entry")` | `test_actor.py::test_only_an_entry_itself_makes_or_knows_actors[beside_by_statement]` |
+
+## Each line that compares or looks up, loosened
+
+| Line | Planted | Fails by assertion (all unit tests run) |
+|---|---|---|
+| actor.py:79 | `if value is None:` | `test_actor.py::test_an_id_is_a_uuid[1_0]` |
+| actor.py:84 | `if value is None:` | `test_actor.py::test_the_issuer_is_one_line[]` |
+| actor.py:90 | `if value is None:` | `test_actor.py::test_yes_or_no_is_a_bool[false]` |
+| actor.py:96 | `if value is None:` | `test_actor.py::test_the_kind_of_a_subject[user]` |
+| actor.py:216 | `return isinstance(answer, Accepted)` | `test_actor.py::test_the_verifier_answers_with_a_verified[gone]` |
+| actor.py:220 | `return value is not None` | `test_actor.py::test_the_verifier_answers_with_a_verified[accepted badge]` |
+| actor.py:225 | `if type(answer) is not Accepted:` | `test_actor.py::test_the_verifier_answers_with_a_verified[None]` |
+| actor.py:236 | `and len(one) >= _PAIR` | `test_world_actor.py`, `test_actor.py::test_the_directory_answers_with_pairs[answer7]` |
+| actor.py:237 | `and one[0] is not None` | `test_actor.py::test_the_directory_answers_with_pairs[answer8]` |
+| actor.py:238 | `and one[1] is not None` | `test_actor.py::test_the_directory_answers_with_pairs[answer9]` |
+| actor.py:243 | `if isinstance(answer, (tuple, list)):` | `test_world_actor.py`, `test_actor.py::test_the_directory_answers_with_pairs[answer1]` |
+| actor.py:245 | `if len(known) >= 0:` | `test_world_actor.py`, `test_actor.py::test_the_directory_answers_with_pairs[answer3]` |
+| actor.py:257 | `if identity.issuer + identity.outside_id != pair[0] + pair[1]:` | `test_world_actor.py` |
+| actor.py:257 | `if not (identity.issuer.endswith(pair[0]) and identity.outside_id == pair[1]):` | `test_world_actor.py` |
+| actor.py:257 | `if not (identity.issuer == pair[0] and identity.outside_id.endswith(pair[1])):` | `test_world_actor.py` |
+| actor.py:259 | `if identity.subject_id.int % 2**64 != subject.id.int % 2**64:` | `test_world_actor.py` |
+| actor.py:259 | `if identity.subject_id.int >> 64 != subject.id.int >> 64:` | `test_world_actor.py`, `test_actor.py::test_unknown[beside another subject]` |
+| actor.py:262 | `if len({identity.id.int % 2**64 for identity, _ in known}) != len(known):` | `test_world_actor.py` |
+| actor.py:265 | `subjects = set({s.id: s for _, s in known}.values())` | `test_world_actor.py`, `test_actor.py::test_unknown[one subject said two ways]` |
+| actor.py:266 | `return subjects.pop() if subjects else None` | `test_world_actor.py`, `test_actor.py::test_unknown[one subject said two ways]` |
+| actor.py:274 | `if subject is None and not known:` | `test_world_actor.py`, `test_actor.py::test_unknown[withdrawn beside another subject]` |
+| actor.py:276 | `current = [identity for identity, _ in known]` | `test_world_actor.py`, `test_actor.py::test_a_new_identity_for_the_same_pair` |
+| actor.py:277 | `if not current:` | `test_world_actor.py` |
+| actor.py:279 | `if subject.active is None:` | `test_world_actor.py`, `test_actor.py::test_the_subject[known1-evidence1-Reason.INACTIVE]` |
+| actor.py:281 | `if subject.kind is None:` | `test_world_actor.py`, `test_actor.py::test_the_subject[known2-evidence2-Reason.OTHER_KIND]` |
+| actor.py:289 | `if not found.issuer.endswith(issuer):` | `test_world_actor.py` |
+| actor.py:289 | `if not found.issuer.startswith(issuer):` | `test_world_actor.py` |
+| actor.py:291 | `if now < found.valid_from - timedelta.resolution:` | `test_world_actor.py`, `test_actor.py::test_another_zone_turned_into_utc_by_the_verifier[Lagos]` |
+| actor.py:293 | `return None if now <= found.valid_until else Reason.EXPIRED` | `test_world_actor.py`, `test_actor.py::test_another_zone_turned_into_utc_by_the_verifier[Lagos]` |
+| actor.py:314 | `return True` | `test_world_actor.py`, `test_actor.py::test_an_entry_gets_its_parts[value0]` |
+| actor.py:319 | `return value is not None` | `test_actor.py::test_an_entry_gets_its_parts[value0]` |
+| actor.py:323 | `return value is not None` | `test_actor.py::test_an_entry_gets_its_parts[value0]` |
+| actor.py:378 | `if now is None:` | `test_world_actor.py`, `test_actor.py::test_the_clock_gives_utc[now0]` |
+| actor.py:381 | `if not evidence:` | `test_actor.py::test_the_verifier_refuses[no bytes at all]` |
+| actor.py:387 | `if found is False:` | `test_world_actor.py`, `test_first_use.py::test_what_is_no_answer_of_a_verifier_or_a_directory` |
+| actor.py:390 | `if wrong is Reason.WRONG_ISSUER:` | `test_world_actor.py`, `test_actor.py::test_another_zone_turned_into_utc_by_the_verifier[Lagos]` |
+| actor.py:393 | `lambda: self._directory.find(self.issuer, found.outside_id.rstrip()),` | `test_world_actor.py` |
+| actor.py:397 | `if judged is Reason.UNKNOWN:` | `test_world_actor.py` |
+| actor.py:404 | `return type(actor) is Actor` | `test_world_actor.py`, `test_world_context.py`, `test_actor.py::test_whose_actor` |
+| actor.py:409 | `if not isinstance(value, Entry):` | `test_actor.py::test_only_an_entry_itself_makes_or_knows_actors[beside_by_statement]` |
+| actor.py:404 | `return getattr(actor, "origin", None) is self._mark` | `test_actor.py::test_only_an_actor_itself_was_made[beside_by_statement]` |
+| actor.py:359 | `pass` | `test_actor.py::test_the_issuer_is_one_line[]` |

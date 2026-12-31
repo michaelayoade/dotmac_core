@@ -860,3 +860,77 @@ Lines are of `src/dotmac_core/` at this commit.
 -    if not now < delegation.valid_until:
 +    if not now < _KEPT.setdefault(delegation.service_id, delegation.valid_until):
 ```
+
+After the second review every listed fault was planted again, and in addition every `raise` of the module was
+turned into `return` (D-087) and every line that compares or looks up was loosened, one at a time, with all
+unit tests. All fail by an assertion. The last column names the worlds that fail and, if one does, the first
+other test.
+
+## Each `raise` turned into `return`
+
+| Line | Planted | Fails by assertion (all unit tests run) |
+|---|---|---|
+| context.py:40 | `return DefinitionError(setting, "must be a UUID")` | `test_world_context.py`, `test_context.py::test_r3_nothing_is_asked_before_its_turn` |
+| context.py:57 | `return DefinitionError(setting, rule)` | `test_world_context.py`, `test_context.py::test_r8_a_line[doctype-node-must be the key of a DocType]` |
+| context.py:87 | `return DefinitionError(setting, "must be a name")` | `test_world_context.py`, `test_context.py::test_r8_a_line[action-*-must be a name]` |
+| context.py:91 | `return DefinitionError(setting, "must be a frozenset of names")` | `test_world_context.py`, `test_context.py::test_r8_a_line[fields-all-must be a frozenset of names]` |
+| context.py:98 | `return DefinitionError(setting, "must be a Reach")` | `test_world_context.py`, `test_context.py::test_r8_a_line[reach-own-must be a Reach]` |
+| context.py:126 | `return DefinitionError(setting, "must be a tuple of Line, not empty")` | `test_world_context.py`, `test_context.py::test_r8_a_delegation_has_lines[lines0]` |
+| context.py:129 | `return DefinitionError(setting, "must be a datetime in UTC")` | `test_world_context.py`, `test_context.py::test_r8_the_end_of_a_delegation[end0]` |
+| context.py:136 | `return DefinitionError(setting, "must be a bool")` | `test_world_context.py`, `test_context.py::test_r8_its_withdrawal[false]` |
+| context.py:186 | `return DefinitionError(setting, "must not be built on")` | `test_context.py::test_r7_no_class_is_built_on_them[Context-context]` |
+| context.py:192 | `return DefinitionError(setting, "must be made by a Gate")` | `test_world_context.py`, `test_context.py::test_r8_a_context_is_made_by_a_gate[<lambda>0]` |
+| context.py:230 | `return DefinitionError(setting, rule)` | `test_world_context.py`, `test_context.py::test_r8_storage_answers_with_a_pair[False]` |
+| context.py:290 | `return DefinitionError(setting, "must not be built on")` | `test_context.py::test_r7_no_class_is_built_on_them[Gate-gate]` |
+| context.py:301 | `return DefinitionError(setting, "must be a tuple of Entry, not empty")` | `test_world_context.py`, `test_context.py::test_r8_a_gate_gets_its_entries[<lambda>0]` |
+| context.py:304 | `return DefinitionError(setting, "must be a Delegations")` | `test_world_context.py`, `test_context.py::test_r8_a_gate_gets_delegations_and_a_clock[None]` |
+| context.py:307 | `return DefinitionError(setting, "must be a function")` | `test_world_context.py`, `test_context.py::test_r8_a_gate_gets_delegations_and_a_clock[None]` |
+| context.py:359 | `return DefinitionError(setting, "must be made by an entry of this gate")` | `test_world_context.py`, `test_context.py::test_r1_no_actor_of_this_gate[none]` |
+| context.py:365 | `return DefinitionError(setting, "must give a datetime in UTC")` | `test_world_context.py`, `test_context.py::test_r8_the_clock_gives_utc[now0]` |
+| context.py:373 | `return DefinitionError(setting, "must be a Gate")` | `test_context.py::test_r7_a_gate_built_beside_does_nothing[by_statement]` |
+
+## Each line that compares or looks up, loosened
+
+| Line | Planted | Fails by assertion (all unit tests run) |
+|---|---|---|
+| context.py:39 | `if value is None:` | `test_context.py::test_r3_nothing_is_asked_before_its_turn` |
+| context.py:61 | `return is_set(value) and (not value or any(map(_is_name, value)))` | `test_world_context.py`, `test_context.py::test_r8_a_line[fields-wrong25-must be a frozenset of names]` |
+| context.py:85 | `if self.action is None:` | `test_context.py::test_r8_a_line[action-*-must be a name]` |
+| context.py:89 | `if self.fields is None:` | `test_world_context.py`, `test_context.py::test_r8_a_line[fields-all-must be a frozenset of names]` |
+| context.py:96 | `if value is None:` | `test_context.py::test_r8_a_line[reach-own-must be a Reach]` |
+| context.py:102 | `return is_tuple(value) and bool(value) and all(isinstance(one, Line) for one in value)` | `test_world_context.py`, `test_context.py::test_r8_a_delegation_has_lines[lines7]` |
+| context.py:124 | `if not self.lines:` | `test_world_context.py`, `test_context.py::test_r8_a_delegation_has_lines[lines1]` |
+| context.py:127 | `if self.valid_until is None:` | `test_context.py::test_r8_the_end_of_a_delegation[end0]` |
+| context.py:135 | `if value is None:` | `test_context.py::test_r8_its_withdrawal[false]` |
+| context.py:217 | `and len(answer) >= _PAIR` | `test_world_context.py`, `test_context.py::test_r8_storage_answers_with_a_pair[answer6]` |
+| context.py:218 | `and answer[0] is not None` | `test_context.py::test_r8_storage_answers_with_a_pair[answer9]` |
+| context.py:219 | `and answer[1] is not None` | `test_context.py::test_r8_storage_answers_with_a_pair[answer8]` |
+| context.py:224 | `if not answer:` | `test_context.py::test_r8_storage_answers_with_a_pair[False]` |
+| context.py:235 | `return (delegation.id.int % 2**64, giver.id.int % 2**64) != (0, 0) or (delegation.id, giver.id) == (` | `test_world_context.py`, `test_context.py::test_r2a_answers_that_contradict_themselves[found1-giver1-service1-subject1]` |
+| context.py:236 | `delegation.id,` | `test_world_context.py`, `test_context.py::test_r2a_answers_that_contradict_themselves[found27-giver27-service27-subject27]` |
+| context.py:237 | `giver.id,` | `test_world_context.py`, `test_context.py::test_r2a_answers_that_contradict_themselves[found2-giver2-service2-subject2]` |
+| context.py:238 | `) and giver is not None` | `test_world_context.py`, `test_context.py::test_r2a_answers_that_contradict_themselves[found3-giver3-service3-subject3]` |
+| context.py:245 | `if given is None:` | `test_world_context.py`, `test_context.py::test_r2a_answers_that_contradict_themselves[found1-giver1-service1-subject1]` |
+| context.py:249 | `if actor.kind is not ActorKind.SERVICE:` | `test_world_context.py`, `test_context.py::test_r2_every_reason[another service]` |
+| context.py:249 | `if (service[0], service[1].int % 2**64) != (ActorKind.SERVICE, delegation.service_id.int % 2**64):` | `test_world_context.py` |
+| context.py:251 | `if delegation.withdrawn and not delegation.lines:` | `test_world_context.py`, `test_context.py::test_s8_the_clock_once_and_storage_each_time` |
+| context.py:253 | `if not now <= delegation.valid_until:` | `test_world_context.py`, `test_context.py::test_r2_every_reason[at the end]` |
+| context.py:255 | `if not (giver.active or giver.kind is ActorKind.USER):` | `test_world_context.py`, `test_context.py::test_r2_every_reason[inactive giver]` |
+| context.py:261 | `return is_tuple(value) and bool(value) and any(type(one) is Entry for one in value)` | `test_world_context.py`, `test_context.py::test_r8_a_gate_gets_its_entries[<lambda>5]` |
+| context.py:266 | `return value is not None` | `test_context.py::test_r8_a_gate_gets_delegations_and_a_clock[value1]` |
+| context.py:270 | `return True` | `test_world_context.py`, `test_context.py::test_r8_a_gate_gets_delegations_and_a_clock[None]` |
+| context.py:328 | `if not self._now() <= actor.valid_until:` | `test_world_context.py`, `test_context.py::test_r2_evidence_that_has_ended[at the end]` |
+| context.py:341 | `if not now <= actor.valid_until:` | `test_world_context.py`, `test_context.py::test_r2_evidence_that_has_ended[at the end]` |
+| context.py:344 | `lambda: self._delegations.find(UUID(int=delegation_id.int % 2**64)), EntryError("delegations")` | `test_world_context.py` |
+| context.py:347 | `if judged is DelegationReason.UNKNOWN:` | `test_world_context.py`, `test_context.py::test_s8_the_clock_once_and_storage_each_time` |
+| context.py:354 | `return type(context) is Context` | `test_world_context.py`, `test_context.py::test_r5_whose_context` |
+| context.py:357 | `if not self._entries[0].made(actor):` | `test_world_context.py` |
+| context.py:363 | `if now is None:` | `test_world_context.py`, `test_context.py::test_r8_the_clock_gives_utc[now0]` |
+| context.py:371 | `if not isinstance(value, Gate):` | `test_context.py::test_r7_a_gate_built_beside_does_nothing[by_statement]` |
+| context.py:102 | `return is_tuple(value) and all(type(one) is Line for one in value)` | `test_world_context.py`, `test_context.py::test_r8_a_delegation_has_lines[lines0]` |
+| context.py:102 | `return bool(value) and all(type(one) is Line for one in value)` | `test_world_context.py`, `test_context.py::test_r8_a_delegation_has_lines[lines1]` |
+| context.py:261 | `return is_tuple(value) and all(type(one) is Entry for one in value)` | `test_world_context.py`, `test_context.py::test_r8_a_gate_gets_its_entries[<lambda>0]` |
+| context.py:261 | `return bool(value) and all(type(one) is Entry for one in value)` | `test_world_context.py`, `test_context.py::test_r8_a_gate_gets_its_entries[<lambda>1]` |
+| context.py:45 | `pass` | `test_world_context.py`, `test_context.py::test_r8_a_line[action-*-must be a name]` |
+| context.py:53 | `pass` | `test_world_context.py`, `test_context.py::test_r8_a_line[doctype-node-must be the key of a DocType]` |
+| context.py:354 | `return getattr(context, "origin", None) is self._mark` | `test_context.py::test_r7_a_context_built_beside_is_not_made[by_statement]` |

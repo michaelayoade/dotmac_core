@@ -87,6 +87,10 @@ delegation, and two different subjects. So nobody is giver and service at once, 
   belongs to this gets a context of its own from the gate, with the same ID.
 
 - **Calls at one gate don't disturb each other**, also when one is made while the host answers another.
+  The gate changes nothing after it is made, and nor do its entries. The host's own parts, verifier,
+  directory, clock and storage, must bear simultaneous calls.
+- **Equality.** `Line`, `Delegation` and `NotDelegated` are equal, with equal hashes, exactly when every
+  part is. A `Context` and a `Gate` are equal only to themselves.
 - The context holds the very delegation that storage gave.
 
 ## The nested call
@@ -206,7 +210,7 @@ directory and delegations are made up, the clock is fixed.
 ## The small world
 
 `tests/units/test_world_context.py` works out each answer, and what the gate asks its host in which
-order, from this page and compares all of them: **25531 cases** (D-094, DEC-023). The expected answer is
+order, from this page and compares all of them: **25636 cases** (D-094, DEC-023). The expected answer is
 plain things; the program's answer is taken apart, its class exactly, each field by value and type, and
 the actor, correlation ID and delegation are the very objects.
 
@@ -222,6 +226,9 @@ the actor, correlation ID and delegation are the very objects.
 | Two calls on one gate | three stored delegations of one, two and four lines, one service acting in two tenants. 15 states times four calls, every one before every one; then 7 moments times ten calls, the same way | 17000 |
 | Two gates side by side | the same states, one-other-one, each gate with its own storage and clock; `made` across them | 675 |
 | Calls that overlap | while the clock or `find` is asked, a second call of another person, session or tenant, on the same gate or another; no threads | 336 |
+| Twin IDs | delegation, giver, service and giver's subject, and the ID asked for, each replaced by one that differs only at its end or only at its start | 10 |
+| Refused calls | every refusing state twice, after a good call twice again (75 calls), and 20 wrong programs; `made` | 95 |
+| Equality | outside the count: every class two that differ in one part, hash and set; doctypes, actions and field names that begin or end alike | – |
 
 Outside it: more than four entries or lines, more than two calls in a row or one inside another, more
 than three stored delegations, threads and tasks (what is written and read with no call of the host

@@ -107,6 +107,11 @@ first that fails is the one reason given.
   is withdrawn stays so (K11.0, section 1), and a stale row beside the right one says nothing (D-096).
 - Texts are compared exactly: `ADA` isn't `ada`, also if the directory thinks so.
 - **Calls at one entry don't disturb each other**, also when one is made while the host answers another.
+  The entry changes nothing after it is made. The host's own parts, verifier, directory, clock and the
+  storage behind them, must bear simultaneous calls.
+- **Equality.** `Subject`, `Identity`, `Verified` and `NotSignedIn` are equal, with equal hashes, exactly
+  when every part is. `Actor` by the five things before `origin`. `Forged` is always equal to `Forged`,
+  and so `IssuedInFuture`. An `Entry` and an `EntryError` are equal only to themselves.
 - **The time comes from the host's clock**, never from a request, a module or the caller.
 - **What a verifier must do:** answer `Rejected` to all evidence that is malformed, forged or issued
   later than `now`, and give the interval exactly as it was authenticated, `[valid_from, valid_until)`,
@@ -253,7 +258,7 @@ clock is fixed.
 ## The small world
 
 `tests/units/test_world_actor.py` works out each answer, and what the host is asked in which order, from
-this page and compares all of them: **13834 sign-ins** (D-094, D-096, DEC-023). The expected answer is
+this page and compares all of them: **14190 sign-ins** (D-094, D-096, DEC-023). The expected answer is
 plain things; the program's answer is taken apart, its class exactly, each field by value and type.
 
 | Part | Items and how many | Cases |
@@ -262,12 +267,16 @@ plain things; the program's answer is taken apart, its class exactly, each field
 | Activity and kind | behind every answer of up to two pairs, and every good history of three: active or not, both kinds, evidence of both kinds | 1752 |
 | Four pairs | three right or withdrawn, the fourth any of the 14 | 112 |
 | One identity listed twice | two to four right or withdrawn pairs, every two or more places with one identity ID, equal or different; active or not | 424 |
-| Near texts | issuer or outside ID longer, shorter, with a blank or slash after it, composed in another way, in capitals: in a pair, first, middle and last of up to three and last of four; and as what the verifier says | 624 |
+| Near texts | issuer or outside ID longer, shorter, with a blank or slash after it, composed in another way, in capitals, with a letter or blank in front: in a pair, first, middle and last of up to three and last of four; and as what the verifier says | 832 |
 | Order and time | no evidence, or a verifier that accepts, refuses, fails or says another issuer; a tick before the start, the start, now, a tick before the end, the end, a tick after; the directory empty, right or withdrawn; two people with different ends. Then clock and directory failing | 1200 |
 | No pair | eight wrong things, first, in the middle and last among one to three, and last of four | 336 |
 | Two sign-ins at one entry | 29 states of host and evidence, two sessions of one person among them, every one before every one | 1682 |
 | Two entries side by side | the same, one-other-one, the second of the same issuer and of another; `made` of each for the actors of both | 5046 |
 | Calls that overlap | while the clock, the verifier or the directory is asked, a second call of another person or session, at the same entry, another of the issuer, or of another issuer; no threads | 108 |
+| Split texts and twin IDs | issuer and outside ID that glued together are the right ones, split later or earlier; a named or a second subject whose ID differs only at its start; identity IDs that differ only there; one bad pair first, middle and last of up to three | 148 |
+| Equality, and refused calls | outside the count: every class two that differ in one part, hash and set; every refusing state and wrong program twice, after a good call twice again | – |
+
+For speed (0.23 s), one stored pair is built once for each place and reused; no case is left out.
 
 Outside it: more than four pairs, more than two sign-ins in a row or one inside another, three pairs
 wrong in different ways, threads (what is written and read with no call of the host between shows only
