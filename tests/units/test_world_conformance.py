@@ -5,12 +5,17 @@ kind breaks for it. The order of the lines isn't promised, so the lists are
 compared sorted, and none may stand twice.
 """
 
+import signal
+from collections.abc import Callable, Iterator
 from dataclasses import dataclass, field
 from datetime import date
 from functools import partial
+from inspect import currentframe
 from itertools import product
+from types import FrameType
 from typing import ClassVar, final, override
 
+import pytest
 from apart import apart, gives, several
 
 #: The two large worlds ask once; what a kind breaks is asked twice in the others.
@@ -628,6 +633,11 @@ class Whole(FieldType[object, object]):
     def value_type(self) -> type[object]:
         return self.of
 
+    @property
+    @override
+    def written_type(self) -> object:
+        return tuple[object, ...] if self.of is tuple else self.of
+
     @override
     def validate(self, value: object) -> Accepted[object] | Rejected[object]:
         if type(value) is self.of:
@@ -688,3 +698,173 @@ def test_a_fault_of_a_kind_comes_through() -> None:
         partial(problems, Unreadable(), good=(), wrong=()),
         partial(problems, Whole(Aside), good=(), wrong=()),
     )
+
+
+class TooLongError(Exception):
+    pass
+
+
+def _stop(_number: int, _frame: FrameType | None) -> None:
+    raise TooLongError
+
+
+@pytest.fixture
+def time_limit() -> Iterator[None]:
+    """Fail an aid that has no end, so that it can't hang the run."""
+    before = signal.signal(signal.SIGALRM, _stop)
+    signal.alarm(2)
+    yield
+    signal.alarm(0)
+    signal.signal(signal.SIGALRM, before)
+
+
+def _itself() -> object:
+    """Give the value that is being made."""
+    frame = currentframe()
+    assert frame is not None
+    assert frame.f_back is not None
+    return frame.f_back.f_locals["self"]
+
+
+@dataclass(frozen=True)
+class Loop:
+    held: object = field(default_factory=_itself)
+
+
+@dataclass(frozen=True)
+class Numbered:
+    number: int
+    held: object
+
+
+def _in_a_tuple() -> object:
+    frame = currentframe()
+    assert frame is not None
+    assert frame.f_back is not None
+    return (frame.f_back.f_locals["self"],)
+
+
+@dataclass(frozen=True)
+class Ring:
+    held: object = field(default_factory=_in_a_tuple)
+
+
+def _numbered() -> object:
+    frame = currentframe()
+    assert frame is not None
+    assert frame.f_back is not None
+    return Numbered(3, frame.f_back.f_locals["self"])
+
+
+@dataclass(frozen=True)
+class Around:
+    part: object = field(default_factory=_numbered)
+
+
+def _whole_loop(value: object) -> bool:
+    return type(value) is Loop and value.held is value
+
+
+def _number_and_loop(value: object) -> bool:
+    return type(value) is Numbered and value.number == 1 and _whole_loop(value.held)
+
+
+def _ring(value: object) -> bool:
+    if type(value) is not Ring or type(value.held) is not tuple:
+        return False
+    return len(value.held) == 1 and value.held[0] is value
+
+
+def _around(value: object) -> bool:
+    if type(value) is not Around or type(value.part) is not Numbered:
+        return False
+    return value.part.number == 3 and value.part.held is value
+
+
+def _one_long(value: object) -> bool:
+    return type(value) is tuple and len(value) == 1
+
+
+#: A kind holds no function, so it names its rule.
+RULES: dict[str, Callable[..., object]] = {
+    "loop": _whole_loop,
+    "any loop": lambda v: type(v) is Loop,
+    "number and loop": _number_and_loop,
+    "loop only": lambda v: type(v) is Numbered and _whole_loop(v.held),
+    "number only": lambda v: v.number == 1,
+    "a loop": lambda v: v.number == 1 and type(v.held) is Loop,
+    "ring": _ring,
+    "one inside": lambda v: type(v.held) is tuple and len(v.held) == 1,
+    "a ring inside": lambda v: type(v.held) is tuple and type(v.held[0]) is Ring,
+    "around": _around,
+    "any number": lambda v: type(v.part) is Numbered and type(v.part.held) is Around,
+    "any way back": lambda v: type(v.part) is Numbered and v.part.number == 3,
+    "both places": lambda v: v == ((7,), (7,)),
+    "first place": lambda v: len(v) == 2 and v[0] == (7,) and type(v[1]) is tuple,
+    "second place": lambda v: len(v) == 2 and v[1] == (7,) and type(v[0]) is tuple,
+    "not the deeper": lambda v: len(v) == 2 and v[0] == (7,) and _one_long(v[1]),
+}
+
+
+@final
+@dataclass(frozen=True, slots=True)
+class Judging(FieldType[object, object]):
+    """Takes the values of one class that its rule names."""
+
+    of: type
+    rule: str
+
+    @property
+    @override
+    def value_type(self) -> type[object]:
+        return self.of
+
+    @property
+    @override
+    def written_type(self) -> object:
+        return tuple[object, ...] if self.of is tuple else self.of
+
+    @override
+    def validate(self, value: object) -> Accepted[object] | Rejected[object]:
+        if value is MISSING:
+            return Rejected((IsMissing(),))
+        if value is None:
+            return Rejected((IsNull(),))
+        if type(value) is self.of and RULES[self.rule](value):
+            return Accepted(value)
+        return Rejected((WrongType(),))
+
+
+MORE = ("good value 1: accepted with something else inside",)
+INNER = (7,)
+
+# A good value, the rule that looks everywhere, and rules that leave one place out.
+# A value made again holds the old one where the good value held itself.
+SELF_HOLDING = {
+    "itself": (Loop(), "loop", ("any loop",)),
+    "beside another part": (
+        Numbered(1, Loop()),
+        "number and loop",
+        ("loop only", "number only", "a loop"),
+    ),
+    "through a tuple": (Ring(), "ring", ("one inside", "a ring inside")),
+    "two steps down": (Around(), "around", ("any number", "any way back")),
+}
+
+
+@pytest.mark.usefixtures("time_limit")
+@pytest.mark.parametrize("name", SELF_HOLDING)
+def test_a_good_value_that_holds_itself_is_answered(name: str) -> None:
+    good, everywhere, leaving = SELF_HOLDING[name]
+    of = type(good)
+    assert once(problems, Judging(of, everywhere), good=(good,), wrong=(1,)) == ()
+    for rule in leaving:
+        assert once(problems, Judging(of, rule), good=(good,), wrong=(1,)) == MORE
+
+
+def test_a_part_that_stands_at_two_places_is_broken_at_each() -> None:
+    both = (INNER, INNER)
+    everywhere = Judging(tuple, "both places")
+    assert once(problems, everywhere, good=(both,), wrong=(1,)) == ()
+    for rule in ("first place", "second place", "not the deeper"):
+        assert once(problems, Judging(tuple, rule), good=(both,), wrong=(1,)) == MORE
