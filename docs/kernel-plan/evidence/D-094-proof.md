@@ -30,3 +30,7 @@ meanwhile. The samples not yet planted stay closed, for the corrected approach. 
 
 A new author wrote 40 mistakes for `registry.py`, sealed as `84b61cca…0128` before the builder named a head. They are planted on `eccda35`, the
 tests before the trial, and on those with it. The trial carries if at least half of what passed before is noticed. Fixed beforehand.
+
+Before the trial, on both versions: 30 of 40 noticed by an assertion, 5 only by a crash, 5 passed. None was taken out. "Half of what passed"
+is made precise now, before the new tests are known: at least 3 of the 5 that passed are noticed by an assertion, and at least 4 of the 5
+that only crashed.
