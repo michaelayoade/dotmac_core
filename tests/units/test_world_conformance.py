@@ -1,0 +1,231 @@
+"""Every small set of examples of a kind that breaks the rules in chosen ways.
+
+The expected list comes from the labels of the examples: each says which rule the
+kind breaks for it. The paper names no order for the list, so it is compared as a
+set of different lines.
+"""
+
+from dataclasses import dataclass
+from itertools import combinations, product
+from typing import ClassVar, final, override
+
+from fixed import gives
+
+from dotmac_core.conformance import problems
+from dotmac_core.fields import (
+    MISSING,
+    Accepted,
+    FieldType,
+    IsMissing,
+    IsNull,
+    Rejected,
+    WrongType,
+)
+from dotmac_core.integer_field import IntegerField
+
+
+@dataclass(frozen=True)
+class Box:
+    part: object
+    extra: object = 0
+
+
+class Host:
+    lenient: ClassVar[bool] = False
+
+
+# Good values: what the kind does with each, by its part.
+GOOD = {"fine": Box(1), "also": Box(2), "lax": Box(8), "lost": Box(20)}
+GOOD |= {"changed": Box(5), "movable": Box([1])}
+GOOD_SAYS = {"fine": (), "also": (), "lost": ("refused",), "changed": ("changed",)}
+GOOD_SAYS |= {
+    "movable": ("can change",),
+    "lax": ("accepted with something else inside",),
+}
+# Wrong values: what the kind does with each.
+WRONG = {"refused": Box(30), "taken": Box(3), "bare": Box(31), "loose": Box(32)}
+WRONG |= {"other": Box(33)}
+WRONG_SAYS = {"refused": "", "taken": "accepted", "other": ""}
+WRONG_SAYS |= {"bare": "refused without a fault", "loose": "a fault that can change"}
+
+
+@final
+@dataclass(frozen=True, slots=True)
+class Boxes(FieldType[Box, object]):
+    """Honest but for the parts that the labels name."""
+
+    name: str = ""
+
+    @property
+    @override
+    def value_type(self) -> type[Box]:
+        return Box
+
+    @override
+    def validate(  # noqa: PLR0911  # one line for each label
+        self, value: object
+    ) -> Accepted[Box] | Rejected[object]:
+        if value is MISSING:
+            return Rejected((IsMissing(),))
+        if value is None:
+            return Rejected((IsNull(),))
+        if type(value) is not Box:
+            return Rejected((WrongType(),))
+        part = value.part
+        if type(part) is list and value.extra == 0:
+            return Accepted(value)
+        if type(part) is not int or (part == 20) or part >= 30:
+            if part == 31:
+                return Rejected(())
+            if part == 32:
+                return Rejected([WrongType()])  # type: ignore[arg-type]
+            return Rejected((WrongType(),))
+        if value.extra != 0 and not (part == 8 or Host.lenient):
+            return Rejected((WrongType(),))
+        if part == 5:
+            return Accepted(Box(6))
+        return Accepted(value)
+
+
+def reckoned(goods: tuple[str, ...], wrongs: tuple[str, ...]) -> set[str]:
+    found = set()
+    for number, label in enumerate(goods, 1):
+        found |= {f"good value {number}: {said}" for said in GOOD_SAYS[label]}
+    for number, label in enumerate(wrongs, 1):
+        if WRONG_SAYS[label]:
+            found.add(f"wrong value {number}: {WRONG_SAYS[label]}")
+    return found
+
+
+def run(goods: tuple[str, ...], wrongs: tuple[str, ...]) -> tuple[str, ...]:
+    return problems(
+        Boxes(),
+        good=tuple(GOOD[one] for one in goods),
+        wrong=tuple(WRONG[one] for one in wrongs),
+    )
+
+
+def test_every_three_good_values() -> None:
+    wrong = []
+    for goods in product(GOOD, repeat=3):
+        answer = gives(run, goods, ("refused",))
+        if set(answer) != reckoned(goods, ("refused",)) or len(answer) != len(
+            set(answer)
+        ):
+            wrong.append((goods, answer))
+    assert not wrong, wrong[:3]
+
+
+def test_every_three_wrong_values_and_each_two_of_both() -> None:
+    wrong = []
+    for wrongs in product(WRONG, repeat=3):
+        answer = gives(run, ("fine",), wrongs)
+        if set(answer) != reckoned(("fine",), wrongs):
+            wrong.append((wrongs, answer))
+    for goods, wrongs in product(product(GOOD, repeat=2), combinations(WRONG, 2)):
+        answer = gives(run, goods, wrongs)
+        if set(answer) != reckoned(goods, wrongs):
+            wrong.append((goods, wrongs, answer))
+    assert not wrong, wrong[:3]
+
+
+FOREIGN = (object, False, True, 0, 1, 0.0, 1.0, "", b"", ())
+
+
+@final
+@dataclass(frozen=True, slots=True)
+class Takes(FieldType[Box, object]):
+    """Takes one thing of another class, or says it is missing for it."""
+
+    which: int
+    how: str
+
+    @property
+    @override
+    def value_type(self) -> type[Box]:
+        return Box
+
+    @override
+    def validate(self, value: object) -> Accepted[Box] | Rejected[object]:
+        one = FOREIGN[self.which]
+        hit = self.how in ("taken", "named") and (
+            type(value) is object
+            if one is object
+            else type(value) is type(one) and value == one
+        )
+        if hit and self.how == "taken":
+            return Accepted(value)  # type: ignore[arg-type]
+        if value is MISSING:
+            return Rejected((WrongType(),) if self.how == "nothing" else (IsMissing(),))
+        if value is None:
+            return Rejected((WrongType(),) if self.how == "null" else (IsNull(),))
+        if hit:
+            return Rejected((IsNull(),))
+        return Boxes().validate(value)
+
+
+def test_every_thing_of_another_class_and_what_is_not_there() -> None:
+    wrong = []
+    for which, how in product(range(len(FOREIGN)), ("taken", "named")):
+        one = FOREIGN[which]
+        name = "object" if one is object else type(one).__name__
+        answer = gives(problems, Takes(which, how), good=(Box(1),), wrong=(Box(30),))
+        if answer != (f"{name}: WrongType is expected",):
+            wrong.append((which, how, answer))
+    for how, label in (("nothing", "nothing given"), ("null", "null")):
+        fault = "IsMissing" if how == "nothing" else "IsNull"
+        answer = gives(problems, Takes(0, how), good=(Box(1),), wrong=(Box(30),))
+        if answer != (f"{label}: {fault} is expected",):
+            wrong.append((how, answer))
+    assert not wrong, wrong[:3]
+
+
+def test_a_value_of_its_own_class_is_not_called_foreign() -> None:
+    assert gives(problems, IntegerField(), good=(1,), wrong=("x",)) == ()
+    assert set(gives(problems, IntegerField(), good=(1,), wrong=())) == {
+        "no wrong value is shown"
+    }
+    assert set(gives(problems, IntegerField(), good=(), wrong=("x",))) == {
+        "no good value is shown"
+    }
+    assert set(gives(problems, IntegerField(), good=(), wrong=())) == {
+        "no good value is shown",
+        "no wrong value is shown",
+    }
+
+
+def test_two_kinds_side_by_side_and_one_that_changes() -> None:
+    wrong = []
+    for lenient in (False, True, False, True):
+        Host.lenient = lenient
+        for goods, kind in product((("fine",), ("also",)), (Boxes("a"), Boxes("b"))):
+            answer = gives(
+                problems, kind, good=tuple(GOOD[g] for g in goods), wrong=(Box(30),)
+            )
+            expected = (
+                ("good value 1: accepted with something else inside",)
+                if lenient
+                else ()
+            )
+            if answer != expected:
+                wrong.append((lenient, goods, answer))
+    Host.lenient = False
+    assert not wrong, wrong
+
+
+@final
+@dataclass(frozen=True, slots=True)
+class Loose(FieldType[list[int], object]):
+    @property
+    @override
+    def value_type(self) -> type[object]:
+        return list
+
+    @override
+    def validate(self, value: object) -> Accepted[list[int]] | Rejected[object]:
+        return Rejected((WrongType(),))
+
+
+def test_a_kind_that_no_record_takes_says_only_that() -> None:
+    answer = gives(problems, Loose(), good=(), wrong=())
+    assert answer == ("value: must have values that can't change",)

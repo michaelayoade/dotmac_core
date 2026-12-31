@@ -1,0 +1,196 @@
+"""Every small case of "can't change": what a value holds, and where.
+
+A value is built from a description of labels. It can't change exactly if no
+label of its description is one that the paper calls changeable.
+"""
+
+from collections.abc import Callable
+from dataclasses import dataclass, field
+from datetime import UTC, date, datetime, time, timedelta, timezone, tzinfo
+from decimal import Decimal
+from enum import Enum
+from functools import cached_property
+from itertools import product
+from typing import override
+from uuid import UUID
+
+from fixed import gives, said
+
+from dotmac_core.choice_field import ChoiceField
+from dotmac_core.unchangeable import (
+    cannot_change,
+    holds_only_fixed,
+    makes_unchangeable,
+)
+
+
+class Zone(tzinfo):
+    @override
+    def utcoffset(self, moment: datetime | None) -> timedelta:
+        return timedelta(0)
+
+
+@dataclass(frozen=True)
+class Frozen:
+    one: object
+    two: object
+    three: object
+
+
+@dataclass(frozen=True)
+class Kept:
+    one: int = 1
+
+    @cached_property
+    def later(self) -> int:
+        return 1
+
+
+@dataclass(frozen=True, eq=False)
+class Uncompared:
+    one: int = 1
+
+
+@dataclass(frozen=True)
+class Hidden:
+    one: int = field(default=1, compare=False)
+
+
+@dataclass
+class Thawed:
+    one: int = 1
+
+
+class Color(Enum):
+    RED = 1
+
+
+FIXED: dict[str, Callable[[], object]] = {
+    "int": lambda: int("7"),
+    "text": lambda: "a",
+    "bytes": lambda: b"a",
+    "float": lambda: 1.5,
+    "complex": lambda: 1j,
+    "decimal": lambda: Decimal("1.5"),
+    "day": lambda: date(2026, 1, 1),
+    "span": lambda: timedelta(1),
+    "naive": lambda: datetime(2026, 1, 1),
+    "utc": lambda: datetime(2026, 1, 1, tzinfo=UTC),
+    "hour": lambda: time(1),
+    "zone": lambda: timezone(timedelta(hours=1), "a"),
+    "key": lambda: UUID(int=1),
+    "class": lambda: Thawed,
+    "choice": lambda: Color.RED,
+    "null": lambda: None,
+    "object": object,
+}
+CHANGEABLE: dict[str, Callable[[], object]] = {
+    "list": lambda: [1],
+    "dict": lambda: {"a": 1},
+    "set": lambda: {1},
+    "bytearray": lambda: bytearray(b"a"),
+    "thawed": Thawed,
+    "kept": Kept,
+    "uncompared": Uncompared,
+    "hidden": Hidden,
+    "own zone": lambda: datetime(2026, 1, 2, tzinfo=Zone()),  # not the utc one
+    "own zone hour": lambda: time(1, tzinfo=Zone()),
+}
+ALL = FIXED | CHANGEABLE
+
+
+def built(form: str, labels: tuple[str, ...]) -> object:
+    parts = [ALL[one]() for one in labels]
+    if form == "tuple":
+        return tuple(parts)
+    if form == "data":
+        return Frozen(*parts)
+    if form == "deep":
+        return ((Frozen(parts[0], (parts[1],), 1),), parts[2])
+    if form == "shared":
+        one = tuple(parts)
+        return (one, one)
+    return frozenset(parts)
+
+
+def descriptions() -> list[tuple[str, tuple[str, ...]]]:
+    found = [("tuple", (label,)) for label in ALL]
+    others = tuple(CHANGEABLE)
+    for label in others:
+        for place in range(3):
+            parts = ["int", "text", "class"]
+            parts[place] = label
+            found += [(form, tuple(parts)) for form in ("tuple", "data", "deep")]
+    found += [
+        ("shared", (one, two, "int")) for one, two in product(("int", "list"), repeat=2)
+    ]
+    hashable = ("int", "text", "decimal", "utc", "key", "own zone", "kept")
+    found += [("set", parts) for parts in product(hashable, repeat=2)]
+    found += [("tuple", tuple(FIXED)), ("data", ("int", "int", "int"))]
+    return found
+
+
+def test_every_value() -> None:
+    wrong = []
+    for form, labels in descriptions():
+        value = built(form, labels)
+        expected = not set(labels) & set(CHANGEABLE)
+        if gives(cannot_change, value) is not expected:
+            wrong.append((form, labels))
+    assert not wrong, wrong[:3]
+
+
+def test_a_value_that_holds_itself_and_one_that_changes() -> None:
+    wrong = []
+    for label, place in product(("list", "int"), range(3)):
+        parts: list[object] = [1, 1, 1]
+        whole = Frozen(*parts)
+        for name in ("one", "two", "three"):
+            object.__setattr__(whole, name, whole)
+        names = ("one", "two", "three")
+        for turn in (label, "int", "list", "int"):
+            object.__setattr__(whole, names[place], ALL[turn]())
+            if gives(cannot_change, whole) is not (turn == "int"):
+                wrong.append((label, place, turn))
+    assert not wrong, wrong
+
+
+def test_every_type_and_every_choice() -> None:
+    types: dict[str, tuple[object, bool]] = {
+        "int": (int, True),
+        "text": (str, True),
+        "decimal": (Decimal, True),
+        "day": (date, True),
+        "moment": (datetime, True),
+        "hour": (time, True),
+        "zone": (timezone, True),
+        "key": (UUID, True),
+        "tuple": (tuple, True),
+        "set": (frozenset, True),
+        "frozen": (Frozen, True),
+        "choice": (Color, True),
+        "list": (list, False),
+        "dict": (dict, False),
+        "thawed": (Thawed, False),
+        "kept": (Kept, False),
+        "uncompared": (Uncompared, False),
+        "hidden": (Hidden, False),
+        "no class": (1, False),
+    }
+    wrong = [
+        name
+        for name, (kind, fixed) in types.items()
+        if gives(makes_unchangeable, kind) is not fixed
+    ]
+    assert not wrong, wrong
+    for place, bad in product(range(3), ("list", "dict", "set", "thawed")):
+        values: list[object] = [1, 2, 3]
+        values[place] = ALL[bad]()
+        made = Enum("Made", [(n, v) for n, v in zip("abc", values, strict=True)])  # type: ignore[misc]
+        chosen = said(ChoiceField, choices=made)
+        if chosen != "DefinitionError: choices: must hold only what can't change":
+            wrong.append((place, bad, chosen))
+        held = [gives(holds_only_fixed, one) for one in made]
+        if held != [at != place for at in range(3)]:
+            wrong.append((place, bad, held))
+    assert not wrong, wrong
