@@ -537,7 +537,11 @@ CHANGED: dict[str, tuple[str, tuple[tuple[str, str], ...], str]] = {
         ),
         "built-in text",
     ),
-    "a method": ("values", (("def read(", "def fetch("),), "values.Values.read"),
+    "a method": (
+        "values",
+        (("def read_by[", "def fetch_by["),),
+        "values.Values.read_by",
+    ),
 }
 
 
@@ -573,12 +577,10 @@ def test_every_promised_name_stands_on_the_page() -> None:
     ]
 
 
-SHOWING = f"import outside_walks\n_ = outside_walks\n{SHOWS}"
-
-
 def beside(tmp_path: Path, name: str, text: str) -> Path:
     """Make a consumer whose program brings in a file that stands beside it."""
-    package = walks(tmp_path, f"import {name}\n_ = {name}\n{SHOWING}")
+    app = f"import {name}\nimport outside_walks\n_ = ({name}, outside_walks)\n{SHOWS}"
+    package = walks(tmp_path, app)
     (package / f"{name}.py").write_text(text)
     return package
 
@@ -596,10 +598,14 @@ def test_a_file_beside_the_program_is_run_and_judged(
 BESIDE: dict[str, tuple[str, str]] = {
     "a type": ("NUMBER: int = 'one'\n", "Incompatible types"),
     "a declaration": (
-        "from dotmac_core.declared import Declared, field\n"
-        "from dotmac_core.schema import Record\n"
-        "from dotmac_core.text_field import TextField\n\n"
-        "NAME = field(TextField(max_length=1))\n",
+        (
+            "from dotmac_core.declared import Declared, field\n"
+            "from dotmac_core.schema import Record\n"
+            "from dotmac_core.text_field import TextField\n\n"
+            "NAME = field(TextField(max_length=1))\n\n\n"
+            "class One(Record):\n"
+            "    name: Declared[str] = field(TextField(max_length=1))\n"
+        ),
         "declarations",
     ),
     "a name not promised": (

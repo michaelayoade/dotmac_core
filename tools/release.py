@@ -192,6 +192,11 @@ TOOL_TESTS: Final = (
     "test_a_changed_promise_is_seen[a setting]",
     "test_a_surface_that_differs_from_the_promise_is_refused",
     "test_every_promised_name_stands_on_the_page",
+    "test_a_file_beside_the_program_is_run_and_judged",
+    "test_a_file_beside_the_program_is_refused[a declaration]",
+    "test_a_file_beside_the_program_is_refused[a module as a whole]",
+    "test_a_file_beside_the_program_is_refused[a name not promised]",
+    "test_a_file_beside_the_program_is_refused[a type]",
 )
 #: What the one build is made with.
 BUILT_WITH: Final = {"python": "3.12.15", "uv": "0.12.23", "hatchling": "1.27.0"}
@@ -343,7 +348,8 @@ print("\\n".join(f"surface {line}" for line in sorted(lines)))
 """
 #: Runs the consumer, then says on which Python and whether its package was loaded.
 WALK: Final = """
-import runpy, sys
+import os, runpy, sys
+sys.path.insert(0, os.getcwd())
 try:
     runpy.run_path("app.py", run_name="__main__")
 except SystemExit as done:
@@ -717,6 +723,29 @@ def unnamed(page: str) -> list[str]:
     ]
 
 
+def unpromised(source: str) -> list[str]:
+    """Give what a file takes from our package that isn't promised."""
+    promised = {f"dotmac_core.{m}": said.split() for m, said in PROMISED.items()}
+    found: list[str] = []
+    for node in ast.walk(ast.parse(source)):
+        match node:
+            case ast.Import(names=names):
+                found += [
+                    one.name
+                    for one in names
+                    if one.name.partition(".")[0] == "dotmac_core"
+                ]
+            case ast.ImportFrom(module=str(module), names=names):
+                if module.partition(".")[0] == "dotmac_core":
+                    known = promised.get(module, [])
+                    found += [
+                        f"{module}.{one.name}" for one in names if one.name not in known
+                    ]
+            case _:
+                pass
+    return found
+
+
 def consumer(python: Path, made: Path, source: Path = WALKS) -> Seen:
     """Line 4: the consumer of the release installs, runs and passes the checkers."""
     if not source.is_dir():
@@ -729,14 +758,22 @@ def consumer(python: Path, made: Path, source: Path = WALKS) -> Seen:
     run(*consumer_build(), "-o", theirs, copied, cwd=made)
     where = ("--python", python, "--no-index", "--find-links", theirs)
     run("uv", "pip", "install", "-q", *where, "outside-walks", cwd=made)
-    shutil.copy(source / "app.py", work)
+    # The program and the files beside it; its package comes from the installation.
+    beside = sorted(source.glob("*.py"))
+    for one in beside:
+        shutil.copy(one, work)
     said = run(python, "-I", "-c", WALK, cwd=work)[0]
     if "loaded outside_walks" not in said.split("\n"):
         raise WrongError(CONSUMER, "outside_walks was not loaded")
     (package,) = python.parent.parent.glob("lib/python*/site-packages/outside_walks")
-    _typed(python, work, ["app.py", *sorted(package.rglob("*.py"))])
-    for one in (source / "app.py", *sorted((source / "src").rglob("*.py"))):
-        if refused := refusals(one.read_text("utf-8")):
+    _typed(
+        python, work, [*(one.name for one in beside), *sorted(package.rglob("*.py"))]
+    )
+    for one in (*beside, *sorted((source / "src").rglob("*.py"))):
+        text = one.read_text("utf-8")
+        if private := unpromised(text):
+            raise WrongError(one.name, f"not a promised name: {private}")
+        if refused := refusals(text):
             raise WrongError(one.name, f"declarations: {refused}")
     found = sorted({*_lines(said, "shown "), *_lines(said, "fault ")})
     return Seen(_python(said), found)
