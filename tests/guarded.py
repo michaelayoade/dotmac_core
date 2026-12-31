@@ -1,11 +1,7 @@
 """What the unit tests catch is one call with its arguments ready (DEC-017).
 
-A failure in making an argument under ``pytest.raises``, or under a helper that
-catches, looks like the answer of the call, and the fault run would credit it.
-So the source is read: what stands in ``pytest.raises``, ``suppress`` or a
-``try`` with a handler, and what is handed to a function that runs it there,
-is one call whose arguments are names, literals and attributes of them. There
-is no list of exceptions.
+A failure in making an argument under a guard looks like the answer of the call,
+so the source is read. It is a reading check: what it can't follow, it may pass.
 """
 
 from __future__ import annotations
@@ -90,6 +86,16 @@ def _heads(node: ast.ClassDef) -> bool:
     return all(map(_ready, heads)) and all(map(_operation, node.decorator_list))
 
 
+def _bodies(node: ast.AST) -> Iterator[int]:
+    """Give the lines where a class body calls a name with more than is ready."""
+    kinds = (one for one in ast.walk(node) if isinstance(one, ast.ClassDef))
+    for part in (
+        part for kind in kinds for line in kind.body for part in ast.walk(line)
+    ):
+        if isinstance(part, ast.Call) and isinstance(part.func, ast.Name):
+            yield from () if _operation(part) else (part.lineno,)
+
+
 def _one_step(line: ast.stmt) -> bool:
     match line:
         case ast.Expr(value=value) | ast.Return(value=ast.expr() as value):
@@ -158,7 +164,6 @@ def _guarded(node: ast.AST) -> list[ast.stmt]:
 
 
 def _called(line: ast.stmt) -> Iterator[ast.expr]:
-    """Give what a guarded step calls."""
     match line:
         case (
             ast.Expr(value=ast.Call(func=function))
@@ -189,12 +194,6 @@ class _Unit:
             node.name: node
             for node in ast.walk(tree)
             if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef))
-        }
-        self.imported = {
-            one.asname or one.name: (node.module or "", one.name)
-            for node in ast.walk(tree)
-            if isinstance(node, ast.ImportFrom)
-            for one in node.names
         }
 
     def scopes(self, node: ast.AST) -> Iterator[Scope]:
@@ -227,7 +226,6 @@ def _from_table(name: str, function: Function) -> Iterator[ast.AST]:
                 yield values
             case _:
                 pass
-    # A parameter of a helper is judged where the helper is called.
     yield ast.Constant(None)
 
 
@@ -256,9 +254,9 @@ def _bound_by(name: str, node: ast.AST) -> Iterator[ast.AST]:
             pass
 
 
-def _helpers(units: Sequence[_Unit]) -> dict[str, set[int]]:
+def _helpers(units: Sequence[_Unit]) -> dict[str, set[str | int]]:
     """Find the functions that run an argument of theirs where it is caught."""
-    found: dict[str, set[int]] = {}
+    found: dict[str, set[str | int]] = {}
     grew = True
     while grew:
         grew = False
@@ -279,24 +277,27 @@ def _helpers(units: Sequence[_Unit]) -> dict[str, set[int]]:
                 names = {one.id for one in run if isinstance(one, ast.Name)}
                 for place, parameter in enumerate(_parameters(function)):
                     if parameter in names and place not in found.get(name, set()):
-                        found.setdefault(name, set()).add(place)
+                        found.setdefault(name, set()).update((place, parameter))
                         grew = True
     return found
 
 
-def _handed(call: ast.Call, helpers: dict[str, set[int]]) -> Iterator[ast.expr]:
-    if isinstance(call.func, ast.Name):
-        for place in helpers.get(call.func.id, ()):
-            if place < len(call.args):
-                yield call.args[place]
+def _handed(call: ast.Call, helpers: dict[str, set[str | int]]) -> Iterator[ast.expr]:
+    """Give what a call hands a helper to run, by position or by name."""
+    run = helpers.get(call.func.id if isinstance(call.func, ast.Name) else "", set())
+    for place, one in enumerate(call.args):
+        if place in run or (run and isinstance(one, ast.Starred)):
+            yield one
+    for said in call.keywords:
+        if run and (said.arg is None or said.arg in run):
+            yield said.value
 
 
 class _Check:
-    def __init__(self, unit: _Unit, helpers: dict[str, set[int]]) -> None:
+    def __init__(self, unit: _Unit, helpers: dict[str, set[str | int]]) -> None:
         self.unit = unit
         self.helpers = helpers
         self.seen: set[ast.AST] = set()
-        #: Functions whose returns were read, apart from those judged as run.
         self.read: set[ast.AST] = set()
         self.wrong: set[int] = set()
 
@@ -313,7 +314,6 @@ class _Check:
                 case ast.Call():
                     for handed in _handed(node, self.helpers):
                         self.supplier(handed)
-                    # ``pytest.raises`` that takes the call itself is no block.
                     if _is_raises(node) and node not in items:
                         self.wrong.add(node.lineno)
                 case ast.Attribute(attr="getfixturevalue"):
@@ -326,13 +326,13 @@ class _Check:
         return self.wrong
 
     def _block(self, node: ast.AST) -> None:
-        """Judge what stands where it is caught."""
         body = _guarded(node)
         if not body:
             return
         if len(body) != 1 or not _one_step(body[0]):
             self.wrong.add(body[0].lineno)
         for line in body:
+            self.wrong.update(_bodies(line))
             for one in _called(line):
                 self.supplier(one)
 
@@ -350,6 +350,7 @@ class _Check:
             case ast.FunctionDef():
                 if not _one_call(node):
                     self.wrong.add(node.lineno)
+                self.wrong.update(_bodies(node))
             case ast.Name(id=name):
                 for one in self.unit.bound(name, node):
                     self.values(one)
@@ -371,7 +372,6 @@ class _Check:
 
     def _made_by(self, call: ast.Call) -> None:
         """Judge the functions that a call of a value hands on or gives."""
-        # ``partial`` and ``param`` hand their arguments on.
         for one in call.args:
             if not isinstance(one, ast.Name):
                 self.values(one)

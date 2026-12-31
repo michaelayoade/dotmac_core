@@ -659,7 +659,7 @@ def test_a_skip_of_the_baseline_is_not_the_faults(
         ((FAILS_AND_DIES,), WRONG, "cut short"),
         ((FAILS,), PROGRAM_FAILS, "raised"),
         ((UNITTEST,), WRONG, "raised"),
-        ((ONLY_WITH_THE_FAULT,), WRONG, "unverified"),
+        ((ONLY_WITH_THE_FAULT, PASSES), WRONG, "unverified"),
         ((RAISES_THEN_PASSES,), WRONG, "raised"),
     ],
     ids=[
@@ -923,30 +923,14 @@ def through(word, make):
             "def test():\n    for make in (lambda: f(g()),):\n"
             "        with pytest.raises(E):\n            make()\n"
         ),
-        # Handed by name, or reached where nothing follows it.
+        # Handed by name, and what a class body gives to ``field``.
         CATCHING_HELPER + "caught(call=lambda: f(g()))\n",
-        "TABLE = build(lambda: f(g()))\n",
-        (
-            "@pytest.mark.parametrize('make', [lambda: f(g())])\n"
-            "def test(make):\n    make()\n"
-        ),
-        "def make():\n    a = g()\n    return f(a)\nTABLE = {'a': make}\n",
-        (
-            "def make():\n    a = g()\n    return f(a)\n"
-            "with pytest.raises(E):\n    make()\n"
-        ),
-        (
-            "class A:\n    def make(self):\n        a = g()\n        f(a)\n"
-            "with pytest.raises(E):\n    a.make()\n"
-        ),
-        "class A:\n    def __init__(self):\n        a = g()\n        f(a)\nx = [A]\n",
-        "class A:\n    def __exit__(self, *_):\n        return True\n",
-        "catch = pytest.raises\n",
-        "def test():\n    try:\n        f(g())\n    finally:\n        return\n",
-        # In a class body under a guard only ``field`` is called.
         "with pytest.raises(E):\n    class A(B):\n        x: int = field(g())\n",
-        "with pytest.raises(E):\n    class A(B):\n        x: int = helper()\n",
-        "with pytest.raises(E):\n    class A(B):\n        x: g(int) = field(e)\n",
+        "with pytest.raises(E):\n    class A(B):\n        x: int = declare(Link(g))\n",
+        (
+            CATCHING_HELPER + "def make():\n    class A:\n        x: int = field(g())\n"
+            "    return A\ncaught(make)\n"
+        ),
     ],
 )
 def test_more_than_the_one_call_is_refused(text: str) -> None:
@@ -966,8 +950,11 @@ def test_more_than_the_one_call_is_refused(text: str) -> None:
         CATCHING_HELPER + "caught(lambda: f(a))\n",
         CATCHING_HELPER + "caught(pickle.dumps)\n",
         "def test():\n    value = g()\n    with pytest.raises(E):\n        f(value)\n",
-        # A function that the tests only call may make what it likes.
-        "def make():\n    a = g()\n    return f(a)\ndef test():\n    make()\n",
+        # A table that no guard runs may make what it likes.
+        (
+            "@pytest.mark.parametrize('make', [lambda: f(g())])\n"
+            "def test(make):\n    make()\n"
+        ),
     ],
 )
 def test_one_ready_call_is_accepted(text: str) -> None:

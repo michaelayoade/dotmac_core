@@ -2,7 +2,8 @@
 
 One line of JSON for each file that didn't load or was skipped, each test that
 passed, each step of a test that raised or wasn't run as usual, and one at the
-end, with the exit code that the process must then have.
+end, with the exit code that the process must then have. Each test that started
+and each that finished has a line too.
 """
 
 from __future__ import annotations
@@ -85,6 +86,29 @@ def pytest_runtest_makereport(
     return report
 
 
-def pytest_sessionfinish(session: pytest.Session, exitstatus: int) -> None:
-    """Say how the run ended; without this line it didn't."""
-    _write(phase="end", ended=int(exitstatus), collected=session.testscollected)
+def pytest_runtest_logstart(nodeid: str) -> None:
+    """Say that a test began."""
+    _write(phase="started", test=nodeid)
+
+
+def pytest_runtest_logfinish(nodeid: str) -> None:
+    """Not reached by a test that ``pytest.exit`` or an interrupt ended."""
+    _write(phase="done", test=nodeid)
+
+
+@pytest.hookimpl(wrapper=True, tryfirst=True)
+def pytest_sessionfinish(
+    session: pytest.Session, exitstatus: int
+) -> Generator[None, None, None]:
+    """Say how the run ended; without this line it didn't.
+
+    Written after the teardowns that are left for the end, and not at all if one
+    of them ends the process.
+    """
+    yield
+    _write(
+        phase="end",
+        ended=int(exitstatus),
+        collected=session.testscollected,
+        stopped=bool(session.shouldfail),
+    )

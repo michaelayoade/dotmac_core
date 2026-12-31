@@ -9,6 +9,7 @@ from pathlib import Path
 from uuid import UUID, uuid4
 
 import pytest
+from fixed import tried
 from outside import OutOfRange, Point, PointField
 
 from dotmac_core.boolean_field import BooleanField
@@ -116,6 +117,20 @@ def test_an_outside_kind_comes_from_every_source() -> None:
     assert isinstance(answer, Accepted)
     assert part_of(answer.value, "map", Extra).origin == Point(1, 2)
     assert values_of(answer.value).read("custom.origin", Point) == Point(3, 4)
+
+
+def test_the_parts_of_a_schema_are_given_by_their_source() -> None:
+    class Sample(Record):
+        name: Declared[str] = field(TextField(max_length=9))
+
+    class Extra(Record):
+        origin: Declared[Point] = field(PointField())
+
+    own, extra = schema_of(Sample), schema_of(Extra)
+    full = tried(own.extended, "map", extra)
+    assert isinstance(full, Schema)
+    assert tried(full.part, "map") == extra.members
+    assert tried(full.part, "") == own.members
 
 
 # F05: one check for every kind.

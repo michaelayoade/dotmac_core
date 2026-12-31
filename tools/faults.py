@@ -316,10 +316,19 @@ def _unfinished(end: dict[str, object] | None, returned: int) -> str:
     return ""
 
 
-def _whole(end: dict[str, object]) -> bool:
-    """Say whether tests were collected and the run says how they ended."""
+def _whole(report: list[dict[str, object]], end: dict[str, object]) -> bool:
+    """Say whether every collected test ended, or pytest stopped at a failure."""
+    of = {
+        phase: {one["test"] for one in report if one["phase"] == phase}
+        for phase in ("started", "done")
+    }
     finished = (pytest.ExitCode.OK, pytest.ExitCode.TESTS_FAILED)
-    return bool(end["collected"]) and end["ended"] in finished
+    return (
+        bool(end["collected"])
+        and end["ended"] in finished
+        and of["started"] <= of["done"]
+        and (end["stopped"] is True or len(of["done"]) == end["collected"])
+    )
 
 
 def judged(report: list[dict[str, object]], returned: int, base: Baseline) -> Seen:
@@ -340,11 +349,16 @@ def judged(report: list[dict[str, object]], returned: int, base: Baseline) -> Se
             # A skip is only what its own row says.
             fits = kind == one.get("kind") if kind else one.get("kind") != "unverified"
             if phase in ("", one["phase"]) and fits:
-                if name == NOTICED and not _whole(end):
-                    return Seen("no tests")
+                if name == NOTICED and not _whole(report, end):
+                    return Seen(_broken(end))
                 test, at = str(one["test"]), str(one.get("at", ""))
                 return Seen(name, test, str(one["phase"]), str(one["said"]), at)
-    return Seen(UNNOTICED if _whole(end) else "no tests")
+    return Seen(UNNOTICED if _whole(report, end) else _broken(end))
+
+
+def _broken(end: dict[str, object]) -> str:
+    collected = end["collected"] and end["ended"] != pytest.ExitCode.NO_TESTS_COLLECTED
+    return "cut short" if collected else "no tests"
 
 
 def _run(
@@ -403,7 +417,7 @@ def baseline() -> Baseline:
     )
     if failed is not None:
         why = f"a failure in {failed['test']}"
-    elif not (_whole(end) and of["passed"] and returned == pytest.ExitCode.OK):
+    elif not (_whole(report, end) and of["passed"] and returned == pytest.ExitCode.OK):
         why = "no test passed, or the run didn't end well"
     return Baseline(why, of["unverified"], of["passed"])
 
