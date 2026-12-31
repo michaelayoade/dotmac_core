@@ -82,9 +82,10 @@ is told first isn't promised.
 
 - **A name is a plain `str`.** `Ref[...]` itself refuses a subclass (D-095, K06b): Python
   keeps one `Ref["Node"]` for the whole program, by equality, and would hand one
-  module's way of writing to every other. Two forms aren't judged there, `Ref["Node",]`
-  with a comma and `Ref[T]["Node"]`: written first with a subclass, the later writer of
-  the same form is refused by `Link`, and nothing wrong is accepted (K06b).
+  module's way of writing to every other. Three forms aren't judged there, `Ref["Node",]`
+  with a comma, `Ref[T]["Node"]` and a `Ref[ForwardRef("Node")]` made by hand: written
+  first with a subclass, the later writer of the same form is refused by `Link`, and
+  nothing wrong is accepted (K06b).
 - **Between quotes** is for a class that comes later in the same file, or the class itself.
   Nothing is looked up here; K08b holds the class to it. Write both places alike:
   `Ref[Node]` isn't `Ref["Node"]`.

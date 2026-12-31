@@ -8,7 +8,7 @@ from operator import getitem
 from weakref import proxy
 
 import lets_in
-from fixed import again, anew, gives, said, told_apart
+from fixed import again, anew, gives, namesake, said, told_apart
 
 from dotmac_core.declared import Declared, field
 from dotmac_core.doctype import Defined, define
@@ -654,6 +654,24 @@ def crossed_values() -> None:
         ), value
 
 
+def named_in_the_message() -> None:
+    """What is no class is named as every refused value is (DP03)."""
+    kind = gives(lets_in.doctypes)["plain"]
+    registry = gives(Registry, (one_owner(kind),))
+    states = gives(lets_in.states).values()
+    values = [*lets_in.VALUES.values(), *(one for group in states for one in group)]
+    values += ["sample.node", None, 1, 1.5]
+    for value in values:
+        if type(value) is str:
+            shown = value
+        elif value is None or type(value) is int:
+            shown = str(value)
+        else:
+            shown = type(value).__name__
+        words = refusal(shown, "must be in the registry")
+        assert said(getitem, registry, value) == words, value
+
+
 def crossed_counts() -> None:
     """None to three owners, each with none to three DocTypes."""
     names = ("a", "ab", "ba")
@@ -684,6 +702,29 @@ def crossed_counts() -> None:
     # With no owner, the number of DocTypes of each changes nothing.
     assert len(made) == 1 + 3 * len(lets_in.HOW_MANY)
     told_apart(*made)
+
+
+def other_classes() -> None:
+    """Where the exact class is asked for, a class of the same name is another."""
+    kind = gives(define, "sample.wide", 1, CLASSES[0]).doctype
+    owner = gives(Owner, "sample", (kind,))
+    registry = gives(Registry, (owner,))
+    words = refusal("sample", "must have a tuple of DocTypes")
+    other = namesake(type(kind))
+    for items in (namesake(tuple), (other,), (kind, other)):
+        assert said(Owner, "sample", items) == words
+    rule = "must be ASCII letters, digits and _, starting with a letter"
+    assert said(Owner, namesake(str), ()) == refusal("str", rule)
+    words = refusal("owners", "must be a tuple of owners")
+    for owners in (namesake(tuple), (namesake(Owner),), (owner, namesake(Owner))):
+        assert said(Registry, owners) == words
+    answer = gives(registry.find, namesake(str))
+    assert type(answer) is Rejected
+    assert [(type(one), one.key) for one in answer.errors] == [(UnknownDocType, "")]
+    words = refusal("C0", "must be in the registry")
+    assert said(getitem, registry, namesake(CLASSES[0])) == words
+    for value, other in ((owner, Owner), (registry, Registry)):
+        assert gives(operator.eq, value, namesake(other)) is False
 
 
 def two_wrong() -> None:
@@ -823,6 +864,8 @@ def test_the_world_of_registries() -> None:
     by_which_class()
     whatever_revision_or_extension()
     names_and_counts()
+    other_classes()
+    named_in_the_message()
     crossed_forms()
     crossed_keys()
     crossed_values()

@@ -38,6 +38,9 @@ itself in it.
 | a class has one key, whatever its revision or extension | `Node: must have one key, not other.node and sample.node` |
 | `HERE[...]`: the class is there | `Node: must be in the registry` |
 
+- What stands in `HERE[...]` and is no class is named as every refused value is: a text as
+  itself, `None` or a whole number as written, anything else by its class. `HERE[1.5]`
+  gives `float: must be in the registry`.
 - `HERE[Node]` is for code: asking for a class that isn't there is a mistake of the program.
   `find` is for a key from outside, so an unknown one is an answer, never an exception.
 - The order in which owners and DocTypes are given changes nothing: not `doctypes`, nor

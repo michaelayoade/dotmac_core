@@ -46,9 +46,10 @@ Where several of these are broken at once, which is told first isn't promised.
 | the version is one that its member of `BESIDE` accepts, after `next` too | `sample.node: must have a version from 1` |
 | the record is of the class of the DocType, and `is_same` finds its schema that of the DocType | `sample.node: must have a record of this DocType` |
 
-- **Two known limits of that rule (D-095):** `Ref["X",]` with a comma and `Ref[T]["X"]`
-  are forms that Python keeps for itself. Written first with a subclass of `str`, the
-  later writer of the same form is refused by `Link`; nothing wrong is accepted, and
+- **Three known limits of that rule (D-095):** `Ref["X",]` with a comma, `Ref[T]["X"]`
+  and a `Ref[ForwardRef("X")]` made by hand are forms that Python keeps for itself.
+  Written first with a subclass of `str`, the later writer of the same form is refused
+  by `Link`; nothing wrong is accepted, and
   `Ref["X"]` isn't touched. Both type checkers refuse the comma form; mypy lets
   `Ref[T][Word("X")]` pass where it is written as a value.
 - Nothing changes afterwards: `next` gives a new snapshot, and the first one stays.

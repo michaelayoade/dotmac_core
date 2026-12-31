@@ -9,7 +9,7 @@ from operator import or_
 from weakref import proxy
 
 import lets_in
-from fixed import again, anew, gives, said, told_apart
+from fixed import again, anew, gives, namesake, said, told_apart
 
 from dotmac_core.choice_field import ChoiceField
 from dotmac_core.declared import Declared, field
@@ -1199,6 +1199,53 @@ def crossed_kinds() -> None:
     assert len(kinds) == len(lets_in.KINDS) + len(allowed) + 3
 
 
+def other_classes() -> None:
+    """Where the exact class is asked for, a class of the same name is another."""
+    move = gives(Move, "go", State.A, State.B, ("z",))
+    make = partial(Lifecycle, MULTI, Multi.first, start=State.A)
+    life = gives(make, moves=(move,))
+    assert gives(repr, gives(Move, "go", namesake(State), State.B)).startswith(
+        "Move(go: State -> B"
+    )
+    for one, other in ((move, Move), (life, Lifecycle)):
+        assert gives(operator.eq, one, namesake(other)) is False
+        assert gives(operator.ne, one, namesake(other)) is True
+    words = refusal("str", NAME_RULE)
+    assert said(Move, namesake(str), State.A, State.B) == words
+    assert said(Move, "go", State.A, State.B, (namesake(str),)) == words
+    words = refusal("go", "must have a tuple of needs")
+    assert said(Move, "go", State.A, State.B, namesake(tuple)) == words
+    words = refusal("sample.multi", "must have a tuple of moves")
+    for moves in (namesake(tuple), (namesake(Move),), (move, namesake(Move))):
+        assert said(make, moves=moves) == words
+    none = refusal("doctype", "must be a DocType")
+    doctype = namesake(type(MULTI))
+    call = partial(Lifecycle, doctype, Multi.first, start=State.A, moves=(move,))
+    assert said(call) == none
+    assert said(NoLifecycle, doctype) == none
+    words = refusal("sample.multi", "must have a choice of its own as its state")
+    call = partial(Lifecycle, MULTI, namesake(type(Multi.first)), start=State.A)
+    assert said(call, moves=(move,)) == words
+    words = refusal("sample.multi", "must have its start as the default of first")
+    call = partial(Lifecycle, MULTI, Multi.first, start=namesake(State))
+    assert said(call, moves=(move,)) == words
+    words = refusal("go", "must go from a state to a state of State")
+    for ends in ((namesake(State), State.B), (State.A, namesake(State))):
+        assert said(make, moves=(gives(Move, "go", *ends),)) == words
+    words = refusal("lifecycle", "must be a Lifecycle")
+    assert said(Lifecycle.after, namesake(Lifecycle), "go", State.A) == words
+    met = frozenset(("z",))
+    for code, now, said_met, fault in (
+        ("go", namesake(State), met, UnknownState),
+        (namesake(str), State.A, met, UnknownMove),
+        ("go", State.A, namesake(frozenset), Blocked),
+        ("go", State.A, frozenset((namesake(str),)), Blocked),
+    ):
+        answer = gives(life.after, code, now, said_met)
+        assert type(answer) is Rejected, fault
+        assert [type(error) for error in answer.errors] == [fault]
+
+
 def parts() -> None:
     """Exactly one part different, for every part of each class, made apart."""
     later = gives(define, "sample.multi", 2, Multi).doctype
@@ -1309,6 +1356,7 @@ def test_the_world_of_lifecycles() -> None:
     needs_apart()
     move_order()
     short_name()
+    other_classes()
     crossed_states()
     crossed_wrong_states()
     crossed_values()

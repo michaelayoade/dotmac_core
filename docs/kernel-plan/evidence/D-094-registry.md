@@ -181,10 +181,13 @@ can't come there.
 | `find` | `crossed_values` | `crossed_values` | `crossed_forms` | `crossed_keys` (both sides) | no: takes no field kind | no: takes no ID | `crossed_counts` |
 | equality, hash, `doctypes` | no: takes no value | no: takes no state | `crossed_forms` | `parts` | no: takes no field kind | no: takes no ID | `crossed_counts` |
 
-What `HERE[...]` calls something that is no class isn't in the paper; only the
-end of the message is asked. `doctypes` kept by `functools.cache` doesn't load on
+What `HERE[...]` calls something that is no class is now in the paper and asked
+word for word (`named_in_the_message`). `doctypes` kept by `functools.cache` doesn't load on
 Python 3.13, so there only the import test of `test_package.py` notices it.
 
 Replayed on both versions: every entry of the review's `planted.json` for this row
 and every blind miss so far. Noticed by an assertion, except the entries the review
 marks as controls, which change nothing.
+
+A class of the same name (`namesake` in `fixed.py`) stands at each place that asks
+for the exact class (`other_classes`).

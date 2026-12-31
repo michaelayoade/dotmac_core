@@ -11,13 +11,13 @@ from operator import getitem
 from uuid import UUID, SafeUUID
 
 import lets_in
-from fixed import again, gives, said, told_apart
+from fixed import again, gives, namesake, said, told_apart
 
 from dotmac_core.boolean_field import BooleanField
 from dotmac_core.choice_field import ChoiceField
 from dotmac_core.decimal_field import DecimalField
 from dotmac_core.declared import Declared, field
-from dotmac_core.doctype import define
+from dotmac_core.doctype import DocType, define
 from dotmac_core.fields import Accepted
 from dotmac_core.integer_field import HIGHEST, IntegerField
 from dotmac_core.nullable import Nullable
@@ -446,6 +446,44 @@ def namesakes() -> None:
     again(words, partial(getitem, Ref, text), partial(getitem, Ref, "Node"))
 
 
+def other_classes() -> None:
+    """Where the exact class is asked for, a class of the same name is another."""
+    doctype = KINDS["sample.node"]
+    ref = gives(Ref, doctype, IDS[1])
+    record = gives(Node, name="a")
+    one = gives(ref.at, doctype, 1, record)
+    other = gives(namesake, Snapshot)
+    assert gives(operator.eq, one, other) is False
+    assert gives(operator.ne, one, other) is True
+    kind, identity = namesake(DocType), namesake(UUID)
+    none = refusal("doctype", "must be a DocType")
+    assert said(Ref, kind, IDS[1]) == none
+    assert said(ref.expect, kind) == none
+    assert said(ref.at, kind, 1, record) == none
+    words = refusal("sample.node", "must have a UUID as its ID")
+    assert said(Ref, doctype, identity) == words
+    words = refusal("sample.node", "must have a version from 1")
+    assert said(ref.at, doctype, namesake(int), record) == words
+    words = refusal("sample.node", "must have a record of this DocType")
+    assert said(ref.at, doctype, 1, namesake(Node)) == words
+    assert said(one.next, namesake(Node)) == words
+    # What only has the name of the text class is not taken for a text.
+    assert gives(getitem, Ref, namesake(str)) is not None
+
+    class Claims:
+        """What only claims to be a text, and can be called as a type can."""
+
+        @property
+        def __class__(self) -> type:
+            return str
+
+        def __call__(self) -> None:
+            pass
+
+    # It is left to Python, whatever Python then says of it.
+    assert not said(getitem, Ref, Claims()).startswith("DefinitionError: ")
+
+
 def apart_schemas() -> None:
     """A schema that is equal is the same one, and so are DocTypes made with it."""
     own = schema_of(Node)
@@ -792,6 +830,7 @@ def test_the_world_of_snapshots() -> None:
     added_values()
     extensions()
     namesakes()
+    other_classes()
     apart_schemas()
     empty_values()
     crossed_values()

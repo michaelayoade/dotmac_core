@@ -86,3 +86,8 @@ def told_apart(*pairs: tuple[object, object], hashed: bool = True) -> None:
         assert gives(held.get, two) == (i if i == j else None), (i, j)
         if i == j:
             assert gives(hash, one) == gives(hash, two), i
+
+
+def namesake(one: type[object]) -> object:
+    """Give an object of another class with the same name, as two modules may have."""
+    return type(one.__name__, (), {})()

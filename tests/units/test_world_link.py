@@ -9,7 +9,7 @@ from typing import ForwardRef, get_type_hints
 from uuid import UUID
 
 import lets_in
-from fixed import again, anew, gives, said, told_apart
+from fixed import again, anew, gives, namesake, said, told_apart
 
 from dotmac_core.choice_field import ChoiceField
 from dotmac_core.declared import Declared, field
@@ -167,7 +167,8 @@ def namesakes() -> None:
             pass
 
     Later.__name__ = type(ForwardRef("Node")).__name__
-    text = type("str", (str,), {})("Node")
+    # Python keeps this form for the whole program: a name that no other test writes.
+    text = type("str", (str,), {})("HandMadeInTheWorld")
     for written in (
         Namesake[Node],
         look_alike,
@@ -396,6 +397,48 @@ def declaring() -> None:
                 assert answer.startswith(words), (name, other, answer)
             asked += 1
     assert asked == len(links) * len(writings) * 4
+
+
+def other_classes() -> None:
+    """Where the exact class is asked for, a class of the same name is another."""
+    good = partial(Link, "sample.node", Ref["Node"])
+    words = refusal("sample.node", "must be written as Ref[...]")
+    for written in (namesake(type(Ref[Node])), namesake(Ref)):
+        assert said(Link, "sample.node", written) == words
+    assert said(Link, namesake(str), Ref["Node"]) == refusal(
+        "str", "must be an owner and a name"
+    )
+    rule = refusal("sample.node", "must have a supported rule for deleting")
+    assert said(good, on_delete=namesake(OnDelete)) == rule
+    link = gives(good)
+    rejected(gives(link.validate, namesake(Ref)), WrongType)
+    member = gives(Member, "a", link)
+    words = refusal("member", "must be a Member")
+    for ask in (link_of, may_be_null):
+        assert said(ask, namesake(Member)) == words
+    for name in (Link, Nullable):
+        other = gives(Member, "a", link)
+        object.__setattr__(other, "field", namesake(name))
+        assert gives(link_of, other) is None
+        assert gives(may_be_null, other) is False
+    assert gives(link_of, member) is link
+
+    class Claims:
+        """What only claims to be a name between quotes."""
+
+        __forward_arg__ = "Node"
+        __forward_module__ = None
+
+        @property
+        def __class__(self) -> type:
+            return ForwardRef
+
+        def __call__(self) -> None:
+            pass
+
+    words = refusal("sample.node", "must be written as Ref[...]")
+    written = gives(getitem, Ref, Claims())
+    assert said(Link, "sample.node", written) == words
 
 
 def claimed_ref() -> None:
@@ -640,6 +683,7 @@ def test_the_world_of_links() -> None:
     crossed_targets()
     crossed_refs()
     crossed_values()
+    other_classes()
     claimed_ref()
     declaring()
     crossed_members()

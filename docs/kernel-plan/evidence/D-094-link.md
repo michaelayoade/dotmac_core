@@ -164,3 +164,6 @@ Asked beside the list: an object whose class claims to be `Ref` (`claimed_ref`).
 Replayed on both versions: every entry of the review's `planted.json` for this row
 and every blind miss so far. Noticed by an assertion, except the entries the review
 marks as controls, which change nothing.
+
+A class of the same name (`namesake` in `fixed.py`) stands at each place that asks
+for the exact class (`other_classes`).
