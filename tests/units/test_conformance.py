@@ -695,6 +695,53 @@ def test_examples_are_needed() -> None:
     assert claim_2
 
 
+def _raises(*_: object) -> int:
+    raise RuntimeError
+
+
+def faults_of_their_own(
+    *held: str, **answers: Callable[..., object]
+) -> Callable[[], tuple[object, ...]]:
+    """Make faults of a tuple class that answers for itself as it is told."""
+    of = type("Faults", (tuple,), {"__slots__": (), **answers})
+    return lambda: cast("tuple[object, ...]", of(held))
+
+
+def inside_or_wrong(value: object) -> bool:
+    if type(value) is not tuple or value == (1, 2):
+        return False
+    return value == (-1, 2) or object in [type(one) for one in value]
+
+
+BARE = (
+    "good value 1: refused without a fault with something else inside",
+    "wrong value 1: refused without a fault",
+)
+CHANGING = ("wrong value 1: a fault that can change",)
+
+
+@pytest.mark.parametrize(
+    ("faults", "found"),
+    [
+        (faults_of_their_own(__bool__=_raises), BARE),
+        (faults_of_their_own(__len__=_raises), BARE),
+        (faults_of_their_own(__len__=lambda _: 1), BARE),
+        (faults_of_their_own("no", __bool__=_raises), CHANGING),
+        (faults_of_their_own("no", __len__=_raises), CHANGING),
+        (faults_of_their_own("no", __len__=lambda _: 0), CHANGING),
+    ],
+    ids=["bool", "len", "says full", "bool, held", "len, held", "says empty"],
+)
+def test_the_kit_counts_the_faults_itself(
+    faults: Callable[[], tuple[object, ...]], found: tuple[str, ...]
+) -> None:
+    refusal = gives(Rejected, faults())
+    kind = Kind(tuple, judging(rather(refusal, inside_or_wrong)), PAIR)
+    said = gives(problems, kind, good=((1, 2),), wrong=((-1, 2),))
+    claim = gives(eq, said, found)
+    assert claim, said
+
+
 @dataclass(frozen=True)
 class Unsteady(FieldType[tuple[object, ...], object]):
     """Takes a tuple of numbers; for what the label names, it does not answer."""

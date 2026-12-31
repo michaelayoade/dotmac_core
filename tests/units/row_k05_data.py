@@ -39,6 +39,7 @@ from dotmac_core.fields import (
     TooSmall,
     WrongType,
     ask,
+    is_tuple_of_faults,
     judge,
 )
 from dotmac_core.integer_field import IntegerField
@@ -213,6 +214,7 @@ def fields(w: SimpleNamespace) -> Right:
         "Caught": plain(Caught, raised=""),
         "ask": plain(ask, kind=w.number, value=1),
         "judge": plain(judge, kind=w.number, value=1),
+        "is_tuple_of_faults": plain(is_tuple_of_faults, errors=()),
     }
 
 
@@ -447,6 +449,7 @@ ROWS = (
             "Caught": {"raised"},
             "ask": set(),
             "judge": set(),
+            "is_tuple_of_faults": set(),
         },
         {
             "IsMissing": "",
@@ -460,6 +463,7 @@ ROWS = (
             "Caught": "raised=",
             "ask": "kind value",
             "judge": "kind value",
+            "is_tuple_of_faults": "errors",
         },
         fields,
     ),

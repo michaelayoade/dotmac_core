@@ -294,7 +294,8 @@ def ask[T, F](kind: Field[T, F], value: object) -> Accepted[T] | Rejected[F] | N
     return NoAnswer(caught.raised)
 
 
-def _is_tuple_of_faults(errors: object) -> bool:
+def is_tuple_of_faults(errors: object) -> bool:
+    """Say whether it is a tuple that holds at least one fault."""
     # A refusal has a fault. ``()`` is asked, so that a subclass of ``tuple`` can't
     # answer for itself; what is no tuple gives ``NotImplemented``.
     return ().__ne__(errors) is True
@@ -309,7 +310,7 @@ def judge[T, F](
     """
     answer = ask(kind, value)
     if isinstance(answer, NoAnswer) or (
-        isinstance(answer, Rejected) and not _is_tuple_of_faults(answer.errors)
+        isinstance(answer, Rejected) and not is_tuple_of_faults(answer.errors)
     ):
         return Rejected((WrongType(),))
     return answer

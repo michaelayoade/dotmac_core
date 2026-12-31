@@ -16,6 +16,7 @@ from dotmac_core.fields import (
     Rejected,
     WrongType,
     ask,
+    is_tuple_of_faults,
 )
 from dotmac_core.same import Data, is_data, is_same, is_set, is_tuple, part_of
 from dotmac_core.schema import check_kind
@@ -192,11 +193,16 @@ def _told(none: NoAnswer) -> str:
     return f"raised {none.raised}" if none.raised else "gave no answer"
 
 
+def _is_bare(errors: object) -> bool:
+    # A tuple without a fault; a list is told of as a fault that can change.
+    return issubclass(type(errors), tuple) and not is_tuple_of_faults(errors)
+
+
 def _unheard[T, F](answer: Accepted[T] | Rejected[F] | NoAnswer) -> str:
     """Say how an answer about something broken is none; empty if it is one."""
     if isinstance(answer, NoAnswer):
         return _told(answer)
-    bare = isinstance(answer, Rejected) and not answer.errors
+    bare = isinstance(answer, Rejected) and _is_bare(answer.errors)
     return "refused without a fault" if bare else ""
 
 
@@ -250,7 +256,7 @@ def _wrong_problem[T, F](kind: FieldType[T, F], value: object) -> str:
         return _told(answer)
     if isinstance(answer, Accepted):
         return "accepted"
-    if not answer.errors:
+    if _is_bare(answer.errors):
         return "refused without a fault"
     return "" if cannot_change(answer.errors) else "a fault that can change"
 
