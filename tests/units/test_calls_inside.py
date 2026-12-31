@@ -63,6 +63,8 @@ ROWS = {
     "K11a": (
         "row_k11a.py",
         "hostile.py",
+        "near_texts.py",
+        "test_actor_texts.py",
         "test_actor_host.py",
         "lets_in_access.py",
         "pickled.py",
@@ -74,6 +76,7 @@ ROWS = {
     "K11b": (
         "row_k11b.py",
         "test_context_host.py",
+        "test_context_texts.py",
         "test_context.py",
         "test_context_crossing.py",
         "test_context_paper.py",

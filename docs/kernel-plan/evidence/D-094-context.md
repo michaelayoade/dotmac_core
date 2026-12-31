@@ -1007,3 +1007,13 @@ each abstract part is left out once; each text is refused when empty; each store
 same in every state. The sealed sample and both earlier blind ones, 126 entries, are all noticed by
 assertion on 3.12 and 3.13 (before: 123). The issuer of a verifier is read, unguarded, when the host makes
 an entry; the paper promises nothing there, and no test says either way.
+
+## Every text and ID in every near form (D-102)
+
+`tests/units/test_actor_texts.py`, `test_context_texts.py` and `near_texts.py`. Each part of a class and
+argument of a public call is read from the module; each must stand in the test's table, so that a new one
+fails until it has a rule (tried by adding one to a copy of each module). Every text, ID and key is given
+with space, tab, line end and an invisible character before, after and inside it, in another case, full
+width, composed and decomposed, empty, and of another class; the answer says refused, different or the
+same. One bad line or identity, first, middle or last among good ones, refuses the whole answer. The 226
+entries of all samples of K11a and K11b are noticed by assertion on 3.12 and 3.13.
