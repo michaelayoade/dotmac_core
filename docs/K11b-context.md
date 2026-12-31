@@ -206,22 +206,26 @@ directory and delegations are made up, the clock is fixed.
 ## The small world
 
 `tests/units/test_world_context.py` works out each answer, and what the gate asks its host in which
-order, from this page and compares all of them: **19375 cases** (D-094, DEC-023).
+order, from this page and compares all of them: **25531 cases** (D-094, DEC-023). The expected answer is
+plain things; the program's answer is taken apart, its class exactly, each field by value and type, and
+the actor, correlation ID and delegation are the very objects.
 
 | Part | Items and how many | Cases |
 |---|---|---|
-| Entries | one to three of three entries in every order; the actor of each of four entries, three subjects, `own` and `delegated` | 360 |
-| No entry, no tuple | eight things that are no entry, first, in the middle and last; four that are no tuple of entries | 52 |
-| Answers that contradict themselves | every delegation ID, giver, service and giver's subject in every place, withdrawn or not, ended or not, four kinds of giver, both IDs asked for, three actors | 5184 |
-| Time and order | four moments around the end of the evidence, five ends of the delegation, withdrawn or not, four kinds of giver, three actors, `own` and `delegated`; storage that holds nothing | 984 |
+| Entries | one to three of three entries in every order, and four in two; the actor of each of five entries, three subjects, `own` and `delegated` | 510 |
+| No entry, no tuple | eight things that are no entry, first, in the middle and last, and last of four; four that are no tuple of entries | 60 |
+| Answers that contradict themselves | every delegation ID, giver, service and giver's subject in every place, withdrawn or not, ended or not, four kinds of giver, two IDs asked for, three actors | 5184 |
+| Time and order | four moments around the end of each actor's evidence (ends differ between people and sessions), five ends of the delegation, withdrawn or not, four kinds of giver, five actors, `own` and `delegated`; storage that holds nothing | 1640 |
 | No pair from storage | eight answers | 8 |
 | Order of the first faults | actor, correlation ID, delegation ID, clock, together | 45 |
-| Lines | what is no line first, in the middle and last among one to three; a bad field name beside none, one and two good ones | 67 |
-| Two calls on one gate | 13 states (giver, withdrawal, clock, nothing stored, storage or clock failing) times 6 calls, two stored delegations: every one before every one | 12168 |
-| Two gates side by side | the same states, one-other-one, each gate with its own storage and clock; `made` across them | 507 |
+| Lines | what is no line first, in the middle and last among one to three, and last of four; a bad field name beside none, one and two good ones | 73 |
+| Two calls on one gate | three stored delegations of one, two and four lines, one service acting in two tenants. 15 states times four calls, every one before every one; then 7 moments times ten calls, the same way | 17000 |
+| Two gates side by side | the same states, one-other-one, each gate with its own storage and clock; `made` across them | 675 |
+| Calls that overlap | while the clock or `find` is asked, a second call of another person, session or tenant, on the same gate or another; no threads | 336 |
 
-Outside it: more than three entries or lines, more than two calls in a row, more than two stored
-delegations, threads and tasks, and the wrong programs that need no list (their examples stay).
+Outside it: more than four entries or lines, more than two calls in a row or one inside another, more
+than three stored delegations, threads and tasks (what is written and read with no call of the host
+between shows only there), and the wrong programs that need no list (their examples stay).
 
 ## Test impact
 

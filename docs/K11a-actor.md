@@ -253,19 +253,25 @@ clock is fixed.
 ## The small world
 
 `tests/units/test_world_actor.py` works out each answer, and what the host is asked in which order, from
-this page and compares all of them: **10382 sign-ins** (D-094, DEC-023).
+this page and compares all of them: **13834 sign-ins** (D-094, D-096, DEC-023). The expected answer is
+plain things; the program's answer is taken apart, its class exactly, each field by value and type.
 
 | Part | Items and how many | Cases |
 |---|---|---|
-| One answer of the directory | a pair is right, of another issuer, of another outside ID (capitals), names another subject than the one beside it, or speaks of a second subject, of the same one with other activity or another kind; each withdrawn or not: 14. Up to two of them every way, then three with at least one right pair, or all three wrong in one way (the cut). Person and program | 2550 |
+| One answer of the directory | a pair is right, of another issuer, of another outside ID, names another subject than the one beside it, or speaks of a second subject, of the same one with other activity or another kind; each withdrawn or not: 14. Up to two of them every way, then three with at least one right pair, or all three wrong in one way (the cut). Person and program | 2550 |
 | Activity and kind | behind every answer of up to two pairs, and every good history of three: active or not, both kinds, evidence of both kinds | 1752 |
-| Order and time | no evidence, or a verifier that accepts, refuses, fails or says another issuer; a tick before the start, the start, now, a tick before the end, the end, a tick after; the directory empty, right or withdrawn; two names. Then clock and directory failing | 1200 |
-| No pair | eight wrong things, first, in the middle and last among one to three | 272 |
-| Two sign-ins at one entry | 24 states of host and evidence, every one before every one | 1152 |
-| Two entries side by side | the same, one-other-one, the second of the same issuer and of another; `made` of each for the actors of both | 3456 |
+| Four pairs | three right or withdrawn, the fourth any of the 14 | 112 |
+| One identity listed twice | two to four right or withdrawn pairs, every two or more places with one identity ID, equal or different; active or not | 424 |
+| Near texts | issuer or outside ID longer, shorter, with a blank or slash after it, composed in another way, in capitals: in a pair, first, middle and last of up to three and last of four; and as what the verifier says | 624 |
+| Order and time | no evidence, or a verifier that accepts, refuses, fails or says another issuer; a tick before the start, the start, now, a tick before the end, the end, a tick after; the directory empty, right or withdrawn; two people with different ends. Then clock and directory failing | 1200 |
+| No pair | eight wrong things, first, in the middle and last among one to three, and last of four | 336 |
+| Two sign-ins at one entry | 29 states of host and evidence, two sessions of one person among them, every one before every one | 1682 |
+| Two entries side by side | the same, one-other-one, the second of the same issuer and of another; `made` of each for the actors of both | 5046 |
+| Calls that overlap | while the clock, the verifier or the directory is asked, a second call of another person or session, at the same entry, another of the issuer, or of another issuer; no threads | 108 |
 
-Outside it: more than three pairs, more than two sign-ins in a row, three pairs wrong in different ways,
-one identity listed twice, and the wrong programs that need no list (their examples stay).
+Outside it: more than four pairs, more than two sign-ins in a row or one inside another, three pairs
+wrong in different ways, threads (what is written and read with no call of the host between shows only
+there), and the wrong programs that need no list (their examples stay).
 
 ## Test impact
 

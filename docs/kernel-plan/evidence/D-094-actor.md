@@ -4,15 +4,880 @@ Planted one at a time in a copy of `src/`, the world test alone, on Python 3.12.
 counts only if the test failed by an `AssertionError` in its call. The world passes without a fault.
 The 3600 runs of the fault check and `tools/faults.py` itself were not run.
 
-| Kind | What was tried | Planted | Noticed |
-|---|---|---:|---:|
-| The review's survivors | middle pair not compared, live/live/withdrawn, directory and time remembered, inactive, untrusted and withdrawn program | 7 | 7 |
-| Position in the answer | only first, last or two pairs judged, compared, counted or checked for form | 16 | 16 |
-| Remembered | answer, refusal, verifier, activity, directory and clock kept over a failure or a change | 7 | 7 |
-| Side by side | directory, issuer or mark shared | 4 | 4 |
-| Order | directory asked early, clock read twice, reasons in another order | 5 | 5 |
-| Time | the ends of the interval | 3 | 3 |
-| Answer | kind taken from the evidence, session ID kept | 2 | 2 |
-| **Total** | | **44** | **44** |
+"first round" is what the first version of the world was tried with. The reviewer of that version found
+27 of 105 faults of its own passing; "reviewer's, by description" plants the kinds that were reported,
+written anew here, not the reviewer's own text.
 
-Time on this Mac: 0.3 s. Outside the world: see [K11a](../../K11a-actor.md#the-small-world).
+Time on this Mac: under 0.5 s. Outside the world: see [K11a](../../K11a-actor.md#the-small-world).
+
+| Kind | Planted | Noticed |
+|---|---:|---:|
+| first round | 44 | 44 |
+| reviewer's, by description | 17 | 17 |
+| new | 25 | 25 |
+| **Total** | **86** | **86** |
+
+## Each planted fault
+
+Lines are of `src/dotmac_core/` at this commit.
+
+**1. first round: middle pair's subject not compared**
+
+```diff
+@@ actor.py:255 @@
+-    for identity, subject in known:
++    for at, (identity, subject) in enumerate(known):
+@@ actor.py:259 @@
+-        if identity.subject_id != subject.id:
++        if identity.subject_id != subject.id and not 0 < at < len(known) - 1:
+```
+
+**2. first round: live, live, withdrawn**
+
+```diff
+@@ actor.py:277 @@
+-    if len(current) != 1:
++    if len(current) != 1 and not (len(known) == 3 and len(current) == 2):
+```
+
+**3. first round: directory remembered**
+
+```diff
+@@ actor.py:27 @@
++
++
++_KEPT: dict = {}
+@@ actor.py:392 @@
+-        pairs = _asked(
+-            lambda: self._directory.find(found.issuer, found.outside_id),
+-            EntryError("directory"),
+-        )
++        key = (self._mark, found.issuer, found.outside_id)
++        if key not in _KEPT:
++            _KEPT[key] = _asked(
++                lambda: self._directory.find(found.issuer, found.outside_id),
++                EntryError("directory"),
++            )
++        pairs = _KEPT[key]
+```
+
+**4. first round: time reused**
+
+```diff
+@@ actor.py:27 @@
++
++
++_KEPT: dict = {}
+@@ actor.py:389 @@
+-        wrong = _wrong_for(found, self.issuer, now)
++        wrong = _wrong_for(found, self.issuer, _KEPT.setdefault((self._mark, evidence), now))
+```
+
+**5. first round: inactive program**
+
+```diff
+@@ actor.py:279 @@
+-    if not subject.active:
++    if not subject.active and subject.kind is not ActorKind.SERVICE:
+```
+
+**6. first round: untrusted program**
+
+```diff
+@@ actor.py:289 @@
+-    if found.issuer != issuer:
++    if found.issuer != issuer and found.kind is not ActorKind.SERVICE:
+```
+
+**7. first round: withdrawn program**
+
+```diff
+@@ actor.py:277 @@
++    if not current and found.kind is ActorKind.SERVICE:
++        current = [known[-1][0]]
+```
+
+**8. first round: texts of first pair only**
+
+```diff
+@@ actor.py:255 @@
+-    for identity, subject in known:
++    for at, (identity, subject) in enumerate(known):
+@@ actor.py:257 @@
+-        if (identity.issuer, identity.outside_id) != pair:
++        if (identity.issuer, identity.outside_id) != pair and at == 0:
+```
+
+**9. first round: texts of last pair not compared**
+
+```diff
+@@ actor.py:255 @@
+-    for identity, subject in known:
++    for at, (identity, subject) in enumerate(known):
+@@ actor.py:257 @@
+-        if (identity.issuer, identity.outside_id) != pair:
++        if (identity.issuer, identity.outside_id) != pair and at < max(1, len(known) - 1):
+```
+
+**10. first round: named subject of first only**
+
+```diff
+@@ actor.py:255 @@
+-    for identity, subject in known:
++    for at, (identity, subject) in enumerate(known):
+@@ actor.py:259 @@
+-        if identity.subject_id != subject.id:
++        if identity.subject_id != subject.id and at == 0:
+```
+
+**11. first round: withdrawn pairs not compared**
+
+```diff
+@@ actor.py:257 @@
+-        if (identity.issuer, identity.outside_id) != pair:
++        if not identity.withdrawn and (identity.issuer, identity.outside_id) != pair:
+```
+
+**12. first round: subjects of live identities only**
+
+```diff
+@@ actor.py:265 @@
+-    subjects = {subject for _, subject in known}
++    subjects = {s for i, s in known if not i.withdrawn} or {s for _, s in known}
+```
+
+**13. first round: subjects of first and last only**
+
+```diff
+@@ actor.py:265 @@
+-    subjects = {subject for _, subject in known}
++    subjects = {s for _, s in (*known[:1], *known[-1:])}
+```
+
+**14. first round: subjects by ID only**
+
+```diff
+@@ actor.py:265 @@
+-    subjects = {subject for _, subject in known}
++    subjects = set({s.id: s for _, s in known}.values())
+```
+
+**15. first round: first subject wins**
+
+```diff
+@@ actor.py:266 @@
+-    return subjects.pop() if len(subjects) == 1 else None
++    return known[0][1] if known else None
+```
+
+**16. first round: live counted in first two**
+
+```diff
+@@ actor.py:276 @@
+-    current = [identity for identity, _ in known if not identity.withdrawn]
++    current = [i for i, _ in known[:2] if not i.withdrawn] or [i for i, _ in known if not i.withdrawn]
+```
+
+**17. first round: withdrawal of first only**
+
+```diff
+@@ actor.py:276 @@
+-    current = [identity for identity, _ in known if not identity.withdrawn]
++    current = [] if known[0][0].withdrawn else [i for i, _ in known if not i.withdrawn]
+```
+
+**18. first round: takes the first identity**
+
+```diff
+@@ actor.py:283 @@
+-    (identity,) = current
++    identity = known[0][0]
+```
+
+**19. first round: takes the last identity**
+
+```diff
+@@ actor.py:283 @@
+-    (identity,) = current
++    identity = known[-1][0]
+```
+
+**20. first round: two live pass with a withdrawn first**
+
+```diff
+@@ actor.py:277 @@
+-    if len(current) != 1:
++    if len(current) != 1 and not (current and known[0][0].withdrawn):
+```
+
+**21. first round: only first pair's form judged**
+
+```diff
+@@ actor.py:245 @@
+-        if len(known) == len(answer):
++        if not answer or _is_known(answer[0]):
+```
+
+**22. first round: what is no pair dropped**
+
+```diff
+@@ actor.py:245 @@
+-        if len(known) == len(answer):
++        if True:
+```
+
+**23. first round: middle no-pair dropped**
+
+```diff
+@@ actor.py:245 @@
+-        if len(known) == len(answer):
++        if len(known) == len(answer) or (len(answer) == 3 and _is_known(answer[0]) and _is_known(answer[-1])):
+```
+
+**24. first round: answer kept per evidence**
+
+```diff
+@@ actor.py:27 @@
++
++
++_KEPT: dict = {}
+@@ actor.py:378 @@
++        if (self._mark, evidence) in _KEPT:
++            return _KEPT[self._mark, evidence]
+@@ actor.py:399 @@
+-        return Accepted(_made_by(self._mark, found, *judged))
++        _KEPT[self._mark, evidence] = Accepted(_made_by(self._mark, found, *judged))
++        return _KEPT[self._mark, evidence]
+```
+
+**25. first round: refusal kept per evidence**
+
+```diff
+@@ actor.py:27 @@
++
++
++_KEPT: dict = {}
+@@ actor.py:378 @@
++        if (self._mark, evidence) in _KEPT:
++            return _KEPT[self._mark, evidence]
+@@ actor.py:398 @@
++            _KEPT[self._mark, evidence] = _nobody(judged)
+```
+
+**26. first round: verifier answer kept**
+
+```diff
+@@ actor.py:27 @@
++
++
++_KEPT: dict = {}
+@@ actor.py:383 @@
+-        answer = _asked(
+-            lambda: self._verifier.verify(evidence, now), EntryError("verifier")
+-        )
++        if (self._mark, evidence) not in _KEPT:
++            _KEPT[self._mark, evidence] = _asked(
++                lambda: self._verifier.verify(evidence, now), EntryError("verifier")
++            )
++        answer = _KEPT[self._mark, evidence]
+```
+
+**27. first round: activity remembered**
+
+```diff
+@@ actor.py:27 @@
++
++
++_KEPT: dict = {}
+@@ actor.py:279 @@
+-    if not subject.active:
++    if not _KEPT.setdefault(subject.id, subject.active):
+```
+
+**28. first round: directory down: last answer**
+
+```diff
+@@ actor.py:27 @@
++
++
++_KEPT: dict = {}
+@@ actor.py:392 @@
+-        pairs = _asked(
+-            lambda: self._directory.find(found.issuer, found.outside_id),
+-            EntryError("directory"),
+-        )
++        try:
++            pairs = self._directory.find(found.issuer, found.outside_id)
++            _KEPT[self._mark] = pairs
++        except Exception:
++            if self._mark not in _KEPT:
++                raise EntryError("directory") from None
++            pairs = _KEPT[self._mark]
+```
+
+**29. first round: clock down: last reading**
+
+```diff
+@@ actor.py:27 @@
++
++
++_KEPT: dict = {}
+@@ actor.py:377 @@
+-        now = _asked(self._clock, EntryError("clock"))
++        try:
++            now = self._clock()
++            _KEPT[self._mark] = now
++        except Exception:
++            if self._mark not in _KEPT:
++                raise EntryError("clock") from None
++            now = _KEPT[self._mark]
+```
+
+**30. first round: clock zone judged once**
+
+```diff
+@@ actor.py:27 @@
++
++
++_KEPT: dict = {}
+@@ actor.py:378 @@
+-        if isinstance(_MOMENT.validate(now), Rejected):
++        if not _KEPT.setdefault(self._mark, not isinstance(_MOMENT.validate(now), Rejected)):
+```
+
+**31. first round: first directory serves all**
+
+```diff
+@@ actor.py:27 @@
++
++
++_KEPT: dict = {}
+@@ actor.py:393 @@
+-            lambda: self._directory.find(found.issuer, found.outside_id),
++            lambda: _KEPT.setdefault(0, self._directory).find(found.issuer, found.outside_id),
+```
+
+**32. first round: first issuer serves all**
+
+```diff
+@@ actor.py:27 @@
++
++
++_KEPT: dict = {}
+@@ actor.py:389 @@
+-        wrong = _wrong_for(found, self.issuer, now)
++        wrong = _wrong_for(found, _KEPT.setdefault(0, self.issuer), now)
+```
+
+**33. first round: one mark for all**
+
+```diff
+@@ actor.py:27 @@
++
++
++_KEPT: dict = {}
+@@ actor.py:364 @@
+-        object.__setattr__(self, "_mark", object())
++        object.__setattr__(self, "_mark", _KEPT.setdefault(0, object()))
+```
+
+**34. first round: mark is the issuer**
+
+```diff
+@@ actor.py:364 @@
+-        object.__setattr__(self, "_mark", object())
++        object.__setattr__(self, "_mark", issuer)
+```
+
+**35. first round: directory asked before the interval**
+
+```diff
+@@ actor.py:389 @@
++        self._directory.find(found.issuer, found.outside_id)
+```
+
+**36. first round: clock read twice**
+
+```diff
+@@ actor.py:389 @@
++        now = self._clock()
+```
+
+**37. first round: kind before activity**
+
+```diff
+@@ actor.py:279 @@
++    if subject.kind is not found.kind:
++        return Reason.OTHER_KIND
+```
+
+**38. first round: activity before identity**
+
+```diff
+@@ actor.py:276 @@
++    if not subject.active:
++        return Reason.INACTIVE
+```
+
+**39. first round: not yet valid before issuer**
+
+```diff
+@@ actor.py:289 @@
++    if now < found.valid_from:
++        return Reason.NOT_YET_VALID
+```
+
+**40. first round: holds at its end**
+
+```diff
+@@ actor.py:293 @@
+-    return None if now < found.valid_until else Reason.EXPIRED
++    return None if now <= found.valid_until else Reason.EXPIRED
+```
+
+**41. first round: not yet at its start**
+
+```diff
+@@ actor.py:291 @@
+-    if now < found.valid_from:
++    if now <= found.valid_from:
+```
+
+**42. first round: program never expires**
+
+```diff
+@@ actor.py:293 @@
+-    return None if now < found.valid_until else Reason.EXPIRED
++    return None if now < found.valid_until or found.kind is ActorKind.SERVICE else Reason.EXPIRED
+```
+
+**43. first round: program's kind not compared**
+
+```diff
+@@ actor.py:281 @@
+-    if subject.kind is not found.kind:
++    if subject.kind is not found.kind and found.kind is ActorKind.USER:
+```
+
+**44. first round: session ID kept**
+
+```diff
+@@ actor.py:27 @@
++
++
++_KEPT: dict = {}
+@@ actor.py:303 @@
+-    object.__setattr__(actor, "evidence_id", found.evidence_id)
++    object.__setattr__(actor, "evidence_id", _KEPT.setdefault(mark, found.evidence_id))
+```
+
+**45. reviewer's, by description: found evidence in a shared variable**
+
+```diff
+@@ actor.py:27 @@
++
++
++_KEPT: dict = {}
+@@ actor.py:386 @@
+-        found = _found_by(answer)
++        _KEPT["found"] = _found_by(answer)
++        found = _KEPT["found"]
+@@ actor.py:389 @@
+-        wrong = _wrong_for(found, self.issuer, now)
++        wrong = _wrong_for(_KEPT["found"], self.issuer, now)
+@@ actor.py:399 @@
+-        return Accepted(_made_by(self._mark, found, *judged))
++        return Accepted(_made_by(self._mark, _KEPT["found"], *judged))
+```
+
+**46. reviewer's, by description: actor in a shared variable**
+
+```diff
+@@ actor.py:27 @@
++
++
++_KEPT: dict = {}
+@@ actor.py:387 @@
++        if found is not None:
++            _KEPT["last"] = found
+@@ actor.py:396 @@
++        found = _KEPT.get("last", found)
+@@ actor.py:399 @@
+-        return Accepted(_made_by(self._mark, found, *judged))
++        _KEPT["actor"] = _made_by(self._mark, found, *judged)
++        self._clock() if False else None
++        return Accepted(_KEPT["actor"])
+```
+
+**47. reviewer's, by description: moment in a shared variable**
+
+```diff
+@@ actor.py:27 @@
++
++
++_KEPT: dict = {}
+@@ actor.py:378 @@
++        _KEPT["now"] = now
+@@ actor.py:389 @@
+-        wrong = _wrong_for(found, self.issuer, now)
++        wrong = _wrong_for(found, self.issuer, _KEPT["now"])
+```
+
+**48. reviewer's, by description: issuer by its start**
+
+```diff
+@@ actor.py:289 @@
+-    if found.issuer != issuer:
++    if not found.issuer.startswith(issuer):
+```
+
+**49. reviewer's, by description: issuer by a part**
+
+```diff
+@@ actor.py:289 @@
+-    if found.issuer != issuer:
++    if found.issuer not in issuer:
+```
+
+**50. reviewer's, by description: issuer without blanks and slash**
+
+```diff
+@@ actor.py:289 @@
+-    if found.issuer != issuer:
++    if found.issuer.rstrip(" /") != issuer:
+```
+
+**51. reviewer's, by description: issuer composed**
+
+```diff
+@@ actor.py:289 @@
+-    if found.issuer != issuer:
++    if __import__("unicodedata").normalize("NFC", found.issuer) != issuer:
+```
+
+**52. reviewer's, by description: pair's texts by its start**
+
+```diff
+@@ actor.py:257 @@
+-        if (identity.issuer, identity.outside_id) != pair:
++        if not (identity.issuer.startswith(pair[0]) and identity.outside_id.startswith(pair[1])):
+```
+
+**53. reviewer's, by description: pair's texts by a part**
+
+```diff
+@@ actor.py:257 @@
+-        if (identity.issuer, identity.outside_id) != pair:
++        if not (identity.issuer in pair[0] and identity.outside_id in pair[1]):
+```
+
+**54. reviewer's, by description: pair's texts without blanks and slash**
+
+```diff
+@@ actor.py:257 @@
+-        if (identity.issuer, identity.outside_id) != pair:
++        if (identity.issuer.rstrip(" /"), identity.outside_id.rstrip(" /")) != pair:
+```
+
+**55. reviewer's, by description: pair's texts composed**
+
+```diff
+@@ actor.py:257 @@
+-        if (identity.issuer, identity.outside_id) != pair:
++        if tuple(__import__("unicodedata").normalize("NFC", t) for t in (identity.issuer, identity.outside_id)) != pair:
+```
+
+**56. reviewer's, by description: pair's texts in any case**
+
+```diff
+@@ actor.py:257 @@
+-        if (identity.issuer, identity.outside_id) != pair:
++        if (identity.issuer.casefold(), identity.outside_id.casefold()) != (pair[0].casefold(), pair[1].casefold()):
+```
+
+**57. reviewer's, by description: four pairs, last not compared**
+
+```diff
+@@ actor.py:255 @@
+-    for identity, subject in known:
++    for at, (identity, subject) in enumerate(known):
+@@ actor.py:257 @@
+-        if (identity.issuer, identity.outside_id) != pair:
++        if (identity.issuer, identity.outside_id) != pair and at < 3:
+```
+
+**58. reviewer's, by description: four pairs, last not judged for form**
+
+```diff
+@@ actor.py:245 @@
+-        if len(known) == len(answer):
++        if len(known) == len(answer) or (len(answer) == 4 and len(known) == 3):
+```
+
+**59. reviewer's, by description: identity twice not judged (D-096)**
+
+```diff
+@@ actor.py:262 @@
+-    if len({identity.id for identity, _ in known}) != len(known):
++    if False:
+```
+
+**60. reviewer's, by description: identity twice only if both live**
+
+```diff
+@@ actor.py:262 @@
+-    if len({identity.id for identity, _ in known}) != len(known):
++    if len({i.id for i, _ in known if not i.withdrawn}) != len([1 for i, _ in known if not i.withdrawn]):
+```
+
+**61. reviewer's, by description: refusal class changes the reason**
+
+```diff
+@@ actor.py:167 @@
++
++    def __post_init__(self) -> None:
++        if self.reason is Reason.WITHDRAWN:
++            object.__setattr__(self, "reason", Reason.UNKNOWN)
+```
+
+**62. new: first answer of the directory per identity ID**
+
+```diff
+@@ actor.py:27 @@
++
++
++_KEPT: dict = {}
+@@ actor.py:262 @@
+-    if len({identity.id for identity, _ in known}) != len(known):
++    if False:
+@@ actor.py:276 @@
+-    current = [identity for identity, _ in known if not identity.withdrawn]
++    current = list({i.id: i for i, _ in known if not i.withdrawn}.values())
+```
+
+**63. new: identity twice only when equal**
+
+```diff
+@@ actor.py:262 @@
+-    if len({identity.id for identity, _ in known}) != len(known):
++    if len(set(known)) != len(known):
+```
+
+**64. new: identity twice only when different**
+
+```diff
+@@ actor.py:262 @@
+-    if len({identity.id for identity, _ in known}) != len(known):
++    if len({i.id for i, _ in set(known)}) != len(set(known)):
+```
+
+**65. new: identity three times passes**
+
+```diff
+@@ actor.py:262 @@
+-    if len({identity.id for identity, _ in known}) != len(known):
++    if len({identity.id for identity, _ in known}) == len(known) - 1:
+```
+
+**66. new: identity twice: first and last only**
+
+```diff
+@@ actor.py:262 @@
+-    if len({identity.id for identity, _ in known}) != len(known):
++    if len(known) > 1 and known[0][0].id == known[-1][0].id:
+```
+
+**67. new: second session keeps the first end**
+
+```diff
+@@ actor.py:27 @@
++
++
++_KEPT: dict = {}
+@@ actor.py:304 @@
+-    object.__setattr__(actor, "valid_until", found.valid_until)
++    object.__setattr__(actor, "valid_until", _KEPT.setdefault((mark, subject.id), found.valid_until))
+```
+
+**68. new: second session keeps the first ID**
+
+```diff
+@@ actor.py:27 @@
++
++
++_KEPT: dict = {}
+@@ actor.py:303 @@
+-    object.__setattr__(actor, "evidence_id", found.evidence_id)
++    object.__setattr__(actor, "evidence_id", _KEPT.setdefault((mark, subject.id), found.evidence_id))
+```
+
+**69. new: end remembered per person**
+
+```diff
+@@ actor.py:27 @@
++
++
++_KEPT: dict = {}
+@@ actor.py:389 @@
++        import dataclasses as _d
++        _KEPT.setdefault((self._mark, found.outside_id), found.valid_until)
+@@ actor.py:390 @@
++        if wrong is Reason.EXPIRED and now < _KEPT[self._mark, found.outside_id]:
++            wrong = None
+```
+
+**70. new: identity of the first of the person**
+
+```diff
+@@ actor.py:27 @@
++
++
++_KEPT: dict = {}
+@@ actor.py:302 @@
+-    object.__setattr__(actor, "identity_id", identity.id)
++    object.__setattr__(actor, "identity_id", _KEPT.setdefault((mark, subject.id), identity.id))
+```
+
+**71. new: verifier asked about the last evidence**
+
+```diff
+@@ actor.py:27 @@
++
++
++_KEPT: dict = {}
+@@ actor.py:383 @@
++        _KEPT["evidence"] = evidence
++        self._clock()
+@@ actor.py:384 @@
+-            lambda: self._verifier.verify(evidence, now), EntryError("verifier")
++            lambda: self._verifier.verify(_KEPT["evidence"], now), EntryError("verifier")
+```
+
+**72. new: directory asked with the last evidence**
+
+```diff
+@@ actor.py:27 @@
++
++
++_KEPT: dict = {}
+@@ actor.py:383 @@
++        _KEPT["name"] = evidence
+@@ actor.py:393 @@
+-            lambda: self._directory.find(found.issuer, found.outside_id),
++            lambda: self._directory.find(found.issuer, _KEPT["name"]),
+```
+
+**73. new: outside ID cut at a blank**
+
+```diff
+@@ actor.py:393 @@
+-            lambda: self._directory.find(found.issuer, found.outside_id),
++            lambda: self._directory.find(found.issuer, found.outside_id.strip()[:3]),
+```
+
+**74. new: moment handed on in no zone**
+
+```diff
+@@ actor.py:384 @@
+-            lambda: self._verifier.verify(evidence, now), EntryError("verifier")
++            lambda: self._verifier.verify(evidence, now.replace(tzinfo=None)), EntryError("verifier")
+```
+
+**75. new: end handed on in no zone**
+
+```diff
+@@ actor.py:304 @@
+-    object.__setattr__(actor, "valid_until", found.valid_until)
++    object.__setattr__(actor, "valid_until", found.valid_until.replace(tzinfo=None))
+```
+
+**76. new: subject's kind as text**
+
+```diff
+@@ actor.py:301 @@
+-    object.__setattr__(actor, "kind", subject.kind)
++    object.__setattr__(actor, "kind", subject.kind.value)
+```
+
+**77. new: session ID as the outside ID**
+
+```diff
+@@ actor.py:303 @@
+-    object.__setattr__(actor, "evidence_id", found.evidence_id)
++    object.__setattr__(actor, "evidence_id", found.outside_id)
+```
+
+**78. new: subject ID of the identity's ID**
+
+```diff
+@@ actor.py:300 @@
+-    object.__setattr__(actor, "subject_id", subject.id)
++    object.__setattr__(actor, "subject_id", identity.id)
+```
+
+**79. new: subject's ID rebuilt as a number**
+
+```diff
+@@ actor.py:300 @@
+-    object.__setattr__(actor, "subject_id", subject.id)
++    object.__setattr__(actor, "subject_id", subject.id.int)
+```
+
+**80. new: made by equal values**
+
+```diff
+@@ actor.py:404 @@
+-        return type(actor) is Actor and actor.origin is self._mark
++        return type(actor) is Actor
+```
+
+**81. new: made answers the mark**
+
+```diff
+@@ actor.py:404 @@
+-        return type(actor) is Actor and actor.origin is self._mark
++        return type(actor) is Actor and actor.origin is self._mark and 1
+```
+
+**82. new: identity's withdrawal remembered**
+
+```diff
+@@ actor.py:27 @@
++
++
++_KEPT: dict = {}
+@@ actor.py:276 @@
+-    current = [identity for identity, _ in known if not identity.withdrawn]
++    current = [i for i, _ in known if not _KEPT.setdefault(i.id, i.withdrawn)]
+```
+
+**83. new: withdrawn kept as False by the class**
+
+```diff
+@@ actor.py:134 @@
++        object.__setattr__(self, "withdrawn", False)
+```
+
+**84. new: program's subject kept active by the class**
+
+```diff
+@@ actor.py:114 @@
++        if self.kind is ActorKind.SERVICE:
++            object.__setattr__(self, "active", True)
+```
+
+**85. new: errors given twice**
+
+```diff
+@@ actor.py:310 @@
+-    return Rejected((NotSignedIn(reason),))
++    return Rejected((NotSignedIn(reason), NotSignedIn(reason)))
+```
+
+**86. new: refusal of a class built on the right one**
+
+```diff
+@@ actor.py:310 @@
+-    return Rejected((NotSignedIn(reason),))
++    return Rejected((type("NotSignedIn", (NotSignedIn,), {})(reason),))
+```
