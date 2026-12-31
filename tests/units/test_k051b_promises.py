@@ -641,6 +641,26 @@ def one_part_apart() -> dict[str, tuple[object, object, str]]:
             tuple[Annotated[int, ("cm",)], int],
             "tuple[typing.Annotated[int, ['cm']], int]",
         ),
+        "true for one in a note": (
+            tuple[Annotated[int, 1], int],
+            tuple[Annotated[int, True], int],
+            "tuple[typing.Annotated[int, 1], int]",
+        ),
+        "one for true in a note": (
+            tuple[Annotated[int, True], int],
+            tuple[Annotated[int, 1], int],
+            "tuple[typing.Annotated[int, True], int]",
+        ),
+        "a point number for one in a note": (
+            tuple[Annotated[int, 1], int],
+            tuple[Annotated[int, 1.0], int],
+            "tuple[typing.Annotated[int, 1], int]",
+        ),
+        "one for a point number in a note": (
+            tuple[Annotated[int, 1.0], int],
+            tuple[Annotated[int, 1], int],
+            "tuple[typing.Annotated[int, 1.0], int]",
+        ),
         "another class in a list in a note": (
             tuple[Annotated[int, [alike()]], int],
             tuple[Annotated[int, [alike()]], int],

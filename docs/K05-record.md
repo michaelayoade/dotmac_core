@@ -60,9 +60,12 @@ loses which class it holds, a record, a field, a member, a declaration, a kind a
 - `==` that Python makes, as that of a data class, follows Python. So two `UUID`s that
   differ only in `is_safe` are one: a schema whose kind differs in that alone is taken,
   and where the kind then names another class for its values, reading refuses.
-- A note beside a type (`Annotated`) that is itself a class, a type, or a tuple or list
-  of them, is compared as the type is; every other by Python's own `==`, and what it
-  holds inside isn't judged.
+- A note beside a type (`Annotated`) that is itself a class or a type is compared as the
+  type is, and a tuple or list part by part; every other by its class and then by
+  Python's own `==`, and what it holds inside isn't judged. So `1`, `True` and `1.0` are
+  three notes, while `{"a": 1}` and `{"a": True}` are one, as are `{1}` and `{True}` and two
+  values of a data class that Python calls equal. Python also remembers
+  `Annotated[int, (1,)]`, and hands it out again for `(True,)`.
 - Written types that are nested some hundred deep may end in Python's `RecursionError`.
 - Where Python fails before this code runs, as in `Ref[tuple[gone]]`, its error comes out.
 - Copying single parts, such as a schema or a tuple of them, may change which object is
