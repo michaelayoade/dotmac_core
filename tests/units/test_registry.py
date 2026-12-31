@@ -9,6 +9,7 @@ from itertools import permutations
 from operator import delitem, eq, getitem, ne, setitem
 from types import SimpleNamespace
 from typing import ClassVar, final, override
+from uuid import UUID
 
 import pytest
 from fixed import anew, assert_fixed, gives, read, refuses, said
@@ -24,8 +25,11 @@ from dotmac_core.fields import (
     Rejected,
     absence,
 )
+from dotmac_core.link import Link
+from dotmac_core.nullable import Nullable
 from dotmac_core.registry import Owner, Registry, UnknownDocType
 from dotmac_core.schema import Member, Record, Schema, schema_of
+from dotmac_core.snapshot import Ref
 from dotmac_core.text_field import TextField
 
 
@@ -596,6 +600,17 @@ def test_a_class_that_is_not_there(make: Callable[[], object], shown: str) -> No
         (lambda: StandIn(str), ""),
         (gone, ""),
         (Unshown, ""),
+        (lambda: b"sample.node", ""),
+        (lambda: gives(Ref, gives(declared).NODE, UUID(int=1)), ""),
+        (lambda: "sample-node", "sample-node"),
+        (lambda: "sampleXnode", "sampleXnode"),
+        (lambda: "Sample.node", "Sample.node"),
+        (lambda: "sample.node ", "sample.node "),
+        (lambda: "sample.node\n", "sample.node\n"),
+        (lambda: "sample.nod", "sample.nod"),
+        (lambda: "sample.\uff4eode", "sample.\uff4eode"),
+        (lambda: "\ud800", "\ud800"),
+        (lambda: "sample.\x00", "sample.\x00"),
     ],
 )
 def test_an_unknown_key_is_an_answer(make: Callable[[], object], key: str) -> None:
@@ -723,3 +738,143 @@ def test_a_class_inside_a_class_is_named_by_its_own_name() -> None:
     assert answer == refusal(rule)
     answer = said(getitem, registry_of(), record)
     assert answer == refusal("Inside: must be in the registry")
+
+
+def test_a_text_that_no_byte_string_holds_is_still_an_answer() -> None:
+    error = gives(UnknownDocType, "\ud800")
+    held = read(error, "key")
+    assert held == "\ud800"
+
+
+def test_an_added_field_may_have_the_name_of_one_of_the_record() -> None:
+    w = gives(declared)
+    kind = gives(TextField, max_length=9)
+    member = gives(Member, "name", kind, default="red")
+    more = gives(Schema, "Made", (member,))
+    own = gives(schema_of, w.Node)
+    wide = gives(own.extended, "hr", more)
+    wider = gives(wide.extended, "x", more)
+    full = kind_of("sample.node", 1, w.Node, wider)
+    here = registry_of(owner_of("sample", full))
+    held = gives(getitem, here, w.Node).doctype
+    assert held is full
+    # Another schema under another key is still the same class.
+    again = kind_of("sample.again", 1, w.Node)
+    answer = said(Registry, (owner_of("sample", again, full),))
+    rule = "Node: must have one key, not sample.again and sample.node"
+    assert answer == refusal(rule)
+
+
+@pytest.mark.parametrize("default", [False, True], ids=["needed", "may be left out"])
+def test_whether_a_field_must_be_given_and_may_be_null_is_not_asked(
+    *, default: bool
+) -> None:
+    def declare() -> type[Record]:
+        kind = Nullable(TextField(max_length=9))
+        if default:
+
+            class Left(Record):
+                name: Declared[str | None] = field(kind, default=None)
+
+            return Left
+
+        class Needed(Record):
+            name: Declared[str | None] = field(kind)
+
+        return Needed
+
+    record = gives(declare)
+    doctype = kind_of("sample.page", 1, record)
+    here = registry_of(owner_of("sample", doctype))
+    held = gives(getitem, here, record)
+    assert held.doctype is doctype
+
+
+def test_whether_a_link_finds_its_target_is_not_asked_here() -> None:
+    """Nor whether what it finds has that class: both are for K08b."""
+
+    def declare() -> type[Record]:
+        class Edge(Record):
+            missing: Declared[Ref[Record]] = field(Link("nowhere.node", Ref[Record]))
+            other: Declared[Ref["Elsewhere"] | None] = field(  # noqa: F821
+                Nullable(Link("sample.node", Ref["Elsewhere"])),
+                default=None,
+            )
+
+        return Edge
+
+    record = gives(declare)
+    kind = kind_of("sample.edge", 1, record)
+    w = gives(declared)
+    here = registry_of(owner_of("sample", kind, w.NODE))
+    keys = [read(one, "key") for one in read(here, "doctypes")]
+    assert keys == ["sample.edge", "sample.node"]
+
+
+@pytest.mark.parametrize("name", ["from", "None", "match"])
+def test_an_owner_may_be_named_as_a_word_of_python(name: str) -> None:
+    owner = gives(Owner, name)
+    held = read(owner, "name")
+    assert held == name
+
+
+def test_what_is_shown_of_no_doctypes() -> None:
+    bare = gives(Owner, "bare")
+    for shown in (bare, registry_of(bare)):
+        answer = gives(repr, shown)
+        assert "bare" in answer
+    answer = gives(repr, registry_of())
+    assert "Registry" in answer
+
+
+@pytest.mark.parametrize(
+    "rightful",
+    [
+        lambda w: (w.NODE,),
+        lambda w: (kind_of("sample.node", 2, w.Item),),
+        lambda _: (),
+    ],
+    ids=["it has it too", "it has another", "it has none"],
+)
+def test_one_in_the_wrong_owner_is_told_of_that_owner(
+    rightful: Callable[[SimpleNamespace], tuple[DocType[Record], ...]],
+) -> None:
+    w = gives(declared)
+    messages = all_orders(("tail", (w.NODE,)), ("sample", rightful(w)))
+    assert messages == {refusal("tail: must not own sample.node")}
+
+
+def test_an_owner_of_an_equal_name_is_the_same_owner() -> None:
+    owners = (gives(Owner, "sample"), gives(Owner, anew("sample")))
+    answer = said(Registry, owners)
+    assert answer == refusal("sample: must be an owner once")
+
+
+class Owners(tuple[Owner, ...]):
+    """An honest subclass, which is not exactly a tuple."""
+
+    __slots__ = ()
+
+
+def test_the_owners_are_exactly_a_tuple() -> None:
+    given = Owners((gives(declared).SAMPLE,))
+    answer = said(Registry, given)
+    assert answer == refusal("owners: must be a tuple of owners")
+
+
+@pytest.mark.parametrize(
+    ("make", "shown"),
+    [
+        (lambda: "", ""),
+        (lambda: 1.5, "float"),
+        (lambda: b"Node", "bytes"),
+        (lambda: weakref.proxy(gives(declared).Node), "CallableProxyType"),
+    ],
+    ids=["empty text", "a part of a number", "bytes", "a stand-in for a class"],
+)
+def test_what_only_resembles_a_class_is_named_by_what_it_is(
+    make: Callable[[], object], shown: str
+) -> None:
+    given = make()
+    answer = said(getitem, gives(declared).HERE, given)
+    assert answer == refusal(f"{shown}: must be in the registry")
