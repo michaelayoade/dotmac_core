@@ -111,3 +111,19 @@ likely mistake passes.
 The miss of K11b counts as one of access: with it, a stored delegation with a DocType written ` sample.note ` gives a context, though it must be refused. No right is
 added by it and nothing of another tenant is shown. By DEC-035 (access is stricter) it stops K11b, whatever the figure. The same mistake, a key that is trimmed, passed in
 K06a's earlier sample and was repaired there only: a repair by cause must look at every row that takes a text.
+
+**A class of mistake looked for in every row (D-102).** After K06a and K11b had each missed a trimmed key, a trim, a change of case and another spelling of accents were
+planted, one at a time, at each place outside the access rows that takes a name, key or text; the same on both versions. 35 of 63 weren't noticed, also in rows whose last
+measure had missed nothing:
+
+| Row | Planted | Not noticed before | Left |
+|---|---|---|---|
+| K04, K05, K01 | 33 | 18 | 5 |
+| K06b | 3 | 2 | 0 |
+| K06c | 3 | 3 | 1 |
+| K07a | 6 | 2 | 0 |
+| K08a | 6 | 2 | 0 |
+| K15a | 12 | 8 | 0 |
+
+The six left change nothing that can be seen, or the papers said nothing; for those the papers now get a sentence. So a sample without a miss doesn't show that a
+whole class is covered: looking for one class in every row found more than 50 mixed mistakes in one.
