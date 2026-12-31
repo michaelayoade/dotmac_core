@@ -421,9 +421,25 @@ ODD: dict[str, Callable[[], object]] = {
             gives(declared).ONE.at, gives(declared).NODE, 1, gives(gives(declared).Node)
         ),
         lambda: StandIn(gives(declared).ONE),
+        lambda: "",
+        lambda: 0,
+        lambda: False,
+        tuple,
         *ODD.values(),
     ],
-    ids=["uuid", "text", "record", "schema", "snapshot", "stand-in", *ODD],
+    ids=[
+        "uuid",
+        "text",
+        "record",
+        "schema",
+        "snapshot",
+        "stand-in",
+        "empty text",
+        "nought",
+        "false",
+        "an empty tuple",
+        *ODD,
+    ],
 )
 def test_what_is_no_reference_is_refused(make: Callable[[], object]) -> None:
     answer = gives(eq, refused(make()), (gives(WrongType),))
@@ -472,6 +488,21 @@ def test_a_target_that_is_gone_is_refused() -> None:
     assert said == "ProxyType: must be an owner and a name"
 
 
+def equal_to_ref() -> Any:  # noqa: ANN401 - a class that only says it is Ref
+    """Give a generic class that answers yes when asked whether it is ``Ref``."""
+
+    class Meta(type):
+        def __eq__(cls, other: object) -> bool:
+            return other is cls or other is Ref
+
+        __hash__ = type.__hash__
+
+    class Other[T](metaclass=Meta):
+        pass
+
+    return Other
+
+
 @pytest.mark.parametrize(
     "make",
     [
@@ -486,6 +517,11 @@ def test_a_target_that_is_gone_is_refused() -> None:
         lambda: "Ref[Node]",
         lambda: None,
         lambda: StandIn(Ref[gives(declared).Node]),
+        lambda: equal_to_ref()[gives(declared).Node],
+        lambda: Ref["Node "],
+        lambda: Ref["Node\n"],
+        lambda: Ref["(Node)"],
+        lambda: Ref["Node  # a"],
         *ODD.values(),
     ],
     ids=[
@@ -500,6 +536,11 @@ def test_a_target_that_is_gone_is_refused() -> None:
         "text",
         "none",
         "stand-in",
+        "equal to Ref, but not it",
+        "a space after",
+        "a line after",
+        "a name in round brackets",
+        "a comment after",
         *ODD,
     ],
 )
@@ -851,3 +892,94 @@ def test_the_rule_for_deleting_is_said_by_name_only() -> None:
     written = gives(getitem, Ref, "Node")
     answer = said(Link, "sample.node", written, OnDelete.RESTRICT)
     assert answer.startswith("TypeError: ")
+
+
+def test_a_rule_for_deleting_is_not_its_text() -> None:
+    answer = gives(eq, OnDelete.RESTRICT, "restrict")
+    assert answer is False
+
+
+def test_a_link_has_the_faults_of_a_missing_value_and_of_its_own() -> None:
+    value = read(LinkFault, "__value__")
+    parts = gives(get_args, value)
+    assert parts == (Absence, WrongTarget)
+
+
+def test_a_record_class_may_have_a_class_of_its_own() -> None:
+    def made() -> type[Record]:
+        class Meta(type(Record)):
+            pass
+
+        class Leaf(Record, metaclass=Meta):
+            name: Declared[str] = field(TextField(max_length=9))
+
+        return Leaf
+
+    record = gives(made)
+    written = gives(getitem, Ref, record)
+    link = gives(Link, "sample.node", written)
+    held = read(link, "to")
+    assert held is record
+
+
+@pytest.mark.parametrize(
+    "name", ["\u212aid", "\ufb01le", "Kid"], ids=["kelvin", "joined", "plain"]
+)
+def test_a_name_is_kept_as_it_was_written(name: str) -> None:
+    """Python reads the first two as ``Kid`` and ``file``; a link does not."""
+    link = gives(Link, "sample.node", gives(getitem, Ref, name))
+    held = read(link, "to")
+    assert held == name
+
+
+def test_names_that_python_reads_alike_are_two_links() -> None:
+    kelvin = gives(Link, "sample.node", gives(getitem, Ref, "\u212aid"))
+    plain = gives(Link, "sample.node", gives(getitem, Ref, "Kid"))
+    answer = gives(ne, kelvin, plain)
+    assert answer is True
+
+
+@pytest.mark.parametrize("target", ["from.class", "None.if", "sample.tree"])
+def test_the_target_need_not_be_a_name_of_the_class(target: str) -> None:
+    """Whether it is there, and has this class, is for K08b."""
+    for written in (gives(declared).Node, "Node"):
+        link = gives(Link, target, gives(getitem, Ref, written))
+        held = read(link, "target")
+        assert held == target
+
+
+def test_the_ref_is_never_left_out() -> None:
+    answer = said(Link, "sample.node")
+    assert answer.startswith("TypeError: ")
+
+
+def test_the_class_of_a_referred_record_is_not_seen_when_it_runs() -> None:
+    w = gives(declared)
+    other = gives(define, "sample.node", 1, w.Text).doctype
+    ref = gives(Ref, other, w.SEVEN)
+    answer = gives(w.LINK.validate, ref)
+    assert type(answer) is Accepted
+    assert answer.value is ref
+
+
+def test_an_added_member_has_its_link_too() -> None:
+    w = gives(declared)
+    own = gives(schema_of, w.Text)
+    wide = gives(own.extended, "hr", gives(schema_of, w.Item))
+    added = gives(getitem, read(wide, "members"), -1)
+    assert (added.name, added.source) == ("node", "hr")
+    found = gives(link_of, added)
+    answer = gives(eq, found, w.NODE_LINK)
+    assert answer is True
+
+
+@pytest.mark.parametrize("name", ["Link", "Nullable"])
+def test_a_kind_is_not_known_by_its_name(name: str) -> None:
+    def made() -> FieldType[str, Absence]:
+        return dataclass(frozen=True)(type(name, (Counted,), {}))()
+
+    member = gives(Member, "one", gives(made))
+    found = gives(link_of, member)
+    assert found is None
+    answer = gives(may_be_null, member)
+    assert answer is False
