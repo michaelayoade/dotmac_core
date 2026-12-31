@@ -1,16 +1,18 @@
 # Dotmac Kernel delivery plan
 
+[Master roadmap](../../ROADMAP.md) · [Live queue](WORK.md) · [Agent workflow](DELIVERY.md)
+
 **Next work items — K07b, K12a, and after K07b K08b.** K05.1 to K06c, K07a, K08a, K11.0 to K11b and K15a are accepted, and the contracts of fields, schemas and records are [frozen](evidence/K05.1c.md#freeze). The acceptance test for the entire Kernel is an independently installed application made from synthetic modules, running on PostgreSQL with no changes to the Kernel.
 
-This is a proposed development plan for `dotmac_core`, based on `7aa60f4`. It records the repository's decisions through K05. Later names, package boundaries and sequencing are design proposals. No implementation, deployment or product migration is implied by a row in this plan.
+The initial baseline was `7aa60f4`. Use the queue and linked acceptance evidence for current contracts. Future rows are proposals until accepted. A row does not authorise deployment or product migration.
 
 ## How to use this directory
 
 | Reader | Start here | Result |
 |---|---|---|
 | Coordinator | [Work queue](WORK.md) and [agent workflow](DELIVERY.md) | Choose one eligible row, assign files and an independent reviewer, record evidence |
-| First builder | [K05.1 brief](K05.1.md) | Implement the smallest extension contract against an outside consumer |
-| Later builders | [Architecture](ARCHITECTURE.md) and the assigned row | Know which decisions the component owns and which it must delegate |
+| Completed example | [K05.1 brief](K05.1.md) and [acceptance](evidence/K05.1c.md) | See how an outside consumer proved the extension boundary |
+| Builders | [Architecture](ARCHITECTURE.md) and the assigned row | Know which decisions the component owns and which it must delegate |
 | Test author | [Test catalogue](TESTS.md) | Reuse fixtures and expected outcomes across components |
 | Reviewer | [Acceptance and handoff](DELIVERY.md) and [trust decision](../TRUST.md) | Report a reproducible gap or sign the exact revision |
 

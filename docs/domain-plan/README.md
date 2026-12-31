@@ -1,6 +1,8 @@
 # Domain knowledge and specification programme
 
-**First assignment · [CAL-01 discovery](WORK.md#first-assignment).** Find what governs one decision: law, standards, and the choices they leave. Stop before implementation.
+[Master roadmap](../../ROADMAP.md) · [Current assignments](WORK.md#the-next-four) · [Domain coverage](COVERAGE.md)
+
+Start with one assigned question. Establish applicable law, standards and the choices they leave. The [completed CAL-01 pilot](WORK.md#pilot-queue) illustrates the phases.
 
 This is a development guide for independent domain libraries. It lives beside the [Kernel plan](../kernel-plan/README.md) for discovery. Only documentation lives here. Keep business code, fixtures, release artifacts and dependencies outside the Kernel repository. This plan neither changes a K row nor resumes an application.
 
@@ -31,7 +33,7 @@ Standards first, then the specification (the owner, 30 December 2026).
 
 A lower source never overrides a binding higher one. Where a higher source permits alternatives, the choice is an explicit, named policy. A library offers the permitted policies, and the caller chooses.
 
-1. Establish which sources govern this operation. Many only describe terms or an exchange format. Say which text was read, in which version and clause. Never claim conformity with a text nobody read.
+1. Check `dotmac_standards/README.md` and the relevant catalogue entries for permitted use, edition and updates. Record the work ID in each relied-on source’s `used_by` list. Establish which sources govern this operation. Many only describe terms or an exchange format. Say which text was read, in which version and clause. Never claim conformity with a text nobody read.
 2. Settle terms and invariants, then the permitted variations.
 3. Define atomic components, then their typed contracts.
 4. Write conformance tests from the clauses and from examples worked out by hand.

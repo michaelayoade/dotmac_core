@@ -3,9 +3,9 @@
 A typed, composable application framework without a business domain.
 It grows one accepted unit at a time.
 
-[Kernel delivery plan](docs/kernel-plan/README.md) · [Work queue](docs/kernel-plan/WORK.md) · [First assignment](docs/kernel-plan/K05.1.md)
+[Master roadmap](ROADMAP.md) · [Kernel delivery plan](docs/kernel-plan/README.md) · [Kernel work queue](docs/kernel-plan/WORK.md)
 
-[Independent domain libraries · agent guide](docs/domain-plan/README.md) · [First discovery assignment](docs/domain-plan/WORK.md#first-assignment)
+[Independent domain libraries · agent guide](docs/domain-plan/README.md) · [Domain assignments](docs/domain-plan/WORK.md#the-next-four) · [Capability proof](docs/capability-plan/README.md)
 
 | Unit | What | State |
 |---|---|---|

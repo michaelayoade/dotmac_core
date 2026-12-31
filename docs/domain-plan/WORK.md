@@ -1,10 +1,12 @@
 # Domain work queue
 
+[Master roadmap](../../ROADMAP.md) · [Current assignments](#the-next-four) · [Domain coverage](COVERAGE.md)
+
 The coordinator owns the queue, shared files and acceptance decisions. One row covers one decision at one phase. Use an independent domain workspace for delivery. Until one is assigned, return research as a reviewable brief and leave implementation unassigned. No phase depends on a K milestone. Integration into a module is a separate assignment with its own prerequisites.
 
 ## First assignment
 
-**CAL-01.D · standards only.** A nominated day that a month doesn't have.
+**CAL-01.D · completed pilot.** These instructions are retained as a process example. Use the [current assignments](#the-next-four) for dispatch.
 
 1. Complete [brief sections 1–3](BRIEF.md) using primary sources. Separate Gregorian date validity, recurrence expansion and caller policy. Assess [RFC 3339 §5.7](https://www.rfc-editor.org/rfc/rfc3339.html#section-5.7) and [RFC 5545 §3.3.10](https://www.rfc-editor.org/rfc/rfc5545.html#section-3.3.10) within their respective scopes. Check applicable law, other standards, updates and exclusions. Identify the smallest operation and work through a common year, a leap year and a century boundary independently. Return `docs/discovery/CAL-01.md` in `dotmac_domain`. Do not consult earlier application code or tests.
 2. An independent reviewer judges the paper by the sources alone. Disagreements go to the reviewer with the reasons on both sides, and the outcome is recorded. Stop. No edits to Starter, ERP, Sub or Kernel source.

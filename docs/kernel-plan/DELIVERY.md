@@ -28,7 +28,7 @@ Do not weaken a check or self-accept. Stop at independent review.
 
 ### Parallel work
 
-- Start with K05.1a. After K05.1c, the access specification and K06 descriptors can proceed independently. After K06c, links, registry indexing and the pure lifecycle can follow separate paths. After K19b, storage codecs and event definitions can progress while permission work completes.
+- Follow the [master roadmap](../../ROADMAP.md) and select eligible rows from the [live queue](WORK.md). Check active branches and worktrees before allocating files, including rows still marked Open. Reconcile conflicting claims before a second writer starts. For access-sensitive rows include the [access contract](../K11.0-access.md) and its [required cases](../K11.0-notes-for-later-rows.md). After K19b, storage codecs and event definitions can progress while permission work completes.
 - Use up to three subagents and one coordinator where useful. Give writers disjoint files and separate worktrees when touching the same branch would overlap. Reserve one independent review slot when possible. A reader can prepare cases while a builder works. No concurrent mutations on the same branch, host, database or external resource.
 - Use a reader for evidence, a worker for bounded implementation, a planner for difficult architecture and a reviewer for independent acceptance. Keep simple edits with the coordinator. No agent may silently lower the required level of review.
 - Serialize shared integration changes and dedicated-server jobs. Use two sessions inside one controlled concurrency test. Never run a local Docker daemon. No live data, secrets or production infrastructure.
