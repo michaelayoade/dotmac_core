@@ -5,17 +5,20 @@ label of its description is one that the paper calls changeable.
 """
 
 from collections.abc import Callable
+from copy import copy, deepcopy
 from dataclasses import dataclass, field
 from datetime import UTC, date, datetime, time, timedelta, timezone, tzinfo
 from decimal import Decimal
-from enum import Enum
+from enum import Enum, Flag, IntEnum, IntFlag, StrEnum, auto
 from functools import cached_property, partial
 from importlib import import_module
 from itertools import product
+from pickle import dumps, loads
 from typing import ForwardRef, Self, get_type_hints, override
 from uuid import UUID
 from weakref import proxy
 
+import pytest
 from apart import apart, authored, gives, namesake, said, twice
 from fixed import again, read, told_apart
 
@@ -225,9 +228,9 @@ def test_an_answer_is_the_same_each_time() -> None:
 def test_names_on_a_choice_that_begin_alike() -> None:
     wrong = []
     for name, fixed in (
-        ("_value_x", True),
-        ("_value", True),
-        ("_x", True),
+        ("_value_x", False),
+        ("_value", False),
+        ("_x", False),
         ("x_", False),
         ("x_y", False),
         ("values", False),
@@ -240,6 +243,174 @@ def test_names_on_a_choice_that_begin_alike() -> None:
         if gives(holds_only_fixed, Marked.ONE) is not fixed:
             wrong.append(name)
     assert not wrong, wrong
+
+
+REFUSED = "DefinitionError: choices: must hold only what can't change"
+
+#: Names that a program may give what it puts on a choice; none of them is Python's.
+OWN_NAMES = ("tags", "_tags", "__tags", "_tags_", "__tags__")
+
+HELD: dict[str, Callable[[], object]] = {
+    "list": list,
+    "dictionary": dict,
+    "set": set,
+    "deep list": lambda: (1, (2, ([],))),
+}
+
+
+def keeping(name: str, made: Callable[[], object]) -> type[Enum]:
+    """Make an enumeration whose ``__init__`` puts something under a name."""
+
+    class Marked(Enum):
+        ONE = 1
+
+        def __init__(self, _: int) -> None:
+            # ``__tags`` is written here, so that Python rewrites it.
+            if name == "__tags":
+                self.__tags = made()
+            else:
+                setattr(self, name, made())
+
+    return Marked
+
+
+def test_what_a_program_puts_on_a_choice_is_judged_under_every_name() -> None:
+    wrong = []
+    for name, held in product(OWN_NAMES, HELD):
+        marked = keeping(name, HELD[held])
+        if gives(holds_only_fixed, next(iter(marked))):
+            wrong.append((name, held, "holds"))
+        if said(ChoiceField, choices=marked) != REFUSED:
+            wrong.append((name, held, "taken"))
+    assert not wrong, wrong
+
+
+def test_what_cannot_change_may_stand_under_every_name() -> None:
+    wrong = []
+    for name in (*OWN_NAMES, "__objclass"):
+        marked = keeping(name, lambda: ("a", 1, frozenset({2})))
+        if not gives(holds_only_fixed, next(iter(marked))):
+            wrong.append((name, "held"))
+        if said(ChoiceField, choices=marked).startswith("DefinitionError"):
+            wrong.append((name, "refused"))
+    assert not wrong, wrong
+
+
+def test_only_the_class_that_python_puts_there_is_passed_over() -> None:
+    class Other(Enum):
+        ONE = 1
+
+    wrong = []
+    for name, put, fixed in (
+        ("__objclass__", "itself", True),
+        ("__objclass__", "another", False),
+        ("__objclass__", "list", False),
+        ("_owner", "itself", False),
+        ("_sort_order_", "list", False),
+    ):
+
+        class Marked(Enum):
+            ONE = 1
+
+        values = {"itself": Marked, "another": Other, "list": []}
+        setattr(Marked.ONE, name, values[put])
+        if gives(holds_only_fixed, Marked.ONE) is not fixed:
+            wrong.append((name, put))
+    assert not wrong, wrong
+
+
+def used_flags(kind: type[Flag]) -> type[Flag]:
+    """Make flags and use them, so that Python puts on them what it keeps."""
+    made = kind("Used", "a b")
+    one, other = made.__members__.values()
+    for first, second in ((one, other), (other, one), (one, one)):
+        _ = ~first, ~(first | second), first & second, first ^ second
+    _ = made(0), made(3), list(made)
+    return made
+
+
+class Plain(Enum):
+    A = 1
+    B = 1  # noqa: PIE796  # another name of the same choice
+
+
+class Automatic(StrEnum):
+    A = auto()
+
+
+class Numbered(IntEnum):
+    A = 1
+
+
+class Found(Enum):
+    A = 1
+
+    @classmethod
+    @override
+    def _missing_(cls, value: object) -> "Found":
+        return cls.A
+
+
+class Generated(Enum):
+    @staticmethod
+    @override
+    def _generate_next_value_(
+        name: str, start: int, count: int, last_values: list[object]
+    ) -> str:
+        return name
+
+    A = auto()
+
+
+class Lazy(Enum):
+    A = 1
+
+    @cached_property
+    def word(self) -> list[int]:
+        return [1]
+
+    @cached_property
+    def _kept(self) -> list[int]:
+        return [2]
+
+
+def looked_up(made: type[Enum]) -> type[Enum]:
+    """Use an enumeration in every ordinary way before it is declared."""
+    for one in made:
+        _ = made(one.value), made[one.name], copy(one), deepcopy(one)
+        _ = format(one), loads(dumps(one)), dir(one)  # noqa: S301  # just dumped
+    return made
+
+
+FORMS: dict[str, Callable[[], type[Enum]]] = {
+    "plain": lambda: looked_up(Plain),
+    "text": lambda: looked_up(Automatic),
+    "number": lambda: looked_up(Numbered),
+    "missing": lambda: looked_up(Found),
+    "generated": lambda: looked_up(Generated),
+    "flags": lambda: used_flags(Flag),
+    "number flags": lambda: used_flags(IntFlag),
+}
+
+
+@pytest.mark.parametrize("form", FORMS)
+def test_every_ordinary_enumeration_is_still_taken(form: str) -> None:
+    made = gives(FORMS[form])
+    answer = said(ChoiceField, choices=made)
+    claim = answer.startswith("DefinitionError")
+    assert not claim, answer
+    for one in (*made, *([~next(iter(made))] if issubclass(made, Flag) else [])):
+        claim = gives(holds_only_fixed, one)
+        assert claim, one
+
+
+def test_what_a_cached_property_keeps_is_the_programs_own() -> None:
+    _ = Lazy.A.word, Lazy.A._kept  # noqa: SLF001  # so that it keeps them
+    claim = gives(holds_only_fixed, Lazy.A)
+    assert claim
+    answer = said(ChoiceField, choices=Lazy)
+    claim = answer.startswith("DefinitionError")
+    assert not claim, answer
 
 
 def test_classes_that_only_have_the_name() -> None:
@@ -330,8 +501,8 @@ def test_an_authors_class_named_like_a_fixed_one() -> None:
         ONE = 1
 
     Marked.ONE._VALUE_ = [1]
-    if gives(holds_only_fixed, Marked.ONE) is not True:
-        wrong.append("_VALUE_ is the program's own")
+    if gives(holds_only_fixed, Marked.ONE) is not False:
+        wrong.append("_VALUE_ is the program's own, and judged like the rest")
     assert not wrong, wrong
 
 
