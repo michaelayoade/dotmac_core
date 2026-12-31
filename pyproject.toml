@@ -36,7 +36,8 @@ reportUnnecessaryTypeIgnoreComment = "error"
 reportImplicitOverride = "error"
 
 [tool.ruff]
-extend-exclude = ["tests/refused", "tests/outside/*/wrong.py"]
+# The consumer of a release is an outside author's, kept byte for byte.
+extend-exclude = ["tests/refused", "tests/outside/*/wrong.py", "tests/outside/walks"]
 # The lowest supported version: the code may use nothing newer.
 target-version = "py312"
 
