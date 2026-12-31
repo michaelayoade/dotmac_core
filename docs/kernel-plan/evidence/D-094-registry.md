@@ -153,3 +153,6 @@ is now a read-only property, and `owners` is the only part of a `Registry`.
   reads `registry.doctypes`.
 - Python 3.12 refuses `registry.doctypes = ()` with a `TypeError`, not a
   `FrozenInstanceError` (a fault of Python with slots and frozen data classes).
+- Classes that only share a name (`tuple`, `Owner`, `str`) are refused in the
+  world, so no check can compare classes by name. The tool doesn't read
+  `one.key == text` and says so; keys alike each way are in the world.

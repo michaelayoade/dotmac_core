@@ -426,6 +426,31 @@ class Gone:
     pass
 
 
+def named_alike() -> None:
+    """A class that only has the name of the needed one is another class."""
+    kind = gives(define, "sample.wide", 1, CLASSES[0]).doctype
+    owner = gives(Owner, "sample", (kind,))
+    registry = gives(Registry, (owner,))
+    tuples = type("tuple", (tuple,), {})
+    words = "DefinitionError: sample: must have a tuple of DocTypes"
+    again(
+        words,
+        partial(Owner, "sample", tuples((kind,))),
+        partial(Owner, "sample", (kind,)),
+    )
+    words = "DefinitionError: owners: must be a tuple of owners"
+    held = ("name", "doctypes")
+    double = type("Owner", (), dict(zip(held, ("sample", (kind,)), strict=True)))
+    for bad in (tuples((owner,)), (double(),), (owner, double())):
+        again(words, partial(Registry, bad), partial(Registry, (owner,)))
+    text = type("str", (str,), {})
+    for _ in range(2):
+        answer = gives(registry.find, text("sample.wide"))
+        assert type(answer) is Rejected
+        assert [(type(one), one.key) for one in answer.errors] == [(UnknownDocType, "")]
+        assert gives(registry.find, "sample.wide").value is kind
+
+
 def two_wrong() -> None:
     """Two parts wrong at once end in the words of one of them, and nothing else."""
     kinds = doctypes([layout()])
@@ -559,6 +584,7 @@ def test_the_world_of_registries() -> None:
     owners_and_registries()
     two_wrong()
     extensions()
+    named_alike()
     alike()
     cases()
     parts()
