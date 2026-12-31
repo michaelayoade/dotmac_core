@@ -31,7 +31,7 @@ Write each field as `name: Declared[type] = field(kind)`, in the class itself. `
 ## Values from outside: a typed answer
 
 ```python
-from dotmac_core.fields import Accepted, IsMissing, Rejected
+from dotmac_core.fields import Accepted, IsMissing, Rejected, WrongType
 from dotmac_core.record import part_of, record_from, values_of
 from dotmac_core.schema import Refused, UnknownField
 
@@ -39,22 +39,13 @@ answer = record_from(Plant, {"name": "", "sown": None, "colour": "green"})
 name, height = Refused("name", (IsEmpty(),)), Refused("height", (IsMissing(),))
 assert answer == Rejected((name, height, UnknownField("colour")))
 assert [one.name for one in values_of(fern).items if not one.given] == ["bed"]
-```
-
-The answer is `Accepted(value)` or `Rejected(errors)`, with everything wrong at once. A schema that doesn't extend the record's own raises `DefinitionError`. A mapping is read by `[name]`, once; what it raises is its own. An error is a `SchemaFault`: `Refused`, `UnknownField`, or `WrongType` for no mapping or a key that is no text. `values_of` tells what was given.
-
-## Wrong shapes
-
-```python
-from dotmac_core.fields import WrongType
-
 assert record_from(Plant, None) == Rejected((WrongType(),))
 assert record_from(Plant, {1: "Fern"}) == Rejected((WrongType(),))
 ```
 
-## The kinds
+The answer is `Accepted(value)` or `Rejected(errors)`, with everything wrong at once. A schema that doesn't extend the record's own raises `DefinitionError`. A mapping is read by `[name]`, once; what it raises is its own. An error is a `SchemaFault`: `Refused`, `UnknownField`, or `WrongType` for no mapping or a key that is no text. `values_of` tells what was given.
 
-With their settings, value and faults. Settings are named; `minimum` and `maximum` may be left out. Each also has `Absence`: `IsMissing`, `IsNull`, `WrongType`.
+The kinds, with settings, value and faults. Settings are named; `minimum` and `maximum` may be left out. Each also has `Absence`: `IsMissing`, `IsNull`, `WrongType`.
 
 - `text_field`: `TextField(max_length, min_length=1)`, `str` of one line. `TextFault`: `IsEmpty`, `ForbiddenCharacter`, `TooShort`, `TooLong`.
 - `integer_field`: `IntegerField(minimum, maximum)`, `int` of 64 bits. `IntegerFault`: `TooSmall`, `TooLarge`.
@@ -138,44 +129,20 @@ To let data choose it, add to `Kinds((*BUILT_IN, ...))` `ReadyKind("garden.even"
 A mistake in a kind is a typed answer too: another type, null for what wasn't null, no answer or an `Exception` is `WrongType`; a `make` that raises other than `DefinitionError` is `WrongSetting` of `settings`.
 
 ```python
-from dotmac_core.kinds import KindWithSettings, WrongSetting
-
-
-@dataclass(frozen=True, slots=True)
-class Careless(FieldType[int, Absence]):
-    @property
+@dataclass(frozen=True)
+class Careless(EvenField):
     @override
-    def value_type(self) -> type[int]:
-        return int
-
-    @override
-    def validate(self, value: object) -> Accepted[int] | Rejected[Absence]:
-        if type(value) is not str:
-            return absence(value)
-        return Accepted({"yes": True}[value])  # a bool, or a KeyError
+    def validate(self, value: object) -> Accepted[int] | Rejected[Absence | NotEven]:
+        # For 1 it answers with a bool, which is no int.
+        return Accepted(True) if value == 1 else EvenField.validate(self, value)
 
 
 class Counted(Record):
     count: Declared[int] = field(Careless())
 
 
-wrong = Rejected((Refused("count", (WrongType(),)),))
-assert record_from(Counted, {"count": "yes"}) == wrong  # another type
-assert record_from(Counted, {"count": "no"}) == wrong  # raises
-
-
-class Most(Record):
-    most: Declared[int] = field(IntegerField(), default=100)
-
-
-def broken(settings: Most) -> EvenField:
-    raise KeyError(settings.most)
-
-
-kinds = Kinds((KindWithSettings("garden.broken", record=Most, make=broken),))
-made = kinds.build("garden.broken", {}, null=False)
-assert isinstance(made, Rejected)
-assert [type(one) for one in made.errors] == [WrongSetting]
+wrong = Refused("count", (WrongType(),))
+assert record_from(Counted, {"count": 1}) == Rejected((wrong,))
 ```
 
 ## Limits
