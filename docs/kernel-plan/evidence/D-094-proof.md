@@ -7,12 +7,17 @@ the tests nor the list. Planted on Python 3.12 and 3.13, on `work/worlds-links` 
 |---|---|---|---|---|
 | K06b | 23 | 20 | 1 | 2 |
 | K15a | 23 | 21 | 0 | 2 |
+| K07a | 25 | 21 | 1 | 3 |
+| K08a | 23 | 18 | 1 | 4 |
+| all four | 94 | 80 | 3 | 11 |
 
-Two of 25 were taken out in each, since something like it had been planted before.
+Two of 25 were taken out for K06b, K15a and K08a, since something like it had been planted before.
 
-**What passed.** In both rows a way of calling: an argument that may be given by name was made positional only, and one that must be
-given by name could be given by place. The signatures stand in the papers, and no test held them. Besides: a `Defined` taken for its
-DocType (K06b), and a kind that was asked something though the paper says that it isn't (K15a). None is a fault in the program.
+**What passed.** Mostly something that looks right and must be refused: a `Defined` taken for its DocType (K06b, K08a), an accented letter in
+an owner's name, a short name for a full key, bytes for a text (K08a). Then a way of calling, in three rows: an argument that may be
+given by name was made positional only (K06b), or one that must be given by name could be given by place (K15a, K07a). Then class
+names in another alphabet, or that are soft keywords (K07a), and a kind that was asked something though the paper says that it isn't
+(K15a). The list held what is allowed. It didn't hold what is nearly right, nor how a thing is called. None is a fault in the program.
 
-**By rule 4 of DEC-027 the approach goes back to review,** since two rows missed for want of the same question. The rows aren't repaired one by one
+**By rule 4 of DEC-027 the approach goes back to review,** since all four rows missed, and for want of the same examples and questions. The rows aren't repaired one by one
 meanwhile. The samples not yet planted stay closed, for the corrected approach. No row is accepted on these results.
