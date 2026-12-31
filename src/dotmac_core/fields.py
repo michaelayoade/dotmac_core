@@ -125,8 +125,6 @@ def shown(name: object) -> str:
 
 # The same function, with a result that has to be looked at before it is used.
 _part_of: Final[Callable[[object, str, object], object]] = getattr
-#: A method that only Python declares, as something to call.
-method_of: Final[Callable[[object, str], Callable[[object], object]]] = getattr
 _CLASS: Final[type[object]] = type
 _types: Final[Callable[[object, str, tuple[()]], tuple[object, ...]]] = getattr
 
