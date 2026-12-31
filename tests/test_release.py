@@ -17,7 +17,8 @@ import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "tools"))
 
-from outside import WrongError, success
+import outside
+from outside import WrongError, prove, run, success
 
 import release
 
@@ -225,10 +226,11 @@ HEADINGS = ["a", "b", "c", "d", "e"]
 
 def whole() -> dict[str, object]:
     """Give the result of a proof in which nothing is wrong."""
-    return {
+    seen: dict[str, object] = {
         step: {"python": "3.12.9", "found": list(wanted)}
         for step, wanted in release.must_show(HEADINGS).items()
     }
+    return seen | {"failed": []}
 
 
 def said(result: object) -> str:
@@ -250,7 +252,11 @@ def test_a_step_that_is_missing_or_short_is_refused(step: str) -> None:
         assert one.startswith(f"{step}: ")
 
 
-@pytest.mark.parametrize("output", ["", "pass\n", f"{release.RESULT} {{}}\n"])
+@pytest.mark.parametrize(
+    "output",
+    ["", "pass\n", f"{release.RESULT} {{}}\n"],
+    ids=["nothing", "a word", "an empty result"],
+)
 def test_a_proof_that_says_nothing_is_refused(output: str) -> None:
     assert release.lacking(output, "3.12", HEADINGS)
 
@@ -297,8 +303,9 @@ def test_a_wheel_replaced_between_installations_fails(
         return release.Seen("3.12.0", sorted(release.WALKS_SHOW))
 
     monkeypatch.setattr(release, "consumer", replacing)
-    seen = release.observe(copy, number)
+    seen, failed = release.observe(copy, number)
     assert not {"walks", "alone", "points", "pairs"} & set(seen)
+    assert "walks" in failed
 
 
 def test_a_changed_installed_tree_is_refused(good: Path, tmp_path: Path) -> None:
@@ -373,21 +380,24 @@ def test_a_wheel_that_is_there_already_is_not_built_over(good: Path) -> None:
 
 def results(outcome: str) -> str:
     return "".join(
-        f"tests/test_release.py::{name}[a b] {outcome} [ 1%]\n"
+        f"tests/test_release.py::{name} {outcome} [ 1%]\n"
         for name in release.TOOL_TESTS
     )
 
 
 def test_the_tests_of_the_tool_are_these() -> None:
-    here = {name for name in globals() if name.startswith("test_")}
-    assert here == set(release.TOOL_TESTS)
+    words = ("-m", "pytest", "--collect-only", "-q", "-p", "no:cacheprovider")
+    said = run(sys.executable, *words, "tests/test_release.py", cwd=release.ROOT)[0]
+    here = [line.partition("::")[2] for line in said.splitlines() if "::" in line]
+    assert sorted(here) == sorted(release.TOOL_TESTS)
 
 
 def test_every_test_of_the_tool_must_have_passed() -> None:
     assert len(release.tests_ran(results("PASSED"))) == len(release.TOOL_TESTS)
-    skipped = f"tests/test_release.py::{release.TOOL_TESTS[0]}[c] SKIPPED\n"
+    skipped = f"tests/test_release.py::{release.TOOL_TESTS[0]} SKIPPED\n"
     one_less = results("PASSED").split("\n", 1)[1]
-    for output in ("", results("SKIPPED"), one_less, results("PASSED") + skipped):
+    more = results("PASSED") + "tests/test_release.py::test_new PASSED\n"
+    for output in ("", results("SKIPPED"), one_less, results("PASSED") + skipped, more):
         with pytest.raises(WrongError):
             release.tests_ran(output)
 
@@ -416,3 +426,78 @@ def test_a_page_whose_examples_can_not_be_counted_is_refused(
 ) -> None:
     with pytest.raises(WrongError, match=said):
         release.headings(text)
+
+
+@pytest.mark.parametrize("which", ["a file", "a folder", "the consumer"])
+def test_a_consumer_with_a_link_is_refused(
+    good: Path, tmp_path: Path, which: str
+) -> None:
+    package = walks(tmp_path, "")
+    if which == "a file":
+        (package / "app.py").rename(tmp_path / "app.py")
+        (package / "app.py").symlink_to(tmp_path / "app.py")
+    elif which == "a folder":
+        (package / "src").rename(tmp_path / "src")
+        (package / "src").symlink_to(tmp_path / "src")
+    else:
+        package.rename(tmp_path / "real")
+        package.symlink_to(tmp_path / "real")
+    python = release.install(tmp_path, good)
+    with pytest.raises(WrongError, match="a link"):
+        release.consumer(python, tmp_path, package)
+
+
+@pytest.mark.parametrize(
+    "block",
+    ["", "# words\n", "pass\n", '"""Words."""\n...\n', "import sys\n"],
+    ids=["empty", "comment", "pass", "text", "import"],
+)
+def test_an_example_that_does_nothing_is_refused(block: str) -> None:
+    text = page(HEADINGS[:4]) + f"## e\n\n```python\n{block}```\n"
+    with pytest.raises(WrongError, match="does nothing"):
+        release.headings(text)
+
+
+def test_the_copy_for_the_outside_packages_is_the_wheel(
+    good: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    other = rewrite(good, tmp_path, papers("WHEEL", "1.27.0", "1.27.1"))
+
+    def another(_: object, into: Path) -> None:
+        (into / NAME).write_bytes(other.read_bytes())
+
+    monkeypatch.setattr(outside.shutil, "copy", another)
+    with pytest.raises(WrongError, match="the copy of the wheel"):
+        prove(tmp_path / "made", good, release.MODULES, release.consumer_build())
+
+
+def test_a_failure_that_was_seen_is_final(
+    good: Path,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    copy, number = release.freeze(good, tmp_path)
+
+    def failing(*_: object) -> release.Seen:
+        raise WrongError(release.CONSUMER, "once")
+
+    monkeypatch.setattr(release, "consumer", failing)
+    assert release.proof(copy, number) == 1
+    said_it = capsys.readouterr().out
+    assert "walks: nothing" in release.lacking(said_it, "3.12", HEADINGS)
+    assert any("failed" in one for one in release.lacking(said_it, "3.12", HEADINGS))
+    whole_but_failed = whole() | {"failed": ["walks"]}
+    assert release.lacking(said(whole_but_failed), "3.12", HEADINGS)
+
+
+@pytest.mark.parametrize("part", ["comment", "extra"])
+def test_a_note_on_an_entry_is_refused(good: Path, tmp_path: Path, part: str) -> None:
+    changed = tmp_path / NAME
+    with zipfile.ZipFile(good) as made, zipfile.ZipFile(changed, "w") as out:
+        for at, info in enumerate(made.infolist()):
+            data = made.read(info)
+            if at == 0:
+                setattr(info, part, b"\x99\x99\x04\x00note")
+            out.writestr(info, data)
+    assert "a note on an entry" in release.judge(changed, "HEAD")
