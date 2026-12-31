@@ -16,10 +16,16 @@ the wheel and never builds it again. It believes only what a step says it did.
 A consumer ``tests/outside/walks`` says what it shows: ``app.py`` prints one line
 ``shown <row>`` for each row of section 2 of the paper, and ``fault <name>`` for
 each promised fault and refusal.
+
+What it is for: the check finds every mistake of ours and every wheel that isn't what
+the commit says; it doesn't defend against somebody who changes files on the same
+machine while it runs, or who commits a consumer that lies: the reader of line 7
+judges the consumer.
 """
 
 from __future__ import annotations
 
+import ast
 import base64
 import hashlib
 import importlib.metadata
@@ -104,34 +110,68 @@ WALKS_SHOW: Final = frozenset(
         "DefinitionError",
     ]
 )
-#: The tests of this tool, each of which has to pass for a candidate.
+#: The tests of this tool by their full names; each has to pass for a candidate.
 TOOL_TESTS: Final = (
     "test_the_good_one_passes_and_is_built_twice_alike",
-    "test_a_wrong_wheel_is_refused",
+    "test_a_wrong_wheel_is_refused[too many]",
+    "test_a_wrong_wheel_is_refused[missing]",
+    "test_a_wrong_wheel_is_refused[changed]",
+    "test_a_wrong_wheel_is_refused[licence]",
+    "test_a_wrong_wheel_is_refused[dependency]",
+    "test_a_wrong_wheel_is_refused[version]",
+    "test_a_wrong_wheel_is_refused[page]",
     "test_the_examples_of_the_page_run_and_are_typed",
-    "test_an_example_that_fails_is_refused",
+    "test_an_example_that_fails_is_refused[does not run]",
+    "test_an_example_that_fails_is_refused[wrong type]",
     "test_a_page_without_examples_is_refused",
     "test_every_promised_name_is_there",
     "test_a_promised_name_that_is_not_there_is_refused",
     "test_a_missing_consumer_is_refused",
-    "test_a_consumer_that_does_nothing_is_refused",
-    "test_what_a_consumer_shows_is_read",
+    "test_a_consumer_that_does_nothing_is_refused[empty]",
+    "test_a_consumer_that_does_nothing_is_refused[ends early]",
+    "test_a_consumer_that_does_nothing_is_refused[without its package]",
+    "test_what_a_consumer_shows_is_read[nothing]",
+    "test_what_a_consumer_shows_is_read[everything]",
     "test_a_whole_result_lacks_nothing",
-    "test_a_step_that_is_missing_or_short_is_refused",
-    "test_a_proof_that_says_nothing_is_refused",
+    "test_a_step_that_is_missing_or_short_is_refused[alone]",
+    "test_a_step_that_is_missing_or_short_is_refused[examples]",
+    "test_a_step_that_is_missing_or_short_is_refused[names]",
+    "test_a_step_that_is_missing_or_short_is_refused[pairs]",
+    "test_a_step_that_is_missing_or_short_is_refused[points]",
+    "test_a_step_that_is_missing_or_short_is_refused[walks]",
+    "test_a_proof_that_says_nothing_is_refused[nothing]",
+    "test_a_proof_that_says_nothing_is_refused[a word]",
+    "test_a_proof_that_says_nothing_is_refused[an empty result]",
     "test_a_type_checker_that_says_nothing_is_refused",
     "test_the_consumers_come_from_the_commit_alone",
     "test_a_wheel_that_was_replaced_is_refused",
     "test_a_wheel_replaced_between_installations_fails",
     "test_a_changed_installed_tree_is_refused",
-    "test_the_papers_of_the_wheel_are_exact",
-    "test_a_doubled_line_in_record_is_refused",
+    "test_the_papers_of_the_wheel_are_exact[second version]",
+    "test_the_papers_of_the_wheel_are_exact[text after]",
+    "test_the_papers_of_the_wheel_are_exact[twice]",
+    "test_a_doubled_line_in_record_is_refused[other]",
+    "test_a_doubled_line_in_record_is_refused[same]",
     "test_bytes_outside_the_listed_files_are_refused",
     "test_a_wheel_that_is_there_already_is_not_built_over",
     "test_the_tests_of_the_tool_are_these",
     "test_every_test_of_the_tool_must_have_passed",
     "test_the_headings_are_those_of_the_page",
-    "test_a_page_whose_examples_can_not_be_counted_is_refused",
+    "test_a_page_whose_examples_can_not_be_counted_is_refused[too few]",
+    "test_a_page_whose_examples_can_not_be_counted_is_refused[other fence]",
+    "test_a_page_whose_examples_can_not_be_counted_is_refused[tilde]",
+    "test_a_consumer_with_a_link_is_refused[a file]",
+    "test_a_consumer_with_a_link_is_refused[a folder]",
+    "test_a_consumer_with_a_link_is_refused[the consumer]",
+    "test_an_example_that_does_nothing_is_refused[empty]",
+    "test_an_example_that_does_nothing_is_refused[comment]",
+    "test_an_example_that_does_nothing_is_refused[pass]",
+    "test_an_example_that_does_nothing_is_refused[text]",
+    "test_an_example_that_does_nothing_is_refused[import]",
+    "test_the_copy_for_the_outside_packages_is_the_wheel",
+    "test_a_failure_that_was_seen_is_final",
+    "test_a_note_on_an_entry_is_refused[comment]",
+    "test_a_note_on_an_entry_is_refused[extra]",
 )
 #: What the one build is made with.
 BUILT_WITH: Final = {"python": "3.12.15", "uv": "0.12.23", "hatchling": "1.27.0"}
@@ -334,6 +374,8 @@ def _beside(wheel: Path) -> list[str]:
     data = wheel.read_bytes()
     with zipfile.ZipFile(wheel) as made:
         listed, directory = made.infolist(), made.start_dir
+    if any(one.comment or one.extra for one in listed):
+        return ["a note on an entry"]
     end = 0
     for one in listed:
         head = data[end : end + 30]
@@ -484,6 +526,15 @@ def _lines(said: str, start: str) -> list[str]:
     return sorted(line for line in said.splitlines() if line.startswith(start))
 
 
+def _does(statement: ast.stmt) -> bool:
+    """Say whether a statement does more than stand there or bring a name in."""
+    if isinstance(statement, (ast.Pass, ast.Import, ast.ImportFrom)):
+        return False
+    return not (
+        isinstance(statement, ast.Expr) and isinstance(statement.value, ast.Constant)
+    )
+
+
 def _blocks(page: str) -> list[tuple[str, str]]:
     """Give each example of the page under its heading; no other block may stand."""
     # Two groups in the pattern: a heading, or an example.
@@ -497,6 +548,9 @@ def _blocks(page: str) -> list[tuple[str, str]]:
             heading = title
         else:
             found.append((heading, block))
+    for title, block in found:
+        if not any(map(_does, ast.parse(block).body)):
+            raise WrongError(PAGE, f"an example that does nothing: {title}")
     fences = [
         one for one in page.split("\n") if one.lstrip().startswith(("```", "~~~"))
     ]
@@ -546,10 +600,18 @@ def names(python: Path, work: Path) -> Seen:
     return Seen(_python(said), found)
 
 
+def no_links(folder: Path) -> None:
+    """Refuse a link: what stands behind it isn't what the commit holds."""
+    links = [one for one in (folder, *folder.rglob("*")) if one.is_symlink()]
+    if links:
+        raise WrongError(CONSUMER, f"a link among the consumer files: {links}")
+
+
 def consumer(python: Path, made: Path, source: Path = WALKS) -> Seen:
     """Line 4: the consumer of the release installs, runs and passes the checkers."""
     if not source.is_dir():
         raise WrongError(CONSUMER, f"{source.name}: the consumer is not there")
+    no_links(source)
     work, theirs = made / "walks-work", made / "theirs-walks"
     work.mkdir()
     copied = made / "walks-source"
@@ -597,8 +659,9 @@ class _Proof:
         return python
 
     def walks(self) -> None:
-        self.seen["walks"] = consumer(self.installed(), self.place)
+        shown = consumer(self.installed(), self.place)
         self.installed()
+        self.seen["walks"] = shown
 
     def alone(self) -> None:
         frozen(self.copy, self.number)
@@ -611,6 +674,7 @@ class _Proof:
 
     def others(self) -> None:
         frozen(self.copy, self.number)
+        no_links(ROOT / "tests" / "outside")
         found: dict[str, tuple[str, list[str]]] = {}
         place = self.place / "points"
         said = prove(place, self.copy, MODULES, consumer_build(), found)
@@ -628,8 +692,12 @@ class _Proof:
         self.seen["names"] = names(self.installed(), self.place / "names")
 
 
-def observe(copy: Path, number: str) -> dict[str, Seen]:
-    """Lines 4 and 5 on the Python that runs this: give what each step saw."""
+def observe(copy: Path, number: str) -> tuple[dict[str, Seen], list[str]]:
+    """Lines 4 and 5 on the Python that runs this: what was seen, and what failed.
+
+    A failure is final: nothing that comes after takes it back.
+    """
+    failed: list[str] = []
     with tempfile.TemporaryDirectory() as made:
         work = _Proof(copy, number, Path(made).resolve())
         steps = (work.walks, work.alone, work.others, work.examples, work.names)
@@ -638,9 +706,8 @@ def observe(copy: Path, number: str) -> dict[str, Seen]:
                 step()
             except (WrongError, OSError, ValueError) as why:
                 print(f"FAIL  {step.__name__}\n{why}")
-                if step == work.installed:  # the last look: nothing stands
-                    return {}
-    return work.seen
+                failed.append(step.__name__)
+    return work.seen, failed
 
 
 def lacking(output: str, version: str, examples: Sequence[str]) -> list[str]:
@@ -648,9 +715,11 @@ def lacking(output: str, version: str, examples: Sequence[str]) -> list[str]:
     lines = [one for one in output.split("\n") if one.startswith(f"{RESULT} ")]
     if len(lines) != 1:
         return ["no result"]
-    load: Callable[[str], dict[str, dict[str, object]]] = json.loads
-    result = load(lines[0].removeprefix(f"{RESULT} "))
-    wrong: list[str] = []
+    load: Callable[[str], dict[str, object]] = json.loads
+    said = load(lines[0].removeprefix(f"{RESULT} "))
+    failed = said.pop("failed", None)
+    wrong: list[str] = [] if failed == [] else [f"failed: {failed}"]
+    result = cast("dict[str, dict[str, object]]", said)
     for step, wanted in must_show(examples).items():
         one = result.get(step)
         if one is None:
@@ -667,24 +736,26 @@ def lacking(output: str, version: str, examples: Sequence[str]) -> list[str]:
 
 def proof(wheel: Path, number: str) -> int:
     """Run the steps and print what they saw, for ``check`` to compare."""
-    seen = observe(wheel.resolve(), number)
-    result = {step: one._asdict() for step, one in seen.items()}
-    print(f"{RESULT} {json.dumps(result)}")
-    return 0
+    seen, failed = observe(wheel.resolve(), number)
+    result: dict[str, object] = {step: one._asdict() for step, one in seen.items()}
+    print(f"{RESULT} {json.dumps(result | {'failed': failed})}")
+    return int(bool(failed))
 
 
 def tests_ran(output: str) -> list[str]:
     """Give the tests of this tool that passed; each has to, and none be skipped."""
     # Two groups in the pattern: a name with its case, and how it ended.
     find: Callable[[str], list[tuple[str, str]]] = re.compile(
-        r"^tests/test_release\.py::(test_\w+(?:\[.*\])?) (\w+)", re.MULTILINE
+        r"^tests/test_release\.py::(test_\w+(?:\[.*?\])?) (\w+)", re.MULTILINE
     ).findall
     ran = find(output)
     passed = [name for name, how in ran if how == "PASSED"]
-    missing = set(TOOL_TESTS) - {name.partition("[")[0] for name in passed}
+    missing = sorted(set(TOOL_TESTS) - set(passed))
+    more = sorted(set(passed) - set(TOOL_TESTS))
     other = [f"{name} {how}" for name, how in ran if how != "PASSED"]
-    if missing or other:
-        raise WrongError(TESTS_OF_IT, f"missing {sorted(missing)}, not passed {other}")
+    if missing or more or other or len(passed) != len(TOOL_TESTS):
+        said = f"missing {missing}, not listed {more}, not passed {other}"
+        raise WrongError(TESTS_OF_IT, said)
     return passed
 
 

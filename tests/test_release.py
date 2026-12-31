@@ -467,6 +467,7 @@ def test_the_copy_for_the_outside_packages_is_the_wheel(
         (into / NAME).write_bytes(other.read_bytes())
 
     monkeypatch.setattr(outside.shutil, "copy", another)
+    (tmp_path / "made").mkdir()
     with pytest.raises(WrongError, match="the copy of the wheel"):
         prove(tmp_path / "made", good, release.MODULES, release.consumer_build())
 

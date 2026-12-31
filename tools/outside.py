@@ -193,7 +193,9 @@ def prove(
         run("uv", "build", "-q", "--wheel", "-o", ours, cwd=ROOT)
     else:  # the same bytes, alone in a folder
         ours.mkdir()
+        wanted = digest(given)
         shutil.copy(given, ours)
+        same("the copy of the wheel", [digest(one) for one in ours.iterdir()], [wanted])
     run("uv", "venv", "-q", "--python", sys.executable, made / "env", cwd=made)
     python = made / "env" / "bin" / "python"
     install = ("uv", "pip", "install", "-q", "--python", python, "--no-index")
