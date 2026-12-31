@@ -2,6 +2,7 @@
 
 from importlib import import_module
 from operator import eq
+from pkgutil import iter_modules
 from types import ModuleType
 
 import pytest
@@ -18,6 +19,8 @@ import row_k15a
 from fixed import gives
 from rows import heard, how, public
 
+import dotmac_core
+
 #: A row adds its table here.
 ROWS = (
     row_k05_conformance,
@@ -33,6 +36,32 @@ ROWS = (
 )
 #: Near misses and silence are asked for these.
 NEAR = (row_k08a,)
+
+
+#: Modules of rows whose tables are not joined here yet. The list only gets shorter.
+WAITING = frozenset(
+    {
+        "actor",
+        "context",
+        "description",
+        "doctype",
+        "lifecycle",
+        "link",
+        "registry",
+        "snapshot",
+    }
+)
+
+
+def test_no_public_module_is_without_a_table() -> None:
+    modules = {
+        one.name
+        for one in iter_modules(dotmac_core.__path__)
+        if not one.name.startswith("_")
+    }
+    tabled = {row.MODULE.removeprefix("dotmac_core.") for row in ROWS}
+    without = modules - tabled
+    assert without == WAITING
 
 
 @pytest.mark.parametrize("row", ROWS)

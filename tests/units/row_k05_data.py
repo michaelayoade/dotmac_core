@@ -13,9 +13,11 @@ from decimal import Decimal
 from enum import Enum
 from types import SimpleNamespace
 from typing import Any
+from uuid import UUID
 
 from fixed import gives
 
+from dotmac_core.boolean_field import BooleanField
 from dotmac_core.choice_field import ChoiceField
 from dotmac_core.date_field import DateField
 from dotmac_core.datetime_field import DateTimeField
@@ -73,6 +75,7 @@ from dotmac_core.unchangeable import (
     holds_only_fixed,
     makes_unchangeable,
 )
+from dotmac_core.uuid_field import UuidField
 from dotmac_core.values import Value, Values
 
 type Right = dict[str, tuple[object, dict[str, object]]]
@@ -256,6 +259,20 @@ def decimal_field(_: SimpleNamespace) -> Right:
         "TooManyPlaces": plain(TooManyPlaces, maximum=1, actual=2),
         "DecimalField": (DecimalField, limits),
         "DecimalField.validate": validated(number, one),
+    }
+
+
+def boolean_field(_: SimpleNamespace) -> Right:
+    return {
+        "BooleanField": plain(BooleanField),
+        "BooleanField.validate": validated(gives(BooleanField), value=True),
+    }
+
+
+def uuid_field(_: SimpleNamespace) -> Right:
+    return {
+        "UuidField": plain(UuidField),
+        "UuidField.validate": validated(gives(UuidField), UUID(int=1)),
     }
 
 
@@ -544,5 +561,17 @@ ROWS = (
         {"Nullable": {"field", "basic", "validate", "value_type", "written_type"}},
         {"Nullable": "field", "Nullable.validate": "value"},
         nullable,
+    ),
+    table(
+        "boolean_field",
+        {"BooleanFault": set(), "BooleanField": {"validate", "value_type"}},
+        {"BooleanField": "", "BooleanField.validate": "value"},
+        boolean_field,
+    ),
+    table(
+        "uuid_field",
+        {"UuidFault": set(), "UuidField": {"validate", "value_type"}},
+        {"UuidField": "", "UuidField.validate": "value"},
+        uuid_field,
     ),
 )
