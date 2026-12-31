@@ -2,6 +2,7 @@
 
 ``docs/K11b-context.md``, "The small world". The reckoning here reads only what the
 test wrote down about each delegation, giver and clock, never the program's parts.
+An expected answer is plain things only; the program's answer is taken apart.
 """
 
 from collections.abc import Callable, Iterable
@@ -42,16 +43,35 @@ from dotmac_core.record import record_from
 
 NOW = datetime(2026, 12, 30, 12, 0, tzinfo=UTC)
 TICK = timedelta(microseconds=1)
-#: When the evidence of every actor ends.
+#: When the evidence of most actors ends.
 END = NOW + timedelta(hours=1)
 USER, SERVICE = ActorKind.USER, ActorKind.SERVICE
 ADA, BOT, BOB, EVE = UUID(int=1), UUID(int=2), UUID(int=3), UUID(int=4)
-PEOPLE = {"ada": (ADA, USER), "bot": (BOT, SERVICE), "bob": (BOB, SERVICE)}
-TENANT = UUID(int=9)
-#: The two delegations that are stored, and an ID of none.
-FIRST, SECOND_ID, NONE = UUID(int=21), UUID(int=22), UUID(int=23)
-#: The first ends before the evidence does, the second after it.
-ENDS = {FIRST: NOW + timedelta(minutes=30), SECOND_ID: NOW + 2 * timedelta(hours=1)}
+#: ``#2`` is a second session of the same person.
+PEOPLE = {
+    "ada": (ADA, USER),
+    "ada#2": (ADA, USER),
+    "bot": (BOT, SERVICE),
+    "bot#2": (BOT, SERVICE),
+    "bob": (BOB, SERVICE),
+}
+END_OF = {
+    "ada": END,
+    "ada#2": END + timedelta(minutes=20),
+    "bot": END,
+    "bot#2": END - timedelta(minutes=20),
+    "bob": END + timedelta(minutes=40),
+}
+TENANT, OTHER_TENANT = UUID(int=9), UUID(int=10)
+#: The three delegations that are stored, and an ID of none.
+FIRST, SECOND_ID, THIRD, NONE = (UUID(int=number) for number in (21, 22, 24, 23))
+#: The first ends before all evidence does, the second after it.
+ENDS = {
+    FIRST: NOW + timedelta(minutes=30),
+    SECOND_ID: NOW + timedelta(hours=2),
+    THIRD: NOW + timedelta(minutes=50),
+}
+LINE_COUNTS = {FIRST: 1, SECOND_ID: 2, THIRD: 4}
 FLOWS = (UUID(int=31), UUID(int=32))
 
 LINES_RULE = "delegation.lines: must be a tuple of Line, not empty"
@@ -82,16 +102,17 @@ class Names(Verifier[str], Directory):
             Verified,
             {
                 "issuer": self.name,
-                "outside_id": evidence,
+                "outside_id": evidence.partition("#")[0],
                 "kind": PEOPLE[evidence][1],
                 "evidence_id": f"session of {evidence}",
                 "valid_from": NOW - timedelta(hours=1),
-                "valid_until": END,
+                "valid_until": END_OF[evidence],
             },
         )
 
     @override
     def find(self, issuer: str, outside_id: str) -> tuple[Known, ...]:
+        # A second session is of the same identity.
         one, kind = PEOPLE[outside_id]
         identity = Identity(
             id=UUID(int=100 + one.int),
@@ -135,7 +156,7 @@ def line(number: int) -> Line:
     )
 
 
-LINES = (line(0), line(1), line(2))
+LINES = (line(0), line(1), line(2), line(3))
 
 
 class Stored(NamedTuple):
@@ -150,6 +171,7 @@ class Stored(NamedTuple):
     kind: ActorKind = USER
     withdrawn: bool = False
     until: datetime = ENDS[FIRST]
+    tenant: UUID = TENANT
 
 
 def delegation(one: Stored) -> Delegation:
@@ -157,8 +179,8 @@ def delegation(one: Stored) -> Delegation:
         id=anew(one.id),
         giver_id=anew(one.giver_id),
         service_id=anew(one.service_id),
-        tenant_id=TENANT,
-        lines=LINES[: 1 + (one.id == SECOND_ID)],
+        tenant_id=anew(one.tenant),
+        lines=LINES[: LINE_COUNTS.get(one.id, 1)],
         valid_until=one.until,
         withdrawn=one.withdrawn,
     )
@@ -168,7 +190,80 @@ def delegation(one: Stored) -> Delegation:
 STORED = {
     FIRST: Stored(FIRST, ADA, BOT, ADA, until=ENDS[FIRST]),
     SECOND_ID: Stored(SECOND_ID, EVE, BOB, EVE, until=ENDS[SECOND_ID]),
+    # The same service acts in another tenant, for another giver.
+    THIRD: Stored(THIRD, EVE, BOT, EVE, until=ENDS[THIRD], tenant=OTHER_TENANT),
 }
+
+
+def typed(value: object) -> tuple[type, object]:
+    return (type(value), value)
+
+
+def moment(value: datetime) -> tuple[type, datetime, bool]:
+    return (type(value), value, value.tzinfo is UTC)
+
+
+def refusal(of: str, reason: str) -> tuple[str, str, str]:
+    return ("Rejected", of, reason)
+
+
+def grant_of(one: Stored) -> tuple[object, ...]:
+    """What the test stored, in plain things."""
+    lines = tuple(
+        (
+            typed(f"sample.node{number}"),
+            typed("change"),
+            "ALL" if number % 2 else "OWN",
+            typed(frozenset({f"name{number}"})),
+        )
+        for number in range(LINE_COUNTS.get(one.id, 1))
+    )
+    return (
+        typed(one.id),
+        typed(one.giver_id),
+        typed(one.service_id),
+        typed(one.tenant),
+        lines,
+        moment(one.until),
+        typed(one.withdrawn),
+    )
+
+
+def grant_apart(grant: object) -> object:
+    """A delegation of the program in plain things: everything of it."""
+    if grant is None:
+        return None
+    if type(grant) is not Delegation or type(grant.lines) is not tuple:
+        return repr(grant)
+    lines: list[object] = []
+    for one in grant.lines:
+        if type(one) is not Line or type(one.reach) is not Reach:
+            return repr(grant)
+        lines.append(
+            (typed(one.doctype), typed(one.action), one.reach.name, typed(one.fields))
+        )
+    return (
+        typed(grant.id),
+        typed(grant.giver_id),
+        typed(grant.service_id),
+        typed(grant.tenant_id),
+        tuple(lines),
+        moment(grant.valid_until),
+        typed(grant.withdrawn),
+    )
+
+
+def refused_apart(answer: object) -> object:
+    """A refusal of the program in plain things, each class exactly."""
+    if type(answer) is Rejected:
+        errors: object = answer.errors
+        if type(errors) is tuple and len(errors) == 1:
+            one: object = errors[0]
+            if type(one) is NotSignedIn and type(one.reason) is Reason:
+                return refusal("NotSignedIn", one.reason.name)
+            if type(one) is NotDelegated and type(one.reason) is DelegationReason:
+                return refusal("NotDelegated", one.reason.name)
+    return repr(answer)
 
 
 class Host(Delegations):
@@ -180,10 +275,23 @@ class Host(Delegations):
         self.answers: dict[UUID, object] | None = {}
         self.fails = ""
         self.asked: list[object] = []
+        #: What happens while the host is asked at ``point``, before it answers.
+        self.meanwhile: Callable[[], None] | None = None
+        self.point = ""
+
+    def interrupt(self, point: str) -> None:
+        if self.meanwhile is None or point != self.point:
+            return
+        meanwhile, self.meanwhile = self.meanwhile, None
+        saved = (self.now, self.answers, self.fails, self.asked)
+        self.asked = []
+        meanwhile()
+        self.now, self.answers, self.fails, self.asked = saved
 
     @override
     def find(self, delegation_id: UUID) -> Given | None:
         self.asked.append(("find", delegation_id))
+        self.interrupt("find")
         if self.fails == "find":
             raise RuntimeError
         if self.answers is None:
@@ -192,6 +300,7 @@ class Host(Delegations):
 
     def clock(self) -> datetime:
         self.asked.append("clock")
+        self.interrupt("clock")
         if self.fails == "clock":
             raise RuntimeError
         return self.now.replace(tzinfo=None) if self.fails == "naive" else self.now
@@ -218,7 +327,7 @@ class Said(NamedTuple):
 type Right = tuple[object, list[object]]
 
 
-def expected(call: Call, told: Said, *, trusted: bool, flow: UUID) -> Right:
+def expected(call: Call, told: Said, *, trusted: bool) -> Right:
     """The rules of "How a context is made", in the order of the paper."""
     if not trusted:
         rule = "actor: must be made by an entry of this gate"
@@ -229,24 +338,24 @@ def expected(call: Call, told: Said, *, trusted: bool, flow: UUID) -> Right:
             "naive": "DefinitionError: clock: must give a datetime in UTC",
         }
         return said_by_clock[told.fails], ["clock"]
-    if told.now >= END:
-        return Rejected((NotSignedIn(Reason.EXPIRED),)), ["clock"]
+    if told.now >= END_OF[call.name]:
+        return refusal("NotSignedIn", "EXPIRED"), ["clock"]
     if call.delegation is None:
-        return ("context", flow, None), ["clock"]
+        return ("Context", None), ["clock"]
     asked: list[object] = ["clock", ("find", call.delegation)]
-    return delegated(call, told, flow), asked
+    return delegated(call, told), asked
 
 
-def delegated(call: Call, told: Said, flow: UUID) -> object:
+def delegated(call: Call, told: Said) -> object:
     if told.fails == "find":
         return "EntryError: delegations: gave no answer"
     stored = (told.stored or {}).get(call.delegation or NONE)
     if stored is None or contradicts(call, stored):
-        return Rejected((NotDelegated(DelegationReason.UNKNOWN),))
+        return refusal("NotDelegated", "UNKNOWN")
     why = refused(call, told.now, stored)
     if why is not None:
-        return Rejected((NotDelegated(why),))
-    return ("context", flow, stored)
+        return refusal("NotDelegated", why)
+    return ("Context", stored)
 
 
 def contradicts(call: Call, one: Stored) -> bool:
@@ -255,14 +364,14 @@ def contradicts(call: Call, one: Stored) -> bool:
     return other or one.subject == one.service_id
 
 
-def refused(call: Call, now: datetime, one: Stored) -> DelegationReason | None:
+def refused(call: Call, now: datetime, one: Stored) -> str | None:
     who, kind = PEOPLE[call.name]
     named = kind is SERVICE and who == one.service_id
     rules = (
-        (not named, DelegationReason.OTHER_SERVICE),
-        (one.withdrawn, DelegationReason.WITHDRAWN),
-        (now >= one.until, DelegationReason.EXPIRED),
-        (not one.active or one.kind is not USER, DelegationReason.GIVER),
+        (not named, "OTHER_SERVICE"),
+        (one.withdrawn, "WITHDRAWN"),
+        (now >= one.until, "EXPIRED"),
+        (not one.active or one.kind is not USER, "GIVER"),
     )
     return next((reason for wrong, reason in rules if wrong), None)
 
@@ -279,7 +388,8 @@ class World:
     """The doors, the answers made before, and every comparison."""
 
     def __init__(self) -> None:
-        self.doors = tuple(door(f"names{n}.example") for n in range(4))
+        # Gates take the first four; the fifth is nobody's.
+        self.doors = tuple(door(f"names{n}.example") for n in range(5))
         self.pairs: dict[Stored, tuple[Delegation, Subject]] = {}
         self.wrong: list[object] = []
         self.count = 0
@@ -305,7 +415,7 @@ class World:
     ) -> Context | None:
         self.count += 1
         gate, host, entries = side
-        right, asked = expected(call, told, trusted=call.door in entries, flow=flow)
+        right, asked = expected(call, told, trusted=call.door in entries)
         host.now, host.fails = told.now, told.fails
         host.answers = self.answers(told)
         host.asked.clear()
@@ -322,41 +432,54 @@ class World:
             seen = said(ask, *arguments)
         else:
             seen = gives(ask, *arguments)
-            if isinstance(seen, Accepted):
-                made, seen = self.shown(gate, actor, seen.value)
-        if isinstance(right, tuple):
-            word, flowed, one = right
-            stored = None if one is None else self.pair(one)[0]
-            right = (word, flowed, stored)
+            if type(seen) is Accepted:
+                grant = right[1] if right[0] == "Context" else None
+                stored = None if grant is None else self.pair(grant)[0]
+                made, seen = self.shown(gate, actor, flow, stored, seen.value)
+            else:
+                seen = refused_apart(seen)
+        if isinstance(right, tuple) and right[0] == "Context":
+            one = right[1]
+            right = ("Context", None if one is None else grant_of(one))
         if (seen, host.asked) != (right, asked):
             self.wrong.append((call, told, seen, host.asked, right, asked))
         return made
 
     def shown(
-        self, gate: Gate, actor: Actor, context: object
+        self,
+        gate: Gate,
+        actor: Actor,
+        flow: UUID,
+        stored: Delegation | None,
+        context: object,
     ) -> tuple[Context | None, object]:
-        if type(context) is not Context or not gives(gate.made, context):
+        if type(context) is not Context or type(context.origin) is not object:
             return None, repr(context)
-        if context.actor is not actor:
-            return None, "another actor"
-        return context, ("context", context.correlation_id, context.delegation)
+        if gives(gate.made, context) is not True:
+            return None, "not made by its gate"
+        if context.actor is not actor or context.correlation_id is not flow:
+            return None, "another actor or correlation"
+        if stored is not None and context.delegation is not stored:
+            return None, "not the delegation that storage gave"
+        return context, ("Context", grant_apart(context.delegation))
 
 
 def entry_cases(world: World) -> None:
-    """One to three entries in every order: each one's actor, and no other."""
-    for length in (1, 2, 3):
-        for entries in permutations((0, 1, 2), length):
-            side = world.side(entries)
-            for at, name in product((0, 1, 2, 3), PEOPLE):
-                told = Said(stored=STORED)
-                for wanted in (None, FIRST):
-                    call = Call(at, name, wanted)
-                    world.compare(side, call, told)
+    """One to three entries in every order, and four: each one's actor, no other."""
+    several = [
+        entries for length in (1, 2, 3) for entries in permutations((0, 1, 2), length)
+    ]
+    for entries in (*several, (0, 1, 2, 3), (3, 2, 1, 0)):
+        side = world.side(entries)
+        for at, name in product((0, 1, 2, 3, 4), ("ada", "bot", "bob")):
+            told = Said(stored=STORED)
+            for wanted in (None, FIRST):
+                world.compare(side, Call(at, name, wanted), told)
 
 
 def wrong_entry_cases(world: World) -> None:
     """What is no entry, first, in the middle and last."""
-    good = tuple(world.doors[n].entry for n in (0, 1, 2))
+    good = tuple(world.doors[n].entry for n in (0, 1, 2, 3))
     host = Host()
     other = world.side().gate
     bad: tuple[object, ...] = (
@@ -369,8 +492,9 @@ def wrong_entry_cases(world: World) -> None:
         world.doors[0].actors["ada"],
         good,
     )
-    for length, one in product((1, 2, 3), bad):
-        for at in range(length):
+    for length, one in product((1, 2, 3, 4), bad):
+        # Of four, the bad one is last.
+        for at in range(length) if length < 4 else (3,):
             world.count += 1
             entries: Any = (*good[:at], one, *good[at + 1 : length])
             seen = said(Gate, entries, host, host.clock)
@@ -398,7 +522,7 @@ def answer_cases(world: World) -> None:
         IDS, (False, True), (ENDS[FIRST], NOW), STATES
     ):
         one = Stored(ident, giver, service, subject, active, kind, withdrawn, until)
-        for wanted, name in product((FIRST, SECOND_ID), PEOPLE):
+        for wanted, name in product((FIRST, SECOND_ID), ("ada", "bot", "bob")):
             told = Said(stored={wanted: one})
             world.compare(side, Call(0, name, wanted), told)
 
@@ -407,15 +531,16 @@ def time_cases(world: World) -> None:
     """Each end a tick before, at it and after it, with everything behind it."""
     side = world.side()
     ends = (NOW - TICK, NOW, NOW + TICK)
-    moments = (NOW, END - TICK, END, END + TICK)
-    for now, until, withdrawn, (active, kind), name in product(
-        moments, (*ends, END, ENDS[SECOND_ID]), (False, True), STATES, PEOPLE
+    for place, until, withdrawn, (active, kind), name in product(
+        range(4), (*ends, END, ENDS[SECOND_ID]), (False, True), STATES, PEOPLE
     ):
+        end = END_OF[name]
+        now = (NOW, end - TICK, end, end + TICK)[place]
         one = Stored(FIRST, ADA, BOT, ADA, active, kind, withdrawn, until)
         told = Said(now, {FIRST: one})
         world.compare(side, Call(0, name, FIRST), told)
         world.compare(side, Call(0, name), told)
-    for name, now in product(PEOPLE, moments):
+    for name, now in product(PEOPLE, (NOW, END - TICK, END, END + TICK)):
         for stored in (None, {}):
             world.compare(side, Call(0, name, FIRST), Said(now, stored))
 
@@ -447,11 +572,11 @@ def order_cases(world: World) -> None:
     """Actor, correlation ID, delegation ID, clock: the first fault is the one."""
     gate, host, _ = world.side()
     for at, flow, wanted, fails, delegated in product(
-        (0, 3), (FLOWS[0], None), (FIRST, None), ("", "clock", "naive"), (False, True)
+        (0, 4), (FLOWS[0], None), (FIRST, None), ("", "clock", "naive"), (False, True)
     ):
         actor = world.doors[at].actors["bot"]
         rule = ""
-        if at == 3:
+        if at == 4:
             rule = "DefinitionError: actor: must be made by an entry of this gate"
         elif flow is None:
             rule = "DefinitionError: correlation_id: must be a UUID"
@@ -497,8 +622,9 @@ def line_cases(world: World) -> None:
         doctype="sample.node", action="change", reach=Reach.OWN, fields=frozenset()
     )
     bad: tuple[object, ...] = (None, "line", Reach.OWN, {}, (LINES[0],), built)
-    for length, one in product((1, 2, 3), bad):
-        for at in range(length):
+    for length, one in product((1, 2, 3, 4), bad):
+        # Of four, the bad one is last.
+        for at in range(length) if length < 4 else (3,):
             world.count += 1
             lines: Any = (*LINES[:at], one, *LINES[at + 1 : length])
             seen = said(Delegation, **parts, lines=lines)
@@ -522,8 +648,16 @@ def line_cases(world: World) -> None:
             world.wrong.append(("fields", count, name, seen))
 
 
+def moments() -> Iterable[Said]:
+    """A tick before and at each end, with everything stored."""
+    yield Said(stored=STORED)
+    for end in (ENDS[FIRST], END_OF["bot#2"], END):
+        yield Said(end - TICK, STORED)
+        yield Said(end, STORED)
+
+
 def states() -> Iterable[Said]:
-    """What may hold at one of two calls; the givers are those of both."""
+    """What may hold at one of two calls; the givers are those of all three."""
     for (active, kind), withdrawn in product(
         ((True, USER), (False, USER), (True, SERVICE)), (False, True)
     ):
@@ -532,30 +666,76 @@ def states() -> Iterable[Said]:
             for key, one in STORED.items()
         }
         yield Said(stored=stored)
-    for now in (ENDS[FIRST] - TICK, ENDS[FIRST], END - TICK, END):
-        yield Said(now, STORED)
+    yield from tuple(moments())[1:]
     yield Said()
     yield Said(stored=STORED, fails="find")
     yield Said(stored=STORED, fails="clock")
 
 
-CALLS = (
+#: Calls with a right answer while everything is in order: of different people,
+#: sessions and tenants.
+RIGHT = (
     Call(0, "ada"),
-    Call(1, "bot"),
+    Call(1, "ada#2"),
+    Call(0, "bot"),
+    Call(0, "bot#2"),
     Call(0, "bot", FIRST),
-    Call(0, "bot", SECOND_ID),
+    Call(0, "bot#2", FIRST),
+    Call(0, "bot", THIRD),
     Call(2, "bob", SECOND_ID),
-    Call(0, "bot", NONE),
+)
+CALLS = (*RIGHT, Call(0, "bot", SECOND_ID), Call(0, "bot", NONE))
+#: Those that go through every pair of states.
+FEW = (
+    Call(0, "ada"),
+    Call(0, "bot", FIRST),
+    Call(0, "bot", THIRD),
+    Call(2, "bob", SECOND_ID),
 )
 
 
 def two_call_cases(world: World) -> None:
-    """One gate, two calls: every state and call before every state and call."""
+    """One gate, two calls.
+
+    The cut: four calls through every pair of states, and every call through
+    every pair of moments.
+    """
     side = world.side()
-    every = tuple(product(tuple(states()), CALLS))
-    for (told, call), (then, other) in product(every, repeat=2):
-        world.compare(side, call, told)
-        world.compare(side, other, then, FLOWS[1])
+    for some_states, some_calls in ((states, FEW), (moments, CALLS)):
+        every = tuple(product(tuple(some_states()), some_calls))
+        for (told, call), (then, other) in product(every, repeat=2):
+            world.compare(side, call, told)
+            world.compare(side, other, then, FLOWS[1])
+
+
+#: When each of ``RIGHT`` is made: moments far apart, each right for its call.
+AT = dict(
+    zip(
+        RIGHT,
+        (NOW + timedelta(minutes=minutes) for minutes in (0, 70, 1, 2, 3, 4, 40, 90)),
+        strict=True,
+    )
+)
+
+
+def overlap_cases(world: World) -> None:
+    """A second call, of somebody else, while the host answers the first."""
+    for (outer, inner), point, same in product(
+        permutations(RIGHT, 2), ("clock", "find"), (True, False)
+    ):
+        if point == "find" and outer.delegation is None:
+            continue
+        one = world.side()
+        other = one if same else world.side()
+
+        def meanwhile(side: Side = other, call: Call = inner) -> None:
+            world.compare(side, call, Said(AT[call], STORED), FLOWS[1])
+
+        one.host.meanwhile, one.host.point = meanwhile, point
+        context = world.compare(one, outer, Said(AT[outer], STORED))
+        assert one.host.meanwhile is None
+        if not same and context is not None:
+            assert gives(other.gate.made, context) is False
 
 
 def two_gate_cases(world: World) -> None:
@@ -581,6 +761,7 @@ def test_every_context_of_the_small_world() -> None:
     order_cases(world)
     line_cases(world)
     two_call_cases(world)
+    overlap_cases(world)
     two_gate_cases(world)
     assert world.wrong[:3] == []
-    assert world.count == 19375
+    assert world.count == 25531
