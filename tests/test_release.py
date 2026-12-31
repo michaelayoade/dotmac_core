@@ -1,11 +1,14 @@
 """The release check of Core 0.1 refuses a wheel that is not the one promised.
 
 Run per candidate only, with the build tool: ``uv run --locked --group release
-pytest tests/test_release.py``.
+--no-install-project pytest tests/test_release.py``. ``release.py check`` runs it
+and takes its names as a line of the evidence.
 """
 
 import base64
 import hashlib
+import json
+import subprocess
 import sys
 import zipfile
 from collections.abc import Callable
@@ -15,7 +18,7 @@ import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "tools"))
 
-from outside import WrongError
+from outside import WrongError, success
 
 import release
 
@@ -159,3 +162,225 @@ def test_a_promised_name_that_is_not_there_is_refused(
 def test_a_missing_consumer_is_refused(installed: Path, tmp_path: Path) -> None:
     with pytest.raises(WrongError, match="not there"):
         release.consumer(installed, tmp_path, tmp_path / "walks")
+
+
+def walks(place: Path, app: str) -> Path:
+    """Make a consumer of the release with this program."""
+    package = place / "walks"
+    (package / "src" / "outside_walks").mkdir(parents=True)
+    (package / "src" / "outside_walks" / "__init__.py").write_text('"""Walks."""\n')
+    (package / "app.py").write_text(app)
+    (package / "pyproject.toml").write_text(
+        '[project]\nname = "outside-walks"\nversion = "0.0.1"\n'
+        'requires-python = ">=3.12"\ndependencies = ["dotmac-core"]\n'
+        '[build-system]\nrequires = ["hatchling"]\n'
+        'build-backend = "hatchling.build"\n'
+        '[tool.hatch.build.targets.wheel]\npackages = ["src/outside_walks"]\n'
+    )
+    return package
+
+
+SHOWS = "".join(f'print("{line}")\n' for line in sorted(release.WALKS_SHOW))
+
+
+@pytest.mark.parametrize(
+    ("app", "said"),
+    [
+        ("", "outside_walks was not loaded"),
+        ("raise SystemExit(0)\n", "outside_walks was not loaded"),
+        (SHOWS, "outside_walks was not loaded"),
+    ],
+    ids=["empty", "ends early", "without its package"],
+)
+def test_a_consumer_that_does_nothing_is_refused(
+    good: Path, tmp_path: Path, app: str, said: str
+) -> None:
+    python = release.install(tmp_path, good)
+    with pytest.raises(WrongError, match=said):
+        release.consumer(python, tmp_path, walks(tmp_path, app))
+
+
+@pytest.mark.parametrize(
+    ("app", "shown"),
+    [
+        ("import outside_walks\n", []),
+        (f"import outside_walks\n{SHOWS}", sorted(release.WALKS_SHOW)),
+    ],
+    ids=["nothing", "everything"],
+)
+def test_what_a_consumer_shows_is_read(
+    good: Path, tmp_path: Path, app: str, shown: list[str]
+) -> None:
+    python = release.install(tmp_path, good)
+    seen = release.consumer(python, tmp_path, walks(tmp_path, app))
+    assert seen.found == shown
+    assert seen.python.startswith("3.")
+
+
+def whole() -> dict[str, object]:
+    """Give the result of a proof in which nothing is wrong."""
+    return {
+        step: {"python": "3.12.9", "found": list(wanted)}
+        for step, wanted in release.MUST_SHOW.items()
+    }
+
+
+def said(result: object) -> str:
+    return f"noise\n{release.RESULT} {json.dumps(result)}\n"
+
+
+def test_a_whole_result_lacks_nothing() -> None:
+    assert release.lacking(said(whole()), "3.12") == []
+
+
+@pytest.mark.parametrize("step", sorted(release.MUST_SHOW))
+def test_a_step_that_is_missing_or_short_is_refused(step: str) -> None:
+    without, short, other = whole(), whole(), whole()
+    del without[step]
+    short[step] = {"python": "3.12.9", "found": []}
+    other[step] = {"python": "3.13.1", "found": list(release.MUST_SHOW[step])}
+    for result in (without, short, other):
+        (one,) = release.lacking(said(result), "3.12")
+        assert one.startswith(f"{step}: ")
+
+
+@pytest.mark.parametrize("output", ["", "pass\n", f"{release.RESULT} {{}}\n"])
+def test_a_proof_that_says_nothing_is_refused(output: str) -> None:
+    assert release.lacking(output, "3.12")
+
+
+def test_a_type_checker_that_says_nothing_is_refused(tmp_path: Path) -> None:
+    with pytest.raises(WrongError, match="Success"):
+        success(("true",), "Success", tmp_path)
+
+
+def test_the_consumers_come_from_the_commit_alone(tmp_path: Path) -> None:
+    repo, into = tmp_path / "repo", tmp_path / "clone"
+    repo.mkdir()
+    (repo / ".gitignore").write_text("walks/\n")
+    git = ["git", "-C", str(repo), "-c", "user.name=t", "-c", "user.email=t@t"]
+    for words in (["init", "-q"], ["add", "."], ["commit", "-qm", "one"]):
+        subprocess.run([*git, *words], check=True)
+    (repo / "walks").mkdir()
+    (repo / "walks" / "app.py").write_text("")
+    release.checkout(into, "HEAD", repo)
+    assert (into / ".gitignore").is_file()
+    assert not (into / "walks").exists()
+
+
+def spoil(copy: Path) -> None:
+    copy.chmod(0o600)
+    copy.write_bytes(copy.read_bytes() + b"\0")
+
+
+def test_a_wheel_that_was_replaced_is_refused(good: Path, tmp_path: Path) -> None:
+    copy, number = release.freeze(good, tmp_path)
+    release.frozen(copy, number)
+    spoil(copy)
+    with pytest.raises(WrongError, match="the wheel changed"):
+        release.frozen(copy, number)
+
+
+def test_a_wheel_replaced_between_installations_fails(
+    good: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    copy, number = release.freeze(good, tmp_path)
+
+    def replacing(*_: object) -> release.Seen:
+        spoil(copy)
+        return release.Seen("3.12.0", sorted(release.WALKS_SHOW))
+
+    monkeypatch.setattr(release, "consumer", replacing)
+    seen = release.observe(copy, number)
+    assert not {"walks", "alone", "points", "pairs"} & set(seen)
+
+
+def test_a_changed_installed_tree_is_refused(good: Path, tmp_path: Path) -> None:
+    python = release.install(tmp_path, good)
+    release.as_in_wheel(python, good)
+    (tree,) = python.parent.parent.glob("lib/python*/site-packages/dotmac_core")
+    with (tree / "text_field.py").open("a") as file:
+        file.write("#")
+    with pytest.raises(WrongError, match="installed differs"):
+        release.as_in_wheel(python, good)
+
+
+def papers(name: str, old: str, new: str) -> Callable[[dict[str, bytes]], None]:
+    return replaced(f"{INFO}/{name}", old, new)
+
+
+@pytest.mark.parametrize(
+    ("change", "said"),
+    [
+        (
+            papers("WHEEL", "Root", "Wheel-Version: 1.9\nRoot"),
+            "WHEEL is not written as expected",
+        ),
+        (
+            papers("WHEEL", "py3-none-any\n", "py3-none-any\n\nmore\n"),
+            "WHEEL is not written as expected",
+        ),
+        (
+            papers("METADATA", "Name: ", "Name: dotmac-core\nName: "),
+            "METADATA is not written as expected",
+        ),
+    ],
+    ids=["second version", "text after", "twice"],
+)
+def test_the_papers_of_the_wheel_are_exact(
+    good: Path,
+    tmp_path: Path,
+    change: Callable[[dict[str, bytes]], None],
+    said: str,
+) -> None:
+    assert said in release.judge(rewrite(good, tmp_path, change), "HEAD")
+
+
+@pytest.mark.parametrize(
+    "line", ["dotmac_core/text_field.py,sha256=x,1\n", None], ids=["other", "same"]
+)
+def test_a_doubled_line_in_record_is_refused(
+    good: Path, tmp_path: Path, line: str | None
+) -> None:
+    changed = tmp_path / NAME
+    with zipfile.ZipFile(good) as made, zipfile.ZipFile(changed, "w") as out:
+        for name in made.namelist():
+            data = made.read(name)
+            if name.endswith("/RECORD"):
+                first = data.decode().splitlines(keepends=True)[0]
+                data = (line or first).encode() + data
+            out.writestr(name, data)
+    said = "RECORD does not list each file once and rightly"
+    assert said in release.judge(changed, "HEAD")
+
+
+def test_bytes_outside_the_listed_files_are_refused(good: Path, tmp_path: Path) -> None:
+    changed = tmp_path / NAME
+    changed.write_bytes(b"#!/bin/sh\n" + good.read_bytes())
+    assert "bytes beside the listed files" in release.judge(changed, "HEAD")
+
+
+def test_a_wheel_that_is_there_already_is_not_built_over(good: Path) -> None:
+    with pytest.raises(WrongError, match="already there"):
+        release.build(good.parent)
+
+
+def results(outcome: str) -> str:
+    return "".join(
+        f"tests/test_release.py::{name}[a b] {outcome} [ 1%]\n"
+        for name in release.TOOL_TESTS
+    )
+
+
+def test_the_tests_of_the_tool_are_these() -> None:
+    here = {name for name in globals() if name.startswith("test_")}
+    assert here == set(release.TOOL_TESTS)
+
+
+def test_every_test_of_the_tool_must_have_passed() -> None:
+    assert len(release.tests_ran(results("PASSED"))) == len(release.TOOL_TESTS)
+    skipped = f"tests/test_release.py::{release.TOOL_TESTS[0]}[c] SKIPPED\n"
+    one_less = results("PASSED").split("\n", 1)[1]
+    for output in ("", results("SKIPPED"), one_less, results("PASSED") + skipped):
+        with pytest.raises(WrongError):
+            release.tests_ran(output)
