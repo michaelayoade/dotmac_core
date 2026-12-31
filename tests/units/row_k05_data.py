@@ -68,6 +68,7 @@ from dotmac_core.text_field import (
 )
 from dotmac_core.unchangeable import (
     cannot_change,
+    carried,
     holds_only_fixed,
     makes_unchangeable,
 )
@@ -191,6 +192,7 @@ def unchangeable(w: SimpleNamespace) -> Right:
         "holds_only_fixed": plain(holds_only_fixed, choice=State.NEW),
         "cannot_change": plain(cannot_change, value=1),
         "makes_unchangeable": plain(makes_unchangeable, kind=type(w.number)),
+        "carried": plain(carried, value=(1,)),
     }
 
 
@@ -376,11 +378,13 @@ ROWS = (
             "holds_only_fixed": set(),
             "cannot_change": set(),
             "makes_unchangeable": set(),
+            "carried": set(),
         },
         {
             "holds_only_fixed": "choice",
             "cannot_change": "value",
             "makes_unchangeable": "kind",
+            "carried": "value",
         },
         unchangeable,
     ),

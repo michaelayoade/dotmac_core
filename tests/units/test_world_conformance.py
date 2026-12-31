@@ -15,6 +15,7 @@ from itertools import product
 from operator import contains, eq, ne
 from types import FrameType
 from typing import ClassVar, final, override
+from uuid import UUID, SafeUUID
 
 import pytest
 from apart import apart, gives, several
@@ -1464,3 +1465,125 @@ def test_what_comes_back_as_it_was_is_tried_though_equality_passes_it_by() -> No
     good = once(Noted, 1)
     said_ = once(problems, kind, good=(good,), wrong=(1,))
     assert said_ == MORE
+
+
+@dataclass(frozen=True)
+class Marked:
+    """Puts the host's units beside its parts, or a mark while they are millimetres."""
+
+    value: object
+    how: str = "units"
+
+    def __post_init__(self) -> None:
+        if self.how == "units":
+            object.__setattr__(self, "_units", Measure.units)
+        elif Measure.units == "mm":
+            object.__setattr__(self, "_mark", None)
+
+
+@dataclass(frozen=True)
+class Slotted:
+    """The same in a slot that is no part."""
+
+    __slots__ = ("_units", "value")
+    value: object
+
+    def __post_init__(self) -> None:
+        object.__setattr__(self, "_units", Measure.units)
+
+
+ONE_KEY = UUID(int=1)
+
+
+@dataclass(frozen=True)
+class Keyed:
+    """Writes over its key with one that equality takes for the same."""
+
+    value: object
+    key: UUID = ONE_KEY
+
+    def __post_init__(self) -> None:
+        safe = SafeUUID.safe if Measure.units == "mm" else SafeUUID.unsafe
+        object.__setattr__(self, "key", UUID(int=1, is_safe=safe))
+
+
+def _carried(one: object) -> object:
+    if type(one) is Keyed:
+        key = once(getattr, one, "key")
+        assert isinstance(key, UUID)
+        return "mm" if key.is_safe is SafeUUID.safe else "cm"
+    return getattr(one, "_units", "mm" if hasattr(one, "_mark") else "cm")
+
+
+RULES["carries mm"] = lambda v: _carried(v) == "mm"
+
+
+@pytest.mark.parametrize(
+    ("of", "given"),
+    [(Marked, {}), (Marked, {"how": "mark"}), (Slotted, {}), (Keyed, {})],
+    ids=["an attribute", "one that is there at times", "a slot", "what a key carries"],
+)
+def test_all_that_a_value_carries_must_come_back(
+    of: type, given: dict[str, object], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(Measure, "units", "mm")
+    good = once(of, 1, **given)
+    monkeypatch.setattr(Measure, "units", "cm")
+    wrong = once(of, 1, **given)
+    kind = Judging(of, "carries mm")
+    said_ = once(problems, kind, good=(good,), wrong=(wrong,))
+    assert said_ == (untried(of.__name__),)
+    named = once(problems, kind, good=(good,), wrong=(wrong,), not_made_again=(of,))
+    assert named == ()
+
+
+@dataclass(frozen=True)
+class Turned:
+    """Keeps its set in the other order each time it is made."""
+
+    value: object
+    held: frozenset[int] = frozenset((0, 8))
+
+    def __post_init__(self) -> None:
+        inside = list(self.held)
+        object.__setattr__(self, "held", frozenset(inside[::-1]))
+
+
+RULES["any turned"] = lambda v: type(v) is Turned
+
+
+def test_the_order_of_a_set_is_no_difference() -> None:
+    kind = Judging(Turned, "any turned")
+    good = once(Turned, 1)
+    said_ = once(problems, kind, good=(good,), wrong=(1,))
+    assert said_ == MORE
+
+
+@final
+@dataclass(frozen=True, slots=True)
+class Narrow(FieldType[object, object]):
+    """Takes a ``Reading``, and raises for all that is none."""
+
+    @property
+    @override
+    def value_type(self) -> type[object]:
+        return Reading
+
+    @override
+    def validate(self, value: object) -> Accepted[object] | Rejected[object]:
+        if value is MISSING:
+            return Rejected((IsMissing(),))
+        if value is None:
+            return Rejected((IsNull(),))
+        if type(value) is not Reading:
+            msg = "no reading"
+            raise TypeError(msg)
+        return Accepted(value) if value.value == 1 else Rejected((WrongType(),))
+
+
+def test_the_kind_is_not_asked_about_the_mark_of_an_untried_place() -> None:
+    good, wrong = once(Reading, 1), once(Reading, 2)
+    said_ = once(problems, Narrow(), good=(good,), wrong=(wrong,))
+    assert isinstance(said_, tuple)
+    assert untried("Reading") in said_
+    assert "good value 1: raised TypeError with something else inside" not in said_

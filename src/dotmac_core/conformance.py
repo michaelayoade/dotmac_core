@@ -1,7 +1,7 @@
 """What a kind of field has to prove, for the tests of the package that makes it."""
 
 from collections.abc import Callable, Iterator
-from dataclasses import Field, dataclass, fields, replace
+from dataclasses import Field, fields, replace
 from functools import partial
 from typing import Final
 
@@ -19,7 +19,7 @@ from dotmac_core.fields import (
 )
 from dotmac_core.same import Data, is_data, is_same, is_set, is_tuple, part_of
 from dotmac_core.schema import check_kind
-from dotmac_core.unchangeable import cannot_change
+from dotmac_core.unchangeable import cannot_change, carried
 
 #: How a class says no to a part; anything else is a fault of the class, and is seen.
 _ORDINARY: Final = (
@@ -111,29 +111,27 @@ def _made(puts: tuple[Callable[[object], object], ...], unknown: object) -> obje
     return made
 
 
-@dataclass(frozen=True, slots=True, eq=False)
 class _Untried:
     """Stands for a place where nothing else can be tried."""
 
-    of: type[object]  # the class whose value can't be made again
+    def __init__(self, of: type[object]) -> None:
+        self.of = of  # the class whose value can't be made again
 
 
 def _beside(one: object, other: object) -> list[tuple[object, object]]:
-    """Pair every place in a value with its place in another that is the same."""
-    mine = [part for part, _ in _places(one)]
-    theirs = [part for part, _ in _places(other)]
-    if is_set(one):
-        # Each member has one equal to it there, in whatever order.
-        there = {part: part for part in theirs}
-        return [(part, there[part]) for part in mine]
-    return list(zip(mine, theirs, strict=True))
+    """Pair what two values carry, by name; what only one carries is like nothing."""
+    mine, theirs = carried(one), carried(other)
+    unlike = object()
+    return [
+        (mine.get(name, unlike), theirs.get(name, unlike)) for name in mine | theirs
+    ]
 
 
 def _is_whole(made: object, whole: object) -> bool:
-    """Say whether two values are the same in every field, however deep.
+    """Say whether two values are the same in all they carry, however deep.
 
-    ``is_same`` passes over a field that the class leaves out of what it calls
-    equal, so every place is asked about for itself.
+    ``is_same`` looks at what a class calls equal. What a value carries beside that,
+    a field or not, is what ``cannot_change`` sees; it is asked about for itself.
     """
     waiting = [(made, whole)]
     # Kept with the values themselves: a number is used again once one is gone.
