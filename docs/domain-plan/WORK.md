@@ -19,11 +19,24 @@ The coordinator owns the queue, shared files and acceptance decisions. One row c
 | CAL-01.I | CAL-01.T verified | Minimal implementation and strict checks for the exact contract. Review the diff and all exposed behaviours. | Accepted, 31 December 2026 |
 | CAL-01.Q | CAL-01.I reviewed | Full [qualification](ACCEPTANCE.md), installed consumer proof, closed defects and independent sign-off. | Accepted, 31 December 2026: `dotmac_domain` at `81fb63f`, qualified locally |
 
+### The next four
+
+The owner, 31 December 2026: "lets proceed with the domain as planned until all done". So the four questions below are
+assigned, one after another or side by side, each through D, S, T, I and Q. The later phases of a question get their
+rows when its discovery is accepted, and only if it recommends a library.
+
+| Row | After | Deliverable and exit check | State |
+|---|---|---|---|
+| AMT-01.D | None | As CAL-01.D, for the question below | Assigned |
+| NET-01.D | None | The same | Assigned |
+| TAX-01.D | A free agent | The same. What the law means, and its dates in dispute, are for a qualified person: they are named, not decided | Open |
+| AST-01.D | A free agent | The same, without the texts of IFRS and IAS: they need a licence before an AI system may read them. It may end with that as its result | Open |
+
 For later decisions copy the phases with a stable ID. A discovery can finish with unresolved questions. Those questions block only the specifications that depend on them. A decision that belongs elsewhere ends with a reviewed disposition and destination. Do not create empty build rows. Mark the pilot qualified only after Q. No row starts automatically.
 
 ## Further questions worth investigating
 
-These are research leads, with no assigned order or authority to build. Verify applicability, edition and scope before relying on any named source.
+Research leads. Their discovery was assigned on 31 December 2026, see above; building follows only from an accepted discovery and specification. Verify applicability, edition and scope before relying on any named source.
 
 | Candidate | Question and pressure test | First references to assess |
 |---|---|---|
