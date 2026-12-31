@@ -10,6 +10,8 @@ from __future__ import annotations
 import json
 import os
 import sys
+from collections import Counter
+from dataclasses import fields
 from pathlib import Path
 from typing import Final
 
@@ -23,6 +25,26 @@ JOBS: Final = ("static", "faults")
 STATIC: Final = sorted(set(check.CHECKS) - {"faults"})
 #: What a list may fail with when it is not what it should be.
 UNREADABLE: Final = (OSError, ValueError, KeyError, TypeError, AttributeError)
+
+
+#: The keys that our own programs write: of the checks list, and of a row.
+CHECKS_KEYS: Final = {*origin(), "passed"}
+ROW_KEYS: Final = {
+    *("file", "fault", "index", "of", "code", "part", "parts"),
+    *(one.name for one in fields(faults.Seen)),
+    *origin(),
+}
+
+
+def _once(pairs: list[tuple[str, object]]) -> dict[str, object]:
+    """Refuse a key that is said twice: the last would be taken in silence."""
+    twice = [
+        key for key, count in Counter(key for key, _ in pairs).items() if count > 1
+    ]
+    if twice:
+        msg = f"twice: {', '.join(twice)}"
+        raise ValueError(msg)
+    return dict(pairs)
 
 
 def name(part: object) -> str:
@@ -67,14 +89,17 @@ def _layout_problems(folder: Path, shards: int) -> list[str]:
 
 def _check_problems(folder: Path, own: dict[str, str]) -> list[str]:
     try:
-        said = json.loads(where(folder, "checks").read_text("utf-8"))
+        text = where(folder, "checks").read_text("utf-8")
+        said = json.loads(text, object_pairs_hook=_once)
+        if set(said) != CHECKS_KEYS:
+            return ["checks: other keys than ours"]
         passed = said["passed"]
         if not _same_run(said, own):
             return ["checks: of another run or Python"]
         if type(passed) is not list or sorted(passed) != STATIC:
             return [f"checks: passed {passed}, wanted {STATIC}"]
     except UNREADABLE as error:
-        return [f"checks: unreadable {type(error).__name__}"]
+        return [f"checks: unreadable {type(error).__name__}: {error}"]
     return []
 
 
@@ -86,6 +111,8 @@ def _row_problems(
 ) -> tuple[int | None, list[str]]:
     """Give the place in the full list that a row proves, and what is wrong."""
     part, shards = shard
+    if set(row) != ROW_KEYS:
+        return None, ["other keys than ours"]
     numbers = [row[key] for key in ("index", "of", "part", "parts")]
     if any(type(number) is not int for number in numbers):
         return None, [f"not a whole number: {numbers}"]
@@ -117,7 +144,8 @@ def list_problems(folder: Path, shards: int) -> list[str]:
         one = name(part)
         try:
             text = where(folder, part).read_text("utf-8")
-            rows = [json.loads(line) for line in text.splitlines()]
+            lines = text.splitlines()
+            rows = [json.loads(line, object_pairs_hook=_once) for line in lines]
             if not rows:
                 problems.append(f"empty: {one}")
             for row in rows:
@@ -126,7 +154,7 @@ def list_problems(folder: Path, shards: int) -> list[str]:
                 if at is not None:
                     tried.append(at)
         except UNREADABLE as error:
-            problems.append(f"unreadable: {one} {type(error).__name__}")
+            problems.append(f"unreadable: {one} {type(error).__name__}: {error}")
     if not full or sorted(tried) != list(range(len(full))):
         problems.append(
             f"tried {len(tried)}, {len(set(tried))} different, of {len(full)}"

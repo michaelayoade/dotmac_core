@@ -1,5 +1,5 @@
 # The ruleset of main asks for `check (3.12)` and `check (3.13)`: each passes only
-# if every job passed and every fault was tried once for its Python. `gate` sums up both.
+# if every job passed and every fault was tried once for its Python.
 name: check
 on:
   push:
@@ -92,14 +92,3 @@ jobs:
         env:
           NEEDS: ${{ toJSON(needs) }}
         run: uv run --no-sync python tools/gate.py 9 "$RUNNER_TEMP/tried"
-  gate:
-    name: gate
-    needs: [check]
-    if: always()
-    runs-on: ubuntu-24.04
-    timeout-minutes: 5
-    steps:
-      - name: Both versions passed
-        env:
-          RESULT: ${{ needs.check.result }}
-        run: test "$RESULT" = success

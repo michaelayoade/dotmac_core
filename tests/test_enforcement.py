@@ -943,6 +943,16 @@ def _without(key: str) -> Callable[[Path], None]:
     return done
 
 
+def _again(path: Path, key: str, value: str) -> None:
+    """Say ``key`` a second time, first: the value that is taken stays right."""
+    text = path.read_text("utf-8")
+    path.write_text(text.replace("{", f'{{"{key}": {value}, ', 1), "utf-8")
+
+
+def _twice(key: str, value: str) -> Callable[[Path], None]:
+    return lambda folder: _again(gate.where(folder, 1), key, value)
+
+
 def _one_shard_more(folder: Path) -> None:
     path = gate.where(folder, 3)
     path.parent.mkdir()
@@ -971,51 +981,224 @@ def _nothing_at_all(folder: Path) -> None:
     shutil.rmtree(folder)
 
 
+#: The whole workflow, line for line, without blank lines and lines of comment.
+#: Whatever isn't written here is refused: a key, a step, a spelling, a condition.
+ALLOWED = """\
+name: check
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch: # measures a branch that has no pull request
+permissions:
+  contents: read
+concurrency:
+  group: check-${{ github.ref == 'refs/heads/main' && github.run_id || github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+jobs:
+  static:
+    name: static (${{ matrix.python }})
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        python: ["3.12", "3.13"]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97 # v7.0.0
+        with:
+          python-version: ${{ matrix.python }}
+      - run: pip install uv==0.12.23
+      - run: uv sync --locked --python ${{ matrix.python }}
+      - run: uv run --no-sync python tools/check.py --without-faults --passed tried-${{ matrix.python }}-checks.json
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: tried-${{ matrix.python }}-checks
+          path: tried-${{ matrix.python }}-checks.json
+          if-no-files-found: error
+          overwrite: true
+  faults:
+    name: faults (${{ matrix.python }}, ${{ matrix.shard }})
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        python: ["3.12", "3.13"]
+        shard: [1, 2, 3, 4, 5, 6, 7, 8, 9]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97 # v7.0.0
+        with:
+          python-version: ${{ matrix.python }}
+      - run: pip install uv==0.12.23
+      - run: uv sync --locked --python ${{ matrix.python }}
+      - run: uv run --no-sync python tools/faults.py tried-${{ matrix.python }}-${{ matrix.shard }}.jsonl --shard ${{ matrix.shard }}/9
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: tried-${{ matrix.python }}-${{ matrix.shard }}
+          path: tried-${{ matrix.python }}-${{ matrix.shard }}.jsonl
+          if-no-files-found: error
+          overwrite: true
+  check:
+    name: check (${{ matrix.python }})
+    needs: [static, faults]
+    if: always()
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    strategy:
+      fail-fast: false
+      matrix:
+        python: ["3.12", "3.13"]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97 # v7.0.0
+        with:
+          python-version: ${{ matrix.python }}
+      - run: pip install uv==0.12.23
+      - run: uv sync --locked --python ${{ matrix.python }}
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: tried-${{ matrix.python }}-*
+          path: ${{ runner.temp }}/tried # one folder for each artifact
+      - name: Every job and check passed, and every fault was tried once
+        env:
+          NEEDS: ${{ toJSON(needs) }}
+        run: uv run --no-sync python tools/gate.py 9 "$RUNNER_TEMP/tried"
+""".splitlines()  # noqa: E501
+WORKFLOWS = ROOT / ".github" / "workflows"
+WORKFLOW = (WORKFLOWS / "check.yml").read_text("utf-8")
+
+
+def _as_allowed(text: str) -> bool:
+    # Only printable ASCII: no other line break or blank that YAML could read.
+    plain = all(one == "\n" or " " <= one <= "~" for one in text)
+    said = [one for one in text.split("\n") if one and one.lstrip(" ")[:1] != "#"]
+    return plain and said == ALLOWED
+
+
+def test_the_workflow_is_the_one_that_is_allowed() -> None:
+    assert [one.name for one in WORKFLOWS.iterdir()] == ["check.yml"]
+    assert _as_allowed(WORKFLOW)
+    assert _as_allowed(WORKFLOW + "\n  # a comment is free\n")
+
+
+RUN_GATE = "        run: uv run --no-sync python tools/gate.py"
+JUDGING = "      - name: Every job and check passed, and every fault was tried once\n"
+BOTH = 'python: ["3.12", "3.13"]\n'
+
+
 @pytest.mark.parametrize(
-    "spoil",
+    ("old", "new"),
     [
-        _drop_shard,
-        _run_twice,
-        _swapped,
-        _add_a_row_again,
-        _empty_shard,
-        _one_row_short,
-        _change("outcome", "not noticed"),
-        _change("code", "another"),
-        _change("fault", "another"),
-        _change("of", 1),
-        _change("of", 4.0),
-        _change("index", 10_000),
-        _change("index", value=False),
-        _change("part", value=True),
-        _change("part", 2),
-        _change("parts", 3),
-        _change("python", "3.99"),
-        _change("revision", "b" * 40),
-        _change("run", "8"),
-        _change("attempt", "2"),
-        _change("attempt", "0"),
-        _change("attempt", "one"),
-        _change("attempt", 1),
-        _without("python"),
-        _without("revision"),
-        _without("run"),
-        _without("attempt"),
-        _without("part"),
-        _one_shard_more,
-        _a_file_more,
-        _merged_into_one_folder,
-        _not_json,
-        _not_a_row,
-        _nothing_at_all,
+        (JUDGING, JUDGING + "        if: ${{ false }}\n"),
+        (JUDGING, JUDGING + '        "if": ${{ false }}\n'),
+        (JUDGING, JUDGING + "        'if': false\n"),
+        (JUDGING, JUDGING + "        ? if\n        : false\n"),
+        (JUDGING, JUDGING + "        <<: *off\n"),
+        (JUDGING, JUDGING + "        continue-on-error: true\n"),
+        (JUDGING, "      - {run: true, if: false}\n" + JUDGING),
+        (JUDGING, "      - run: true\n" + JUDGING),
+        (RUN_GATE, "        run: true #"),
+        ('"$RUNNER_TEMP/tried"', '"$RUNNER_TEMP/tried" || true'),
+        ('"$RUNNER_TEMP/tried"', '"$RUNNER_TEMP/tried"\n          || true'),
+        ("        env:\n", "        env:\n          GITHUB_SHA: x\n"),
+        ("jobs:\n", "defaults: &off {}\njobs:\n"),
+        ("jobs:\n", "jobs: &all\n"),
+        ("name: check\n", "name: check\n---\n"),
+        ("    if: always()\n", '    "if": always()\n'),
+        ("    if: always()\n", "    if: ${{ always() }}\n"),
+        (BOTH, BOTH + "        exclude: [{python: '3.13'}]\n"),
+        (BOTH, 'python: ["3.12"]\n'),
+        ("8, 9]", "8]"),
+        ("needs: [static, faults]", "needs: [faults]"),
+        ("timeout-minutes: 20", "timeout-minutes: 90"),
+        ("    branches: [main]\n", '    branches: [main, "work/**"]\n'),
+        ("@3d3c42e5aac5ba805825da76410c181273ba90b1", "@v7"),
+        ("--without-faults --passed", "lint --passed"),
+        ("# one folder for each artifact", "\n          merge-multiple: true"),
+        ("    name: check (", "    # off\u2028    if: false\n    name: check ("),
+        ("    name: check (", "    # off\r    if: false\n    name: check ("),
+    ],
+)
+def test_any_other_workflow_is_refused(old: str, new: str) -> None:
+    assert old in WORKFLOW
+    assert not _as_allowed(WORKFLOW.replace(old, new, 1))
+
+
+def _refused_for(problems: list[str], *reasons: str) -> None:
+    """Refused, for these reasons and no other."""
+    assert all(any(one in said for one in reasons) for said in problems), problems
+    assert all(any(one in said for said in problems) for one in reasons), problems
+
+
+ONE, TWO = gate.name(1), gate.name(2)
+GONE, SHORT = "FileNotFoundError", "tried "
+NOT_OURS, NOT_HERE = "of another run or Python", "not of this list"
+
+
+@pytest.mark.parametrize(
+    ("spoil", "reasons"),
+    [
+        (_drop_shard, ("no list: " + TWO, f"unreadable: {TWO} {GONE}", SHORT)),
+        (_run_twice, ("not of this part", SHORT)),
+        (_swapped, ("not of this part",)),
+        (_add_a_row_again, (SHORT,)),
+        (_empty_shard, (f"empty: {TWO}", SHORT)),
+        (_one_row_short, (SHORT,)),
+        (_change("outcome", "not noticed"), (f"{ONE}: not noticed",)),
+        (_change("code", "another"), (NOT_HERE,)),
+        (_change("fault", "another"), (NOT_HERE,)),
+        (_change("of", 1), (NOT_HERE,)),
+        (_change("of", 4.0), ("not a whole number", SHORT)),
+        (_change("index", 10_000), (NOT_HERE, SHORT)),
+        (_change("index", value=False), ("not a whole number", SHORT)),
+        (_change("part", value=True), ("not a whole number", SHORT)),
+        (_change("part", 2), ("not of this part",)),
+        (_change("parts", 3), ("not of this part",)),
+        (_change("python", "3.99"), (NOT_OURS,)),
+        (_change("revision", "b" * 40), (NOT_OURS,)),
+        (_change("run", "8"), (NOT_OURS,)),
+        (_change("attempt", "2"), (NOT_OURS,)),
+        (_change("attempt", "0"), (NOT_OURS,)),
+        (_change("attempt", "one"), (NOT_OURS,)),
+        (_change("attempt", 1), (NOT_OURS,)),
+        (_change("extra", 1), ("other keys", SHORT)),
+        (_without("python"), ("other keys", SHORT)),
+        (_without("revision"), ("other keys", SHORT)),
+        (_without("run"), ("other keys", SHORT)),
+        (_without("attempt"), ("other keys", SHORT)),
+        (_without("part"), ("other keys", SHORT)),
+        (_without("test"), ("other keys", SHORT)),
+        (_twice("run", '"8"'), ("twice: run", SHORT)),
+        (_twice("outcome", '"not noticed"'), ("twice: outcome", SHORT)),
+        (_one_shard_more, ("not expected",)),
+        (_a_file_more, ("not expected: other",)),
+        (_merged_into_one_folder, ("no list", "not expected", GONE, SHORT)),
+        (_not_json, (f"unreadable: {ONE} JSONDecodeError", SHORT)),
+        (_not_a_row, ("other keys", SHORT)),
+        (_nothing_at_all, ("no list", GONE, SHORT)),
     ],
 )
 def test_the_gate_refuses_an_incomplete_list(
-    spoil: Callable[[Path], None], tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    spoil: Callable[[Path], None],
+    reasons: tuple[str, ...],
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     folder = _made_up_shards(tmp_path, monkeypatch)
+    assert gate.list_problems(folder, 2) == []
     spoil(folder)
-    assert gate.list_problems(folder, 2)
+    _refused_for(gate.list_problems(folder, 2), *reasons)
 
 
 def _no_list_of_checks(folder: Path) -> None:
@@ -1038,30 +1221,40 @@ def _said_nothing(folder: Path) -> None:
 RAN = sorted(set(check.CHECKS) - {"faults"})
 
 
+def _checks_twice(key: str, value: str) -> Callable[[Path], None]:
+    return lambda folder: _again(gate.where(folder, "checks"), key, value)
+
+
 @pytest.mark.parametrize(
-    "spoil",
+    ("spoil", "reasons"),
     [
-        _no_list_of_checks,
-        _say("passed", RAN[1:]),
-        _say("passed", [*RAN, "faults"]),
-        _say("passed", [*RAN, RAN[0]]),
-        _say("passed", []),
-        _say("passed", None),
-        _say("python", "3.99"),
-        _say("revision", "b" * 40),
-        _say("run", "8"),
-        _say("attempt", "2"),
-        _say("attempt", ""),
-        _said_nothing,
+        (_no_list_of_checks, ("no list", f"checks: unreadable {GONE}")),
+        (_say("passed", RAN[1:]), ("checks: passed",)),
+        (_say("passed", [*RAN, "faults"]), ("checks: passed",)),
+        (_say("passed", [*RAN, RAN[0]]), ("checks: passed",)),
+        (_say("passed", []), ("checks: passed",)),
+        (_say("passed", None), ("checks: passed",)),
+        (_say("python", "3.99"), (f"checks: {NOT_OURS}",)),
+        (_say("revision", "b" * 40), (f"checks: {NOT_OURS}",)),
+        (_say("run", "8"), (f"checks: {NOT_OURS}",)),
+        (_say("attempt", "2"), (f"checks: {NOT_OURS}",)),
+        (_say("attempt", ""), (f"checks: {NOT_OURS}",)),
+        (_say("part", 1), ("checks: other keys",)),
+        (_checks_twice("run", '"8"'), ("twice: run",)),
+        (_checks_twice("passed", "[]"), ("twice: passed",)),
+        (_said_nothing, ("checks: other keys",)),
     ],
 )
 def test_the_gate_refuses_without_every_check_of_its_version(
-    spoil: Callable[[Path], None], tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    spoil: Callable[[Path], None],
+    reasons: tuple[str, ...],
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     folder = _made_up_shards(tmp_path, monkeypatch)
     assert gate.list_problems(folder, 2) == []
     spoil(folder)
-    assert gate.list_problems(folder, 2)
+    _refused_for(gate.list_problems(folder, 2), *reasons)
 
 
 def test_a_list_of_an_earlier_attempt_is_accepted(
@@ -1077,8 +1270,9 @@ def test_a_gate_that_cannot_tell_its_own_run_refuses(
     key: str, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     folder = _made_up_shards(tmp_path, monkeypatch)
+    assert gate.list_problems(folder, 2) == []
     monkeypatch.delenv(key)
-    assert gate.list_problems(folder, 2)
+    _refused_for(gate.list_problems(folder, 2), "can't tell which run")
 
 
 JOBS = {"static": {"result": "success"}, "faults": {"result": "success"}}
@@ -1091,72 +1285,25 @@ def test_the_gate_passes_only_when_every_job_passed() -> None:
 @pytest.mark.parametrize("job", JOBS)
 @pytest.mark.parametrize("result", ["failure", "cancelled", "skipped", "", None])
 def test_the_gate_refuses_a_job_that_did_not_pass(job: str, result: str | None) -> None:
-    assert gate.job_problems({**JOBS, job: {"result": result}})
+    said = gate.job_problems({**JOBS, job: {"result": result}})
+    assert said == [f"job {job}: {result or 'missing'}"]
 
 
 @pytest.mark.parametrize("job", JOBS)
 def test_the_gate_refuses_a_missing_job(job: str) -> None:
-    assert gate.job_problems({n: one for n, one in JOBS.items() if n != job})
-
-
-WORKFLOW = (ROOT / ".github" / "workflows" / "check.yml").read_text("utf-8")
-
-
-def test_the_workflow_runs_the_shards_that_the_gate_expects() -> None:
-    (listed,) = re.findall(r"shard: \[([\d, ]+)\]", WORKFLOW)
-    shards = [int(one) for one in listed.split(",")]
-    assert shards == list(range(1, len(shards) + 1))
-    assert f"--shard ${{{{ matrix.shard }}}}/{len(shards)}\n" in WORKFLOW
-    assert re.findall(r"tools/gate\.py (\d+) ", WORKFLOW) == [str(len(shards))]
-
-
-def _job(name: str) -> str:
-    """Give the text of one job of the workflow."""
-    jobs = dict(re.findall(r"^  (\w+):\n((?:    .*\n|\n)+)", WORKFLOW, re.MULTILINE))
-    return jobs[name]
-
-
-def test_the_required_names_mean_the_whole_gate_of_their_version() -> None:
-    # The ruleset of main asks for ``check (3.12)`` and ``check (3.13)``.
-    check_job = _job("check")
-    assert "name: check (${{ matrix.python }})\n" in check_job
-    assert "needs: [static, faults]\n    if: always()\n" in check_job
-    assert "pattern: tried-${{ matrix.python }}-*\n" in check_job
-    assert "tools/gate.py " in check_job
-    for name in ("static", "faults", "check"):
-        assert 'python: ["3.12", "3.13"]\n' in _job(name)
-    assert WORKFLOW.count("name: check (") == 1
-
-
-def test_the_last_job_passes_only_after_both_versions() -> None:
-    last = _job("gate")
-    assert "needs: [check]\n    if: always()\n" in last
-    assert 'test "$RESULT" = success\n' in last
-    assert "RESULT: ${{ needs.check.result }}\n" in last
+    said = gate.job_problems({n: one for n, one in JOBS.items() if n != job})
+    assert said == [f"job {job}: missing"]
 
 
 def test_a_list_of_another_version_is_refused(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     folder = _made_up_shards(tmp_path, monkeypatch)
+    assert gate.list_problems(folder, 2) == []
     other = gate.name(1).replace(gate.VERSION, "3.99")
     gate.where(folder, 1).parent.rename(folder / other)
-    assert gate.list_problems(folder, 2)
-
-
-def test_the_full_gate_is_not_run_twice_for_one_change() -> None:
-    # A branch with a pull request would run for its push and for the request.
-    triggers = WORKFLOW[WORKFLOW.index("\non:\n") : WORKFLOW.index("\npermissions:")]
-    assert "  push:\n    branches: [main]\n" in triggers
-    assert "  pull_request:\n" in triggers
-    assert "  workflow_dispatch:" in triggers
-    assert "work/" not in triggers
-
-
-def test_a_time_limit_is_a_safety_stop_of_twenty_minutes_at_most() -> None:
-    assert "    timeout-minutes: 20\n" in _job("faults")
-    limits = re.findall(r"timeout-minutes: (\d+)", WORKFLOW)
-    assert max(map(int, limits)) == 20
+    reasons = ("no list: " + ONE, "not expected", GONE, SHORT)
+    _refused_for(gate.list_problems(folder, 2), *reasons)
 
 
 def test_a_stopped_shard_shows_how_far_it_came_and_is_refused(
@@ -1173,22 +1320,25 @@ def test_a_stopped_shard_shows_how_far_it_came_and_is_refused(
             raise OSError
         return real(where, faulty, base)
 
+    _in_a_run(monkeypatch)
     monkeypatch.setattr(faults, "outcome", stops)
     paths = [gate.where(folder, 1), gate.where(folder, 2)]
-    for part, listed in enumerate(paths, 1):
+    argvs = [[str(one), "--shard", f"{part}/2"] for part, one in enumerate(paths, 1)]
+    for listed, argv in zip(paths, argvs, strict=True):
         listed.parent.mkdir(parents=True)
-        argv = [str(listed), "--shard", f"{part}/2"]
         with contextlib.suppress(OSError):
             faults.run(argv)
+    _checked(folder, monkeypatch)
     kept = [row for one in paths for row in _rows(one)]
     assert len(kept) == len(faults.every()) - 1
-    assert gate.list_problems(folder, 2)
-
-
-def test_every_action_is_pinned_by_commit() -> None:
-    used = re.findall(r"uses: (\S+)", WORKFLOW)
-    assert used
-    assert all(re.fullmatch(r"actions/[\w-]+@[0-9a-f]{40}", one) for one in used)
+    total = len(faults.every())
+    said = gate.list_problems(folder, 2)
+    assert said == [f"tried {total - 1}, {total - 1} different, of {total}"]
+    # With the missing row there, the same surroundings pass.
+    monkeypatch.setattr(faults, "outcome", real)
+    stopped = argvs[(total - 1) % 2]
+    assert faults.run(stopped) == 0
+    assert gate.list_problems(folder, 2) == []
 
 
 @pytest.mark.parametrize(
@@ -1269,37 +1419,6 @@ def test_the_check_refuses_an_unknown_name_and_runs_nothing(
     assert ran == []
     said = capsys.readouterr().out
     assert all(name in said for name in check.CHECKS)
-
-
-def test_the_workflow_never_names_a_check() -> None:
-    used = re.findall(r"tools/check\.py(.*)", WORKFLOW)
-    assert used == [" --without-faults --passed tried-${{ matrix.python }}-checks.json"]
-
-
-def test_no_version_and_no_step_can_be_left_out_unnoticed() -> None:
-    for word in ("exclude:", "include:", "continue-on-error", "defaults:", "shell:"):
-        assert word not in WORKFLOW
-    # The two uploads and the two jobs that judge run whatever happened before.
-    conditions = re.findall(r"^ *(?:- )?if: (.*)$", WORKFLOW, re.MULTILINE)
-    assert conditions == ["always()"] * 4
-    matrices = re.findall(r"python: (\[.*)$", WORKFLOW, re.MULTILINE)
-    assert matrices == ['["3.12", "3.13"]'] * 3
-    # Every command, so that none is dropped, replaced or made to pass anyway.
-    matrix = "${{ matrix.python }}"
-    python = "uv run --no-sync python"
-    setup = ["pip install uv==0.12.23", f"uv sync --locked --python {matrix}"]
-    shard = "${{ matrix.shard }}"
-    assert re.findall(r"run: (.*)$", WORKFLOW, re.MULTILINE) == [
-        *setup,
-        f"{python} tools/check.py --without-faults --passed tried-{matrix}-checks.json",
-        *setup,
-        f"{python} tools/faults.py tried-{matrix}-{shard}.jsonl --shard {shard}/9",
-        *setup,
-        f'{python} tools/gate.py 9 "$RUNNER_TEMP/tried"',
-        'test "$RESULT" = success',
-    ]
-    assert "merge-multiple" not in WORKFLOW
-    assert "name: tried-${{ matrix.python }}-checks\n" in _job("static")
 
 
 @pytest.mark.parametrize("argv", [["--without-faults"], ["lint"]])
