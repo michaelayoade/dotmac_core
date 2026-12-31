@@ -82,6 +82,7 @@ findings are in the evidence of their rows. "Blocks" says whether it stops accep
 | D-075 | K12a, its tests | P2 · test gap, as D-072 | K12a: every refusal directly through `judge_place` | the end of a delegation was tried only through `bind`: a version that judged it there alone passed | yes | Claude, found by Codex | `test_place.py` | repaired in `7304913`, confirmed by the reviewer; closed with the acceptance of K12a |
 | D-076 | K12a `works_in` | P2 · misleading result | operating model: "a misleading result blocks the related guarantee"; K12a line 101 says only that it compares the kind of place | an invented object with a `place` was accepted, though `made` says false of it; a context that isn't bound, and `None`, gave an `AttributeError` | yes | Claude, found by the newcomer. Two reviews had seen the `None` and judged that no sentence covers it | `test_place.py` | repaired by the coordinator, `cd8927b`; accepted by a reviewer who came new to it. Closed with the acceptance of K12a |
 | D-077 | K17a, its accepted design | P2 · completeness of history | ARCHITECTURE: "Audit explains who changed what"; CP08 | sides are compared by `is_same`. For two choices of a class with its own `==` and `repr` it says the same, though a `Lifecycle` tells them apart: a real move would be missing. The design named it as a limit, and three reviews let it pass. Found before any code | yes | Claude, found by Codex in the challenge against CP01 to CP10 | to be written with the code: S6b to S6d of the design | repaired in the design at `9a810fe`: choices by which they are. Accepted by an independent reviewer, with a prediction made without the design. Closed when the code passes S6b |
+| D-078 | the shared test helper `tried`, `work/d073` | P2 · a check credits what it shouldn't | REVIEW.md, closure of D-073: only an intended failing assertion earns credit | `tried` catches every error, also one from working out the arguments. A crash that has nothing to do with the rule then fails "by an assertion". The 45 of K07b do break the rule; the helper can't show that they do. Found before anything was accepted on it | yes: D-073, K07b | Claude, found by Codex in the last review of K07b | to be written: an unrelated fixture failure earns no credit | open; caused by the repair of D-073 in `19c62d7` |
 
 ## Current evidence holds
 
@@ -95,11 +96,11 @@ Counted by ID, so that anybody can count again. State: 31 December 2026.
 
 | Measure | Count | Which |
 |---|---|---|
-| **Escaped:** in an accepted part, found after its acceptance | 27 of 74 | D-001, D-002, D-003, D-010, D-020, D-021, D-022, D-023, D-024, D-026, D-027, D-030, D-032, D-034, D-035, D-041, D-057, D-059, D-060, D-062, D-065 to D-068, D-070, D-073, D-077 |
-| **Caused by a repair** | 14 of 74 | D-004 (by D-003), D-011 (by D-002), D-013 (by D-005), D-015 (by D-001), D-016 (by D-010), D-032 (by D-021), D-033 (by D-030), D-051 and D-052 (by D-037), D-053 and D-054 (by D-041), D-058 (by the decision on D-048), D-063 (by D-057), D-069 (by D-068) |
+| **Escaped:** in an accepted part, found after its acceptance | 27 of 75 | D-001, D-002, D-003, D-010, D-020, D-021, D-022, D-023, D-024, D-026, D-027, D-030, D-032, D-034, D-035, D-041, D-057, D-059, D-060, D-062, D-065 to D-068, D-070, D-073, D-077 |
+| **Caused by a repair** | 15 of 75 | D-004 (by D-003), D-011 (by D-002), D-013 (by D-005), D-015 (by D-001), D-016 (by D-010), D-032 (by D-021), D-033 (by D-030), D-051 and D-052 (by D-037), D-053 and D-054 (by D-041), D-058 (by the decision on D-048), D-063 (by D-057), D-069 (by D-068), D-078 (by D-073) |
 | **Accepted at the first review**, without a correction | 0 of the 12 rows accepted so far | — |
 
-- Of 74: all but D-017 and D-071, which are no defects, and D-029, which waits for GitHub.
+- Of 75: all but D-017 and D-071, which are no defects, and D-029, which waits for GitHub.
 - D-032 is in both. A fault that a repair brings into a row that was opened again, and that
   is found before the row is accepted again, hasn't escaped.
 - K01 to K05 were accepted before this register was kept, and aren't in the third measure.
