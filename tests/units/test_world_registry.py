@@ -2,7 +2,7 @@
 
 import operator
 from dataclasses import fields
-from functools import partial
+from functools import cache, partial
 from itertools import combinations, permutations, product
 from operator import getitem
 from weakref import proxy
@@ -18,58 +18,51 @@ from dotmac_core.schema import Member, Record, Schema, schema_of
 from dotmac_core.text_field import TextField
 from dotmac_core.unchangeable import cannot_change
 
-WORD = TextField(max_length=9)
+
+@cache
+def classes() -> tuple[type[Record], ...]:
+    """Twelve records of one field: ask by ``gives``."""
+    word = TextField(max_length=9)
+
+    class C0(Record):
+        name: Declared[str] = field(word, default="secret")
+
+    class C1(Record):
+        name: Declared[str] = field(word)
+
+    class C2(Record):
+        name: Declared[str] = field(word)
+
+    class C3(Record):
+        name: Declared[str] = field(word)
+
+    class C4(Record):
+        name: Declared[str] = field(word)
+
+    class C5(Record):
+        name: Declared[str] = field(word)
+
+    class C6(Record):
+        name: Declared[str] = field(word)
+
+    class C7(Record):
+        name: Declared[str] = field(word)
+
+    class C8(Record):
+        name: Declared[str] = field(word)
+
+    class C9(Record):
+        name: Declared[str] = field(word)
+
+    class C10(Record):
+        name: Declared[str] = field(word)
+
+    class C11(Record):
+        name: Declared[str] = field(word)
+
+    return (C0, C1, C2, C3, C4, C5, C6, C7, C8, C9, C10, C11)
 
 
-class C0(Record):
-    name: Declared[str] = field(WORD, default="secret")
-
-
-class C1(Record):
-    name: Declared[str] = field(WORD)
-
-
-class C2(Record):
-    name: Declared[str] = field(WORD)
-
-
-class C3(Record):
-    name: Declared[str] = field(WORD)
-
-
-class C4(Record):
-    name: Declared[str] = field(WORD)
-
-
-class C5(Record):
-    name: Declared[str] = field(WORD)
-
-
-class C6(Record):
-    name: Declared[str] = field(WORD)
-
-
-class C7(Record):
-    name: Declared[str] = field(WORD)
-
-
-class C8(Record):
-    name: Declared[str] = field(WORD)
-
-
-class C9(Record):
-    name: Declared[str] = field(WORD)
-
-
-class C10(Record):
-    name: Declared[str] = field(WORD)
-
-
-class C11(Record):
-    name: Declared[str] = field(WORD)
-
-
-CLASSES = (C0, C1, C2, C3, C4, C5, C6, C7, C8, C9, C10, C11)
 #: Owners in the order of their names; the empty ones stand first, between and last.
 FULL = ("aa", "mm", "zz")
 EMPTY = ("a0", "bb", "nn", "zzz")
@@ -226,7 +219,7 @@ def doctypes(specs: list) -> dict:
             for one in own:
                 if one not in made:
                     key, number, revision = one
-                    answer = gives(define, key, revision, CLASSES[number])
+                    answer = gives(define, key, revision, gives(classes)[number])
                     made[one] = answer.doctype
     return made
 
@@ -264,14 +257,14 @@ def judging() -> None:
 
 def asked(registry: Registry, held: dict, keys: dict, others: tuple) -> None:
     """Every class and key, those that are there and those that aren't."""
-    for number, record in enumerate(CLASSES):
+    for number, record in enumerate(gives(classes)):
         if number in held:
             found = gives(registry.__getitem__, record)
             assert type(found) is Defined, number
             assert found.doctype is held[number], number
         else:
             words_of = f"DefinitionError: C{number}: must be in the registry"
-            good = partial(registry.__getitem__, CLASSES[min(held)])
+            good = partial(registry.__getitem__, gives(classes)[min(held)])
             again(words_of, partial(registry.__getitem__, record), good)
     unknown = ("aa.d", "a.a", "AA.a", "Aa.A", " aa.a ", "aa", "", None, 5)
     asked_for = (*keys, *others, *unknown, [], {}, *others, *keys)
@@ -350,6 +343,7 @@ def derived() -> None:
 def owners_and_registries() -> None:
     """What may not be an owner, or a tuple of owners, in every position."""
     kinds = doctypes([layout()])
+    record = gives(classes)[0]
     good = tuple(kinds.values())[:2]
     fine = partial(Owner, "aa", good)
     rule = "must be ASCII letters, digits and _, starting with a letter"
@@ -365,7 +359,7 @@ def owners_and_registries() -> None:
     ):
         again(f"DefinitionError: {shown}: {rule}", partial(Owner, name, good), fine)
     wrong = "DefinitionError: aa: must have a tuple of DocTypes"
-    for bad in (None, C0, "x", good[0].key, [], {}):
+    for bad in (None, record, "x", good[0].key, [], {}):
         for at in range(3):
             mixed = (*good[:at], bad, *good[at:])
             again(wrong, partial(Owner, "aa", mixed), fine)
@@ -374,7 +368,7 @@ def owners_and_registries() -> None:
     owners = built(layout()[:2], kinds)
     fine = partial(Registry, owners)
     wrong = "DefinitionError: owners: must be a tuple of owners"
-    for bad in (None, good[0], "x", C0, [], {}):
+    for bad in (None, good[0], "x", record, [], {}):
         for at in range(3):
             mixed = (*owners[:at], bad, *owners[at:])
             again(wrong, partial(Registry, mixed), fine)
@@ -392,17 +386,17 @@ NEAR += ("sample.see", "sample.seekers", "sampl.seek")
 
 def extensions() -> None:
     """Owners and registries whose DocTypes differ only in what was added."""
-    own = schema_of(CLASSES[0])
+    own = gives(schema_of, gives(classes)[0])
     added = [()] + [(name,) for name in "ab"] + [("a", "b"), ("a", "c")]
 
     def made(names: tuple) -> object:
         wide = own
         if names:
             members = tuple(
-                gives(Member, one, TextField(max_length=3)) for one in names
+                gives(Member, one, gives(TextField, max_length=3)) for one in names
             )
             wide = gives(own.extended, "hr", gives(Schema, "Added", members))
-        kind = gives(define, "sample.wide", 1, CLASSES[0], schema=wide).doctype
+        kind = gives(define, "sample.wide", 1, gives(classes)[0], schema=wide).doctype
         return gives(Owner, "sample", (kind,))
 
     told_apart(*((made(one), made(one)) for one in added))
@@ -414,7 +408,7 @@ def extensions() -> None:
     )
     gone = proxy(Gone())
     words = "DefinitionError: sample: must have a tuple of DocTypes"
-    kind = gives(define, "sample.wide", 1, CLASSES[0]).doctype
+    kind = gives(define, "sample.wide", 1, gives(classes)[0]).doctype
     for items in ((gone, kind), (kind, gone)):
         good = partial(Owner, "sample", (kind,))
         again(words, partial(Owner, "sample", items), good)
@@ -430,7 +424,7 @@ class Gone:
 
 def named_alike() -> None:
     """A class that only has the name of the needed one is another class."""
-    kind = gives(define, "sample.wide", 1, CLASSES[0]).doctype
+    kind = gives(define, "sample.wide", 1, gives(classes)[0]).doctype
     owner = gives(Owner, "sample", (kind,))
     registry = gives(Registry, (owner,))
     tuples = type("tuple", (tuple,), {})
@@ -469,22 +463,26 @@ class Alike(type(Record)):
         return 1
 
 
-class NoHash(Record, metaclass=Unhashable):
-    name: Declared[str] = field(TextField(max_length=3))
+def metaclassed() -> tuple[type[Record], type[Record], type[Record]]:
+    """A record of an unhashable class and two of classes that call themselves equal."""
 
+    class NoHash(Record, metaclass=Unhashable):
+        name: Declared[str] = field(TextField(max_length=3))
 
-class Left(Record, metaclass=Alike):
-    name: Declared[str] = field(TextField(max_length=3))
+    class Left(Record, metaclass=Alike):
+        name: Declared[str] = field(TextField(max_length=3))
 
+    class Right(Record, metaclass=Alike):
+        name: Declared[str] = field(TextField(max_length=3))
 
-class Right(Record, metaclass=Alike):
-    name: Declared[str] = field(TextField(max_length=3))
+    return NoHash, Left, Right
 
 
 def by_which_class() -> None:
     """A class is told by which it is, not by its hash or by what it says."""
-    classes = {"sample.left": Left, "sample.right": Right, "sample.none": NoHash}
-    kinds = [gives(define, key, 1, one).doctype for key, one in classes.items()]
+    none, left, right = gives(metaclassed)
+    records = {"sample.left": left, "sample.right": right, "sample.none": none}
+    kinds = [gives(define, key, 1, one).doctype for key, one in records.items()]
     for turned in permutations(kinds):
         owner = gives(Owner, "sample", turned)
         registry = gives(Registry, (owner,))
@@ -518,11 +516,14 @@ def refusal(subject: str, rule: str) -> str:
 
 def whatever_revision_or_extension() -> None:
     """A key is there once and a class has one key, however its DocTypes differ."""
-    member = gives(Member, "more", TextField(max_length=3))
-    wide = gives(schema_of(Left).extended, "hr", gives(Schema, "Added", (member,)))
+    left = gives(metaclassed)[1]
+    member = gives(Member, "more", gives(TextField, max_length=3))
+    wide = gives(
+        gives(schema_of, left).extended, "hr", gives(Schema, "Added", (member,))
+    )
 
     def kind(key: str, revision: int, schema: Schema | None = None) -> object:
-        return gives(define, key, revision, Left, schema=schema).doctype
+        return gives(define, key, revision, left, schema=schema).doctype
 
     plain, later = kind("sample.a", 1), kind("sample.a", 2)
     extended = kind("sample.a", 1, wide)
@@ -538,15 +539,16 @@ def whatever_revision_or_extension() -> None:
         again(words, partial(Registry, (owner,)), partial(Registry, ()))
     for one in (later, extended):
         registry = gives(Registry, (gives(Owner, "sample", (one,)),))
-        assert gives(getitem, registry, Left).doctype is one
+        assert gives(getitem, registry, left).doctype is one
         assert gives(registry.find, "sample.a").value is one
 
 
 def names_and_counts() -> None:
     """Every name that K04 allows, an owner three times, a name that isn't first."""
+    left = gives(metaclassed)[1]
     for name in ("class", "None", "def", "a_b", "a1", "A"):
         key = f"{name}.node"
-        kind = gives(define, key, 1, Left).doctype
+        kind = gives(define, key, 1, left).doctype
         registry = gives(Registry, (gives(Owner, name, (kind,)),))
         assert gives(registry.find, key).value is kind, name
     empty = gives(Owner, "node", ())
@@ -554,7 +556,7 @@ def names_and_counts() -> None:
         words = refusal("node", "must be an owner once")
         again(words, partial(Registry, (empty,) * count), partial(Registry, (empty,)))
     for key in ("a.node", "nodes.a", "anode.a"):
-        kind = gives(define, key, 1, Left).doctype
+        kind = gives(define, key, 1, left).doctype
         owner = gives(Owner, "node", (kind,))
         words = refusal("node", f"must not own {key}")
         again(words, partial(Registry, (owner,)), partial(Registry, (empty,)))
@@ -675,10 +677,10 @@ def named_in_the_message() -> None:
 def crossed_counts() -> None:
     """None to three owners, each with none to three DocTypes."""
     names = ("a", "ab", "ba")
-    classes = iter(CLASSES)
+    records = iter(gives(classes))
     kinds = {
         name: [
-            gives(define, f"{name}.k{at}", 1, next(classes)).doctype for at in range(3)
+            gives(define, f"{name}.k{at}", 1, next(records)).doctype for at in range(3)
         ]
         for name in names
     }
@@ -706,7 +708,7 @@ def crossed_counts() -> None:
 
 def other_classes() -> None:
     """Where the exact class is asked for, a class of the same name is another."""
-    kind = gives(define, "sample.wide", 1, CLASSES[0]).doctype
+    kind = gives(define, "sample.wide", 1, gives(classes)[0]).doctype
     owner = gives(Owner, "sample", (kind,))
     registry = gives(Registry, (owner,))
     words = refusal("sample", "must have a tuple of DocTypes")
@@ -722,7 +724,7 @@ def other_classes() -> None:
     assert type(answer) is Rejected
     assert [(type(one), one.key) for one in answer.errors] == [(UnknownDocType, "")]
     words = refusal("C0", "must be in the registry")
-    assert said(getitem, registry, namesake(CLASSES[0])) == words
+    assert said(getitem, registry, namesake(gives(classes)[0])) == words
     for value, other in ((owner, Owner), (registry, Registry)):
         assert gives(operator.eq, value, namesake(other)) is False
 
@@ -730,8 +732,9 @@ def other_classes() -> None:
 def two_wrong() -> None:
     """Two parts wrong at once end in the words of one of them, and nothing else."""
     kinds = doctypes([layout()])
+    record = gives(classes)[0]
     rule = "must be ASCII letters, digits and _, starting with a letter"
-    bad_kinds = (None, C0, [], (None,), (C0,), ([],))
+    bad_kinds = (None, record, [], (None,), (record,), ([],))
     for name, shown in (("", ""), ("a b", "a b"), (None, "None"), ([], "list")):
         for bad in bad_kinds:
             allowed = (
@@ -742,7 +745,7 @@ def two_wrong() -> None:
     # An item that is no owner, beside owners that can't stand together.
     owners = built(layout()[:2], kinds)
     words_of = "DefinitionError: owners: must be a tuple of owners"
-    for bad in (None, "x", C0, []):
+    for bad in (None, "x", record, []):
         for mixed in ((bad, *owners, owners[0]), (*owners, owners[0], bad)):
             allowed = (words_of, "DefinitionError: a0: must be an owner once")
             assert said(partial(Registry, mixed)) in allowed, mixed
@@ -751,7 +754,8 @@ def two_wrong() -> None:
 def alike() -> None:
     """Keys and owners that begin alike, each way: there, or not there."""
     kinds = {
-        key: gives(define, key, 1, CLASSES[at]).doctype for at, key in enumerate(ALIKE)
+        key: gives(define, key, 1, gives(classes)[at]).doctype
+        for at, key in enumerate(ALIKE)
     }
     for size in range(1, len(ALIKE) + 1):
         for there in combinations(ALIKE, size):
@@ -784,7 +788,8 @@ def cases() -> None:
     """Which refusal comes first, where keys and names differ in case only."""
     keys = ("CRM.point", "crm.Point", "crm.point", "crm.other")
     kinds = {
-        key: gives(define, key, 1, CLASSES[at]).doctype for at, key in enumerate(keys)
+        key: gives(define, key, 1, gives(classes)[at]).doctype
+        for at, key in enumerate(keys)
     }
     # Each composition has two faults; the lower by code point is named.
     for owners, words_of in (
@@ -816,7 +821,9 @@ def parts() -> None:
 
     def owner(name: str, own: tuple[tuple[str, int], ...]) -> Owner:
         made = tuple(
-            gives(define, key, revision, C0 if key.endswith(".seek") else C1).doctype
+            gives(
+                define, key, revision, gives(classes)[0 if key.endswith(".seek") else 1]
+            ).doctype
             for key, revision in own
         )
         return gives(Owner, name, made)
