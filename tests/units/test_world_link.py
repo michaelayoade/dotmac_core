@@ -2,14 +2,15 @@
 
 import operator
 from enum import Enum
-from functools import partial
+from functools import cache, partial
 from itertools import product
-from operator import getitem
-from typing import ForwardRef, get_type_hints
+from operator import eq, getitem
+from types import SimpleNamespace
+from typing import ForwardRef, get_type_hints, override
 from uuid import UUID
 
 import lets_in
-from fixed import again, anew, gives, namesake, said, told_apart
+from fixed import again, anew, gives, namesake, read, said, told_apart
 
 from dotmac_core.choice_field import ChoiceField
 from dotmac_core.declared import Declared, field
@@ -33,10 +34,6 @@ from dotmac_core.text_field import TextField
 from dotmac_core.unchangeable import cannot_change
 
 
-class Node(Record):
-    name: Declared[str] = field(TextField(max_length=9))
-
-
 class Other(Enum):
     RESTRICT = "restrict"
 
@@ -56,8 +53,6 @@ KEYS = (
     "CRM.point",
     "crm.checkpoint",
 )
-FORMS = (Ref[Node], Ref["Node"], Ref[Record])
-TO = (Node, "Node", Record)
 
 
 def refusal(subject: str, rule: str) -> str:
@@ -98,47 +93,89 @@ class SaysItIsItsName(type(Record)):
             return other.__forward_arg__ == cls.__name__
         return other is cls
 
+    @override
     def __hash__(cls) -> int:
         return hash(ForwardRef(cls.__name__))
 
 
-class Claimed(Record, metaclass=SaysItIsItsName):
-    name: Declared[str] = field(TextField(max_length=9))
+@cache
+def records() -> SimpleNamespace:
+    """The record classes of this world: ask by ``gives``."""
+
+    class Node(Record):
+        name: Declared[str] = field(TextField(max_length=9))
+
+    class Claimed(Record, metaclass=SaysItIsItsName):
+        name: Declared[str] = field(TextField(max_length=9))
+
+    class Falsy(Record, metaclass=Empty):
+        name: Declared[str] = field(TextField(max_length=9))
+
+    class NoHash(Record, metaclass=Unhashable):
+        name: Declared[str] = field(TextField(max_length=9))
+
+    class Held(Record, metaclass=Unhashable):
+        state: Declared[Odd] = field(ChoiceField(choices=Odd), default=Odd.A)
+
+    return SimpleNamespace(
+        Node=Node,
+        Claimed=Claimed,
+        Falsy=Falsy,
+        NoHash=NoHash,
+        Held=Held,
+    )
+
+
+def forms() -> tuple[object, ...]:
+    node = gives(records).Node
+    return tuple(gives(getitem, Ref, one) for one in (node, "Node", Record))
 
 
 def one_part_of_the_writing() -> None:
     """Links with one target that differ by ``to`` alone, or by what was written."""
     pairs = tuple((read_as(kind), read_as(kind)) for kind in (int, str))
     for link in (one for pair in pairs for one in pair):
-        assert (type(link.to), link.to) == (str, "ReadTwoWays")
+        answer = read(link, "to")
+        answer_2 = read(link, "to")
+        assert (type(answer), answer_2) == (str, "ReadTwoWays")
     told_apart(*pairs)
 
     def claimed(written: object) -> object:
         return gives(Link, "sample.node", written)
 
-    forms = (Ref[Claimed], Ref["Claimed"])
+    forms = (Ref[gives(records).Claimed], Ref["Claimed"])
     by_class, by_name = (claimed(one) for one in forms)
-    assert gives(operator.eq, by_class.written_type, by_name.written_type) is True
-    assert by_class.to is Claimed
-    assert (type(by_name.to), by_name.to) == (str, "Claimed")
+    answer = gives(
+        operator.eq, read(by_class, "written_type"), read(by_name, "written_type")
+    )
+    assert answer is True
+    answer = read(by_class, "to")
+    claimed_class = gives(records).Claimed
+    assert answer is claimed_class
+    answer = read(by_name, "to")
+    answer_2 = read(by_name, "to")
+    assert (type(answer), answer_2) == (str, "Claimed")
     told_apart(*((claimed(one), claimed(one)) for one in forms))
     # A field left out of the equality would make a link count as changeable.
-    assert gives(cannot_change, claimed(forms[0])) is True
+    answer = gives(cannot_change, claimed(forms[0]))
+    assert answer is True
 
 
 def two_wrong() -> None:
     """Two parts wrong at once end in the words of one of them, and nothing else."""
     targets = (("node", "node"), (None, "None"), ([], "list"), ("a.b.c", "a.b.c"))
-    forms = (Ref, Node, None, [], Ref[int])
+    forms = (Ref, gives(records).Node, None, [], Ref[int])
     rules = ("cascade", None, [], Other.RESTRICT)
     goods = (("sample.node", "sample.node"),)
     for (target, shown), written, rule in product(
-        (*targets, *goods), (*forms, Ref[Node]), (*rules, OnDelete.RESTRICT)
+        (*targets, *goods),
+        (*forms, Ref[gives(records).Node]),
+        (*rules, OnDelete.RESTRICT),
     ):
         allowed = []
         if target != "sample.node":
             allowed.append(refusal(shown, "must be an owner and a name"))
-        if written != Ref[Node]:
+        if written != Ref[gives(records).Node]:
             allowed.append(refusal(shown, "must be written as Ref[...]"))
         if rule is not OnDelete.RESTRICT:
             allowed.append(refusal(shown, "must have a supported rule for deleting"))
@@ -156,8 +193,10 @@ def namesakes() -> None:
 
     Namesake.__name__ = "Ref"
     # An alias of its own class that has the name of Python's.
-    alias = type(Ref[Node])
-    look_alike = type(alias.__name__, (alias,), {}, _root=True)(Ref, Node)
+    alias = type(Ref[gives(records).Node])
+    look_alike = type(alias.__name__, (alias,), {}, _root=True)(
+        Ref, gives(records).Node
+    )
 
     class Later:
         __forward_arg__ = "Node"
@@ -170,7 +209,7 @@ def namesakes() -> None:
     # Python keeps this form for the whole program: a name that no other test writes.
     text = type("str", (str,), {})("HandMadeInTheWorld")
     for written in (
-        Namesake[Node],
+        Namesake[gives(records).Node],
         look_alike,
         gives(getitem, Ref, Later()),
         gives(getitem, Ref, ForwardRef(text)),
@@ -180,7 +219,9 @@ def namesakes() -> None:
     words = refusal("sample.node", "must have a supported rule for deleting")
     bad = partial(Link, "sample.node", Ref["Node"], on_delete=rules.RESTRICT)
     again(words, bad, good)
-    assert gives(Link, "sample.node", Ref[Falsy]).to is Falsy
+    answer = read(gives(Link, "sample.node", Ref[gives(records).Falsy]), "to")
+    falsy = gives(records).Falsy
+    assert answer is falsy
     link = gives(good)
     ref = type("Ref", (), {"target": "sample.node", "id": UUID(int=7)})()
     for answer in twice(link, ref):
@@ -196,9 +237,12 @@ def namesake_members() -> None:
         other = type(name, (), {"field": held, "on_delete": OnDelete.RESTRICT})()
         object.__setattr__(member, "field", other)
         for _ in range(2):
-            assert gives(link_of, member) is None, name
-            assert gives(may_be_null, member) is False, name
-        assert gives(link_of, plain) is link
+            answer = gives(link_of, member)
+            assert answer is None, name
+            answer = gives(may_be_null, member)
+            assert answer is False, name
+        answer = gives(link_of, plain)
+        assert answer is link
     words = "DefinitionError: member: must be a Member"
     other = type("Member", (), {"field": link})()
     for ask in (link_of, may_be_null):
@@ -212,23 +256,15 @@ class Empty(type(Record)):
         return False
 
 
-class Falsy(Record, metaclass=Empty):
-    name: Declared[str] = field(TextField(max_length=9))
-
-
 class Unhashable(type(Record)):
     """A class of records that has no hash."""
 
     __hash__ = None
 
 
-class NoHash(Record, metaclass=Unhashable):
-    name: Declared[str] = field(TextField(max_length=9))
-
-
 def without_hash() -> None:
     """A link to a class without a hash is compared like any other."""
-    cases = (Ref[NoHash], Ref["NoHash"], Ref[Falsy])
+    cases = (Ref[gives(records).NoHash], Ref["NoHash"], Ref[gives(records).Falsy])
 
     def link(written: object) -> object:
         return gives(Link, "sample.node", written)
@@ -249,52 +285,73 @@ class Odd(Enum):
     __hash__ = None
 
 
-class Held(Record, metaclass=Unhashable):
-    state: Declared[Odd] = field(ChoiceField(choices=Odd), default=Odd.A)
-
-
 def never_hashed() -> None:
     """No call of the program hashes a link or a record by itself."""
 
-    class Holder(Record):
-        one: Declared[Ref[Held]] = field(Link("sample.held", Ref[Held]))
-        maybe: Declared[Ref[Held] | None] = field(
-            Nullable(Link("sample.held", Ref[Held])), default=None
-        )
+    def holding() -> type[Record]:
+        class Holder(Record):
+            one: Declared[Ref[gives(records).Held]] = field(
+                Link("sample.held", Ref[gives(records).Held])
+            )
+            maybe: Declared[Ref[gives(records).Held] | None] = field(
+                Nullable(Link("sample.held", Ref[gives(records).Held])), default=None
+            )
 
-    held = gives(define, "sample.held", 1, Held).doctype
+        return Holder
+
+    Holder = gives(holding)  # noqa: N806 - a class
+
+    held = gives(define, "sample.held", 1, gives(records).Held).doctype
     holder = gives(define, "sample.holder", 1, Holder).doctype
     registry = gives(Registry, (gives(Owner, "sample", (held, holder)),))
-    assert gives(registry.find, "sample.holder").value is holder
-    assert gives(getitem, registry, Held).doctype is held
-    assert gives(operator.eq, registry, registry) is True
-    assert type(gives(hash, registry)) is int
-    record = gives(record_from, Held, {}).value
+    answer = gives(registry.find, "sample.holder")
+    assert answer.value is holder
+    answer = gives(getitem, registry, gives(records).Held)
+    assert answer.doctype is held
+    answer = gives(operator.eq, registry, registry)
+    assert answer is True
+    answer = gives(hash, registry)
+    assert type(answer) is int
+    record = gives(record_from, gives(records).Held, {}).value
     ref = gives(Ref, held, UUID(int=1))
     link_holder = gives(record_from, Holder, {"one": ref, "maybe": ref}).value
     for doctype, value in ((held, record), (holder, link_holder)):
         own = gives(Ref, doctype, UUID(int=2))
         one, two = (gives(own.at, doctype, 1, value) for _ in range(2))
-        assert gives(operator.eq, gives(one.next, value), two) is False
-        assert gives(operator.eq, one, two) is True
-        assert gives(hash, one) == gives(hash, two)
-        assert gives(repr, one)
+        answer = gives(operator.eq, gives(one.next, value), two)
+        assert answer is False
+        answer = gives(operator.eq, one, two)
+        assert answer is True
+        answer = gives(hash, one)
+        answer_2 = gives(hash, two)
+        same = gives(eq, answer, answer_2)
+        assert same
+        answer = gives(repr, one)
+        assert answer
     moves = (gives(Move, "go", Odd.A, Odd.B),)
-    life = gives(Lifecycle, held, Held.state, start=Odd.A, moves=moves)
-    assert gives(life.after, "go", Odd.A).value is Odd.B
-    assert gives(operator.eq, life, life) is True
-    assert type(gives(hash, life)) is int
-    assert gives(repr, life)
+    life = gives(Lifecycle, held, gives(records).Held.state, start=Odd.A, moves=moves)
+    answer = gives(life.after, "go", Odd.A)
+    assert answer.value is Odd.B
+    answer = gives(operator.eq, life, life)
+    assert answer is True
+    answer = gives(hash, life)
+    assert type(answer) is int
+    answer = gives(repr, life)
+    assert answer
     # The limit itself: what holds such a part has no hash, as anywhere in Python.
-    for value in (record, gives(Link, "sample.held", Ref[Held])):
-        assert said(hash, value).startswith("TypeError: unhashable type")
+    for value in (record, gives(Link, "sample.held", Ref[gives(records).Held])):
+        answer = said(hash, value)
+        assert answer.startswith("TypeError: unhashable type")
 
 
 def target_names() -> None:
     """A target may be named with any name of K04, also a word of Python's own."""
     for key in ("class.def", "None.True", "a_b.c1", "A.B"):
         link = gives(Link, key, Ref["Node"])
-        assert (type(link.target), link.target) == (str, key)
+        answer = gives(
+            eq, (type(read(link, "target")), read(link, "target")), (str, key)
+        )
+        assert answer
 
 
 def crossed_targets() -> None:
@@ -307,11 +364,19 @@ def crossed_targets() -> None:
         assert set(first) == set(writings)
         for name, link in first.items():
             to = writings[name]
-            assert (type(link.target), link.target) == (str, key)
-            assert link.to is to or (type(link.to), link.to) == (str, to)
-            assert link.on_delete is OnDelete.RESTRICT
-            assert link.value_type is Ref
-            assert link.written_type is not None
+            answer = read(link, "target")
+            answer_2 = read(link, "target")
+            assert (type(answer), answer_2) == (str, key)
+            answer = read(link, "to")
+            answer_2 = read(link, "to")
+            answer_3 = read(link, "to")
+            assert answer is to or (type(answer_2), answer_3) == (str, to)
+            answer = read(link, "on_delete")
+            assert answer is OnDelete.RESTRICT
+            answer = read(link, "value_type")
+            assert answer is Ref
+            answer = read(link, "written_type")
+            assert answer is not None
             made.append((link, second[name]))
     assert len(made) == len(keys) * len(writings)
     told_apart(*made)
@@ -340,7 +405,8 @@ def crossed_refs() -> None:
             if key == target:
                 accepted(answer, ref)
             else:
-                assert rejected(answer, WrongTarget).target == target
+                named = read(rejected(answer, WrongTarget), "target")
+                assert named == target
             asked += 1
     assert asked == len(keys) * len(refs)
 
@@ -379,7 +445,7 @@ def declare(written: object, kind: object) -> type:
 def declaring() -> None:
     """The declaration says the same ``Ref[...]`` as the link, with null if it may."""
     links = gives(lets_in.links)
-    writings = {name: link.written_type for name, link in links.items()}
+    writings = {name: read(link, "written_type") for name, link in links.items()}
     asked = 0
     for (name, link), (other, written) in product(links.items(), writings.items()):
         nullable = gives(Nullable, link)
@@ -403,25 +469,30 @@ def other_classes() -> None:
     """Where the exact class is asked for, a class of the same name is another."""
     good = partial(Link, "sample.node", Ref["Node"])
     words = refusal("sample.node", "must be written as Ref[...]")
-    for written in (namesake(type(Ref[Node])), namesake(Ref)):
-        assert said(Link, "sample.node", written) == words
-    assert said(Link, namesake(str), Ref["Node"]) == refusal(
-        "str", "must be an owner and a name"
-    )
+    for written in (namesake(type(Ref[gives(records).Node])), namesake(Ref)):
+        heard = said(Link, "sample.node", written)
+        assert heard == words
+    heard = said(Link, namesake(str), Ref["Node"])
+    assert heard == refusal("str", "must be an owner and a name")
     rule = refusal("sample.node", "must have a supported rule for deleting")
-    assert said(good, on_delete=namesake(OnDelete)) == rule
+    heard = said(good, on_delete=namesake(OnDelete))
+    assert heard == rule
     link = gives(good)
     rejected(gives(link.validate, namesake(Ref)), WrongType)
     member = gives(Member, "a", link)
     words = refusal("member", "must be a Member")
     for ask in (link_of, may_be_null):
-        assert said(ask, namesake(Member)) == words
+        heard = said(ask, namesake(Member))
+        assert heard == words
     for name in (Link, Nullable):
         other = gives(Member, "a", link)
         object.__setattr__(other, "field", namesake(name))
-        assert gives(link_of, other) is None
-        assert gives(may_be_null, other) is False
-    assert gives(link_of, member) is link
+        answer = gives(link_of, other)
+        assert answer is None
+        answer = gives(may_be_null, other)
+        assert answer is False
+    answer = gives(link_of, member)
+    assert answer is link
 
     class Claims:
         """What only claims to be a name between quotes."""
@@ -438,7 +509,8 @@ def other_classes() -> None:
 
     words = refusal("sample.node", "must be written as Ref[...]")
     written = gives(getitem, Ref, Claims())
-    assert said(Link, "sample.node", written) == words
+    heard = said(Link, "sample.node", written)
+    assert heard == words
 
 
 def claimed_ref() -> None:
@@ -476,13 +548,16 @@ def crossed_members() -> None:
     for name, source in product(names, sources):
         for found, kind, null in cases:
             member = gives(Member, name, kind, source=source)
-            assert gives(link_of, member) is found, (name, source)
-            assert gives(may_be_null, member) is null, (name, source)
+            answer = gives(link_of, member)
+            assert answer is found, (name, source)
+            answer = gives(may_be_null, member)
+            assert answer is null, (name, source)
             asked += 1
     assert asked == len(names) * len(sources) * len(cases)
     for kind in plain:
         for inside in (kind, gives(Nullable, kind)):
-            assert gives(link_of, gives(Member, "a", inside)) is None, kind
+            answer = gives(link_of, gives(Member, "a", inside))
+            assert answer is None, kind
 
 
 def crossed_counts() -> None:
@@ -504,17 +579,18 @@ def keywords() -> None:
         again(words, partial(Link, "sample.node", Ref[name]), good)
     for name in ("Non", "Nonesuch", "Tru", "Trues", "i", "iff", "cla", "classic"):
         link = gives(Link, "sample.node", gives(getitem, Ref, name))
-        assert (type(link.to), link.to) == (str, name)
+        answer = gives(eq, (type(read(link, "to")), read(link, "to")), (str, name))
+        assert answer
 
 
 def held(value: object) -> tuple[object, ...]:
     """The very objects that what is handed in holds."""
     if type(value) is Ref:
         number = value.id.int if type(value.id) is UUID else None
-        return (value.target, value.id, number)
+        return (read(value, "target"), value.id, number)
     if type(value) is UUID:
         return (value.int,)
-    if type(value) is Node:
+    if type(value) is gives(records).Node:
         return (value.name,)
     return ()
 
@@ -530,40 +606,66 @@ def links() -> list[tuple[str, int, object]]:
     made = []
     for key, form, rule in product(KEYS, range(3), ({}, {"on_delete": "said"})):
         how = dict.fromkeys(rule, OnDelete.RESTRICT)
-        link = gives(Link, key, FORMS[form], **how)
+        link = gives(Link, key, forms()[form], **how)
         assert type(link) is Link, (key, form)
-        assert (type(link.target), link.target) == (str, key), (key, form)
+        answer = gives(
+            eq, (type(read(link, "target")), read(link, "target")), (str, key)
+        )
+        assert answer, (key, form)
         if form == 1:
-            assert (type(link.to), link.to) == (str, "Node"), (key, form)
+            answer = gives(
+                eq, (type(read(link, "to")), read(link, "to")), (str, "Node")
+            )
+            assert answer, (key, form)
         else:
-            assert link.to is TO[form], (key, form)
-        assert link.on_delete is OnDelete.RESTRICT, (key, form)
-        assert link.written_type is FORMS[form], (key, form)
-        assert link.value_type is Ref, (key, form)
+            answer = read(link, "to")
+            node = gives(records).Node
+            assert answer is (node, "Node", Record)[form], (key, form)
+        answer = read(link, "on_delete")
+        assert answer is OnDelete.RESTRICT, (key, form)
+        answer = read(link, "written_type")
+        assert answer is forms()[form], (key, form)
+        answer = read(link, "value_type")
+        assert answer is Ref, (key, form)
         made.append((key, form, link))
     return made
 
 
 def refusals() -> None:
-    good = partial(Link, "sample.node", Ref[Node])
-    for key, written in product(KEYS, FORMS):
+    good = partial(Link, "sample.node", Ref[gives(records).Node])
+    for key, written in product(KEYS, forms()):
         fine = partial(Link, key, written)
         words = refusal(key, "must have a supported rule for deleting")
         for rule in ("restrict", "cascade", None, Other.RESTRICT, OnDelete, [], {}):
             again(words, partial(Link, key, written, on_delete=rule), fine)
-    bad_forms = (Ref, Node, Ref[int], Ref[Ref[Node]], Ref["a.b"])
+    bad_forms = (
+        Ref,
+        gives(records).Node,
+        Ref[int],
+        Ref[Ref[gives(records).Node]],
+        Ref["a.b"],
+    )
     # Another generic class of the core, between whose brackets all is right.
-    bad_forms += (Defined[Node], Defined["Node"], None, "Ref[Node]", [Node], {})
+    bad_forms += (
+        Defined[gives(records).Node],
+        Defined["Node"],
+        None,
+        "Ref[Node]",
+        [gives(records).Node],
+        {},
+    )
     for key, bad in product(KEYS, bad_forms):
         words = refusal(key, "must be written as Ref[...]")
-        again(words, partial(Link, key, bad), partial(Link, key, Ref[Node]))
+        again(
+            words, partial(Link, key, bad), partial(Link, key, Ref[gives(records).Node])
+        )
     targets = ("node", "a.b.c", "", None, "sample._bad", "_sample.node")
-    for target, written in product(targets, FORMS):
+    for target, written in product(targets, forms()):
         words = refusal(str(target), "must be an owner and a name")
         again(words, partial(Link, target, written), good)
     for target, shown in (([], "list"), ({}, "dict")):
         words = refusal(shown, "must be an owner and a name")
-        again(words, partial(Link, target, Ref[Node]), good)
+        again(words, partial(Link, target, Ref[gives(records).Node]), good)
 
 
 def twice(kind: object, value: object) -> tuple[object, object]:
@@ -590,7 +692,7 @@ def validating(made: list[tuple[str, int, object]]) -> None:
     refs = []
     for key, number in product(KEYS, (7, 8)):
         # A text of its own: equal to the link's target, and another object.
-        doctype = gives(define, anew(key), 1, Node).doctype
+        doctype = gives(define, anew(key), 1, gives(records).Node).doctype
         identity = UUID(int=number)
         # Two equal references: each is given back as itself.
         refs += [(key, gives(Ref, doctype, identity)) for _ in range(2)]
@@ -599,7 +701,7 @@ def validating(made: list[tuple[str, int, object]]) -> None:
         (None, IsNull),
         (UUID(int=7), WrongType),
         ("sample.node", WrongType),
-        (gives(Node, name="a"), WrongType),
+        (gives(gives(records).Node, name="a"), WrongType),
         (0, WrongType),
         ([], WrongType),
         ({}, WrongType),
@@ -619,7 +721,9 @@ def validating(made: list[tuple[str, int, object]]) -> None:
                         accepted(answer, ref)
                     else:
                         error = rejected(answer, WrongTarget)
-                        assert (type(error.target), error.target) == (str, target)
+                        answer = read(error, "target")
+                        answer_2 = read(error, "target")
+                        assert (type(answer), answer_2) == (str, target)
         absent(kinds, others, optional=optional)
 
 
@@ -633,13 +737,14 @@ def reading(made: list[tuple[str, int, object]]) -> None:
     for (_key, _form, link), name in product(made, ("parent", "node")):
         members.append((gives(Member, name, link), link, False))
         members.append((gives(Member, name, gives(Nullable, link)), link, True))
-        members.append(members[len(members) % 2])
-    for member, link, empty in (*members, *members[::-1]):
+        members.append(gives(getitem, members, len(members) % 2))
+    for member, link, empty in (*members, *reversed(members)):
         found = gives(link_of, member)
         assert found is link, (member.name, empty)
-        assert gives(may_be_null, member) is empty, (member.name, link)
+        answer = gives(may_be_null, member)
+        assert answer is empty, (member.name, link)
     one = made[0][2]
-    good = members[2][0]
+    good = gives(getitem, gives(getitem, members, 2), 0)
     words = refusal("member", "must be a Member")
     for bad in (one, gives(Nullable, one), None, "name", Member, [], {}):
         again(words, partial(link_of, bad), partial(link_of, good))
@@ -649,15 +754,18 @@ def reading(made: list[tuple[str, int, object]]) -> None:
 def comparing(made: list[tuple[str, int, object]]) -> None:
     for (key, form, one), (other_key, other_form, other) in product(made, repeat=2):
         same = (key, form) == (other_key, other_form)
-        assert gives(operator.eq, one, other) is same, (key, form, other_key)
+        answer = gives(operator.eq, one, other)
+        assert answer is same, (key, form, other_key)
         if same:
-            assert gives(hash, one) == gives(hash, other), (key, form)
+            answer = gives(hash, one)
+            answer_2 = gives(hash, other)
+            assert answer == answer_2, (key, form)
 
 
 def parts() -> None:
     """Exactly one part different, for a refusal and for a link."""
     told_apart(*((gives(WrongTarget, key), gives(WrongTarget, key)) for key in KEYS))
-    cases = list(product(KEYS, FORMS))
+    cases = list(product(KEYS, forms()))
     told_apart(*((gives(Link, *case), gives(Link, *case)) for case in cases))
     # Quoted names alike at the beginning, at the end, and in case only.
     names = ("Point", "Points", "POINT", "Checkpoint")

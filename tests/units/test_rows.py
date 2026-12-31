@@ -4,12 +4,15 @@ from importlib import import_module
 from types import ModuleType
 
 import pytest
+import row_k07a
 import row_k08a
 from fixed import gives
 from rows import heard, how, public
 
 #: A row adds its table here.
-ROWS = (row_k08a,)
+ROWS = (row_k07a, row_k08a)
+#: Near misses and silence are asked for these.
+NEAR = (row_k08a,)
 
 
 @pytest.mark.parametrize("row", ROWS)
@@ -41,7 +44,7 @@ def test_by_name_by_place_and_with_the_least(row: ModuleType) -> None:
         gives(call, **least)
 
 
-@pytest.mark.parametrize("row", ROWS)
+@pytest.mark.parametrize("row", NEAR)
 def test_what_looks_like_it(row: ModuleType) -> None:
     w = row.world()
     calls = row.right(w)
@@ -57,7 +60,7 @@ def test_what_looks_like_it(row: ModuleType) -> None:
     assert not passed, passed
 
 
-@pytest.mark.parametrize("row", ROWS)
+@pytest.mark.parametrize("row", NEAR)
 def test_whom_each_operation_asks(row: ModuleType) -> None:
     calls, expected = row.silent()
     assert heard(calls) == expected

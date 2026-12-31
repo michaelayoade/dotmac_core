@@ -10,6 +10,7 @@ HERE = Path(__file__).parent
 #: The test files of each row; a row adds its own line.
 ROWS = {
     "shared": ("rows.py", "test_rows.py"),
+    "K07a": ("test_link.py", "test_world_link.py", "row_k07a.py"),
     "K08a": ("test_registry.py", "test_world_registry.py", "row_k08a.py"),
 }
 
