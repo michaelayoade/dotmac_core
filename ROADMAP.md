@@ -2,7 +2,7 @@
 
 **31 December 2026 · Start here for programme decisions.** The goal is to assemble a working application from independently qualified parts. A new capability must be able to use the public Kernel and domain contracts without changing either foundation. A second assembly must be able to use that same capability with different approved settings without affecting the first.
 
-**Current direction.** Continue P1–P3 in parallel. P4 is a design proposal. P5 is deferred. Existing assignments and dedicated test arrangements remain in force. This document assigns no new work and authorises no publication, infrastructure changes, product migration or deployment.
+**Current direction.** Continue P1–P3 under [current authority](docs/engineering/DECISIONS.md#current-authority). Restore the shared fault check and reconcile affected G4 evidence before relying on it. Keep independent relationship and tenancy reviews moving. P4.1 design is authorised now. P4.2–P4.5 proceed by coordinator assignment as each step's conditions hold. P5 awaits the owner's choice of product, users and journey. Reserved decisions and dedicated test arrangements remain in force.
 
 [Decision principles](#coordinator-decision-principles) · [Decision register](docs/engineering/DECISIONS.md) · [Kernel queue](docs/kernel-plan/WORK.md) · [Domain queue](docs/domain-plan/WORK.md#the-next-four) · [Domain coverage](docs/domain-plan/COVERAGE.md) · [Capability proof](docs/capability-plan/README.md) · [Defect register](docs/kernel-plan/DEFECTS.md)
 
@@ -173,13 +173,17 @@ Use the [live Kernel queue](docs/kernel-plan/WORK.md), [domain assignments](docs
 - This roadmap sets programme boundaries and handoffs. The [Kernel queue](docs/kernel-plan/WORK.md) controls K dependencies. The [domain queue](docs/domain-plan/WORK.md) controls assignments and phase progression. The latest accepted specification and its exact evidence control each contract. A draft branch or passing check alone cannot grant acceptance.
 - Use the three sibling repositories independently. `dotmac_standards/README.md` and `catalogue/<id>.toml` govern source handling. `dotmac_domain/docs/{discovery,specification,evidence}/<ID>.md` holds the domain record. `dotmac_core` holds Kernel work and the shared plans. A library build must work without these sibling checkouts.
 - The old Starter separation, Books, ERP/Sub adoption, MVP and migration plans are historical. The stop record is in the shared projects workspace, outside this repository, at `../reviews/adoption-2026-12-14/STOPPED-20261230.md` relative to the main `dotmac_core` checkout. Preserve earlier artifacts. They supply no business rules, expected answers or assignments for this programme. No inherited migration chain, business tables or product compatibility requirement enters P2.
-- If live status disagrees with a worktree or evidence, reconcile the specific row before dispatch. At baseline `work/k07b` and `work/k12a` contain active work despite Open labels. Do not assign a second writer. Compare drafts in `work/specs` with accepted signatures before use. For example, the [K08a registry](docs/K08a-registry.md) returns a wrapper and the descriptor is `registry[Node].doctype`.
+- If live status disagrees with a worktree or evidence, reconcile the specific row before dispatch. Check active drafts, including `work/k08b` and `work/p41`, for ownership before assigning another writer. Compare `work/specs` with the owning branch and accepted signatures. Integrate overlapping changes to shared checks and specifications once, then verify the combined candidate.
 
 ## P1 · Evidence and engineering
 
 Use [configuration and evidence control](docs/assurance/CONFIGURATION.md) before dispatch and at handoff. Run `python3.12 -B tools/assurance.py` for live Kernel row states and dependency impact. A clean report verifies record consistency only.
 
-Apply the [quality and security checks](docs/assurance/README.md) at assignment, review and handoff. Use the [standards register](docs/assurance/STANDARDS.md) to distinguish the organisational baseline, engineering guidance and conditional requirements. The [initial evidence review](docs/assurance/REVIEW.md) identifies gaps, including the D-073 exception to the earlier Kernel checkpoint. Use the live queue for reacceptance. Review quality trends, security risks and action effectiveness at programme milestones.
+Apply the [quality and security checks](docs/assurance/README.md) at assignment, review and handoff. Use the [standards register](docs/assurance/STANDARDS.md) for applicable obligations and guidance.
+
+**Recovery from D-073.** Preserve the original results of 1,730 test failures and 89 loading failures among 1,819 variants. Reconcile the 89 individually, prove the [discriminating controls](docs/assurance/REVIEW.md#d-073-closure-cases), rerun the corrected shared check and independently verify the integrated candidate. Only an intended failing assertion earns detection credit. Link replacement evidence and decide each of the nine reopened G4 claims in the live queue. Reuse unaffected evidence where inputs and guarantees match.
+
+**Learn during delivery.** Follow [learning from implementation gaps](docs/engineering/README.md#learning-from-implementation-gaps) when an assumption fails or a check misses a defect. Review [defect measures](docs/kernel-plan/DEFECTS.md#three-measures) and the [five-assignment pilot](docs/engineering/PILOT.md) weekly. Compare time to verified acceptance, first-review acceptance, escaped and repair-induced defects, review wait and attributable cost per accepted component. Use comparable cohorts and observation windows, show missing data as unknown and check prevention against the next comparable case.
 
 1. **Establish authority.** Follow the [domain hierarchy](docs/domain-plan/README.md#where-a-rule-comes-from). Check the issuer, edition, applicable clauses, scope, dates, changes and source permissions. Record missing text, unsettled interpretation or licence restrictions. Stop the affected claim while independent work proceeds. Never load restricted material into an agent.
 2. **Specify one guarantee.** Name its owner, typed inputs and outcomes, invariants, exclusions and strongest counterexample. Record the test impact before code. Separate compulsory behaviour from explicitly approved choices. When no rule governs, document the gap.
@@ -199,7 +203,9 @@ The arrows below summarise the main joins. The queue's **After** column lists ev
 | Public operations | K16d + K07c → K14a–d, with K15a for create. K15b follows update. K07d joins delete and transitions. | Exercise authorised CRUD, controlled state changes and relationship operations. K12c + K17b + K09d → K12d for recovery. K12c + K14d → K13c for access administration. |
 | Whole Kernel | K07d + K09d + K18c + K12d + K13c → K19c → K19d → K19e | Repeat the [whole-system proof](docs/kernel-plan/TESTS.md#k19d-and-k19e--whole-system-proof) from frozen artifacts. Record a local qualification verdict separately from release readiness. |
 
-K17a can run after K11b and K06b. K18a can run after K19b. Use only the dedicated test server for PostgreSQL and Docker work. If it is unavailable, record those cases as blocked and continue eligible pure work.
+Prioritise shared G4 recovery and the composition route through K07b and K08a to K08b, K19a and K19b. Keep K12a review moving alongside K07b. K17a's design followed K11b and K06b. Implementation also requires K12a acceptance. K18a follows K19b. Check the full queue before dispatch.
+
+Use only the dedicated test server for PostgreSQL and Docker work, with isolated synthetic data, a restricted role and one job at a time. Record unavailable cases as blocked and continue eligible independent work.
 
 ## P3 · Domain delivery
 
@@ -209,7 +215,7 @@ Run discovery → specification → tests → implementation → qualification i
 
 ## P4 · Bring the foundations together
 
-Use the [proposed capability proof](docs/capability-plan/README.md). Design can proceed now. If implementation is later assigned, an in-memory experiment can follow K19b and qualification of the particular library used. Do not wait for unrelated domains. Use the [production plan](docs/product-line/PRODUCTION.md) to pin assets and derive the required tests. A persistent capability needs the relevant operations and final verification against the qualified Kernel. Keep K19's synthetic proof independent of business libraries.
+Proceed with [P4.1 contract design](docs/capability-plan/README.md#atomic-handoffs) under DEC-008. Assign P4.2 once P4.1 is reviewed, the consumed library is qualified and K19b is accepted. Advance later steps through their stated authority, persistence, lifecycle and qualification gates. Use the [production plan](docs/product-line/PRODUCTION.md) to pin assets and derive tests. K19 retains its independent synthetic proof. P4 remains downstream of the foundations.
 
 ## P5 · Deferred application and interface plan
 
@@ -226,7 +232,9 @@ No product order is implied. Existing deployments and data stay untouched. A def
 
 Use the [decision hierarchy](#decision-hierarchy) to resolve trade-offs and the [twelve questions](#twelve-decision-questions) for material decisions. Check [prior decisions](docs/engineering/DECISIONS.md) before opening a new investigation. Apply the [delivery speed and risk rules](#delivery-speed-and-risk) whenever a result arrives or work blocks. The coordinator [manages staffing autonomously](docs/engineering/README.md#when-to-change-the-active-team) within the effective workspace and runtime limits. The project sets no numerical concurrency cap. No staffing approval from Michael is needed. If capacity is exhausted, resequence or queue work and resume at the next available slot.
 
-The existing coordinator acts as [executive delegate](docs/engineering/README.md#executive-delegate) for delivery within approved scope. Use the [AI engineering operating model](docs/engineering/README.md) for role selection, independent QA before code and a public consumer check. Track the [next five new Kernel assignments](docs/engineering/PILOT.md) at dispatch. Use one [daily brief](docs/engineering/REPORTS.md) with weekly planning and monthly management review preparation. Escalate material risks when discovered.
+Under DEC-007, builders and designers produce code, tests, specifications, guides and repairs of every size. Another reader checks them. The coordinator owns dispatch, integration, queues, registers and acceptance records.
+
+The coordinator acts as [executive delegate](docs/engineering/README.md#executive-delegate) for delivery within approved scope. Use the [AI engineering operating model](docs/engineering/README.md) for role selection, independent QA before code and a public consumer check. Track the [next five new Kernel assignments](docs/engineering/PILOT.md) at dispatch. Use one [daily brief](docs/engineering/REPORTS.md) with weekly planning and monthly management review preparation. Escalate material risks when discovered.
 
 - Read live status, scoped Knowledge, predecessor evidence and applicable instructions. Claim one eligible row with its owner, reviewer, base revision and exclusive paths before editing. Keep one dispatch owner and preserve independent review capacity. Serialize shared mutations and dedicated-server jobs. Never use local Docker.
 - Reuse verified evidence only with matching artifacts, dependency locks, configuration, interpreters and case sets. Test new boundaries and changed assumptions. Run full qualification on the integrated candidate. A changed public meaning, policy, source, enforcement rule or dependency reopens the affected cases.

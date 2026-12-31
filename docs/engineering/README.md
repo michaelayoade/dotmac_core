@@ -8,7 +8,7 @@ Use the current work item, specification, tests, register and evidence report. T
 
 Apply the [decision principles](../../ROADMAP.md#coordinator-decision-principles) and [hierarchy](../../ROADMAP.md#decision-hierarchy). Check the [decision register](DECISIONS.md) before revisiting a settled question. For material changes use the [twelve questions](../../ROADMAP.md#twelve-decision-questions) and retain one decision reference in the handoff.
 
-The coordinator leads delivery under standing instructions. Choose eligible work, sequence it, assign or release delegates, request independent review and route repairs without waiting for Michael. After a handoff, continue the next eligible step within the assignment unless its exit condition has been reached. Record routine decisions in the work item. A status update is not an approval checkpoint.
+The coordinator leads delivery under standing instructions. Choose eligible work, sequence it, assign or release delegates, request independent review and route repairs without waiting for Michael. After a handoff, continue the next eligible step within the assignment unless its exit condition has been reached. Record routine decisions in the work item. A status update is not an approval checkpoint. Check [current authority](DECISIONS.md#current-authority) for superseded rules. Under DEC-008 the coordinator assigns eligible roadmap work and reviewers without another owner approval.
 
 - At dispatch, identify the approved objective, current constraint and evidence for the next eligible action. Prioritise a broken shared guarantee that blocks other work, then the eligible task that removes the most relevant dependency. Keep independent work moving. Respect existing assignments and owner priorities.
 - Separate a recorded instruction, an inferred preference and a recommendation. Cite the current direction or decision when it materially changes priorities. A past preference cannot authorise a new product, commitment, standard or exception.
@@ -39,7 +39,7 @@ For Codex, map reader, planner, worker, mechanical and reviewer to `dotmac_reade
 | Work | Staffing |
 |---|---|
 | Routine status, scheduled reports, triage or a simple lookup | Normally handled directly. Split independent read-only checks only when they materially improve the result. |
-| Bounded change | Assign distinct implementation and independent review responsibilities. For a small change the coordinator can build and a separate reviewer checks it. |
+| Bounded change | Assign a builder or designer and an independent reviewer, including for small changes. The coordinator dispatches, integrates and records under DEC-007. |
 | Material design or parallel investigation | Add each delegate for a distinct question, such as a security decision, independent source analysis or a separate consumer exercise. Release the slot when the result is available. |
 
 Check active owners and branches before dispatch. Record the purpose and owned scope in the assignment. Reuse the same findings across roles. Queue extra work when capacity is full and preserve independent review. Escalate recurring failures after the existing review limit instead of adding reviewers in a loop. Only one writer may change a shared resource at a time, including across separate sessions. The scheduled reporter reads without taking ownership. These are operating rules. They do not impose a machine-wide process limit across separate tools.
@@ -68,7 +68,7 @@ The coordinator chooses staffing at dispatch and reconsiders it when work finish
 ### Decide at each handoff
 
 1. **Find the bottleneck.** Check the live queue, branch owners, pending reviews, running checks and available resources. Identify the next evidence that would unblock the most important outcome. Prioritise the repair of a shared check or an outstanding review when it holds up multiple consumers.
-2. **Split by result.** Give each independent task one deliverable, owner, input revision, resource boundary and stopping point. Identify who integrates it. Start all useful, eligible tasks that fit the available capacity and preserve required review. Do small work directly when explaining and integrating it would take longer.
+2. **Split by result.** Give each independent task one deliverable, owner, input revision, resource boundary and stopping point. Identify who integrates it. Start all useful, eligible tasks that fit the available capacity and preserve required review. Give small changes a proportionate independent check.
 3. **Choose the safest fast path below.** Where timing is uncertain, try a reversible split with an observable stopping point. No numerical estimate is required for obvious cases. For a material trade-off, compare expected completion times and record the assumption that would change the choice.
 4. **Reassess on each result, failure or capacity change.** Integrate verified work as it arrives, recheck inputs, release blocked capacity and immediately resume the next eligible task. Cancel redundant work safely. When nothing useful is eligible, record what will unblock it and stop launching work.
 
@@ -109,6 +109,22 @@ Use the [master principles](../../ROADMAP.md#principles-of-composability) and [c
 6. **Close the loop.** Coordinator updates the owning queue, evidence links, defect IDs and pilot measurements. A technical result is limited to its tested scope. Reopen compromised claims and trace affected consumers. For repeated faults record cause, prevention change, owner, next comparable test and observed effectiveness. Send formal decisions to the appropriate human through the established process.
 
 If implementation predates this procedure, record the stage actually reached and apply the remaining steps. Never backdate a pre-code challenge. For a repair, first reproduce the defect and check related occurrences. No extra full run is needed solely to produce a report.
+
+## Learning from implementation gaps
+
+Use [Q3](../assurance/README.md#local-requirements-and-evidence) during implementation, review and integration. At each handoff compare the promised outcome, observed result, actual reason for failure and forbidden effects. Check a changed prerequisite against the specification, the queue's `After` column and the impact report. Investigate unexpected passes, missing cases, conflicting instructions, consumer workarounds, repeated corrections and regressions introduced by a repair.
+
+1. **Capture the signal when found.** In the existing work item record the requirement, candidate, expected and observed result, smallest reproducer, severity and affected guarantee. Distinguish a suspicion or near miss from a confirmed defect. Link confirmed defects to the owning register. A normal planned failing test needs no incident record. Follow the existing safety and escalation rules immediately for serious incidents. Keep sensitive data out of evidence.
+2. **Contain and trace.** The coordinator holds affected decisions and continues independent work. An independent reader checks related contracts, callers, tests, shared tools and earlier acceptances. Record what was checked, reopen invalidated claims and preserve unaffected evidence. For [D-073](../assurance/REVIEW.md#d-073-closure-cases) this includes every acceptance relying on the faulty distinction between collection failure and a failed assertion.
+3. **Explain the miss.** Identify both the cause and the earliest check that should have caught it. Distinguish an absent rule from a rule ignored, an ineffective check or an ambiguous handoff. Link similar prior findings. Assign a builder or designer to fix the defect and the smallest useful prevention change, preferably a discriminating regression or a clearer existing contract. Verify the original failure and a contrasting case independently.
+4. **Change the process within authority.** The coordinator may adjust dispatch, ownership and sequencing. Record material changes and superseded instructions in the [decision register](DECISIONS.md#current-authority). Changes to mandatory standards, safeguards, risk acceptance or reserved scope follow their existing decision route. Keep formal corrective actions in Issues under the [management review procedure](../assurance/README.md#management-review).
+5. **Verify prevention separately.** For escapes, repeat failures, repair regressions and shared gaps, name the action owner, independent verifier, next comparable case and expected observable result. Link the repair evidence. Keep effectiveness pending until that case is observed. At the next handoff record the result and evidence. If it recurs, reopen the action, reassess the cause and apply the [review escalation rule](../kernel-plan/DELIVERY.md#review-rounds). Report overdue or untested actions in the weekly review.
+
+Append one line to the existing handoff for each prevention action.
+
+```text
+Finding ID / missed check and cause / related claims / prevention and owner / verifier / next case and expected signal / pending or observed result with evidence
+```
 
 ## When to involve specialists
 
