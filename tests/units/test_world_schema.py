@@ -1342,20 +1342,25 @@ def test_a_written_type_that_is_gone_or_fails_or_can_not_be_shown() -> None:
     again("RuntimeError: origin", partial(exec, head.format("FAILS"), space), fine)
 
 
+def _declare(kind: FieldType[str, WrongType]) -> None:
+    """Declare a field of this kind with another written type than its own."""
+
+    class Made(Record):
+        a: Declared[int] = field(kind)
+
+
 def test_a_type_that_can_not_be_shown_is_told_by_its_class() -> None:
-    space: dict[str, object] = dict(globals())
-    head = "class Made(Record):\n    a: Declared[int] = field(KIND)"
     for how, words in (
         (RuntimeError, "Declared[tuple[...]]"),
         (KeyboardInterrupt, None),
     ):
         Written.held = {"of": _unshown(how)}
-        space["KIND"] = Written("of")
+        declare = partial(_declare, Written("of"))
         rule = f"DefinitionError: a: must have its type written as {words}"
         if words is None:
-            assert stopped(partial(exec, head, space))
+            assert stopped(declare)
         else:
-            answer = said(exec, head, space)
+            answer = said(declare)
             assert answer == rule, answer
 
 
