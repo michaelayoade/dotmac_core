@@ -94,9 +94,10 @@ row's, 4 pass. K11a 23 of 25. K11b 24 of 25; its miss would let a host's error t
 | Row | Planted | Not noticed | Repeats of earlier ones | New | Different ones among the new |
 |---|---|---|---|---|---|
 | K07a | 50 | 0 | 19 | 31 | 25 |
-| K08a | 50 | 0 | 28 | 22 | 19 |
+| K08a | 50 | 0 | 37 | 13 | 11 |
 
-Both stay below the limit. The measure is easier than the one before, since repeats count; of the 44 different new ones none passed either. That doesn't show that no
+Both stay below the limit. The measure is easier than the one before, since repeats count; of the 36 different new ones none passed either (K08a's
+numbers corrected: its builder's own list of faults had been left out of the comparison; K07a's hasn't been compared with it). That doesn't show that no
 likely mistake passes.
 
 **Result for K11a and K11b on `cb17fbc` and K06a on `c35ca8a`, the same on both versions.** Nothing was taken out, and all applied.

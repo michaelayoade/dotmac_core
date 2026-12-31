@@ -1,7 +1,7 @@
 # D-094, `registry.py` (K08a): the small world against planted faults
 
 The world is in the paper of K08a; the test is `tests/units/test_world_registry.py`. It runs
-in under 0.05 seconds. Each fault was planted alone in a copy of `src/`, and only the
+in 0.1 to 0.6 seconds, by the load of the machine. Each fault was planted alone in a copy of `src/`, and only the
 world was run. A fault counts as noticed when the test fails by an assertion in its
 call. Without a fault it passes. Python 3.12.15 and 3.13.16 gave the same result.
 
@@ -226,3 +226,10 @@ holds that (`test_a_registry_has_a_hash_also_where_a_class_or_a_setting_has_none
 | 19 | `test_whether_a_link_finds_its_target_is_not_asked_here` | refuses a link to an absent key | yes |
 | 20 | `test_an_added_field_may_have_the_name_of_one_of_the_record` | refuses a source that is no owner | yes |
 | 21 | `test_an_unknown_key_is_an_answer` | `find` answers only where an owner `tenant` is | yes |
+
+## The builders' own faults planted again
+
+The tests had been rewritten since the faults above were planted. All 36 of the first table, all 22 of the third round
+and the 21 of "What it must never do" ([K08a](K08a.md)), written again against the source as it stands, were planted on
+`ce8f695`, on Python 3.12.15 and 3.13.16. All 79 were noticed by an assertion of the row's own tests, on both. All
+still fit the source. The 22 and the 21 had been written down as descriptions only, so their exact text is new.

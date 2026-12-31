@@ -66,7 +66,7 @@ Python's own for text, by code points: `B` before `a`, `a10` before `a2`, no lan
 |---|---|---|
 | 1 | `find` trims, changes case, completes or judges a text; the answer keeps it as asked | `" sample.node"`, `"Sample.node"`, `"node"`, `"sample"` are unknown |
 | 2 | `find` asks what isn't text for its text, hash or equality, or raises | `find([])` gives `UnknownDocType("")` |
-| 3 | an `Owner` keeps or counts the order given | `(NODE, ITEM)` equals `(ITEM, NODE)` |
+| 3 | an `Owner` keeps or counts the order given, for keys that are there once; a doubled key is refused by the `Registry`, in either order, with the same words | `(NODE, ITEM)` equals `(ITEM, NODE)` |
 | 4 | a kind is called, or a default judged again, after `define` (K06a) | a `validate` that counts stays at 0 |
 | 5 | a registry knows what it wasn't given (CP06) | a new `Registry(())` doesn't find `sample.node` |
 | 6 | `owners` or `doctypes` leave anything out, or an empty one is refused | `Registry(()).doctypes` is `()` |

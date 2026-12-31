@@ -1,7 +1,7 @@
 # D-094, `lifecycle.py` (K15a): the small world against planted faults
 
 The world is in the paper of K15a; the test is `tests/units/test_world_lifecycle.py`. It runs
-in under 0.05 seconds. Each fault was planted alone in a copy of `src/`, and only the
+in 0.1 to 0.6 seconds, by the load of the machine. Each fault was planted alone in a copy of `src/`, and only the
 world was run. A fault counts as noticed when the test fails by an assertion in its
 call. Without a fault it passes. Python 3.12.15 and 3.13.16 gave the same result.
 
@@ -208,3 +208,11 @@ the needs that are answered may be the move's own tuple or an equal one, and no 
 promises which; a move equal to itself without comparing its parts shows only after the
 module is reloaded or in a subclass of a final class, and no paper promises that either.
 In `planted.json` the two are L6 (the needs) and L12 (the move equal to itself).
+
+## The builders' own faults planted again
+
+The tests had been rewritten since the faults above were planted. All 42 of the first table and all 29 of the third
+round, written again against the source as it stands, and two on the order in which a move's code is judged (after the
+needs' names; after the needs are counted), were planted on `20bed8c`, on Python 3.12.15 and 3.13.16. All 73 were
+noticed by an assertion of the row's own tests, on both. All still fit the source. The 29 had been written down as
+descriptions only, so their exact text is new.
