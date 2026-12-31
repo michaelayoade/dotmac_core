@@ -14,9 +14,10 @@ from decimal import Decimal
 from enum import Enum
 from operator import eq
 from pathlib import Path
-from typing import Optional, override
+from typing import Annotated, List, Literal, Optional, override  # noqa: UP035  # asked
 
-from fixed import gives, read, refuses
+import pytest
+from fixed import anew, gives, read, refuses, said
 
 import dotmac_core
 from dotmac_core.choice_field import ChoiceField
@@ -34,7 +35,14 @@ from dotmac_core.integer_field import IntegerField
 from dotmac_core.nullable import Nullable
 from dotmac_core.record import part_of, record_from, values_of
 from dotmac_core.same import is_same
-from dotmac_core.schema import Member, Record, Schema, UnknownField, schema_of
+from dotmac_core.schema import (
+    Member,
+    Record,
+    RecordError,
+    Schema,
+    UnknownField,
+    schema_of,
+)
 from dotmac_core.text_field import (
     ForbiddenCharacter,
     TextField,
@@ -542,3 +550,282 @@ def test_a_part_has_nothing_of_a_source_that_ends_like_its_own() -> None:
     items = gives(lambda: values_of(part).items)
     held = gives(lambda: [(item.name, item.value, item.given) for item in items])
     assert held == [("rate", 9, True), ("hreflang", 2, False), ("Code", 3, False)]
+
+
+def written_as(kind_says: object) -> FieldType[object, object]:
+    """Make a kind of pairs that writes its type in the given way."""
+
+    @dataclass(frozen=True)
+    class Written(FieldType[object, object]):
+        @property
+        @override
+        def value_type(self) -> type[object]:
+            return tuple
+
+        @property
+        @override
+        def written_type(self) -> type[object]:
+            return kind_says
+
+        @override
+        def validate(self, value: object) -> Rejected[object]:
+            return Rejected((value,))
+
+    return Written()
+
+
+def declared_as(kind_says: object, record_says: object) -> str:
+    """Name what a record gets that declares such a kind in the given words."""
+
+    def declare_record() -> None:
+        class Sample(Record):
+            of: Declared[record_says] = declare(written_as(kind_says))
+
+    return said(declare_record)
+
+
+class CallsAllEqual(type):
+    """A metaclass by which its classes are equal to each other."""
+
+    @override
+    def __eq__(cls, other: object) -> bool:
+        return type(other) is CallsAllEqual
+
+    @override
+    def __hash__(cls) -> int:
+        return 0
+
+
+def alike() -> type:
+    """Give one more class that looks like every other of its kind."""
+    made = CallsAllEqual("Alike", (), {})
+    made.__module__ = "elsewhere"
+    return made
+
+
+def one_part_apart() -> dict[str, tuple[object, object, str]]:
+    """Give a kind's type, what a record writes instead, and the kind's words."""
+    note = tuple[Annotated[int, "cm"], int]
+    note_words = "tuple[typing.Annotated[int, 'cm'], int]"
+    two = tuple[Annotated[int, "cm", "in"], int]
+    one_listed = tuple[Annotated[int, ["cm"]], int]
+    two_listed = tuple[Annotated[int, ["cm", "in"]], int]
+    listed = tuple[list[int], int]
+    nested = tuple[tuple[int], int]
+    unpacked = tuple[*tuple[int], int]
+    union = tuple[int | str, int]
+    wider = tuple[int | str | bytes, int]
+    literal = tuple[Literal["a"], int]
+    literals = tuple[Literal["a", "b"], int]
+    return {
+        "another note": (note, tuple[Annotated[int, "in"], int], note_words),
+        "no note": (note, tuple[int, int], note_words),
+        "a note more": (note, two, note_words),
+        "a note less": (
+            two,
+            note,
+            "tuple[typing.Annotated[int, 'cm', 'in'], int]",
+        ),
+        "a longer list in a note": (
+            one_listed,
+            two_listed,
+            "tuple[typing.Annotated[int, ['cm']], int]",
+        ),
+        "a shorter list in a note": (
+            two_listed,
+            one_listed,
+            "tuple[typing.Annotated[int, ['cm', 'in']], int]",
+        ),
+        "a tuple for a list in a note": (
+            one_listed,
+            tuple[Annotated[int, ("cm",)], int],
+            "tuple[typing.Annotated[int, ['cm']], int]",
+        ),
+        "true for one in a note": (
+            tuple[Annotated[int, 1], int],
+            tuple[Annotated[int, True], int],
+            "tuple[typing.Annotated[int, 1], int]",
+        ),
+        "one for true in a note": (
+            tuple[Annotated[int, True], int],
+            tuple[Annotated[int, 1], int],
+            "tuple[typing.Annotated[int, True], int]",
+        ),
+        "a point number for one in a note": (
+            tuple[Annotated[int, 1], int],
+            tuple[Annotated[int, 1.0], int],
+            "tuple[typing.Annotated[int, 1], int]",
+        ),
+        "one for a point number in a note": (
+            tuple[Annotated[int, 1.0], int],
+            tuple[Annotated[int, 1], int],
+            "tuple[typing.Annotated[int, 1.0], int]",
+        ),
+        "another class in a list in a note": (
+            tuple[Annotated[int, [alike()]], int],
+            tuple[Annotated[int, [alike()]], int],
+            "tuple[typing.Annotated[int, [<class 'elsewhere.Alike'>]], int]",
+        ),
+        "another class before the brackets": (listed, nested, "tuple[list[int], int]"),
+        "another class between them": (
+            listed,
+            tuple[list[str], int],
+            "tuple[list[int], int]",
+        ),
+        "unpacked": (nested, unpacked, "tuple[tuple[int], int]"),
+        "not unpacked": (unpacked, nested, "tuple[*tuple[int], int]"),
+        "the older way to write a list": (
+            listed,
+            tuple[List[int], int],  # noqa: UP006  # this spelling
+            "tuple[list[int], int]",
+        ),
+        "a class more in a union": (union, wider, "tuple[int | str, int]"),
+        "a class less in a union": (wider, union, "tuple[int | str | bytes, int]"),
+        "a value more in a literal": (
+            literal,
+            literals,
+            "tuple[typing.Literal['a'], int]",
+        ),
+        "a value less in a literal": (
+            literals,
+            literal,
+            "tuple[typing.Literal['a', 'b'], int]",
+        ),
+        "true for one in a literal": (
+            tuple[Literal[1], int],
+            tuple[Literal[True], int],
+            "tuple[typing.Literal[1], int]",
+        ),
+    }
+
+
+@pytest.mark.parametrize("label", list(one_part_apart()))
+def test_a_declaration_one_part_from_the_kinds_type_is_refused(label: str) -> None:
+    kind_says, record_says, words = one_part_apart()[label]
+    answer = declared_as(kind_says, record_says)
+    rule = f"of: must have its type written as Declared[{words}]"
+    assert answer == f"DefinitionError: {rule}"
+    answer = declared_as(kind_says, kind_says)
+    assert answer == "made", answer
+
+
+def test_the_same_type_written_again_is_taken() -> None:
+    """A union and a literal hold their parts in any order."""
+    for kind_says, record_says in (
+        (tuple[Annotated[int, "cm"], int], tuple[Annotated[int, "cm"], int]),
+        (tuple[Annotated[int, ["cm"]], int], tuple[Annotated[int, ["cm"]], int]),
+        (tuple[list[int], int], tuple[list[int], int]),
+        (tuple[*tuple[int], int], tuple[*tuple[int], int]),
+        (tuple[int | str, int], tuple[str | int, int]),
+        (tuple[Literal["a", "b"], int], tuple[Literal["b", "a"], int]),
+    ):
+        answer = declared_as(kind_says, record_says)
+        assert answer == "made", answer
+
+
+@pytest.mark.parametrize(
+    ("source", "name"),
+    [("", ""), ("_a", "_a"), ("a.b", "a.b"), ("a b", "a b"), (5, "5")],
+)
+def test_a_part_is_asked_by_the_name_of_a_source(source: str, name: str) -> None:
+    """The fields of the record itself are those of no source: ``""`` asks none."""
+
+    def declared() -> type[Record]:
+        class Own(Record):
+            a: Declared[int] = declare(gives(IntegerField))
+
+        return Own
+
+    own = gives(declared)
+    record = gives(own, a=1)
+    rule = "must be ASCII letters, digits and _, starting with a letter"
+    answer = said(part_of, record, source, own)
+    assert answer == f"DefinitionError: {name}: {rule}"
+
+
+def test_two_not_a_numbers_of_one_form_are_the_same() -> None:
+    """Python takes no such number for equal to any; the form is what counts."""
+    for text in ("NaN", "sNaN"):
+        answer = gives(is_same, Decimal(text), Decimal(text))
+        assert answer is True
+        answer = gives(is_same, (Decimal(text),), (Decimal(text),))
+        assert answer is True
+    answer = gives(is_same, (Decimal("NaN"),), (Decimal("NaN1"),))
+    assert answer is False
+
+
+def test_two_tuples_of_two_classes_that_call_themselves_equal_differ() -> None:
+    answer = gives(is_same, (alike(),), (alike(),))
+    assert answer is False
+
+
+def test_a_schema_with_an_equal_name_is_that_of_the_record() -> None:
+    """A schema is that of a record by its name and its fields."""
+
+    def declared() -> type[Record]:
+        class Named(Record):
+            a: Declared[int] = declare(gives(IntegerField))
+
+        return Named
+
+    named_record = gives(declared)
+    members = gives(schema_of, named_record).members
+    schema = gives(Schema, anew("Named"), members)
+    answer = gives(record_from, named_record, {"a": 1}, schema)
+    assert type(answer) is Accepted
+
+
+def test_an_error_of_a_record_names_a_value_that_is_no_mapping() -> None:
+
+    def fail() -> None:
+        errors = (WrongType(),)
+        record = "Sample"
+        raise RecordError(record, errors)
+
+    answer = said(fail)
+    assert answer == "RecordError: Sample: WrongType"
+
+
+def test_a_declaration_used_again_is_refused_however_far_apart() -> None:
+    def first_again() -> None:
+        class Sample(Record):
+            a: Declared[int] = declare(gives(IntegerField))
+            b: Declared[int] = declare(gives(IntegerField))
+            c: Declared[int] = a
+
+    def second_again() -> None:
+        class Sample(Record):
+            a: Declared[int] = declare(gives(IntegerField))
+            b: Declared[int] = declare(gives(IntegerField))
+            c: Declared[int] = declare(gives(IntegerField))
+            d: Declared[int] = b
+
+    answer = said(first_again)
+    assert answer == "DefinitionError: c: must not be used a second time"
+    answer = said(second_again)
+    assert answer == "DefinitionError: d: must not be used a second time"
+
+
+def test_a_part_has_no_parts_of_its_own() -> None:
+    """``part_of`` is asked of the whole record; a part holds no source."""
+
+    def declared_base() -> type[Record]:
+        class Base(Record):
+            name: Declared[str] = declare(gives(TextField, max_length=9))
+
+        return Base
+
+    def declared_grading() -> type[Record]:
+        class Grading(Record):
+            grade: Declared[int] = declare(gives(IntegerField))
+
+        return Grading
+
+    base, grading = gives(declared_base), gives(declared_grading)
+    schema = gives(gives(schema_of, base).extended, "hr", gives(schema_of, grading))
+    given = {"name": "a", "hr.grade": 1}
+    answer = gives(record_from, base, given, schema)
+    assert type(answer) is Accepted
+    part = gives(part_of, answer.value, "hr", grading)
+    heard = said(part_of, part, "hr", grading)
+    assert heard == "DefinitionError: hr: is not a part declared by Grading"

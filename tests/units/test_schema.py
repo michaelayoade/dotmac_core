@@ -1224,7 +1224,8 @@ def test_the_one_name_that_python_sets_may_be_an_equal_text(
 
     def decorator(**_: object) -> Callable[[type], type]:
         def decorate(kind: type) -> type:
-            type(kind).__setattr__(kind, anew("__dataclass_transform__"), {})
+            told = anew("__dataclass_transform__")
+            gives(type(kind).__setattr__, kind, told, {})
             return kind
 
         return decorate

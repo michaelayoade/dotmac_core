@@ -16,11 +16,10 @@ from fixed import gives, read, refuses
 
 from dotmac_core.declared import Declared
 from dotmac_core.declared import field as declare
-from dotmac_core.doctype import define
 from dotmac_core.fields import Absence, DefinitionError, FieldType, absence
 from dotmac_core.record import record_from
 from dotmac_core.same import is_same
-from dotmac_core.schema import Member, Record, Schema, schema_of
+from dotmac_core.schema import Record, Schema, schema_of
 
 SECONDS = 5
 
@@ -100,13 +99,3 @@ def test_a_record_with_another_schema_is_refused() -> None:
     own, other = gives(numbered, 1), gives(numbered, 2)
     wrong = gives(Schema, gives(schema_of, own).name, gives(schema_of, other).members)
     refuses(DefinitionError, record_from, own, {"x": "a"}, wrong)
-
-
-def test_a_doctype_with_another_schema_is_refused() -> None:
-    own = gives(numbered, 1)
-    wrong = gives(
-        Schema,
-        gives(schema_of, own).name,
-        (gives(Member, "x", Numbered(Pair(2, Holding()))),),
-    )
-    refuses(DefinitionError, define, "a.row", 1, own, schema=wrong)

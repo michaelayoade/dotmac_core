@@ -8,9 +8,9 @@ from typing import override
 from uuid import UUID
 
 import pytest
-from fixed import gives
+from fixed import assert_fixed, gives, said
 
-from dotmac_core.unchangeable import Spelling, carried
+from dotmac_core.unchangeable import Spelling, cannot_change, carried
 
 
 class State(Enum):
@@ -108,3 +108,17 @@ ZONE = timezone(timedelta(hours=1), "west")
 def test_what_each_value_carries(value: object, held: dict[object, object]) -> None:
     claim = gives(eq, gives(carried, value), held)
     assert claim
+
+
+def test_only_link_makes_a_spelling() -> None:
+    answer = said(Spelling)
+    assert answer == "TypeError: only Link makes a spelling"
+
+
+def test_a_spelling_stays_as_it_is_and_is_not_looked_into() -> None:
+    """``Link`` judged what is in it, so a list in it is not judged again."""
+    one = object.__new__(Spelling)
+    object.__setattr__(one, "alias", [])
+    answer = gives(cannot_change, one)
+    assert answer is True
+    assert_fixed(one)
