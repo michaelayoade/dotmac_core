@@ -26,7 +26,7 @@ fern = Plant(name="Fern", height=Decimal("12.5"), sown=None)
 assert fern.bed == "north"
 ```
 
-Write each field as `name: Declared[type] = field(kind)`, in the class itself. `Nullable`: `None` is an answer, but must be said. `default=`: it may be left out. Records never change. Wrong values raise `RecordError`, with `.errors`; a wrong description `DefinitionError`.
+Write each field as `name: Declared[type] = field(kind)`, in the class itself. `Nullable`: `None` is an answer, but must be said. `default=`: it may be left out. Records never change. Wrong values raise `RecordError`, with `.errors`; a wrong description `DefinitionError`. A record class takes no keywords: `order=True` passes the type checkers, and Python raises `TypeError`.
 
 ## Values from outside: a typed answer
 
@@ -43,7 +43,18 @@ assert [one.name for one in values_of(fern).items if not one.given] == ["bed"]
 
 The answer is `Accepted(value)` or `Rejected(errors)`, with everything wrong at once. A schema that doesn't extend the record's own raises `DefinitionError`. A mapping is read by `[name]`, once; what it raises is its own. An error is a `SchemaFault`: `Refused`, `UnknownField`, or `WrongType` for no mapping or a key that is no text. `values_of` tells what was given.
 
-The kinds, with settings, value and faults. Settings are named; `minimum` and `maximum` may be left out. Each also has `Absence`: `IsMissing`, `IsNull`, `WrongType`.
+## Wrong shapes
+
+```python
+from dotmac_core.fields import WrongType
+
+assert record_from(Plant, None) == Rejected((WrongType(),))
+assert record_from(Plant, {1: "Fern"}) == Rejected((WrongType(),))
+```
+
+## The kinds
+
+With their settings, value and faults. Settings are named; `minimum` and `maximum` may be left out. Each also has `Absence`: `IsMissing`, `IsNull`, `WrongType`.
 
 - `text_field`: `TextField(max_length, min_length=1)`, `str` of one line. `TextFault`: `IsEmpty`, `ForbiddenCharacter`, `TooShort`, `TooLong`.
 - `integer_field`: `IntegerField(minimum, maximum)`, `int` of 64 bits. `IntegerFault`: `TooSmall`, `TooLarge`.
@@ -121,6 +132,51 @@ assert problems(EvenField(), good=(0, 4), wrong=(3,)) == ()
 Use it as `field(EvenField())`. A setting is one more line in the class, such as `most: int = 100`; refuse a wrong one in `__post_init__` with `DefinitionError(setting, rule)`, two texts, kept as `.setting` and `.rule`. Settings and values can't change. `validate` takes any object: declaring a field already asks it about `None` and the default. A record takes only the exact `value_type`, and null only for null. All else is `WrongType`, also if the kind raises an `Exception` or gives no proper answer (a refusal holds exactly a `tuple` of at least one fault); `problems` names both. It gives a tuple of texts, empty if all is well, but misses a fault that holds the refused value: avoid it.
 
 To let data choose it, add to `Kinds((*BUILT_IN, ...))` `ReadyKind("garden.even", EvenField())`, or `KindWithSettings("garden.even", record=EvenSettings, make=make_even)`: a record of settings and a function that makes the kind from it. A `DefinitionError(setting, rule)` raised there reaches data as that `WrongSetting`; any other `Exception` as one whose `setting` is `"settings"`. If it gives no field, that raises `DefinitionError`. Read a value with `values_of(record).read_by("own.count", EvenField())`. K05.1b: `tuple[int, int]`.
+
+## Wrong kinds
+
+A mistake in a kind is a typed answer too: another type, null for what wasn't null, no answer or an `Exception` is `WrongType`; a `make` that raises other than `DefinitionError` is `WrongSetting` of `settings`.
+
+```python
+from dotmac_core.kinds import KindWithSettings, WrongSetting
+
+
+@dataclass(frozen=True, slots=True)
+class Careless(FieldType[int, Absence]):
+    @property
+    @override
+    def value_type(self) -> type[int]:
+        return int
+
+    @override
+    def validate(self, value: object) -> Accepted[int] | Rejected[Absence]:
+        if type(value) is not str:
+            return absence(value)
+        return Accepted({"yes": True}[value])  # a bool, or a KeyError
+
+
+class Counted(Record):
+    count: Declared[int] = field(Careless())
+
+
+wrong = Rejected((Refused("count", (WrongType(),)),))
+assert record_from(Counted, {"count": "yes"}) == wrong  # another type
+assert record_from(Counted, {"count": "no"}) == wrong  # raises
+
+
+class Most(Record):
+    most: Declared[int] = field(IntegerField(), default=100)
+
+
+def broken(settings: Most) -> EvenField:
+    raise KeyError(settings.most)
+
+
+kinds = Kinds((KindWithSettings("garden.broken", record=Most, make=broken),))
+made = kinds.build("garden.broken", {}, null=False)
+assert isinstance(made, Rejected)
+assert [type(one) for one in made.errors] == [WrongSetting]
+```
 
 ## Limits
 
