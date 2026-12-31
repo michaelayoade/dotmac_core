@@ -657,6 +657,10 @@ class SaysItHolds(tuple[object, ...]):
     def __bool__(self) -> bool:
         return True
 
+    @override
+    def __ne__(self, other: object) -> bool:
+        return True
+
 
 class WontSay(tuple[object, ...]):
     """An empty tuple that raises where it is asked how much it holds."""
@@ -668,6 +672,10 @@ class WontSay(tuple[object, ...]):
         raise RuntimeError
 
     def __bool__(self) -> bool:
+        raise RuntimeError
+
+    @override
+    def __ne__(self, other: object) -> bool:
         raise RuntimeError
 
 
