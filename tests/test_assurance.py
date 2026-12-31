@@ -45,6 +45,11 @@ def test_eligible_and_impact(tmp_path: Path) -> None:
     assert "Downstream: K06b, K19e" in summary
 
 
+def test_live_k17a_requires_k12a() -> None:
+    rows = assurance.check_sources(assurance.ROOT)
+    assert "K12a" in rows["K17a"].after
+
+
 def test_historical_acceptance_is_not_current(tmp_path: Path) -> None:
     workspace = make_workspace(tmp_path)
     (workspace / "docs/kernel-plan/WORK.md").write_text(

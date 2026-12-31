@@ -4,6 +4,17 @@
 
 Use this index to find material project decisions across assignments. Before reopening a question, check whether the scope, evidence, underlying assumption or authorised direction has changed. Routine assignments, ordinary staffing changes and check results stay in their existing records.
 
+## Current authority
+
+Use the [decision hierarchy](../../ROADMAP.md#decision-hierarchy) first. Apply the latest authorised direction for the same scope. Preserve the original record, its evidence and any limits that still apply. When direction changes, link both decisions, identify the clauses replaced, update active instructions and brief existing branches before their next handoff. Reconcile an unclear conflict before relying on the disputed permission. Continue independent work.
+
+| Topic | Governing direction | Superseded or limited |
+|---|---|---|
+| Policy and delivery | DEC-001 and DEC-002, with the role split in DEC-007 | No inferred policy or authority from a prior example, report or technical sign-off. |
+| Staffing and pace | DEC-004 autonomous dispatch, DEC-005 and DEC-006 | DEC-003 and the numerical limit in DEC-004 are historical. Workspace and runtime limits, single writers and independent review still apply. |
+| Implementation | DEC-007 | Earlier exceptions allowing the coordinator to build small changes are retired. |
+| Roadmap execution | DEC-008 | Earlier requests for fresh owner approval of covered work are superseded. The coordinator still assigns eligible work. P5 selection, publication, deployment and the other decisions listed as reserved in DEC-008 remain with the owner. |
+
 ## Recorded direction
 
 The following entries point to the project guidance in `dotmac_core@18a36f75829263da700e35e33300dd973fe65a41` on 31 December 2026. The links open current files. Check the pinned version for historical context and the latest applicable instructions for today's decisions.
@@ -22,7 +33,7 @@ The following entries point to the project guidance in `dotmac_core@18a36f758292
 
 **DEC-006 · 31 December 2026 · Maximise verified delivery speed.** Apply [DP08–DP20](../../ROADMAP.md#coordinator-decision-principles) and the [speed and risk decisions](README.md#speed-and-risk-decisions). The coordinator dispatches useful independent work as soon as it is ready and reallocates resources at each handoff. Waiting for an entire batch delays unrelated work. Launching overlapping changes creates rework. Use elapsed time to verified completion, queue delays, escaped defects, correction effort and measured cost to judge the effect. Change the allocation if contention or rework erodes the gain. DEC-005 and all technical gates remain in force.
 
-**DEC-007 · 31 December 2026 · The coordinator doesn't implement.** Michael: "stay as coordinator and not implementer so that you can fulfil your role". The coordinator dispatches, checks real changes against the plan, integrates, decides and records. Code, tests, specifications, guides and repairs, small ones too, go to a builder or designer, and another reader checks them. This narrows the option in the [staffing table](README.md#agent-limits) that the coordinator builds a small change. The queue, the defect and decision registers and the acceptance records stay the coordinator's. Applies DP11 and DP14. Reason: whoever writes loses sight of the whole plan, and can't judge that work independently. Reassess if small repairs wait on a free builder.
+**DEC-007 · 31 December 2026 · The coordinator doesn't implement.** Michael: "stay as coordinator and not implementer so that you can fulfil your role". The coordinator dispatches, checks real changes against the plan, integrates, decides and records. Code, tests, specifications, guides and repairs, small ones too, go to a builder or designer, and another reader checks them. This supersedes the former small-change exception in the [staffing table](README.md#agent-limits). The queue, the defect and decision registers and the acceptance records stay the coordinator's. Applies DP11 and DP14. Reason: whoever writes loses sight of the whole plan, and can't judge that work independently. Reassess if small repairs wait on a free builder.
 
 **DEC-008 · 31 December 2026 · Access to implement the roadmap.** Michael: "you are the coordinator, i give you all access to implement the roadmmap as described". Read by the coordinator as follows, and to be corrected by Michael if he meant otherwise.
 
@@ -34,6 +45,12 @@ The following entries point to the project guidance in `dotmac_core@18a36f758292
 | P4.1 as a design now. P4.2 to P4.5 when each step's entry conditions hold | Spending, licences, accepting a risk, legal readings, deleting what others made |
 
 No gate, review or safeguard changes by it. Applies DP23 and DP27.
+
+**DEC-009 · 31 December 2026 · Align current instructions and learn from implementation gaps.** Michael asked to align the master plan with the review and use incidents to improve delivery. The coordinator applies DP11, DP23, DP26 and DP27 within DEC-005–008. Retain past decisions and evidence for their original scope. The supersession rules above replace conflicting delivery instructions only. No new authority, acceptance or risk waiver follows.
+
+At `8e5eeb3`, K17a's handoff required K12a for code but the queue's `After` column omitted it. The report therefore missed K17a in K12a's impact list. Design acceptance stays intact. The [live dependency regression](../../tests/test_assurance.py) failed before the correction and passed afterwards. Independent review confirmed the edge, its impact and the unchanged design status. The 29 assurance tests passed.
+
+**Prevention follow-up · pending.** The coordinator owns the [next dependency handoff](README.md#learning-from-implementation-gaps). The independent reviewer derives the required inputs from the specification before comparing them with the queue and impact report. Expect every required input to block implementation while unresolved and every affected consumer to appear in the report. Record the outcome against DEC-009 at that handoff. If a dependency is missed, hold the affected implementation, reopen invalidated claims and revise the check.
 
 ## Recording a material choice
 

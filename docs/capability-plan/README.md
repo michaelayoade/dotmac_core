@@ -2,7 +2,7 @@
 
 [Master roadmap](../../ROADMAP.md) · [Kernel dependencies](../kernel-plan/WORK.md) · [Domain qualification](../domain-plan/ACCEPTANCE.md)
 
-**Proposed design only.** No module, repository or implementation is assigned. The first proof should answer one question. Can two independently configured applications install exactly the same capability and obtain the right authorised result, without either foundation knowing which application is running?
+**[DEC-008](../engineering/DECISIONS.md#subsequent-direction) authorises P4.1 design now.** The coordinator assigns P4.2–P4.5 as their entry conditions hold. GitHub publication, release and deployment remain reserved. The first proof should answer one question. Can two independently configured applications install exactly the same capability and obtain the right authorised result, without either foundation knowing which application is running?
 
 ## Candidate proof · record a calendar decision
 
@@ -31,12 +31,12 @@ The following labels are local to this proposal. They do not add prerequisites t
 | Step | Earliest entry | Evidence for exit |
 |---|---|---|
 | P4.1 · Contract | Design only, before code | Named fact owner, typed operation, input trust boundary, grants, field requirements, error mapping, allowed reads and writes, policy provenance, failure and recovery table. Obtain independent review. |
-| P4.2 · Assembly experiment | P4.1 reviewed, relevant domain Q, K19b and separate assignment | Install the same independent module wheel into two headless assemblies. Resolve its declarations using public contracts. Vary policy and an optional extension. The base declaration and other assembly are unchanged. No persistence claim. |
+| P4.2 · Assembly experiment | P4.1 reviewed, relevant domain Q, K19b accepted and coordinator dispatch under DEC-008 | Install the same independent module wheel into two headless assemblies. Resolve its declarations using public contracts. Vary policy and an optional extension. The base declaration and other assembly are unchanged. No persistence claim. |
 | P4.3 · Authorised operation | P4.2 plus accepted authority, storage and command rows, including K16d and K14a–b for this fixture | Prove the public operation and authorised readback on restricted PostgreSQL. Include denials, replay, forced rollback and concurrent duplicate requests. Require later K rows before claiming their features. |
 | P4.4 · Operational lifecycle | P4.3, K19c and relevant recovery and publication guarantees | Disable, restart, re-enable, migrate, back up, restore, revalidate access, replay and execute again. Prove another assembly remains unaffected. |
 | P4.5 · Independent qualification | P4.4 and K19e, with qualified versions of every consumed library | Rebuild outside the source checkout and repeat the proof on the final pinned artifacts with an independent reviewer. No edits to the Kernel or domain library. Identify precisely which operations and configurations passed. |
 
-P4 implementation requires a separate assignment. Keep every module, migration, fixture and consumer outside the two foundations. K19d/e continue to use the Kernel's synthetic fixtures. P4 is downstream and never a dependency of K19. If a capability exposes a missing universal mechanism, return a minimal domain-free example to the Kernel queue. Return a new domain rule to P3 discovery.
+The coordinator records the module, workspace, owner, reviewer and entry evidence for each eligible P4 step. Keep every module, migration, fixture and consumer outside the two foundations. K19d/e continue to use the Kernel's synthetic fixtures. P4 is downstream and never a dependency of K19. If a capability exposes a missing universal mechanism, return a minimal domain-free example to the Kernel queue. Return a new domain rule to P3 discovery.
 
 ## Minimum acceptance cases
 
