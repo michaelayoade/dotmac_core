@@ -1,9 +1,10 @@
 """Refuse what would let a type checker pass what it should not.
 
 A stub beside a module is read in the module's place, so there is none under
-``tools``, ``src`` or ``tests``. An ignore under ``tools`` or ``src`` names its
-code and has its reason, on its line or on the line straight above. A comment
-that sets a checker for its file is refused there as well.
+``tools``, ``src`` or ``tests``. In what the type checkers judge, an ignore has
+one spelling, and a comment that mentions an ignore or a setting of a checker in
+any other way is refused. So is a line that starts like such a setting, wherever
+it stands: mypy reads it in a docstring too.
 
     python tools/sources.py    (judges the folder it is run in)
 """
@@ -17,50 +18,67 @@ import tokenize
 from pathlib import Path
 from typing import Final
 
+import check
+
 STUBLESS: Final = ("tools", "src", "tests")
-JUDGED: Final = ("tools", "src")
-IGNORE: Final = re.compile(r"#\s*(?:type|pyright)\s*:\s*ignore")
-NAMED: Final = re.compile(r"#\s*(?:type|pyright)\s*:\s*ignore\[[^\]]+\]")
-REASON: Final = re.compile(r"\s*#\s*[^\s#]")
-SETTING: Final = re.compile(r"#\s*(?:mypy\s*:|pyright\s*:(?!\s*ignore))")
+#: Judged as a whole; of the tests, the files that ``check.TYPED`` names.
+FOLDERS: Final = ("tools", "src")
+MENTION: Final = re.compile(
+    r"type\s*:\s*ignore|(?<![\w-])(?:pyright|mypy)\s*:", re.IGNORECASE
+)
+SETTING: Final = re.compile(r"\s*#\s*(?:pyright|mypy)\s*:", re.IGNORECASE)
+CODE: Final = r"[a-z][a-z0-9-]*"
+#: The one spelling, and behind it the reason if it stands on the same line.
+ALLOWED: Final = re.compile(
+    rf"# type: ignore\[{CODE}(?:, {CODE})*\](?P<reason>  # .*)?"
+)
+WORDS: Final = re.compile(r"[A-Za-z]{2}")
+SAID: Final = (
+    "the one spelling is `# type: ignore[code]  # the reason`, at the end of a line "
+    "of code: `[code, code]` for two, no space before `[`, the reason there or in a "
+    "comment straight above; no other comment mentions an ignore or a setting"
+)
 
 
-def _explains(line: str) -> bool:
-    """Say whether a line is a comment of words: no code, no ignore."""
-    said = line.strip()
-    return bool(REASON.match(said)) and not IGNORE.search(said)
+def _words(comment: str) -> bool:
+    """Say whether a comment can be a reason: words, and no ignore or setting."""
+    return bool(WORDS.search(comment)) and not MENTION.search(comment)
 
 
-def refusals(text: str) -> list[tuple[int, str]]:
-    """Give the line of every comment that is refused, and why."""
+def refusals(text: str) -> list[int]:
+    """Give each line that mentions an ignore or a setting in a refused way."""
     lines = text.splitlines()
-    found: list[tuple[int, str]] = []
+    found = {row for row, line in enumerate(lines, 1) if SETTING.match(line)}
+    #: The comments that have a line to themselves, by their line.
+    alone: dict[int, str] = {}
     for token in tokenize.generate_tokens(io.StringIO(text).readline):
         if token.type != tokenize.COMMENT:
             continue
-        row = token.start[0]
-        if SETTING.search(token.string):
-            found.append((row, "a checker gets a setting of its own here"))
-        if not IGNORE.search(token.string):
+        row, column = token.start
+        first = not lines[row - 1][:column].strip()
+        if first:
+            alone[row] = token.string
+        if not MENTION.search(token.string):
             continue
-        named = NAMED.search(token.string)
-        above = lines[row - 2] if row > 1 else ""
-        if not (
-            named and (REASON.match(token.string[named.end() :]) or _explains(above))
-        ):
-            found.append((row, "a type: ignore names its code and has its reason"))
-    return found
+        right = ALLOWED.fullmatch(token.string)
+        reason = right["reason"] if right else None
+        explained = _words(reason or alone.get(row - 1, ""))
+        # Alone on its line an ignore can answer for the whole file.
+        if first or not right or not explained:
+            found.add(row)
+    return sorted(found)
 
 
 def main() -> int:
-    """Judge the folders under the one this runs in."""
+    """Judge what stands under the folder this runs in."""
     stubs = [path for one in STUBLESS for path in Path(one).rglob("*.pyi")]
-    judged = [path for one in JUDGED for path in Path(one).rglob("*.py")]
+    judged = [path for one in FOLDERS for path in Path(one).rglob("*.py")]
+    judged += [path for path in map(Path, check.TYPED) if path.is_file()]
     found = [f"{path}: a stub is read in place of its module" for path in stubs]
     found += [
-        f"{path}:{row}: {why}"
+        f"{path}:{row}: {SAID}"
         for path in judged
-        for row, why in refusals(path.read_text(encoding="utf-8"))
+        for row in refusals(path.read_text(encoding="utf-8"))
     ]
     if not (stubs or judged or any(Path("tests").rglob("*.py"))):
         found = ["sources: no file to check"]

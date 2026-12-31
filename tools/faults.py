@@ -410,9 +410,10 @@ def _run(
     """
     with tempfile.TemporaryDirectory() as made:
         copied = Path(made) / "src"
-        # The signature of ``ignore_patterns`` brings in an implicit Any.
-        ignored = shutil.ignore_patterns("__pycache__")  # type: ignore[misc]
-        shutil.copytree(SOURCE, copied, ignore=ignored)  # type: ignore[misc]  # the same
+        ignored: Callable[[str, list[str]], set[str]] = shutil.ignore_patterns(
+            "__pycache__"
+        )
+        shutil.copytree(SOURCE, copied, ignore=ignored)
         (copied / path.relative_to(SOURCE)).write_text(faulty, encoding="utf-8")
         report = Path(made) / "report"
         try:
