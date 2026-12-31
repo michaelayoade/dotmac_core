@@ -481,8 +481,21 @@ def wrong_link(target: object, written: object, on_delete: object) -> str:
         (None, "None"),
         (10**5000, "int"),
         (Unshown(), "Unshown"),
+        (" sample.node", " sample.node"),
+        ("sample.node ", "sample.node "),
+        ("sample.\u212a", "sample.\u212a"),
     ],
-    ids=["one part", "three parts", "empty", "none", "long", "unshown"],
+    ids=[
+        "one part",
+        "three parts",
+        "empty",
+        "none",
+        "long",
+        "unshown",
+        "space before",
+        "space after",
+        "kelvin",
+    ],
 )
 def test_a_wrong_target_is_refused(target: object, shown: str) -> None:
     w = gives(declared)

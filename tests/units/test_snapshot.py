@@ -568,3 +568,10 @@ def test_a_record_class_without_a_hash_has_one_in_every_answer() -> None:
     for one in (doctype, ref, shot, gives(NoLifecycle, doctype)):
         number = gives(hash, one)
         assert type(number) is int
+
+
+@pytest.mark.parametrize("name", ["Node ", "\u212aid"])
+def test_the_text_between_the_brackets_is_kept_as_written(name: str) -> None:
+    written = gives(getitem, Ref, name)
+    (part,) = written.__args__
+    assert part.__forward_arg__ == name

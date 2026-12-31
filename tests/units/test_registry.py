@@ -623,6 +623,7 @@ def test_a_class_that_is_not_there(make: Callable[[], object], shown: str) -> No
         (lambda: "sample.\x00", "sample.\x00"),
         (lambda: gives(declared).Node, ""),
         (lambda: " sample.node", " sample.node"),
+        (lambda: "sample.\u212a", "sample.\u212a"),
         (lambda: "node", "node"),
     ],
 )
@@ -1079,3 +1080,10 @@ def test_a_registry_has_a_hash_also_where_a_class_or_a_setting_has_none() -> Non
     first = gives(hash, one)
     second = gives(hash, two)
     assert first == second
+
+
+@pytest.mark.parametrize("name", [" sample", "sample ", "\u212a"])
+def test_a_name_near_that_of_an_owner_is_refused(name: str) -> None:
+    refused = refuses(DefinitionError, Owner, name, ())
+    words = "must be ASCII letters, digits and _, starting with a letter"
+    assert str(refused) == f"{name}: {words}"

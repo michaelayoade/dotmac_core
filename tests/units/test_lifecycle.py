@@ -686,6 +686,9 @@ NAME = "must be ASCII letters, digits and _, starting with a letter"
 WRONG_NAMES: list[tuple[Callable[[], object], str]] = [
     (lambda: "", ""),
     (lambda: "a b", "a b"),
+    (lambda: " go", " go"),
+    (lambda: "go ", "go "),
+    (lambda: "\u212a", "\u212a"),
     (lambda: "_a", "_a"),
     (lambda: None, "None"),
     (lambda: Text("go"), "go"),
@@ -1178,3 +1181,14 @@ def test_an_unhashable_record_class_has_a_lifecycle_with_a_hash() -> None:
     life = gives(Lifecycle, kind, record.state, start=State.NEW, moves=(the().READY,))
     number = gives(hash, life)
     assert type(number) is int
+
+
+@pytest.mark.parametrize("near", [" K", "K ", "\u212a"])
+def test_a_text_near_a_code_or_a_need_is_another(near: str) -> None:
+    life = of(gives(Move, "K", State.NEW, State.DONE, needs=("K",)))
+    unknown = gives(Rejected, (gives(UnknownMove),))
+    same = gives(eq, gives(life.after, near, State.NEW, frozenset({"K"})), unknown)
+    assert same
+    blocked = gives(Rejected, (gives(Blocked, ("K",)),))
+    same_2 = gives(eq, gives(life.after, "K", State.NEW, frozenset({near})), blocked)
+    assert same_2
