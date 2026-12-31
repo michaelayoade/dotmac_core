@@ -168,3 +168,12 @@ for the exact class (`other_classes`).
 A comparison that sorts the values of a frozenset changes nothing for values that can
 be shown; one that can't (a whole number of 5,001 digits) makes it raise, and equal
 ones are no longer equal. `unshowable_values` holds it.
+
+## The independent replay on 86e8c15
+
+Three faults of `snapshot.py` weren't noticed by the row's own tests. Two now are: a class
+between the brackets of `Ref[...]` becoming its name (`blind/links2.json#3`), and `__eq__`
+answering `NotImplemented` (`blind/links3.json#15`). The third, the record checked before the
+version (`blind/links3.json#9`), is left: K06b's paper says at line 37, "Where several of
+these are broken at once, which is told first isn't promised."
+

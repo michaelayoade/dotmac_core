@@ -207,3 +207,4 @@ is) and is now held by `own_names`. Two are left out, as the coordinator judged 
 the needs that are answered may be the move's own tuple or an equal one, and no paper
 promises which; a move equal to itself without comparing its parts shows only after the
 module is reloaded or in a subclass of a final class, and no paper promises that either.
+In `planted.json` the two are L6 (the needs) and L12 (the move equal to itself).

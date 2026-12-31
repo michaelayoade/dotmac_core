@@ -7,7 +7,7 @@ from decimal import Decimal
 from functools import cache, partial
 from operator import eq, getitem, ne
 from types import SimpleNamespace
-from typing import ClassVar, final, override
+from typing import ClassVar, final, get_args, override
 from uuid import UUID
 from weakref import proxy
 
@@ -464,7 +464,13 @@ def test_a_snapshot_is_equal_only_to_its_own_class() -> None:
         the().ONE.at, the().NODE, 1, gives(record_from, the().Node, {"name": "a"}).value
     )
     got = gives(Snapshot.__eq__, real, the().Hollow())
-    assert not got
+    assert got is False
+
+
+def test_a_class_between_the_brackets_stays_that_class() -> None:
+    written = gives(getitem, Ref, the().Node)
+    parts = gives(get_args, written)
+    assert parts == (the().Node,)
 
 
 def test_equal_versions_in_objects_of_their_own() -> None:
