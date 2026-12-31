@@ -6,10 +6,11 @@ a small table of what it says to each choice, a wrong definition names its field
 
 from collections.abc import Iterator
 from dataclasses import dataclass
+from functools import partial
 from itertools import permutations, product
 from typing import ClassVar, final, override
 
-from apart import apart, several
+from apart import alike, apart, refused_each_time, several
 from fixed import gives, said
 
 from dotmac_core.boolean_field import BooleanField
@@ -386,4 +387,203 @@ def test_a_default_is_judged_each_time() -> None:
             if apart(answer) != expected:
                 wrong.append((most, default, answer))
     LimitedField.most = 9
+    assert not wrong, wrong
+
+
+def test_members_schemas_and_faults_differ_in_one_part() -> None:
+    text = TextField(max_length=3)
+    wider = TextField(max_length=4)
+    one = partial(Member, "a", text, default="x", source="hr")
+    wrong = alike(
+        one,
+        partial(Member, "ab", text, default="x", source="hr"),
+        partial(Member, "a", wider, default="x", source="hr"),
+        partial(Member, "a", text, default="y", source="hr"),
+        partial(Member, "a", text, source="hr"),
+        partial(Member, "a", text, default="x", source="hrplus"),
+        partial(Member, "a", text, default="x"),
+    )
+    members = (Member("a", text), Member("ab", text))
+    wrong += alike(
+        partial(Schema, "Made", members),
+        partial(Schema, "Made2", members),
+        partial(Schema, "Made", members[:1]),
+        partial(Schema, "Made", members[::-1]),
+        partial(Schema, "Made", (members[0], Member("ab", wider))),
+    )
+    wrong += alike(
+        partial(Refused, "a", (WrongType(),)),
+        partial(Refused, "ab", (WrongType(),)),
+        partial(Refused, "a", (IsNull(),)),
+        partial(Refused, "a", ()),
+    )
+    wrong += alike(
+        partial(UnknownField, "a"),
+        partial(UnknownField, "ab"),
+        partial(Refused, "a", ()),
+    )
+    assert not wrong, wrong[:3]
+
+
+def test_names_that_begin_alike_and_refusals_made_again() -> None:
+    text = TextField(max_length=3)
+    part = Schema("Part", (Member("a", text), Member("ab", text)))
+    full = gives(gives(part.extended, "hr", part).extended, "hrplus", part)
+    wrong = []
+    for source, count in (("", 2), ("hr", 2), ("hrplus", 2), ("h", 0), ("hrp", 0)):
+        if len(gives(full.part, source)) != count:
+            wrong.append((source, "members"))
+    wrong += [
+        (source, "is free")
+        for source in ("h", "hrp", "hrpluss")
+        if said(full.extended, source, part) != "made"
+    ]
+    for source in ("hr", "hrplus"):
+        words = f"DefinitionError: {source}: is already a source"
+        wrong += refused_each_time(
+            words,
+            partial(full.extended, source, part),
+            partial(full.extended, "other", part),
+        )
+    given = {"a": "x", "ab": "y", "hr.a": "x", "hr.ab": "y"}
+    given |= {"hrplus.a": "x", "hrplus.ab": "y"}
+    for name in ("", "abc", "b", "hr.", "hr.abc", "h.a", "hrp.a", "hrplusx.a"):
+        answer = gives(full.validate, given | {name: "z"})
+        if apart(answer) != (Rejected, several((UnknownField, apart(name)))):
+            wrong.append((name, answer))
+    twice = (Member("a", text), Member("ab", text), Member("a", text))
+    wrong += refused_each_time(
+        "DefinitionError: a: must be there once",
+        partial(Schema, "Made", twice),
+        partial(Schema, "Made", twice[:2]),
+    )
+    wrong += refused_each_time(
+        "DefinitionError: Made: must have a field",
+        partial(Schema, "Made", ()),
+        partial(Schema, "Made", twice[:2]),
+    )
+    wrong += refused_each_time(
+        "DefinitionError: a: the default must be a value that the field accepts",
+        partial(Member, "a", text, default="long"),
+        partial(Member, "a", text, default="x"),
+    )
+    lines = [GOOD.format(name) for name in ("a", "ab")]
+    lines.append("other: Declared[str] = 'a'")
+    words = "DefinitionError: other: must be declared with field(...)"
+    answers = [define(one) for one in (lines, lines, lines[:2], lines)]
+    if answers != [words, words, "made", words]:
+        wrong.append(answers)
+    assert not wrong, wrong[:3]
+
+
+#: Whether the value was given.
+GIVEN = True
+TWINS = (("point", "points"), ("crm.point", "crm.points"), ("hr.two", "hr.twos"))
+
+
+def two_fields(key: str, most: int = 3) -> Schema:
+    """Make a schema of one field with that key, its own or from a source."""
+    source, _, name = key.rpartition(".")
+    one = Member(name, TextField(max_length=most), source=source)
+    return Schema("Made", (one,))
+
+
+def test_keys_that_begin_alike_are_two_keys() -> None:
+    text = TextField(max_length=3)
+    wrong = []
+    for short, long in TWINS:
+        source = short.rpartition(".")[0]
+        for first, second in permutations((short, long)):
+            members = tuple(
+                Member(key.rpartition(".")[2], text, source=source)
+                for key in (first, second)
+            )
+            if said(Schema, "Made", members) != "made":
+                wrong.append((first, second, "two keys"))
+                continue
+            schema = Schema("Made", members)
+            answer = gives(schema.validate, {first: "x", second: "y"})
+            held = (
+                Values,
+                several(
+                    (Value, apart(first), apart("x"), apart(GIVEN)),
+                    (Value, apart(second), apart("y"), apart(GIVEN)),
+                ),
+            )
+            if apart(answer) != (Accepted, held):
+                wrong.append((first, second, answer))
+        for one, other in permutations((short, long)):
+            answer = gives(two_fields(one).validate, {other: "x"})
+            faults = several(
+                (Refused, apart(one), several((IsMissing,))),
+                (UnknownField, apart(other)),
+            )
+            if apart(answer) != (Rejected, faults):
+                wrong.append((one, other, answer))
+    assert not wrong, wrong[:3]
+
+
+def test_a_source_that_is_no_name_is_refused() -> None:
+    name = "must be ASCII letters, digits and _, starting with a letter"
+    text = TextField(max_length=3)
+    wrong = []
+    for bad in ("_x", "a.b", " "):
+        wrong += refused_each_time(
+            f"DefinitionError: {bad}: {name}",
+            partial(Member, "a", text, source=bad),
+            partial(Member, "a", text, source="hr"),
+        )
+    assert not wrong, wrong
+
+
+def test_names_of_a_class_body_that_begin_alike() -> None:
+    wrong = []
+    declared = "must be declared with field(...)"
+    one, two = GOOD.format("ab"), "a = field(TextField(max_length=3))"
+    cases = [
+        # Written without a field, though a longer name has one.
+        ([one, "a: Declared[str]"], f"DefinitionError: a: {declared}"),
+        # A field without its type, though a longer name has one.
+        (
+            [two, one],
+            "DefinitionError: a: must have its type written as Declared[str]",
+        ),
+        (['"""Text."""', "_: Declared[str]"], f"DefinitionError: _: {declared}"),
+        (["__doc__x__ = 1", one], f"DefinitionError: __doc__x__: {declared}"),
+        (["__module__x__ = 1", one], f"DefinitionError: __module__x__: {declared}"),
+    ]
+    for lines, words in cases:
+        answers = [define(x) for x in (lines, lines, [one], lines)]
+        if answers != [words, words, "made", words]:
+            wrong.append((lines, answers))
+    for written, fits in (
+        ("Declared[str]", True),
+        ("x.Declared[str]", True),
+        ("NotDeclared[str]", False),
+        ("Declareds[str]", False),
+        ("Declare[str]", False),
+        ("Declared[str]x", False),
+    ):
+        answer = define([f"a: '{written}' = field(TextField(max_length=3))"])
+        rule = "a: must have its type written as Declared[str]"
+        if answer != ("made" if fits else f"DefinitionError: {rule}"):
+            wrong.append((written, answer))
+    for first, second in permutations(("point", "points")):
+        answer = define([GOOD.format(first), GOOD.format(second)])
+        if answer != "made":
+            wrong.append((first, second, answer))
+    assert not wrong, wrong[:3]
+
+
+def test_the_name_of_a_schema_that_begins_alike() -> None:
+    class Made(Record):
+        a: Declared[str] = field(TextField(max_length=3))
+
+    wrong = []
+    own = (Member("a", TextField(max_length=3)),)
+    good = partial(record_from, Made, {"a": "x"}, Schema("Made", own))
+    for name in ("Mad", "Mades"):
+        words = f"DefinitionError: {name}: must be the schema of Made, extended"
+        bad = partial(record_from, Made, {"a": "x"}, Schema(name, own))
+        wrong += refused_each_time(words, bad, good)
     assert not wrong, wrong

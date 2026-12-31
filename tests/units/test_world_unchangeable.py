@@ -9,11 +9,12 @@ from dataclasses import dataclass, field
 from datetime import UTC, date, datetime, time, timedelta, timezone, tzinfo
 from decimal import Decimal
 from enum import Enum
-from functools import cached_property
+from functools import cached_property, partial
 from itertools import product
 from typing import override
 from uuid import UUID
 
+from apart import refused_each_time
 from fixed import gives, said
 
 from dotmac_core.choice_field import ChoiceField
@@ -195,4 +196,44 @@ def test_every_type_and_every_choice() -> None:
         held = [gives(holds_only_fixed, one) for one in made]
         if any(one is not (at != place) for at, one in enumerate(held)):
             wrong.append((place, bad, held))
+    assert not wrong, wrong
+
+
+def test_an_answer_is_the_same_each_time() -> None:
+    wrong = []
+    for value, fixed in ((([1],), False), ((1,), True), ({1}, False), ([1], False)):
+        answers = [gives(cannot_change, value) for _ in range(3)]
+        if any(one is not fixed for one in answers):
+            wrong.append((value, answers))
+    for kind, fixed in ((list, False), (int, True), (Thawed, False), (Frozen, True)):
+        answers = [gives(makes_unchangeable, kind) for _ in range(3)]
+        if any(one is not fixed for one in answers):
+            wrong.append((kind.__name__, answers))
+    listed = Enum("Listed", [("a", [1])])
+    plain = Enum("Plain", [("a", 1)])
+    wrong += refused_each_time(
+        "DefinitionError: choices: must hold only what can't change",
+        partial(ChoiceField, choices=listed),
+        partial(ChoiceField, choices=plain),
+    )
+    assert not wrong, wrong[:3]
+
+
+def test_names_on_a_choice_that_begin_alike() -> None:
+    wrong = []
+    for name, fixed in (
+        ("_value_x", True),
+        ("_value", True),
+        ("_x", True),
+        ("x_", False),
+        ("x_y", False),
+        ("values", False),
+    ):
+
+        class Marked(Enum):
+            ONE = 1
+
+        setattr(Marked.ONE, name, [1])
+        if gives(holds_only_fixed, Marked.ONE) is not fixed:
+            wrong.append(name)
     assert not wrong, wrong

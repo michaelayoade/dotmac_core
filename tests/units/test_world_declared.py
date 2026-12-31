@@ -1,8 +1,9 @@
 """Every small case of declaring a field: names, places, and a second use."""
 
+from functools import partial
 from itertools import product
 
-from apart import apart
+from apart import alike, apart, refused_each_time
 from fixed import gives, said
 
 from dotmac_core.declared import (
@@ -142,3 +143,38 @@ def test_every_reading_of_a_value_and_two_records_side_by_side() -> None:
         if answer != "AttributeError: a value can't be set":
             wrong.append(("set", answer))
     assert not wrong, wrong
+
+
+def test_declarations_differ_in_one_part() -> None:
+    # The place of a declaration is not promised to count, so it stays None here.
+    def declared(name: str, kind: TextField, default: str) -> object:
+        one = field(kind, default=default)
+        one.__set_name__(Body, name)
+        return one
+
+    wrong = alike(
+        partial(declared, "a", KIND, "x"),
+        partial(declared, "ab", KIND, "x"),
+        partial(declared, "a", TextField(max_length=4), "x"),
+        partial(declared, "a", KIND, "y"),
+    )
+    assert not wrong, wrong
+
+
+def test_a_refused_name_stays_refused() -> None:
+    wrong = []
+    for bad in ("_a", "a.b", ""):
+        words = f"DefinitionError: {bad}: {RULE}"
+        wrong += refused_each_time(
+            words, partial(check_name, bad), partial(check_name, "a")
+        )
+    body = Body()
+    body["a"] = field(KIND)
+    body["ab"] = 1
+    again = field(KIND)
+    wrong += refused_each_time(
+        "DefinitionError: a: must be there once",
+        partial(body.__setitem__, "a", again),
+        partial(body.__setitem__, "ab", 2),
+    )
+    assert not wrong, wrong[:3]

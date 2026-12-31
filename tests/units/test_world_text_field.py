@@ -1,8 +1,9 @@
 """Every small text field: each pair of limits, and text read to its last place."""
 
+from functools import partial
 from itertools import product
 
-from apart import apart, several
+from apart import alike, apart, refused_each_time, several
 from fixed import gives, said
 
 from dotmac_core.fields import (
@@ -105,4 +106,31 @@ def test_every_limit_that_is_no_length() -> None:
             answer = said(TextField, **(limits | {name: bad}))
             if answer != f"DefinitionError: {name}: {rule}":
                 wrong.append((name, bad, answer))
+    assert not wrong, wrong
+
+
+def test_limits_and_faults_told_apart_and_refused_again() -> None:
+    wrong = alike(
+        partial(TextField, max_length=5, min_length=2),
+        partial(TextField, max_length=6, min_length=2),
+        partial(TextField, max_length=5, min_length=1),
+    )
+    wrong += alike(
+        partial(TooShort, 1, 2), partial(TooShort, 2, 2), partial(TooShort, 1, 3)
+    )
+    wrong += alike(
+        partial(TooLong, 1, 2), partial(TooLong, 2, 2), partial(TooLong, 1, 3)
+    )
+    wrong += alike(partial(ForbiddenCharacter, 1), partial(ForbiddenCharacter, 2))
+    wrong += alike(IsEmpty, IsNull)
+    wrong += refused_each_time(
+        "DefinitionError: max_length: is below min_length",
+        partial(TextField, max_length=1, min_length=2),
+        partial(TextField, max_length=2, min_length=1),
+    )
+    one = TextField(max_length=2)
+    for _ in range(3):
+        answer = apart(gives(one.validate, "abc"))
+        if answer != (Rejected, several((TooLong, apart(2), apart(3)))):
+            wrong.append("refused again")
     assert not wrong, wrong

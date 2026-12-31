@@ -3,11 +3,12 @@
 from dataclasses import dataclass
 from datetime import UTC, date, datetime
 from decimal import Decimal
+from functools import partial
 from itertools import product
 from typing import ClassVar, final, override
 from uuid import UUID
 
-from apart import apart
+from apart import alike, apart, refused_each_time
 from fixed import gives, said
 
 from dotmac_core.fields import Accepted, FieldType, Rejected, WrongType
@@ -138,3 +139,55 @@ def test_a_kind_judges_again_at_each_reading() -> None:
     Under.most = {}
     assert not wrong, wrong[:3]
     assert said(seven.read_by, "n", Turns()) == "TypeError: n is refused by Turns"
+
+
+def test_values_differ_in_one_part() -> None:
+    wrong = alike(
+        partial(Value, "a", "x", given=True),
+        partial(Value, "ab", "x", given=True),
+        partial(Value, "a", "y", given=True),
+        partial(Value, "a", "x", given=False),
+    )
+    first, second = Value("a", "x", given=True), Value("ab", "x", given=True)
+    wrong += alike(
+        partial(Values, (first, second)),
+        partial(Values, (first,)),
+        partial(Values, (second, first)),
+        partial(Values, (first, Value("ab", "y", given=True))),
+    )
+    assert not wrong, wrong
+
+
+def test_names_that_begin_alike_and_refusals_made_again() -> None:
+    values = Values((Value("ab", 1, given=True), Value("a", "x", given=True)))
+    wrong = []
+    for name, held in (("a", "x"), ("ab", 1)):
+        if apart(gives(values.of, name)) != apart(held):
+            wrong.append((name, "of"))
+    for name in ("", "abc", "b"):
+        words = f"KeyError: '{name}'"
+        wrong += refused_each_time(
+            words, partial(values.of, name), partial(values.of, "a")
+        )
+    wrong += refused_each_time(
+        "TypeError: a is not of type int",
+        partial(values.read, "a", int),
+        partial(values.read, "a", str),
+    )
+    wrong += refused_each_time(
+        "TypeError: tuple doesn't say what is inside: use read_by",
+        partial(values.read, "a", tuple),
+        partial(values.read, "a", str),
+    )
+    Under.most = {"n": 3}
+    low = Under("n")
+    Under.most["m"] = 9
+    high = Under("m")
+    seven = Values((Value("n", 7, given=True),))
+    wrong += refused_each_time(
+        "TypeError: n is refused by Under",
+        partial(seven.read_by, "n", low),
+        partial(seven.read_by, "n", high),
+    )
+    Under.most = {}
+    assert not wrong, wrong[:3]

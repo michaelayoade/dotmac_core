@@ -196,6 +196,23 @@ def types() -> list[tuple[str, ...]]:
     return found
 
 
+def test_an_answer_is_the_same_each_time() -> None:
+    wrong = []
+    for one, other, same in (
+        ((1,), (True,), False),
+        ((1,), (1,), True),
+        (Decimal("1.0"), Decimal("1.00"), False),
+    ):
+        answers = [gives(is_same, one, other) for _ in range(3)]
+        if any(answer is not same for answer in answers):
+            wrong.append((one, other, answers))
+    for one, other, same in ((int, str, False), (tuple[int], tuple[int], True)):
+        answers = [gives(is_same_type, one, other) for _ in range(3)]
+        if any(answer is not same for answer in answers):
+            wrong.append((one, other, answers))
+    assert not wrong, wrong
+
+
 def test_every_pair_of_written_types() -> None:
     specs = types()
     made = [(written(one), written(one), sense(one)) for one in specs]
@@ -205,4 +222,21 @@ def test_every_pair_of_written_types() -> None:
             answer = gives(is_same_type, one, other)
             if answer is not (said == too):
                 wrong.append((specs[at], specs[to], answer))
+    assert not wrong, wrong[:3]
+
+
+def test_texts_that_begin_alike_are_not_the_same() -> None:
+    wrong = []
+    for short, long in (("point", "points"), ("crm.point", "crm.points"), ("", "a")):
+        for one, other in permutations((short, long)):
+            for first, second in (
+                (one, other),
+                ((one,), (other,)),
+                (frozenset({one}), frozenset({other})),
+                (Three(one, 1, 1), Three(other, 1, 1)),
+            ):
+                if gives(is_same, first, second) is not False:
+                    wrong.append((first, second))
+            if gives(is_same_type, Literal[one], Literal[other]) is not False:
+                wrong.append(("written", one, other))
     assert not wrong, wrong[:3]

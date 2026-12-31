@@ -1,9 +1,10 @@
 """Every small datetime field: limits in UTC, and moments in and out of it."""
 
 from datetime import UTC, date, datetime, timedelta, timezone
+from functools import partial
 from itertools import product
 
-from apart import apart, several
+from apart import alike, apart, refused_each_time, several
 from fixed import gives, said
 
 from dotmac_core.datetime_field import DateTimeField, NotUtc
@@ -85,4 +86,21 @@ def test_every_limit_that_is_no_moment_in_utc() -> None:
         answer = said(DateTimeField, **{name: bad})
         if answer != f"DefinitionError: {name}: must be a datetime in UTC":
             wrong.append((name, bad, answer))
+    assert not wrong, wrong
+
+
+def test_limits_told_apart_and_refused_again() -> None:
+    wrong = alike(
+        partial(DateTimeField, minimum=at(1), maximum=at(2)),
+        partial(DateTimeField, minimum=None, maximum=at(2)),
+        partial(DateTimeField, minimum=at(1), maximum=None),
+        partial(DateTimeField, minimum=at(2), maximum=at(2)),
+        partial(DateTimeField, minimum=at(1), maximum=at(1)),
+    )
+    wrong += alike(NotUtc, IsNull)
+    wrong += refused_each_time(
+        "DefinitionError: minimum: must be a datetime in UTC",
+        partial(DateTimeField, minimum=at(1, None)),
+        partial(DateTimeField, minimum=at(1)),
+    )
     assert not wrong, wrong

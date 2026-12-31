@@ -6,6 +6,7 @@ compared sorted, and none may stand twice.
 """
 
 from dataclasses import dataclass
+from functools import partial
 from itertools import product
 from typing import ClassVar, final, override
 
@@ -341,3 +342,48 @@ class Loose(FieldType[list[int], object]):
 def test_a_kind_that_no_record_takes_says_only_that() -> None:
     answer = gives(problems, Loose(), good=(), wrong=())
     assert answer == ("value: must have values that can't change",)
+
+
+@final
+@dataclass(frozen=True, slots=True)
+class Broken(FieldType[Box, object]):
+    """Breaks each of the chosen rules, and is honest about the rest."""
+
+    rules: frozenset[str]
+
+    @property
+    @override
+    def value_type(self) -> type[Box]:
+        return Box
+
+    @override
+    def validate(self, value: object) -> Accepted[Box] | Rejected[object]:
+        if "foreign" in self.rules and type(value) is bytes:
+            return Accepted(value)
+        if "missing" in self.rules and value is MISSING:
+            return Rejected((WrongType(),))
+        if "good" in self.rules and value == Box(1):
+            return Rejected((WrongType(),))
+        if "wrong" in self.rules and value == Box(30):
+            return Accepted(value)
+        return Boxes().validate(value)
+
+
+BROKEN = {
+    "foreign": "bytes: WrongType is expected",
+    "missing": "nothing given: IsMissing is expected",
+    "good": "good value 1: refused",
+    "wrong": "wrong value 1: accepted",
+}
+
+
+def test_every_set_of_broken_rules_is_told_whole() -> None:
+    wrong = []
+    for chosen in product((False, True), repeat=len(BROKEN)):
+        rules = frozenset(n for n, on in zip(BROKEN, chosen, strict=True) if on)
+        judge = partial(problems, Broken(rules), good=(Box(1),), wrong=(Box(30),))
+        for _ in range(2):
+            answer = gives(judge)
+            if not same(answer, {BROKEN[name] for name in rules}):
+                wrong.append((sorted(rules), answer))
+    assert not wrong, wrong[:3]

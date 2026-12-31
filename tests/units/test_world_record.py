@@ -1,8 +1,9 @@
 """Every small record with fields from elsewhere: two authors, and their parts."""
 
+from functools import partial
 from itertools import permutations, product
 
-from apart import apart
+from apart import alike, apart, refused_each_time
 from fixed import gives, said
 
 from dotmac_core.declared import Declared, field
@@ -194,4 +195,106 @@ def test_every_schema_that_is_not_that_of_the_record() -> None:
         answer = said(record_from, Base, {"a": "q"}, schema)
         if answer != expected:
             wrong.append(("other", answer))
+    assert not wrong, wrong
+
+
+SOURCES = ("hr", "hrplus", "crm")
+PARTS = ("a", "b", *(f"{s}.{n}" for s in SOURCES for n in ("one", "two", "three")))
+
+
+def whole(changed: str = "", sources: tuple[str, ...] = SOURCES) -> Record:
+    """Make a record of every source, maybe with one value changed."""
+    data: dict[str, object] = {"a": "q", "b": 5}
+    for number, source in enumerate(sources):
+        data |= {f"{source}.one": number, f"{source}.two": "x", f"{source}.three": 3}
+    if changed:
+        data[changed] = "y" if changed.endswith(("a", "two")) else 77
+    return made(Base, data, full_schema(sources))
+
+
+def test_records_that_differ_in_one_value_only() -> None:
+    others = [partial(whole, part) for part in PARTS]
+    wrong = alike(whole, *others)
+    for part in PARTS:
+        wrong += alike(partial(whole, part), whole)
+    # The same names and values under another source are other fields.
+    for one, other in permutations(SOURCES, 2):
+        wrong += alike(partial(whole, "", (one,)), partial(whole, "", (other,)))
+    # Two sources hold a value each: swapped, it is another record.
+    swapped = partial(whole, "", ("hrplus", "hr", "crm"))
+    wrong += alike(whole, swapped)
+    assert not wrong, wrong[:3]
+
+
+def test_filled_in_or_said_makes_no_difference() -> None:
+    wrong = alike(
+        partial(made, Base, {"a": "q"}, schema_of(Base)),
+        partial(made, Base, {"a": "q", "b": 2}, schema_of(Base)),
+        partial(made, Other, {"a": "q"}, schema_of(Other)),
+    )
+    said_one = made(Base, {"a": "q", "b": 1}, schema_of(Base))
+    if said_one != made(Base, {"a": "q"}, schema_of(Base)):
+        wrong.append("a default that was said")
+    assert not wrong, wrong
+
+
+def test_a_refusal_is_the_same_each_time() -> None:
+    record = whole()
+    other = schema_of(Other)
+    good = partial(record_from, Base, {"a": "q"})
+    words = "DefinitionError: Other: must be the schema of Base, extended"
+    wrong = refused_each_time(
+        words, partial(record_from, Base, {"a": "q"}, other), good
+    )
+    for source in ("h", "hrp", "hrpluss", "cr", "c"):
+        words = f"DefinitionError: {source}: is not a part declared by Grading"
+        wrong += refused_each_time(
+            words,
+            partial(part_of, record, source, Grading),
+            partial(part_of, record, "hr", Grading),
+        )
+    for number, source in enumerate(SOURCES):
+        part = gives(part_of, record, source, Grading)
+        if held(part) != plain(
+            ("one", number, True), ("two", "x", True), ("three", 3, True)
+        ):
+            wrong.append((source, held(part)))
+    assert not wrong, wrong[:3]
+
+
+def test_added_names_that_begin_alike() -> None:
+    text = TextField(max_length=3)
+
+    def build(source: str, name: str) -> Record:
+        more = Schema("More", (Member(name, text),))
+        schema = schema_of(Base).extended(source, more)
+        return made(Base, {"a": "q", f"{source}.{name}": "x"}, schema)
+
+    wrong = []
+    for source, name, other in (("crm", "point", "points"), ("hr", "two", "twos")):
+        for one, two in permutations((name, other)):
+            wrong += alike(partial(build, source, one), partial(build, source, two))
+    assert not wrong, wrong[:3]
+
+
+class Point(Record):
+    point: Declared[str] = field(TextField(max_length=3))
+
+
+class Points(Record):
+    points: Declared[str] = field(TextField(max_length=3))
+
+
+def test_a_part_with_a_name_that_begins_alike_is_refused() -> None:
+    wrong = []
+    for held_by, asked in permutations((Point, Points)):
+        name = "point" if held_by is Point else "points"
+        schema = schema_of(Base).extended("crm", schema_of(held_by))
+        record = made(Base, {"a": "q", f"crm.{name}": "x"}, schema)
+        words = f"DefinitionError: crm: is not a part declared by {asked.__name__}"
+        wrong += refused_each_time(
+            words,
+            partial(part_of, record, "crm", asked),
+            partial(part_of, record, "crm", held_by),
+        )
     assert not wrong, wrong

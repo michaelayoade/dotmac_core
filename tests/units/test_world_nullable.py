@@ -1,10 +1,11 @@
 """Every small case of null around two kinds, asked in turn and as they change."""
 
 from dataclasses import dataclass
+from functools import partial
 from itertools import product
 from typing import ClassVar, final, override
 
-from apart import apart, several
+from apart import alike, apart, refused_each_time, several
 from fixed import gives, said
 
 from dotmac_core.fields import (
@@ -106,4 +107,24 @@ def test_what_cannot_stand_inside() -> None:
         answer = said(Nullable, bad)
         if answer != f"DefinitionError: field: {rule}":
             wrong.append((bad, answer))
+    assert not wrong, wrong
+
+
+def test_the_field_inside_tells_them_apart_and_is_refused_again() -> None:
+    wrong = alike(
+        partial(Nullable, Upto("one")),
+        partial(Nullable, Upto("two")),
+        partial(Nullable, Word()),
+    )
+    wrapped = Nullable(Word())
+    wrong += refused_each_time(
+        "DefinitionError: field: already accepts null",
+        partial(Nullable, wrapped),
+        partial(Nullable, Word()),
+    )
+    wrong += refused_each_time(
+        "DefinitionError: field: must be a field",
+        partial(Nullable, 1),
+        partial(Nullable, Word()),
+    )
     assert not wrong, wrong

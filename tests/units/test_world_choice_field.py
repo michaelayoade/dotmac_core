@@ -1,9 +1,10 @@
 """Every small choice: each value of two lists, side by side."""
 
 from enum import Enum
+from functools import partial
 from itertools import product
 
-from apart import apart, several
+from apart import alike, apart, refused_each_time, several
 from fixed import gives, said
 
 from dotmac_core.choice_field import ChoiceField
@@ -59,4 +60,17 @@ def test_a_choice_that_cannot_stand_in_any_place() -> None:
         answer = said(ChoiceField, choices=made)
         if answer != "DefinitionError: choices: must hold only what can't change":
             wrong.append((place, answer))
+    assert not wrong, wrong
+
+
+def test_lists_tell_fields_apart_and_a_refusal_stays() -> None:
+    wrong = alike(
+        partial(ChoiceField, choices=State), partial(ChoiceField, choices=Twin)
+    )
+    listed = Enum("Listed", [("a", [1])])
+    wrong += refused_each_time(
+        "DefinitionError: choices: must hold only what can't change",
+        partial(ChoiceField, choices=listed),
+        partial(ChoiceField, choices=State),
+    )
     assert not wrong, wrong

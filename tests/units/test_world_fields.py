@@ -6,7 +6,8 @@ says so of the whole, or some part of it, however deep, is one that is gone.
 
 from collections.abc import Callable
 from dataclasses import dataclass
-from itertools import product
+from functools import partial
+from itertools import permutations, product
 from typing import (  # noqa: UP035  # one of them is the old way of saying a tuple
     Generic,
     Tuple,
@@ -15,12 +16,14 @@ from typing import (  # noqa: UP035  # one of them is the old way of saying a tu
     override,
 )
 
-from apart import apart, several
+from apart import alike, apart, refused_each_time, several
 from fixed import gives, said
 
 from dotmac_core.fields import (
     Accepted,
     FieldType,
+    IsMissing,
+    IsNull,
     Rejected,
     TooLarge,
     TooSmall,
@@ -186,4 +189,34 @@ def test_what_each_kind_writes_and_how_a_name_is_shown() -> None:
     for name, text in names:
         if apart(gives(shown, name)) != apart(text):
             wrong.append(type(name).__name__)
+    assert not wrong, wrong
+
+
+def test_faults_and_answers_differ_in_one_part() -> None:
+    wrong = alike(partial(TooSmall, 1), partial(TooSmall, 2), partial(TooLarge, 1))
+    wrong += alike(partial(TooLarge, 1), partial(TooLarge, 2))
+    wrong += alike(partial(Accepted, "a"), partial(Accepted, "ab"))
+    wrong += alike(
+        partial(Rejected, (IsNull(),)),
+        partial(Rejected, (IsMissing(),)),
+        partial(Rejected, ()),
+        partial(Rejected, (IsNull(), IsNull())),
+        partial(Accepted, (IsNull(),)),
+    )
+    for one, other in permutations((IsNull, IsMissing, WrongType), 2):
+        wrong += alike(one, other)
+    assert not wrong, wrong[:3]
+
+
+def test_a_limit_is_refused_each_time() -> None:
+    wrong = refused_each_time(
+        "DefinitionError: maximum: is below minimum",
+        partial(check_order, 3, 2),
+        partial(check_order, 2, 3),
+    )
+    for _ in range(3):
+        if gives(needs_brackets, tuple) is not True:
+            wrong.append("tuple")
+        if gives(needs_brackets, int) is not False:
+            wrong.append("int")
     assert not wrong, wrong

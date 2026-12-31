@@ -1,8 +1,9 @@
 """Every small integer field: each limit absent, below, at and above zero."""
 
+from functools import partial
 from itertools import product
 
-from apart import apart, several
+from apart import alike, apart, refused_each_time, several
 from fixed import gives, said
 
 from dotmac_core.fields import (
@@ -81,4 +82,27 @@ def test_every_limit_that_is_no_whole_number_or_too_large() -> None:
             answer = said(IntegerField, **{name: bad})
             if answer != f"DefinitionError: {name}: must fit in 64 bits":
                 wrong.append((name, bad, answer))
+    assert not wrong, wrong
+
+
+def test_limits_and_faults_told_apart_and_refused_again() -> None:
+    wrong = alike(
+        partial(IntegerField, minimum=1, maximum=5),
+        partial(IntegerField, minimum=2, maximum=5),
+        partial(IntegerField, minimum=1, maximum=6),
+    )
+    wrong += refused_each_time(
+        "DefinitionError: maximum: is below minimum",
+        partial(IntegerField, minimum=3, maximum=2),
+        partial(IntegerField, minimum=2, maximum=3),
+    )
+    wrong += refused_each_time(
+        "DefinitionError: minimum: must be a whole number",
+        partial(IntegerField, minimum=True),
+        partial(IntegerField, minimum=1),
+    )
+    one = IntegerField(maximum=3)
+    for _ in range(3):
+        if apart(gives(one.validate, 4)) != (Rejected, several((TooLarge, apart(3)))):
+            wrong.append("refused again")
     assert not wrong, wrong
