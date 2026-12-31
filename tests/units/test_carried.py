@@ -8,6 +8,7 @@ from uuid import UUID
 from weakref import proxy
 
 import pytest
+from fixed import gives
 
 from dotmac_core.choice_field import ChoiceField
 from dotmac_core.fields import (
@@ -99,6 +100,7 @@ class Itself:
     def __getattribute__(self, name: str) -> object:
         Itself.asked.append(name)
         if len(Itself.asked) > PATIENCE:
+            # ``gives`` makes an assertion of it, before a test that has no end.
             raise RuntimeError(name)
         return super().__getattribute__(name)
 
@@ -167,7 +169,7 @@ def test_what_is_carried_can_change(value: object) -> None:
     ids=str,
 )
 def test_what_is_carried_cannot_change(value: object) -> None:
-    assert cannot_change(value)
+    assert gives(cannot_change, value) is True
     assert Member("a", Of(type(value))).validate(value) == Accepted(value)
 
 
