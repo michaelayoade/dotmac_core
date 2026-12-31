@@ -302,6 +302,8 @@ def proof(wheel: Path) -> int:
     with tempfile.TemporaryDirectory() as made:
         place = Path(made).resolve()
         python = install(place, wheel)
+        (tree,) = (place / "env").glob("lib/python*/site-packages/dotmac_core")
+        print(f"Python {platform.python_version()}, installed tree {digest(tree)}")
         for folder in ("points", "page", "names"):
             (place / folder).mkdir()
         alone: tuple[str | Path, ...]
@@ -332,7 +334,10 @@ def check(wheel: Path) -> int:
     commit = git("rev-parse", "HEAD").decode().strip()
     before = digest(wheel)
     one = hashlib.sha256(wheel.read_bytes()).hexdigest()
-    print(f"commit {commit}\nsha256 {one}")
+    held = {"uv.lock": ROOT / "uv.lock", "tools": ROOT / "tools"}
+    print(f"commit {commit}\nwheel sha256 {one}")
+    for what, place in held.items():
+        print(f"{what} {digest(place)}")
     wrong = judge(wheel, commit)
     print("\n".join(["FAIL  line 3", *wrong] if wrong else ["pass  line 3"]))
     failed = bool(wrong)
