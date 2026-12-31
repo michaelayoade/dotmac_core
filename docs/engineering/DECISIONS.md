@@ -110,6 +110,25 @@ Declined: refusing with a better message, since the installer can't repair it; a
 
 The search for more of the kind looked at twelve places (K08b's paper, `111fddb`). One stays, and is kept as a known limit of DEC-010: `alpha` and `beta` each bring their own copy of an absent, optional module's DocType, and the copies differ in revision or class. Both together are refused, though neither needs that module. Two modules that import the DocType from its owner never meet it, and a copy of another module's description is a second source of truth (CP03). Loosening the rule would let a wrong description pass in silence (CP07), and can still be done later without breaking anybody. Reconsider when a real module has to describe another's DocType without importing it.
 
+**DEC-021 · 31 December 2026 · K19b, settled before its design; DEC-019 corrected.** An independent reader wrote 37 cases (`evidence/K19b-qa.md` on `work/specs`, `eb634b9`). All ten choices are decided as the reader recommended:
+
+1. A contribution names the DocType by its key, so an optional module needn't be imported (CP05).
+2. Fields that a customer defines have one source name that the core reserves, `custom`; no module may be called that, and data has no place to say a source (CP02, CP03).
+3. **An added field has a default.** Otherwise a stranger's compulsory field stops a module from making its own record (X6, CP05). What a customer wants filled in is a rule of an operation (CP01). Loosening later breaks nobody.
+4. A duplicate binding is one source that adds twice to one DocType. Bindings of the host are K16d's.
+5. Declared needs are checked by the assembly; what Python imports, by a check of the source that a module runs on itself. The limit is written down.
+6. A link in a customer's field counts as an optional need.
+7. A contribution to what is off or absent is shown in a list, as an inactive link is (CP07).
+8. No way back for an added link: nobody needs it (DP07). If it ever comes, its module is the source of the link, not the first part of the key as DEC-020 says for a DocType's own link.
+9. Records with added fields are made by `record_from`; no second typed road (DP03).
+10. A contribution's own rules when it is declared; needs of contributions and links after rule 5 of K19a and before rule 6.
+
+**Correction of DEC-019, 5 (D-085).** A module no longer chooses a namespace for its migrations: two strangers could choose the same, and the installer couldn't repair it. The namespace is the module's name, and the module says only whether it stores anything (CP05, CP07). [ARCHITECTURE](../kernel-plan/ARCHITECTURE.md) already speaks of one stable namespace. The refusal in the row is kept in a stronger form: two modules can't share a namespace, because a module is installed once. The name of a module is its identity; two strangers with one module name stay a clash, as with packages.
+
+For K09a: the revision of a DocType doesn't say which added fields it has (X30), so a codec isn't chosen by key and revision alone.
+
+**The rule behind D-084, D-085 and X6.** For everything that a module may name, demand or claim, the paper of a row says what happens when two strangers do it. The early reader tries two authors on every such place. Owner: the coordinator, in each brief. Next case: the design of K19b. Pending.
+
 ## Recording a material choice
 
 The coordinator adds an entry when a decision affects multiple assignments, changes a shared contract or priority, introduces significant cost or risk, or needs an authorised decision. Link an existing decision record instead of repeating it. Give new entries the next unused DEC number. Preserve earlier entries and cross-link superseding decisions. Record a pending recommendation as pending. Do not treat it as permission to proceed.

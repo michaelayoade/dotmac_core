@@ -89,6 +89,8 @@ findings are in the evidence of their rows. "Blocks" says whether it stops accep
 | D-082 | K11a, K11b, K12a, papers | P2 · ownership | one owner per operation (G1, CP03) | three papers leave which entry, gate and place gate an application has to "K19", and no row of K19 said it. Nobody would have built it, or it would have been noticed at K19d | no | Claude, found by the early reviewer of K19a | K16d: a missing one of the three prevents activation | K16d has it in the queue (DEC-019); the word in the three papers is corrected when each is next touched, at the latest at the acceptance of K12a |
 | D-083 | K00, the hosted gate, `work/ci` | P1 · enforcement | DP34: a missing check leaves the guarantee open | the gate of one Python version passed although its other checks had been left out for that version, and it took lists of faults without knowing their revision, Python or part. Found before it was joined | yes: the switch to the split checks | Claude, found by an independent review of `fc2d91a` | a version left out; a list of another revision, Python or part | in repair, DEC-017 |
 | D-084 | K07b, `Reverse` and `check_structures` | P2 · composability | CP05, CP10: independent modules can be combined | two modules that give their way back to one DocType the same name are refused together, though each is right. Found while the K19a design was tested against K07b, before K07b was accepted. The three reviews of K07b tried one author, not two | yes: K07b, K08b | Claude, found by the reviewer of K19a | two modules with one name for their way back, in both orders; and a field that the DocType gets later | decided, [DEC-020](../engineering/DECISIONS.md); in repair in `work/k07b` |
+| D-085 | K19a, paper, and DEC-019, 5 | P2 · composability | CP05: independent modules can be combined | each module could choose the name of its migrations, so two strangers could choose the same and never be installed together. The coordinator decided it so a few hours before, with D-084 not yet known | yes: K19a | Claude, found by the early reader of K19b | the namespace is the module's name | decided, DEC-021; the paper of K19a is corrected |
+| D-086 | the queue | P3 · ownership | CP01: an authorised customer sets it; one owner per operation (G1) | customers may define fields of their own, and no row keeps those definitions or says who may change them. Nobody uses it yet | no; before K19d | Claude, found by the early reader of K19b | — | open: the coordinator gives it a row when the first consumer is named, at the latest before K19d is assigned |
 
 ## Current evidence holds
 
@@ -102,11 +104,11 @@ Counted by ID, so that anybody can count again. State: 31 December 2026.
 
 | Measure | Count | Which |
 |---|---|---|
-| **Escaped:** in an accepted part, found after its acceptance | 29 of 81 | D-001, D-002, D-003, D-010, D-020, D-021, D-022, D-023, D-024, D-026, D-027, D-030, D-032, D-034, D-035, D-041, D-057, D-059, D-060, D-062, D-065 to D-068, D-070, D-073, D-077, D-081, D-082 |
-| **Caused by a repair** | 16 of 81 | D-004 (by D-003), D-011 (by D-002), D-013 (by D-005), D-015 (by D-001), D-016 (by D-010), D-032 (by D-021), D-033 (by D-030), D-051 and D-052 (by D-037), D-053 and D-054 (by D-041), D-058 (by the decision on D-048), D-063 (by D-057), D-069 (by D-068), D-078 (by D-073), D-080 (by D-078) |
+| **Escaped:** in an accepted part, found after its acceptance | 29 of 83 | D-001, D-002, D-003, D-010, D-020, D-021, D-022, D-023, D-024, D-026, D-027, D-030, D-032, D-034, D-035, D-041, D-057, D-059, D-060, D-062, D-065 to D-068, D-070, D-073, D-077, D-081, D-082 |
+| **Caused by a repair** | 16 of 83 | D-004 (by D-003), D-011 (by D-002), D-013 (by D-005), D-015 (by D-001), D-016 (by D-010), D-032 (by D-021), D-033 (by D-030), D-051 and D-052 (by D-037), D-053 and D-054 (by D-041), D-058 (by the decision on D-048), D-063 (by D-057), D-069 (by D-068), D-078 (by D-073), D-080 (by D-078) |
 | **Accepted at the first review**, without a correction | 0 of the 12 rows accepted so far | — |
 
-- Of 81: all but D-017 and D-071, which are no defects, and D-029, which waits for GitHub.
+- Of 83: all but D-017 and D-071, which are no defects, and D-029, which waits for GitHub.
 - D-032 is in both. A fault that a repair brings into a row that was opened again, and that
   is found before the row is accepted again, hasn't escaped.
 - K01 to K05 were accepted before this register was kept, and aren't in the third measure.
