@@ -571,3 +571,53 @@ def test_every_promised_name_stands_on_the_page() -> None:
     assert release.unnamed(page.replace("TooShort", "Short")) == [
         "dotmac_core.text_field.TooShort"
     ]
+
+
+SHOWING = f"import outside_walks\n_ = outside_walks\n{SHOWS}"
+
+
+def beside(tmp_path: Path, name: str, text: str) -> Path:
+    """Make a consumer whose program brings in a file that stands beside it."""
+    package = walks(tmp_path, f"import {name}\n_ = {name}\n{SHOWING}")
+    (package / f"{name}.py").write_text(text)
+    return package
+
+
+def test_a_file_beside_the_program_is_run_and_judged(
+    good: Path, tmp_path: Path
+) -> None:
+    python = release.install(tmp_path, good)
+    package = beside(tmp_path, "common", "NUMBER: int = 1\n")
+    seen = release.consumer(python, tmp_path, package)
+    assert seen.found == sorted(release.WALKS_SHOW)
+
+
+#: What a file beside the program may not do, and what is said about it.
+BESIDE: dict[str, tuple[str, str]] = {
+    "a type": ("NUMBER: int = 'one'\n", "Incompatible types"),
+    "a declaration": (
+        "from dotmac_core.declared import Declared, field\n"
+        "from dotmac_core.schema import Record\n"
+        "from dotmac_core.text_field import TextField\n\n"
+        "NAME = field(TextField(max_length=1))\n",
+        "declarations",
+    ),
+    "a name not promised": (
+        "from dotmac_core.declared import check_name\n_ = check_name\n",
+        "not a promised name",
+    ),
+    "a module as a whole": (
+        "import dotmac_core.values\n_ = dotmac_core.values\n",
+        "not a promised name",
+    ),
+}
+
+
+@pytest.mark.parametrize("case", sorted(BESIDE))
+def test_a_file_beside_the_program_is_refused(
+    good: Path, tmp_path: Path, case: str
+) -> None:
+    text, said = BESIDE[case]
+    python = release.install(tmp_path, good)
+    with pytest.raises(WrongError, match=said):
+        release.consumer(python, tmp_path, beside(tmp_path, "wrong", text))
