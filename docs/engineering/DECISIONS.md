@@ -84,6 +84,15 @@ Declined: crediting any failure of a test as noticed, since the run without a fa
 - A run is whole if every collected test has an outcome, or if it stopped itself at the first failure as it was asked to. Any other stop is no evidence, whatever the exit code.
 - The gate of a Python version needs, for that version, the list of the checks that passed as well as the lists of the faults. Each list says its Python, revision, run and part, and the gate compares them. Another attempt of the same run on the same revision may be used: the inputs are the same (DP33).
 
+**DEC-017, second addition, 31 December 2026.** The builder reported that the check of the source can't meet the first point above: it follows names through the files, and some road always stays open (a splat, a fixture, a method). Following them all took about 480 lines. So the check no longer predicts what will be called; **it judges the function that is called** (DP03, DP13):
+
+1. In the unit tests only two things catch: the helper in `tests/units/fixed.py`, and `pytest.raises` in a `with`. Any other form that catches is refused in the source, the helper's own file apart.
+2. The helper looks at the object it is handed, before it calls it. If its code stands in the tests, the source at that place must be one step with ready arguments; what it can't place or read, it refuses with an error that is no assertion, so such a run without a fault isn't accepted, and with a fault earns nothing. `partial`, methods and classes are judged by what they lead to.
+3. Under `pytest.raises` stands one step with ready arguments, and a called name is one that this file imports from outside the tests, or Python's own. Everything else goes through the helper.
+4. In a class body under a guard, a call is `field(...)`, or a function of the same file that is itself one step; each with ready arguments. That widens the first point above for two tests that need it.
+
+This changes the refusal in DEC-017 of "telling the arguments from the call while it runs": the rule is still one on the source, only the place is found while running. **What it guards against** is a mistake of an author, not somebody who hides a catch on purpose; that is for the reviewer. Reconsider if a useful test can't be written so.
+
 **DEC-018 · 31 December 2026 · Core is under the MIT licence.** Michael: "mit license". Replaces the refusal of a licence in DEC-015; the owner of the rights stays Michael Ayoade. Anyone may use, change and sell Core, also in closed products, if the notice stays with it; there is no warranty. The coordinator had recommended Apache 2.0, which also states patent rights; the owner chose the shorter text. A version published under it can't be taken back (DP22). Still open: a qualified person confirms who owns the rights and how far copyright reaches for code that agents wrote. Unchanged: no contributions from outside for now, no release or package publication, and nothing about the Domain and Standards repositories.
 
 **DEC-019 · 31 December 2026 · K19a, settled before its design.** An independent reader wrote 34 cases before seeing the draft (`evidence/K19a-qa.md` on `work/specs`, `9ef6db4`). The coordinator decides the choices that the plan leaves open; all stay within the architecture, and all are as the reader recommended.
@@ -110,7 +119,7 @@ Declined: refusing with a better message, since the installer can't repair it; a
 
 The search for more of the kind looked at twelve places (K08b's paper, `111fddb`). One stays, and is kept as a known limit of DEC-010: `alpha` and `beta` each bring their own copy of an absent, optional module's DocType, and the copies differ in revision or class. Both together are refused, though neither needs that module. Two modules that import the DocType from its owner never meet it, and a copy of another module's description is a second source of truth (CP03). Loosening the rule would let a wrong description pass in silence (CP07), and can still be done later without breaking anybody. Reconsider when a real module has to describe another's DocType without importing it.
 
-**DEC-021 · 31 December 2026 · K19b, settled before its design; DEC-019 corrected.** An independent reader wrote 37 cases (`evidence/K19b-qa.md` on `work/specs`, `eb634b9`). All ten choices are decided as the reader recommended:
+**DEC-021 · 31 December 2026 · K19b, settled before its design; DEC-019 corrected.** An independent reader wrote 37 cases (`evidence/K19b-qa.md` on `work/specs`, `eb634b9`). The ten choices are decided as the reader recommended:
 
 1. A contribution names the DocType by its key, so an optional module needn't be imported (CP05).
 2. Fields that a customer defines have one source name that the core reserves, `custom`; no module may be called that, and data has no place to say a source (CP02, CP03).
@@ -121,7 +130,8 @@ The search for more of the kind looked at twelve places (K08b's paper, `111fddb`
 7. A contribution to what is off or absent is shown in a list, as an inactive link is (CP07).
 8. No way back for an added link: nobody needs it (DP07). If it ever comes, its module is the source of the link, not the first part of the key as DEC-020 says for a DocType's own link.
 9. Records with added fields are made by `record_from`; no second typed road (DP03).
-10. A contribution's own rules when it is declared; needs of contributions and links after rule 5 of K19a and before rule 6.
+10. A contribution's own rules, and whether its module says the needs of its contributions and links, when the module is declared: they need nothing else, so the author is told and not the installer (changed the same day, after the design). Whether the DocType is there: before rule 6 of K19a.
+11. The application has to be told what the customer adds, also if it is nothing: forgetting it would drop the customer's fields without a word (CP07).
 
 **Correction of DEC-019, 5 (D-085).** A module no longer chooses a namespace for its migrations: two strangers could choose the same, and the installer couldn't repair it. The namespace is the module's name, and the module says only whether it stores anything (CP05, CP07). [ARCHITECTURE](../kernel-plan/ARCHITECTURE.md) already speaks of one stable namespace. The refusal in the row is kept in a stronger form: two modules can't share a namespace, because a module is installed once. The name of a module is its identity; two strangers with one module name stay a clash, as with packages.
 
