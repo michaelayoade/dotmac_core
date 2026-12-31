@@ -658,7 +658,9 @@ def test_a_file_beside_the_program_is_refused(
         release.consumer(python, tmp_path, beside(tmp_path, "wrong", text))
 
 
-@pytest.mark.parametrize("comment", ["<!-- TooShort -->", "<!-- TooShort\n"])
+@pytest.mark.parametrize(
+    "comment", ["<!-- TooShort -->", "<!-- TooShort\n"], ids=["closed", "open"]
+)
 def test_a_name_that_is_hidden_does_not_count(comment: str) -> None:
     page = (release.ROOT / "release" / "README.md").read_text("utf-8")
     hidden = page.replace("TooShort", "Short") + comment

@@ -5,13 +5,13 @@ boolean_field.BooleanField.basic property
 boolean_field.BooleanField.validate(self, value)
 boolean_field.BooleanField.value_type property
 boolean_field.BooleanField.written_type property
-built-in boolean: none
-built-in date: minimum=None or null, maximum=None or null
-built-in datetime: minimum=None or null, maximum=None or null
-built-in decimal: max_digits, decimal_places, minimum=None or null, maximum=None or null
-built-in integer: minimum=-9223372036854775808, maximum=9223372036854775807
-built-in text: max_length, min_length=1
-built-in uuid: none
+built-in boolean: BooleanField; none
+built-in date: DateField; minimum: date=None or null, maximum: date=None or null
+built-in datetime: DateTimeField; minimum: datetime=None or null, maximum: datetime=None or null
+built-in decimal: DecimalField; max_digits: int, decimal_places: int, minimum: Decimal=None or null, maximum: Decimal=None or null
+built-in integer: IntegerField; minimum: int=-9223372036854775808, maximum: int=9223372036854775807
+built-in text: TextField; max_length: int, min_length: int=1
+built-in uuid: UuidField; none
 choice_field.ChoiceFault = Absence
 choice_field.ChoiceField(self, kw choices)
 choice_field.ChoiceField.accepts(self, value)
@@ -71,7 +71,7 @@ fields.Field.basic property
 fields.Field.validate(self, value)
 fields.Field.value_type property
 fields.Field.written_type property
-fields.FieldType(self, *args, **kwargs)
+fields.FieldType(pos self, *args, **kwargs)
 fields.FieldType.accepts(self, value)
 fields.FieldType.basic property
 fields.FieldType.validate(self, value)
@@ -148,7 +148,7 @@ schema.Member.takes_null property
 schema.Member.validate(self, value)
 schema.Member.value_type property
 schema.Member.written_type property
-schema.Record(self, **given)
+schema.Record(pos self, **given)
 schema.RecordError(self, record, errors)
 schema.Refused(self, name, errors)
 schema.Refused.errors

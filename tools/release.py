@@ -38,6 +38,7 @@ import subprocess
 import sys
 import tarfile
 import tempfile
+import tokenize
 import zipfile
 from collections import Counter
 from email.parser import Parser
@@ -55,6 +56,20 @@ ROOT: Final = Path(__file__).resolve().parent.parent
 GROUPS: Final = ("--only-group", "dev", "--only-group", "release")
 #: The signatures of the promised names, and the codes and settings of ``BUILT_IN``.
 SURFACE: Final = ROOT / "tools" / "surface.txt"
+#: Statements that are only what stands in them.
+_COMPOUND: Final = (
+    ast.If,
+    ast.For,
+    ast.AsyncFor,
+    ast.While,
+    ast.With,
+    ast.AsyncWith,
+    ast.Try,
+    ast.TryStar,
+    ast.Match,
+)
+#: A fence, also in a block quote or a list: only the plain ``python`` one counts.
+_FENCE: Final = re.compile(r"^[ \t>]*(?:(?:[-*+]|\d+[.)])[ \t]+)?(?:```|~~~)")
 WALKS: Final = ROOT / "tests" / "outside" / "walks"
 RESULT: Final = "RESULT"
 GIT: Final = shutil.which("git") or "git"
@@ -172,6 +187,8 @@ TOOL_TESTS: Final = (
     "test_a_page_whose_examples_can_not_be_counted_is_refused[too few]",
     "test_a_page_whose_examples_can_not_be_counted_is_refused[other fence]",
     "test_a_page_whose_examples_can_not_be_counted_is_refused[tilde]",
+    "test_a_page_whose_examples_can_not_be_counted_is_refused[quoted]",
+    "test_a_page_whose_examples_can_not_be_counted_is_refused[in a list]",
     "test_a_consumer_with_a_link_is_refused[a file]",
     "test_a_consumer_with_a_link_is_refused[a folder]",
     "test_a_consumer_with_a_link_is_refused[the consumer]",
@@ -180,6 +197,9 @@ TOOL_TESTS: Final = (
     "test_an_example_that_does_nothing_is_refused[pass]",
     "test_an_example_that_does_nothing_is_refused[text]",
     "test_an_example_that_does_nothing_is_refused[import]",
+    "test_an_example_that_does_nothing_is_refused[if]",
+    "test_an_example_that_does_nothing_is_refused[loop]",
+    "test_an_example_that_does_nothing_is_refused[try]",
     "test_the_copy_for_the_outside_packages_is_the_wheel",
     "test_a_failure_that_was_seen_is_final",
     "test_a_note_on_an_entry_is_refused[comment]",
@@ -190,6 +210,9 @@ TOOL_TESTS: Final = (
     "test_a_changed_promise_is_seen[a method]",
     "test_a_changed_promise_is_seen[a parameter]",
     "test_a_changed_promise_is_seen[a setting]",
+    "test_a_changed_promise_is_seen[another field]",
+    "test_a_changed_promise_is_seen[kinds swapped]",
+    "test_a_changed_promise_is_seen[positional only]",
     "test_a_surface_that_differs_from_the_promise_is_refused",
     "test_every_promised_name_stands_on_the_page",
     "test_a_file_beside_the_program_is_run_and_judged",
@@ -197,6 +220,23 @@ TOOL_TESTS: Final = (
     "test_a_file_beside_the_program_is_refused[a module as a whole]",
     "test_a_file_beside_the_program_is_refused[a name not promised]",
     "test_a_file_beside_the_program_is_refused[a type]",
+    "test_a_name_that_is_hidden_does_not_count[closed]",
+    "test_a_name_that_is_hidden_does_not_count[open]",
+    "test_any_cast_and_suppression_are_seen[Any]",
+    "test_any_cast_and_suppression_are_seen[Any by the module]",
+    "test_any_cast_and_suppression_are_seen[Any in text]",
+    "test_any_cast_and_suppression_are_seen[Any renamed]",
+    "test_any_cast_and_suppression_are_seen[a star]",
+    "test_any_cast_and_suppression_are_seen[cast]",
+    "test_any_cast_and_suppression_are_seen[cast by the module]",
+    "test_any_cast_and_suppression_are_seen[mypy off]",
+    "test_any_cast_and_suppression_are_seen[noqa]",
+    "test_any_cast_and_suppression_are_seen[pyright ignore]",
+    "test_any_cast_and_suppression_are_seen[pyright off]",
+    "test_any_cast_and_suppression_are_seen[type ignore]",
+    "test_words_that_only_look_loose_are_not_refused",
+    "test_a_loose_file_of_the_consumer_is_refused[app.py]",
+    "test_a_loose_file_of_the_consumer_is_refused[src/outside_walks/more.py]",
 )
 #: What the one build is made with.
 BUILT_WITH: Final = {"python": "3.12.15", "uv": "0.12.23", "hatchling": "1.27.0"}
@@ -286,7 +326,12 @@ def said(value):
 def takes(call):
     out = []
     for one in inspect.signature(call).parameters.values():
-        mark = {"KEYWORD_ONLY": "kw ", "VAR_POSITIONAL": "*", "VAR_KEYWORD": "**"}
+        mark = {
+            "POSITIONAL_ONLY": "pos ",
+            "KEYWORD_ONLY": "kw ",
+            "VAR_POSITIONAL": "*",
+            "VAR_KEYWORD": "**",
+        }
         rest = "" if one.default is one.empty else said(one.default)
         out.append(f"{mark.get(one.kind.name, '')}{one.name}{rest}")
     return f"({', '.join(out)})"
@@ -337,12 +382,18 @@ for one in sys.argv[1:]:
         lines += shape(where, value)
 for kind in importlib.import_module("dotmac_core.kinds").BUILT_IN:
     settings = kind.settings
-    told = "none" if settings is None else ", ".join(
-        one.name + ("" if one.required else said(one.default))
+    members = () if settings is None else settings.members
+    told = ", ".join(
+        f"{one.name}: {one.value_type.__name__}"
+        + ("" if one.required else said(one.default))
         + (" or null" if one.takes_null else "")
-        for one in settings.members
-    )
-    lines.append(f"built-in {kind.code}: {told}")
+        for one in members
+    ) or "none"
+    # What it builds: a required setting of these kinds is a whole number.
+    given = {one.name: 1 for one in members if one.required}
+    built = kind.build(given, null=False)
+    made = type(getattr(built, "value", built)).__name__
+    lines.append(f"built-in {kind.code}: {made}; {told}")
 print("python", "%d.%d.%d" % sys.version_info[:3])
 print("\\n".join(f"surface {line}" for line in sorted(lines)))
 """
@@ -626,9 +677,20 @@ def _lines(said: str, start: str) -> list[str]:
 
 
 def _does(statement: ast.stmt) -> bool:
-    """Say whether a statement does more than stand there or bring a name in."""
+    """Say whether a statement does more than stand there or bring a name in.
+
+    A compound statement does what its suites do, and nothing by itself.
+    """
     if isinstance(statement, (ast.Pass, ast.Import, ast.ImportFrom)):
         return False
+    if isinstance(statement, _COMPOUND):
+        return any(
+            _does(child)
+            for child in ast.walk(statement)
+            if child is not statement
+            and isinstance(child, ast.stmt)
+            and not isinstance(child, _COMPOUND)
+        )
     return not (
         isinstance(statement, ast.Expr) and isinstance(statement.value, ast.Constant)
     )
@@ -650,9 +712,7 @@ def _blocks(page: str) -> list[tuple[str, str]]:
     for title, block in found:
         if not any(map(_does, ast.parse(block).body)):
             raise WrongError(PAGE, f"an example that does nothing: {title}")
-    fences = [
-        one for one in page.split("\n") if one.lstrip().startswith(("```", "~~~"))
-    ]
+    fences = [one for one in page.split("\n") if _FENCE.match(one)]
     if len(fences) != 2 * len(found):
         raise WrongError(PAGE, f"a block that is not a python example: {fences}")
     return found
@@ -717,9 +777,12 @@ def surface(python: Path, work: Path) -> Seen:
 
 
 def unnamed(page: str) -> list[str]:
-    """Give the promised names that the page doesn't say."""
+    """Give the promised names that the page doesn't show to its reader."""
+    shown = re.sub(r"<!--.*?(?:-->|\Z)", "", page, flags=re.DOTALL)
     return [
-        name for name in NAMES if not re.search(rf"\b{name.rpartition('.')[2]}\b", page)
+        name
+        for name in NAMES
+        if not re.search(rf"\b{name.rpartition('.')[2]}\b", shown)
     ]
 
 
@@ -743,6 +806,75 @@ def unpromised(source: str) -> list[str]:
                     ]
             case _:
                 pass
+    return found
+
+
+def _from_typing(tree: ast.AST) -> list[str]:
+    """Give every road by which a tree takes ``Any`` or ``cast`` from ``typing``."""
+    homes, loose = {"typing", "typing_extensions"}, {"Any", "cast"}
+    nodes = list(ast.walk(tree))
+    modules = {
+        one.asname or one.name
+        for node in nodes
+        if isinstance(node, ast.Import)
+        for one in node.names
+        if one.name in homes
+    }
+    found = [
+        f"from {node.module} import {one.name}"
+        for node in nodes
+        if isinstance(node, ast.ImportFrom) and node.module in homes
+        for one in node.names
+        if one.name in loose | {"*"}
+    ]
+    found += [
+        f"{node.value.id}.{node.attr}"
+        for node in nodes
+        if isinstance(node, ast.Attribute)
+        and isinstance(node.value, ast.Name)
+        and node.value.id in modules
+        and node.attr in loose
+    ]
+    return found
+
+
+def _written_types(tree: ast.AST) -> list[str]:
+    """Give the types that are written as text."""
+    notes: list[ast.expr | None] = []
+    for node in ast.walk(tree):
+        match node:
+            case ast.AnnAssign(annotation=note) | ast.arg(annotation=note):
+                notes.append(note)
+            case ast.FunctionDef(returns=note) | ast.AsyncFunctionDef(returns=note):
+                notes.append(note)
+            case _:
+                pass
+    return [
+        part.value
+        for note in notes
+        if note is not None
+        for part in ast.walk(note)
+        if isinstance(part, ast.Constant) and isinstance(part.value, str)
+    ]
+
+
+def loosened(source: str) -> list[str]:
+    """Give each ``Any``, cast and suppression in a file: its tree and its comments."""
+    tree = ast.parse(source)
+    found = _from_typing(tree)
+    imports = "".join(
+        f"{ast.unparse(node)}\n"
+        for node in ast.walk(tree)
+        if isinstance(node, ast.Import)
+    )
+    for written in _written_types(tree):
+        found += _from_typing(ast.parse(f"{imports}{written}"))
+    suppresses = re.compile(r"type:\s*ignore|pyright:|mypy:|noqa", re.IGNORECASE)
+    found += [
+        token.string
+        for token in tokenize.generate_tokens(io.StringIO(source).readline)
+        if token.type == tokenize.COMMENT and suppresses.search(token.string)
+    ]
     return found
 
 
@@ -771,6 +903,8 @@ def consumer(python: Path, made: Path, source: Path = WALKS) -> Seen:
     )
     for one in (*beside, *sorted((source / "src").rglob("*.py"))):
         text = one.read_text("utf-8")
+        if loose := loosened(text):
+            raise WrongError(one.name, f"Any, cast or suppression: {loose}")
         if private := unpromised(text):
             raise WrongError(one.name, f"not a promised name: {private}")
         if refused := refusals(text):
