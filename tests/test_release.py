@@ -1,7 +1,7 @@
 """The release check of Core 0.1 refuses a wheel that is not the one promised.
 
-Run per candidate only, with the build tool: ``uv run --locked --group release
---no-install-project pytest tests/test_release.py``. ``release.py check`` runs it
+Run per candidate only, with the build tool: ``uv run --locked --only-group dev
+--only-group release pytest tests/test_release.py``. ``release.py check`` runs it
 and takes its names as a line of the evidence.
 """
 

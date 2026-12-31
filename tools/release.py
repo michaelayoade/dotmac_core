@@ -45,6 +45,8 @@ if TYPE_CHECKING:
     from collections.abc import Callable, Sequence
 
 ROOT: Final = Path(__file__).resolve().parent.parent
+#: The locked tools alone; the project is neither built nor installed.
+GROUPS: Final = ("--only-group", "dev", "--only-group", "release")
 WALKS: Final = ROOT / "tests" / "outside" / "walks"
 RESULT: Final = "RESULT"
 GIT: Final = shutil.which("git") or "git"
@@ -668,9 +670,9 @@ def tests_ran(output: str) -> list[str]:
 
 def _uv(python: str, *words: str | Path) -> subprocess.CompletedProcess[str]:
     """Run under a Python with the locked tools, without the project and offline."""
-    command = ("uv", "run", "-q", "--locked", "--isolated", "--no-install-project")
+    command = ("uv", "run", "-q", "--locked", "--isolated")
     return subprocess.run(
-        (*command, "--group", "release", "--python", python, *words),
+        (*command, *GROUPS, "--python", python, *words),
         cwd=ROOT,
         env=offline(),
         capture_output=True,
