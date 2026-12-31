@@ -137,3 +137,7 @@ later rows.
 | known faults, two of them controls | 59 | 49 | 6 | 0 | 4 |
 
 One known fault had been marked as changing nothing that can be seen; that was wrong. All are being repaired, and every fault with that mark is tried again.
+
+**Independent access review of K11a and K11b on `c596018`.** The program is sound: no way in, no extra right, nothing that outlasts its end; about 43,000 texts one
+character away from a right one judged correctly. The tests aren't: the reviewer planted 107 mistakes of kinds that no list held; 10 change nothing, 43 of the other 97 pass,
+and 28 of those concern access. So neither row is accepted, though K11a had missed 0 of 50 in its last measure. In repair, by the classes the reviewer names.
