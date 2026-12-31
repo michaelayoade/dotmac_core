@@ -159,6 +159,13 @@ For K09a: the revision of a DocType doesn't say which added fields it has (X30),
 
 Why this isn't a lower bar for G4 (DP13): the withdrawn rule was the coordinator's own addition of the same day, it never proved what was meant, and keeping it cost protection that was there. Declined: a sixth form of the rule; and no helper at all, since some faults only make a right call raise, and would then never be noticed by an assertion. Reconsider if a control fails, or if a reviewer finds a credited fault that no test would catch.
 
+**DEC-022, added after three more reviews, 31 December 2026: without a fault, every test passes.** The reviews of `f55bf9e`, `d93ee28` and `9fc3053` each found another way in which a test that had not passed gave its credit to one that had: a skip in teardown, a name that follows the hash seed, and parameters whose order the program decides. All three need a test that is skipped or not verified without the fault. The unit tests have none, so nobody needs the allowance (DP07, DP13):
+
+1. The run without a fault is refused unless every collected test passed, each name once, with no skip, xfail or other unverified step. The separate account of skipped tests goes.
+2. Every run of the tool has one hash seed; the ordinary test run keeps a random one. "Not noticed" is said of exactly the same tests, by name.
+
+This is stricter than point 3 of DEC-017, which asked for one passed test and no failure. What stays with the reviewer: a program that decides the parameters of a test can change what a name stands for. The suite is then red because of that fault, but the name may mislead. Reconsider if a test must be skipped on one of the supported versions; it then belongs outside the unit tests of the fault run.
+
 ## Recording a material choice
 
 The coordinator adds an entry when a decision affects multiple assignments, changes a shared contract or priority, introduces significant cost or risk, or needs an authorised decision. Link an existing decision record instead of repeating it. Give new entries the next unused DEC number. Preserve earlier entries and cross-link superseding decisions. Record a pending recommendation as pending. Do not treat it as permission to proceed.
