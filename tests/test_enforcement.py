@@ -1,21 +1,27 @@
 """The checks themselves: each wrong example must be refused, for its reason."""
 
 import ast
+import functools
 import json
 import re
 import runpy
 import subprocess
 import sys
+from collections.abc import Callable
 from pathlib import Path
 
 import pytest
 
+from dotmac_core.schema import Record
+
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "tools"))
+sys.path.insert(0, str(ROOT / "tests" / "units"))
 import architecture  # noqa: E402
 import check  # noqa: E402
 import declarations  # noqa: E402
 import faults  # noqa: E402
+import fixed  # noqa: E402
 import guarded  # noqa: E402
 
 REFUSED = sorted((ROOT / "tests" / "refused").glob("*.py"))
@@ -798,6 +804,8 @@ def test_an_assertion_without_text_names_its_place(
     assert (seen.outcome, seen.at) == ("noticed", "units/test_0.py:6")
 
 
+#: What the helper needs beside a test.
+HELPER_FILES = ("fixed.py", "ready.py")
 #: A test that gives the helper one call, with its argument ready.
 ONE_CALL = """
 from fixed import tried
@@ -839,9 +847,11 @@ def test_only_the_one_call_is_judged_by_the_helper(
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    helper = (faults.ROOT / "tests" / "units" / "fixed.py").read_text("utf-8")
+    units = faults.ROOT / "tests" / "units"
+    texts = {name: (units / name).read_text("utf-8") for name in HELPER_FILES}
     path = _made_up(tmp_path, monkeypatch, (suite,))
-    (tmp_path / "tests" / "units" / "fixed.py").write_text(helper, "utf-8")
+    for name, text in texts.items():
+        (tmp_path / "tests" / "units" / name).write_text(text, "utf-8")
     assert _said(_tried(path, fault)) == expected
 
 
@@ -873,6 +883,84 @@ def test_a_first_use_case_hands_its_helper_one_ready_call() -> None:
     ] == []
 
 
+def _two_steps() -> int:
+    made = len(())
+    return abs(made)
+
+
+def _one_step() -> int:
+    return len(())
+
+
+class _Method:
+    def run(self) -> int:
+        made = len(())
+        return abs(made)
+
+    def __call__(self) -> int:
+        return self.run()
+
+
+class _Constructed:
+    def __init__(self) -> None:
+        made = len(())
+        self.made = abs(made)
+
+
+class _AfterConstructionError(RuntimeError):
+    def __post_init__(self) -> None:
+        made = len(())
+        abs(made)
+
+
+@pytest.mark.parametrize(
+    "call",
+    [
+        # Arguments made under the catch: the third and fourth review.
+        lambda: str(len(())),
+        _two_steps,
+        functools.partial(_two_steps),
+        _Method().run,
+        _Method(),
+        _Constructed,
+        _AfterConstructionError,
+        functools.wraps(_two_steps)(functools.partial(_one_step)),
+    ],
+    ids=[
+        "a lambda",
+        "a function",
+        "a partial",
+        "a method",
+        "an object that is called",
+        "a class",
+        "a class after it is made",
+        "a wrapper",
+    ],
+)
+def test_the_helper_refuses_what_is_not_one_ready_call(
+    call: Callable[[], object],
+) -> None:
+    # No assertion of the helper: the run stops with an error.
+    with pytest.raises(TypeError, match="not one ready call"):
+        fixed.tried(call)
+
+
+@pytest.mark.parametrize(
+    "call",
+    [
+        lambda: len(()),
+        _one_step,
+        functools.partial(_one_step),
+        functools.partial(len, ()),
+        int,
+        Record,
+    ],
+    ids=["a lambda", "a function", "its partial", "a builtin", "int", "the program"],
+)
+def test_the_helper_calls_one_ready_call(call: Callable[[], object]) -> None:
+    fixed.tried(call)
+
+
 def test_the_unit_tests_catch_one_ready_call_only() -> None:
     units = faults.ROOT / "tests" / "units"
     files = {path.name: path.read_text("utf-8") for path in units.rglob("*.py")}
@@ -880,82 +968,61 @@ def test_the_unit_tests_catch_one_ready_call_only() -> None:
     assert guarded.problems(files) == []
 
 
-CATCHING_HELPER = """
-def caught(call):
-    with pytest.raises(TypeError):
-        call()
-
-def through(word, make):
-    caught(make)
-"""
+IMPORTS = "import pytest\nfrom dotmac_core.declared import field\n"
 
 
 @pytest.mark.parametrize(
     "text",
     [
-        "with pytest.raises(E):\n    f(g())\n",
-        "with pytest.raises(E):\n    f().g()\n",
-        "with pytest.raises(E):\n    a = make()\n    f(a)\n",
-        "with pytest.raises(E):\n    f(x + 1)\n",
-        "with contextlib.suppress(E):\n    f(g())\n",
-        "try:\n    f(g())\nexcept E:\n    pass\n",
-        "pytest.raises(E, f, g())\n",
+        # Other ways to catch: only the helper and ``pytest.raises`` in ``with``.
+        "try:\n    f()\nexcept E:\n    pass\n",
+        "with contextlib.suppress(E):\n    f()\n",
+        "from contextlib import suppress\n",
         "from pytest import raises\n",
+        "catch = pytest.raises\n",
+        "pytest.raises(E, len, ())\n",
+        "class A:\n    def __exit__(self, *_):\n        return True\n",
+        "def t():\n    try:\n        f()\n    finally:\n        return\n",
         "def test(request):\n    request.getfixturevalue('one')\n",
-        "with pytest.raises(E):\n    class A(g()):\n        pass\n",
-        CATCHING_HELPER + "def test():\n    def make():\n        a = g()\n"
-        "        class A:\n            x: int = a\n    caught(make)\n",
-        CATCHING_HELPER + "caught(lambda: f(g()))\n",
-        CATCHING_HELPER + "def make():\n    a = g()\n    return f(a)\n"
-        "TABLE = [make()]\ncaught(make)\n",
-        CATCHING_HELPER + "through('a', lambda: f(g()))\n",
-        CATCHING_HELPER
-        + "def test():\n    def make():\n        a = g()\n        f(a)\n"
-        "    caught(make)\n",
-        CATCHING_HELPER + "def test():\n    for make in (lambda: f(g()),):\n"
-        "        caught(make)\n",
-        CATCHING_HELPER + "@pytest.mark.parametrize('make', [lambda: f(g())])\n"
-        "def test(make):\n    caught(make)\n",
-        CATCHING_HELPER + "def table():\n    return [lambda: f(g())]\n"
-        "@pytest.mark.parametrize('make', table())\n"
-        "def test(make):\n    caught(make)\n",
+        # Under ``pytest.raises``: one step, and a name from outside the tests.
+        "with pytest.raises(E):\n    len(g())\n",
+        "with pytest.raises(E):\n    a = make()\n    len(a)\n",
+        "def test(make):\n    with pytest.raises(E):\n        make()\n",
+        "def test(value):\n    with pytest.raises(E):\n        value.read()\n",
+        "from test_other import make\nwith pytest.raises(E):\n    make()\n",
         (
-            "def test():\n    for make in (lambda: f(g()),):\n"
-            "        with pytest.raises(E):\n            make()\n"
+            "from dotmac_core import a\ndef test(a):\n"
+            "    with pytest.raises(E):\n        a()\n"
         ),
-        # Handed by name, and what a class body gives to ``field``.
-        CATCHING_HELPER + "caught(call=lambda: f(g()))\n",
-        "with pytest.raises(E):\n    class A(B):\n        x: int = field(g())\n",
-        "with pytest.raises(E):\n    class A(B):\n        x: int = declare(Link(g))\n",
+        # In a class body under a guard.
+        "with pytest.raises(E):\n    class A:\n        x: int = field(Nullable(P))\n",
+        "with pytest.raises(E):\n    class A:\n        x: int = declare(Link(g))\n",
         (
-            CATCHING_HELPER + "def make():\n    class A:\n        x: int = field(g())\n"
-            "    return A\ncaught(make)\n"
+            "def two():\n    a = g()\n    return a\n"
+            "with pytest.raises(E):\n    class A:\n        x: int = two()\n"
         ),
+        "with pytest.raises(E):\n    class A:\n        x = o.make()\n",
     ],
 )
 def test_more_than_the_one_call_is_refused(text: str) -> None:
-    assert guarded.problems({"test_made_up.py": text})
+    assert guarded.problems({"test_made_up.py": IMPORTS + text})
 
 
 @pytest.mark.parametrize(
     "text",
     [
-        "with pytest.raises(E):\n    f(a, b.c, (d, -1), {**e, 'k': g}, lambda: h())\n",
+        "with pytest.raises(E):\n    len(a, b.c, (d, -1), {**e, 'k': g})\n",
+        "from dotmac_core import a\nwith pytest.raises(E):\n    a.made(b)\n",
         "with pytest.raises(E):\n    a.b = 1\n",
         "with pytest.raises(E):\n    del a[b]\n",
         "with pytest.raises(E):\n    class A(B):\n        x: C[D] = field(e)\n",
-        CATCHING_HELPER + "def test():\n    def make():\n        for _ in (1, 2):\n"
-        "            class A:\n                x: int = field(e)\n"
-        "    caught(make)\n",
-        CATCHING_HELPER + "caught(lambda: f(a))\n",
-        CATCHING_HELPER + "caught(pickle.dumps)\n",
-        "def test():\n    value = g()\n    with pytest.raises(E):\n        f(value)\n",
-        # A table that no guard runs may make what it likes.
         (
-            "@pytest.mark.parametrize('make', [lambda: f(g())])\n"
-            "def test(make):\n    make()\n"
+            "def one():\n    return field(a)\n"
+            "with pytest.raises(E):\n    class A:\n        x: int = one()\n"
         ),
+        ("with pytest.raises(E):\n    class A:\n        locals().update(x=field(a))\n"),
+        "value = tried(make)\n",
     ],
 )
 def test_one_ready_call_is_accepted(text: str) -> None:
-    assert guarded.problems({"test_made_up.py": text}) == []
+    assert guarded.problems({"test_made_up.py": IMPORTS + text}) == []
