@@ -8,14 +8,14 @@ import re
 from dataclasses import dataclass, replace
 from decimal import Decimal
 from functools import cache, partial
-from itertools import permutations, product
-from operator import eq, ne
+from itertools import islice, permutations, product
+from operator import eq, getitem, ne
 from types import SimpleNamespace
 from typing import TYPE_CHECKING, final, override
 
 import fixed
 from apart import NOTHINGS, apart, authored, gives, namesake, said, twice
-from fixed import again, told_apart
+from fixed import again, read, told_apart
 from lets_in import (
     ADDED_ONLY,
     FIELD_NAMES,
@@ -92,7 +92,7 @@ def _declare() -> SimpleNamespace:
         return Node
 
     #: The same name and the same fields, from somebody else.
-    other_author = _another_author()
+    other_author = gives(_another_author)
 
     wide = Member("a", IntegerField(maximum=9))
 
@@ -178,7 +178,7 @@ def looks_like(
     )
     return (
         alike
-        and apart(kind.key) == apart(key)
+        and apart(read(kind, "key")) == apart(key)
         and apart(kind.revision) == apart(revision)
         and kind.record is record
     )
@@ -396,7 +396,7 @@ def test_every_two_doctypes_side_by_side() -> None:  # noqa: C901  # one world
     kinds, again = four(), four()
     wrong = []
     for one, other in product(kinds, again):
-        first, second = kinds[one], again[other]
+        first, second = gives(getitem, kinds, one), gives(getitem, again, other)
         same = one == other
         if (
             gives(eq, first, second) is not same
@@ -422,7 +422,7 @@ def test_every_two_doctypes_side_by_side() -> None:  # noqa: C901  # one world
     for name, kind in [*kinds.items(), *reversed(kinds.items())]:
         key, revision, record_name, schema = name.split()
         chosen = {"Node": own().Node, "Leaf": own().Leaf}[record_name]
-        said_here = [apart(kind.key), apart(kind.revision)]
+        said_here = [apart(read(kind, "key")), apart(kind.revision)]
         if said_here != [apart(key), apart(int(revision))]:
             wrong.append((name, said_here))
         elif kind.record is not chosen:
@@ -433,9 +433,9 @@ def test_every_two_doctypes_side_by_side() -> None:  # noqa: C901  # one world
             fits = record is chosen
             fits = fits and str(extended_) == schema
             refusal = f"DefinitionError: {key}: must have a record of this DocType"
-            answer = said(kind.checked, value)
-            if answer != ("made" if fits else refusal):
-                wrong.append((name, record.__name__, extended_, answer))
+            told = said(kind.checked, value)
+            if told != ("made" if fits else refusal):
+                wrong.append((name, record.__name__, extended_, told))
             elif fits and gives(kind.checked, value) is not value:
                 wrong.append((name, "another record"))
     assert not wrong, wrong[:3]
@@ -452,7 +452,8 @@ def test_no_other_way_to_make_one() -> None:
         answer = said(Defined, value)
         if answer != "DefinitionError: doctype: must be a DocType":
             wrong.append((value, answer))
-    assert said(DocType, 0) == "DefinitionError: doctype: must be made by define"
+    got = said(DocType, 0)
+    assert got == "DefinitionError: doctype: must be made by define"
     assert not wrong, wrong
 
 
@@ -571,7 +572,7 @@ def test_every_refused_definition_stays_refused() -> None:
         again(f"DefinitionError: {words}", bad, good)
     for key in ("sample.node", "sample.nodes", "sample.nod", "samples.node"):
         made = gives(define, key, 1, own().Node)
-        if apart(made.doctype.key) != apart(key):
+        if apart(read(made.doctype, "key")) != apart(key):
             wrong.append((key, made))
     assert not wrong, wrong[:3]
 
@@ -635,7 +636,8 @@ def test_case_and_what_python_calls_equal_tell_doctypes_apart() -> None:
             partial(define, "sample.tags", 1, own().Tags),
         )
     for name in ("Tenant", "VERSION", "Version"):
-        assert said(define, "sample.node", 1, made_record((name,))) == "made", name
+        got = said(define, "sample.node", 1, made_record((name,)))
+        assert got == "made", name
 
 
 def test_nothing_and_look_alikes_are_refused_in_a_definition() -> None:
@@ -658,7 +660,8 @@ def test_classes_that_only_look_like_what_is_asked_for() -> None:
     space["IntegerField"] = IntegerField
     body = "\n    a: Declared[int] = field(IntegerField())"
     gives(exec, "class Record(Base):" + body, space)
-    assert said(define, "sample.node", 1, space["Record"]) == "made"
+    got = said(define, "sample.node", 1, space["Record"])
+    assert got == "made"
 
 
 def test_a_key_of_another_class_than_text() -> None:
@@ -673,7 +676,7 @@ def test_a_subclass_of_a_doctype_is_none() -> None:
     made = gives(define, "sample.node", 1, own().Node)
     heir = object.__new__(namesake(DocType))
     for part in ("key", "revision", "record", "schema"):
-        object.__setattr__(heir, part, getattr(made.doctype, part))
+        object.__setattr__(heir, part, read(made.doctype, part))
     again(
         "DefinitionError: doctype: must be a DocType",
         partial(Defined, heir),
@@ -779,7 +782,8 @@ def test_every_example_at_every_place_of_a_definition() -> None:
         wrong += [(name, at, got) for at, (got, want) in answers.items() if got != want]
         # Both sides; on the other, a state that calls all equal answers for itself.
         sides = [(plain_one.doctype, one), (one, plain_one.doctype)]
-        for first, second in sides[: 1 if "equal to each other" in name else 2]:
+        asked_sides = 1 if "equal to each other" in name else 2
+        for first, second in islice(sides, asked_sides):
             if gives(eq, first, second) or not gives(ne, first, second):
                 wrong.append((name, "equal to a DocType"))
     assert asked == 8 * len(examples()) == 592, asked
@@ -794,7 +798,10 @@ def test_every_key_of_the_list() -> None:
             wrong.append((key, "check_key"))
         kind = gives(define, key, 1, gives(node)).doctype
         shown = gives(repr, kind)
-        if apart(kind.key) != apart(key) or shown != f"DocType({key}, revision 1)":
+        if (
+            apart(read(kind, "key")) != apart(key)
+            or shown != f"DocType({key}, revision 1)"
+        ):
             wrong.append((key, "what was made"))
     alone = (*SOURCES, *LIKE_SOURCES, *LIKE_NAMES)
     wrong.extend(
@@ -853,7 +860,8 @@ def asked_of_every_two(
         if alike and gives(hash, kind) != gives(hash, another):
             wrong.append((first, second, "hash"))
         answer = said(kind.checked, records[second])
-        refused = f"DefinitionError: {kind.key}: must have a record of this DocType"
+        key = read(kind, "key")
+        refused = f"DefinitionError: {key}: must have a record of this DocType"
         fits = alike or {first, second} <= (one_schema or set())
         if answer != ("made" if fits else refused):
             wrong.append((first, second, "checked", answer))
@@ -867,15 +875,15 @@ def with_added(member: Member, revision: int = 1) -> DocType[Record]:
         gives(schema_of, record).extended, "hr", gives(Schema, "More", (member,))
     )
     kind = gives(define, "sample.node", revision, record, schema=schema).doctype
-    last = kind.schema.members[-1]
+    members = read(kind.schema, "members")
+    last = gives(getitem, members, -1)
     assert (apart(last.name), apart(last.source)) == (
         apart(member.name),
         apart("hr"),
     ), "the added field"
     assert (last.default is member.default, last.field is member.field) == (True, True)
-    assert gives(repr, kind) == f"DocType(sample.node, revision {revision})", (
-        "no default"
-    )
+    got = gives(repr, kind)
+    assert got == f"DocType(sample.node, revision {revision})", "no default"
     return kind
 
 
@@ -932,15 +940,19 @@ def test_every_doctype_of_the_list_beside_every_other() -> None:
         assert not wrong, wrong[:3]
     words = "DefinitionError: doctype: must be made by define"
     for name, kind in one.items():
-        assert said(check_doctype, kind) == "made", name
+        got = said(check_doctype, kind)
+        assert got == "made", name
         made = gives(Defined, kind)
         assert made.doctype is kind, name
         number = name.removeprefix("revision ") if "revision" in name else "1"
-        assert gives(repr, kind) == f"DocType(sample.node, revision {number})", name
+        got = gives(repr, kind)
+        assert got == f"DocType(sample.node, revision {number})", name
         for bad in (partial(replace, kind, revision=3), partial(DocType, kind)):
-            assert said(bad).startswith(("TypeError: ", words)), name
+            got = said(bad)
+            assert got.startswith(("TypeError: ", words)), name
         for bad in (partial(replace, made, doctype=kind), partial(replace, made)):
-            assert said(bad).startswith(("TypeError: ", "ValueError: ")), name
+            got = said(bad)
+            assert got.startswith(("TypeError: ", "ValueError: ")), name
 
 
 def test_every_schema_of_the_list_and_every_count() -> None:
@@ -964,7 +976,8 @@ def test_every_schema_of_the_list_and_every_count() -> None:
             schema = gives(schema.extended, source, gives(Schema, "More", more))
             names += [f"{source}.{n}" for n in FIELD_NAMES[:fields_]]
         kind = gives(define, "sample.node", 1, record, schema=schema).doctype
-        assert gives(lambda kind=kind: [m.key for m in kind.schema.members]) == names, (
+        got = gives(lambda kind=kind: [m.key for m in kind.schema.members])
+        assert got == names, (
             sources,
             fields_,
         )
@@ -972,7 +985,8 @@ def test_every_schema_of_the_list_and_every_count() -> None:
     again_ = dict(counted)
     assert len(counted) == 10, "none, and one to three of one to three sources"
     assert not (wrong := asked_of_every_two(counted, again_, set())), wrong[:3]
-    assert said(Schema, "More", ()) == "DefinitionError: More: must have a field"
+    got = said(Schema, "More", ())
+    assert got == "DefinitionError: More: must have a field"
 
 
 def test_every_name_under_every_source() -> None:
@@ -986,8 +1000,10 @@ def test_every_name_under_every_source() -> None:
             gives(schema_of, record).extended, source, gives(Schema, "More", (member,))
         )
         kind = gives(define, "sample.node", 1, record, schema=schema).doctype
-        last = kind.schema.members[-1]
-        assert gives(lambda last=last: apart(last.key)) == apart(f"{source}.{name}")
+        members = read(kind.schema, "members")
+        last = gives(getitem, members, -1)
+        got = gives(lambda last=last: apart(last.key))
+        assert got == apart(f"{source}.{name}")
         made[source, name] = kind
     assert len(made) == 8 * 11, "each source once with each name once"
     wrong = [
@@ -1011,10 +1027,12 @@ def test_every_name_as_a_field_of_the_record() -> None:
     names = [n for n in (*FIELD_NAMES, *LIKE_NAMES) if n != "class"]
     for name in names:
         kind = gives(define, "sample.node", 1, made_record((name,))).doctype
-        assert gives(lambda kind=kind: [m.key for m in kind.schema.members]) == [name]
+        got = gives(lambda kind=kind: [m.key for m in kind.schema.members])
+        assert got == [name]
     for name in ADDED_ONLY:
         words = f"DefinitionError: sample.node.{name}: must not be a field of a record"
-        assert said(define, "sample.node", 1, made_record((name,))) == words
+        got = said(define, "sample.node", 1, made_record((name,)))
+        assert got == words
     assert (len(names), len(ADDED_ONLY)) == (8, 2)
 
 
@@ -1027,6 +1045,7 @@ def test_what_only_says_that_it_is_of_the_records_class_is_refused() -> None:
         "__described__": gives(schema_of, record),
     }
     look = type("Node", (), body)()
-    assert gives(isinstance, look, record), "Python believes what it says"
+    got = gives(isinstance, look, record)
+    assert got, "Python believes what it says"
     words = "DefinitionError: sample.node: must have a record of this DocType"
     again(words, partial(kind.checked, look), partial(kind.checked, fitting(kind)))

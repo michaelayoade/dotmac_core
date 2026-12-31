@@ -13,7 +13,7 @@ from typing import ClassVar, override
 from weakref import proxy
 
 import pytest
-from fixed import anew, assert_fixed, gives, said
+from fixed import anew, assert_fixed, gives, read, said
 
 from dotmac_core.declared import Declared, field
 from dotmac_core.doctype import (
@@ -114,7 +114,9 @@ def own() -> SimpleNamespace:
 
 def test_it_gives_what_it_was_given() -> None:
     node = gives(define, "sample.node", 3, own().Node).doctype
-    assert (node.key, node.revision, node.record) == ("sample.node", 3, own().Node)
+    said_of_it = read(node, "key"), read(node, "revision")
+    assert said_of_it == ("sample.node", 3)
+    assert node.record is own().Node
     assert node.schema is own().plain
 
 
@@ -124,7 +126,9 @@ def test_it_may_have_fields_from_elsewhere() -> None:
     answer = gives(record_from, node.record, {"name": "a", "hr.grade": 2}, node.schema)
     assert isinstance(answer, Accepted)
     values = gives(values_of, answer.value)
-    assert gives(values.of, "hr.grade") == 2
+    got = gives(values.of, "hr.grade")
+    same = gives(eq, got, 2)
+    assert same
 
 
 def test_the_name_of_the_class_does_not_count() -> None:
@@ -136,23 +140,30 @@ def test_the_name_of_the_class_does_not_count() -> None:
 
     Knot = gives(declare)  # noqa: N806  # a class
 
-    assert (
-        gives(define, "sample.node", 1, Knot).doctype.key
-        == gives(define, "sample.node", 1, own().Node).doctype.key
-    )
+    got = gives(define, "sample.node", 1, Knot)
+    got_2 = gives(define, "sample.node", 1, own().Node)
+    keys = read(got.doctype, "key"), read(got_2.doctype, "key")
+    assert keys[0] == keys[1]
 
 
 def test_it_is_compared_by_all_it_says() -> None:
     node = gives(define, "sample.node", 1, own().Node).doctype
     same = gives(define, "sample.node", 1, own().Node, schema=own().plain).doctype
-    assert gives(eq, node, same)
-    assert gives(hash, node) == gives(hash, same)
-    assert gives(ne, node, gives(define, "other.node", 1, own().Node).doctype)
-    assert gives(ne, node, gives(define, "sample.node", 2, own().Node).doctype)
-    assert gives(ne, node, gives(define, "sample.node", 1, own().Other).doctype)
-    assert gives(
+    got = gives(eq, node, same)
+    assert got
+    got = gives(hash, node)
+    got_2 = gives(hash, same)
+    assert got == got_2
+    got = gives(ne, node, gives(define, "other.node", 1, own().Node).doctype)
+    assert got
+    got = gives(ne, node, gives(define, "sample.node", 2, own().Node).doctype)
+    assert got
+    got = gives(ne, node, gives(define, "sample.node", 1, own().Other).doctype)
+    assert got
+    got = gives(
         ne, node, gives(define, "sample.node", 1, own().Node, schema=own().full).doctype
     )
+    assert got
 
 
 def test_making_one_asks_no_kind_anything() -> None:
@@ -177,9 +188,12 @@ def test_what_python_takes_for_equal_is_not_the_same_kind() -> None:
         ).doctype
         for more in (own().Number, own().Truth)
     )
-    assert gives(ne, one, other)
-    assert len(gives(set, (one, other))) == 2
-    assert gives(ne, one, "sample.node")
+    got = gives(ne, one, other)
+    assert got
+    got = gives(set, (one, other))
+    assert len(got) == 2
+    got = gives(ne, one, "sample.node")
+    assert got
 
 
 def test_it_never_changes() -> None:
@@ -202,16 +216,14 @@ def test_it_never_changes() -> None:
     ],
 )
 def test_a_wrong_key_is_refused(key: object) -> None:
-    assert said(define, key, 1, own().Node) == (
-        f"DefinitionError: {key}: must be an owner and a name"
-    )
+    got = said(define, key, 1, own().Node)
+    assert got == (f"DefinitionError: {key}: must be an owner and a name")
 
 
 @pytest.mark.parametrize("revision", [0, -1, True, 1.0, "1", None])
 def test_a_wrong_revision_is_refused(revision: object) -> None:
-    assert said(define, "sample.node", revision, own().Node) == (
-        "DefinitionError: sample.node: must have a whole number from 1"
-    )
+    got = said(define, "sample.node", revision, own().Node)
+    assert got == ("DefinitionError: sample.node: must have a whole number from 1")
 
 
 def no_records() -> dict[str, object]:
@@ -229,9 +241,8 @@ def no_records() -> dict[str, object]:
 @pytest.mark.parametrize("label", ["Record", "a record", "dict", "a schema", "None"])
 def test_what_is_no_record_is_refused(label: str) -> None:
     record = gives(no_records)[label]
-    assert said(define, "sample.node", 1, record) == (
-        "DefinitionError: sample.node: must have a record with fields"
-    )
+    got = said(define, "sample.node", 1, record)
+    assert got == ("DefinitionError: sample.node: must have a record with fields")
 
 
 def other_schemas() -> dict[str, object]:
@@ -251,27 +262,25 @@ def other_schemas() -> dict[str, object]:
 )
 def test_the_schema_of_something_else_is_refused(label: str) -> None:
     schema = gives(other_schemas)[label]
-    assert said(define, "sample.node", 1, own().Node, schema=schema) == (
+    got = said(define, "sample.node", 1, own().Node, schema=schema)
+    assert got == (
         "DefinitionError: sample.node: must have the schema of Node, extended"
     )
 
 
 def test_a_key_that_can_not_be_shown_is_refused_too() -> None:
     huge = 10**5000
-    assert said(define, huge, 1, own().Node) == (
-        "DefinitionError: int: must be an owner and a name"
-    )
+    got = said(define, huge, 1, own().Node)
+    assert got == ("DefinitionError: int: must be an owner and a name")
 
 
 def test_a_key_and_a_doctype_can_be_asked_for_alone() -> None:
     gives(check_key, "sample.node")
     gives(check_doctype, gives(define, "sample.node", 1, own().Node).doctype)
-    assert said(check_key, "node") == (
-        "DefinitionError: node: must be an owner and a name"
-    )
-    assert said(check_doctype, own().Node) == (
-        "DefinitionError: doctype: must be a DocType"
-    )
+    got = said(check_key, "node")
+    assert got == ("DefinitionError: node: must be an owner and a name")
+    got = said(check_doctype, own().Node)
+    assert got == ("DefinitionError: doctype: must be a DocType")
 
 
 @pytest.mark.parametrize(
@@ -280,24 +289,22 @@ def test_a_key_and_a_doctype_can_be_asked_for_alone() -> None:
 def test_what_the_application_says_is_no_field(label: str, name: str) -> None:
     """So nobody outside can say it by sending the values of a record."""
     record = getattr(gives(own), label)
-    assert said(define, "sample.node", 1, record) == (
+    got = said(define, "sample.node", 1, record)
+    assert got == (
         f"DefinitionError: sample.node.{name}: must not be a field of a record"
     )
 
 
 def test_a_source_may_have_a_field_with_such_a_name() -> None:
     schema = gives(own().plain.extended, "hr", gives(schema_of, own().Versioned))
-    assert (
-        gives(define, "sample.node", 1, own().Node, schema=schema).doctype.schema
-        is schema
-    )
+    got = gives(define, "sample.node", 1, own().Node, schema=schema)
+    assert got.doctype.schema is schema
 
 
 def test_it_gives_a_record_of_its_own_back() -> None:
     node = gives(own().Node, name="a")
-    assert (
-        gives(gives(define, "sample.node", 1, own().Node).doctype.checked, node) is node
-    )
+    got = gives(gives(define, "sample.node", 1, own().Node).doctype.checked, node)
+    assert got is node
 
 
 def other_records() -> dict[str, object]:
@@ -312,9 +319,8 @@ def other_records() -> dict[str, object]:
 def test_another_record_is_refused(label: str) -> None:
     record = gives(other_records)[label]
     defined = gives(define, "sample.node", 1, own().Node)
-    assert said(defined.doctype.checked, record) == (
-        "DefinitionError: sample.node: must have a record of this DocType"
-    )
+    got = said(defined.doctype.checked, record)
+    assert got == ("DefinitionError: sample.node: must have a record of this DocType")
 
 
 class Silent:
@@ -327,9 +333,8 @@ class Silent:
 
 def test_what_is_no_text_is_named_by_its_class() -> None:
     silent = Silent()
-    assert said(define, silent, 1, own().Node) == (
-        "DefinitionError: Silent: must be an owner and a name"
-    )
+    got = said(define, silent, 1, own().Node)
+    assert got == ("DefinitionError: Silent: must be an owner and a name")
 
 
 class Key(StrEnum):
@@ -339,7 +344,8 @@ class Key(StrEnum):
 def test_what_only_stands_for_a_text_is_named_by_its_class() -> None:
     """It says that it is a ``str``, and can't be used as one."""
     stand_in = proxy(Key.NODE)
-    assert said(define, stand_in, 1, own().Node) == (
+    got = said(define, stand_in, 1, own().Node)
+    assert got == (
         f"DefinitionError: {type(proxy(Key.NODE)).__name__}: "
         "must be an owner and a name"
     )
@@ -362,16 +368,16 @@ def test_it_shows_no_default() -> None:
 
 
 def test_a_revision_that_can_not_be_shown_is_named_by_its_class() -> None:
-    assert (
-        gives(repr, gives(define, "sample.node", 7, own().Node).doctype)
-        == "DocType(sample.node, revision 7)"
-    )
+    got = gives(repr, gives(define, "sample.node", 7, own().Node).doctype)
+    assert got == "DocType(sample.node, revision 7)"
     huge = gives(define, "sample.node", 10**5000, own().Node).doctype
-    assert gives(repr, huge) == "DocType(sample.node, revision int)"
+    got = gives(repr, huge)
+    assert got == "DocType(sample.node, revision int)"
 
 
 def test_the_part_to_read_is_no_kind_by_itself() -> None:
-    assert isinstance(gives(define, "sample.node", 1, own().Node).doctype, AnyDocType)
+    got = gives(define, "sample.node", 1, own().Node)
+    assert isinstance(got.doctype, AnyDocType)
     answer = said(AnyDocType, "sample.node", 1, own().Node, own().plain)
     assert answer.startswith(("TypeError: ",)), answer
 
@@ -390,8 +396,10 @@ def test_nothing_of_it_can_be_replaced() -> None:
 
 def test_a_kind_is_read_from_what_define_gives() -> None:
     made = gives(define, "sample.node", 1, own().Node)
-    assert gives(eq, made.doctype, gives(define, "sample.node", 1, own().Node).doctype)
-    assert gives(eq, made, gives(Defined, made.doctype))
+    got = gives(eq, made.doctype, gives(define, "sample.node", 1, own().Node).doctype)
+    assert got
+    got = gives(eq, made, gives(Defined, made.doctype))
+    assert got
     assert_fixed(made)
 
 
@@ -400,26 +408,28 @@ def test_what_is_no_kind_is_not_read_from_it(label: str) -> None:
     given = {"a record class": gives(own).Node, "a key": "sample.node", "None": None}[
         label
     ]
-    assert said(Defined, given) == ("DefinitionError: doctype: must be a DocType")
+    got = said(Defined, given)
+    assert got == ("DefinitionError: doctype: must be a DocType")
 
 
 def test_the_class_of_a_kind_makes_none() -> None:
     """One value fits the constructor, and that one is refused."""
-    assert said(DocType, None) == ("DefinitionError: doctype: must be made by define")
+    got = said(DocType, None)
+    assert got == ("DefinitionError: doctype: must be made by define")
 
 
 @pytest.mark.parametrize(
     "call",
     [
-        DocType,
-        lambda: DocType("sample.node", 1, own().Node),
-        lambda: DocType(seal=None),
-        lambda: DocType(record=own().Node),
+        lambda: said(DocType),
+        lambda: said(DocType, "sample.node", 1, own().Node),
+        lambda: said(DocType, seal=None),
+        lambda: said(DocType, record=own().Node),
     ],
     ids=["nothing", "as it was", "by name", "a keyword"],
 )
-def test_where_nothing_fits_python_says_so_itself(call: Callable[[], object]) -> None:
-    answer = said(call)
+def test_where_nothing_fits_python_says_so_itself(call: Callable[[], str]) -> None:
+    answer = call()
     assert answer.startswith(("TypeError: ",)), answer
 
 
@@ -437,9 +447,12 @@ def test_a_copy_of_a_made_kind_is_equal_and_works() -> None:
     made = gives(define, "sample.node", 1, own().Node)
     node = gives(own().Node, name="a")
     for copied in (gives(copy.copy, made), gives(copy.deepcopy, made)):
-        assert gives(eq, copied, made)
-        assert gives(eq, copied.doctype, made.doctype)
-        assert gives(copied.doctype.checked, node) is node
+        got = gives(eq, copied, made)
+        assert got
+        got = gives(eq, copied.doctype, made.doctype)
+        assert got
+        got = gives(copied.doctype.checked, node)
+        assert got is node
 
 
 def test_a_made_kind_that_was_stored_comes_back_equal(
@@ -457,31 +470,34 @@ def test_a_made_kind_that_was_stored_comes_back_equal(
     made = gives(define, "sample.node", 1, node)
     stored = gives(pickle.dumps, made)
     back = gives(pickle.loads, stored)  # our own bytes
-    assert gives(eq, back, made)
+    got = gives(eq, back, made)
+    assert got
 
 
 def test_the_schema_is_exactly_one() -> None:
     more_schema = gives(own().MoreSchema, own().plain.name, own().plain.members)
-    assert said(define, "sample.node", 1, own().Node, schema=more_schema) == (
+    got = said(define, "sample.node", 1, own().Node, schema=more_schema)
+    assert got == (
         "DefinitionError: sample.node: must have the schema of Node, extended"
     )
 
 
 def test_a_schema_made_again_from_data_is_the_same() -> None:
     again = gives(Schema, anew(own().plain.name), own().plain.members)
-    assert (
-        gives(define, "sample.node", 1, own().Node, schema=again).doctype.schema
-        is again
-    )
+    got = gives(define, "sample.node", 1, own().Node, schema=again)
+    assert got.doctype.schema is again
 
 
 def test_each_name_of_a_signature_is_the_papers() -> None:
     """A right use by name: ``define(key, revision, record, *, schema=None)``."""
     one = gives(own)
     made = gives(define, key="sample.node", revision=1, record=one.Node, schema=None)
-    assert gives(eq, made, gives(define, "sample.node", 1, one.Node))
+    got = gives(eq, made, gives(define, "sample.node", 1, one.Node))
+    assert got
     gives(check_key, key="sample.node")
     gives(check_doctype, doctype=made.doctype)
-    assert gives(eq, gives(Defined, doctype=made.doctype), made)
+    got = gives(eq, gives(Defined, doctype=made.doctype), made)
+    assert got
     node = gives(one.Node, name="a")
-    assert gives(made.doctype.checked, record=node) is node
+    got = gives(made.doctype.checked, record=node)
+    assert got is node
