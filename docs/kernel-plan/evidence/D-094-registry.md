@@ -191,3 +191,38 @@ marks as controls, which change nothing.
 
 A class of the same name (`namesake` in `fixed.py`) stands at each place that asks
 for the exact class (`other_classes`).
+
+## What it must never do (DEC-034)
+
+The table of the paper, line by line. One fault per line was planted in `registry.py`, in a
+copy of the tree; all 21 were noticed by an assertion of the row's own tests on Python 3.12.15
+and 3.13.16. "Before" says whether the same fault was already noticed by the tests as they
+stood before this table: two weren't. The test named is one that holds the line.
+
+On hash: K06a's paper says nothing. The code hashes a DocType by key, revision and the identity
+of its class, so a registry has a hash also where a class or a setting in it has none; a test
+holds that (`test_a_registry_has_a_hash_also_where_a_class_or_a_setting_has_none`).
+
+| Line | Test in `test_registry.py` | Planted | Before |
+|---:|---|---|---|
+| 1 | `test_an_unknown_key_is_an_answer` | strips the text | yes |
+| 2 | `test_find_asks_nothing_of_what_is_no_text` | takes the text of what was asked | yes |
+| 3 | `test_every_order_gives_the_same_registry` | keeps the order given | yes |
+| 4 | `test_no_kind_is_asked_anything` | judges every default again | yes |
+| 5 | `test_a_registry_knows_only_what_it_was_given` | remembers every DocType an owner was given | yes |
+| 6 | `test_an_empty_one_and_an_owner_without_doctypes` | drops empty owners | yes |
+| 7 | `test_a_class_that_is_not_there` | also finds a class by its name | yes |
+| 8 | `test_an_empty_one_and_an_owner_without_doctypes` | equality and hash of the DocTypes only | yes |
+| 9 | `test_repr_shows_names_and_keys_and_no_default` | shows the schemas | yes |
+| 10 | `test_no_name_of_an_owner_is_reserved` | reserves `tenant` and `version` | no |
+| 11 | `test_two_classes_alike_in_name_and_fields_are_two` | one class per class name | yes |
+| 12 | `test_one_class_under_two_keys_whatever_the_revision` | one key per class and revision | yes |
+| 13 | `test_a_key_is_there_once` | merges doubled keys | yes |
+| 14 | `test_what_a_registry_gives_is_no_doctype_to_own` | unwraps a `Defined` | yes |
+| 15 | `test_the_owner_in_a_key_is_in_the_same_case` | compares owner and key without case | yes |
+| 16 | `test_an_unknown_key_is_an_answer` | `find` takes a class for its name | no |
+| 17 | `test_the_lowest_name_comes_first_whatever_the_fault` | tells a doubled key before the owner | yes |
+| 18 | `test_by_class_and_by_key` | `find` gives a copy | yes |
+| 19 | `test_whether_a_link_finds_its_target_is_not_asked_here` | refuses a link to an absent key | yes |
+| 20 | `test_an_added_field_may_have_the_name_of_one_of_the_record` | refuses a source that is no owner | yes |
+| 21 | `test_an_unknown_key_is_an_answer` | `find` answers only where an owner `tenant` is | yes |

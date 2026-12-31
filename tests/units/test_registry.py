@@ -4,6 +4,7 @@ import weakref
 from collections.abc import Callable
 from dataclasses import dataclass, replace
 from decimal import Decimal
+from enum import Enum
 from functools import cache
 from itertools import permutations
 from operator import delitem, eq, getitem, ne, setitem
@@ -14,6 +15,7 @@ from uuid import UUID
 import pytest
 from fixed import anew, assert_fixed, gives, read, refuses, said
 
+from dotmac_core.choice_field import ChoiceField
 from dotmac_core.decimal_field import DecimalField
 from dotmac_core.declared import Declared, field
 from dotmac_core.doctype import Defined, DocType, define
@@ -611,6 +613,9 @@ def test_a_class_that_is_not_there(make: Callable[[], object], shown: str) -> No
         (lambda: "sample.\uff4eode", "sample.\uff4eode"),
         (lambda: "\ud800", "\ud800"),
         (lambda: "sample.\x00", "sample.\x00"),
+        (lambda: gives(declared).Node, ""),
+        (lambda: " sample.node", " sample.node"),
+        (lambda: "node", "node"),
     ],
 )
 def test_an_unknown_key_is_an_answer(make: Callable[[], object], key: str) -> None:
@@ -878,3 +883,170 @@ def test_what_only_resembles_a_class_is_named_by_what_it_is(
     given = make()
     answer = said(getitem, gives(declared).HERE, given)
     assert answer == refusal(f"{shown}: must be in the registry")
+
+
+class Prying:
+    """Fails when it is asked for its text, its hash or whether it is equal."""
+
+    @override
+    def __str__(self) -> str:
+        raise RuntimeError
+
+    @override
+    def __repr__(self) -> str:
+        raise RuntimeError
+
+    @override
+    def __eq__(self, other: object) -> bool:
+        raise RuntimeError
+
+    @override
+    def __hash__(self) -> int:
+        raise RuntimeError
+
+
+def test_find_asks_nothing_of_what_is_no_text() -> None:
+    found = gives(gives(declared).HERE.find, Prying())
+    wanted = unknown("")
+    same = gives(eq, found, wanted)
+    assert same is True
+
+
+def test_a_registry_knows_only_what_it_was_given() -> None:
+    w = gives(declared)
+    later = kind_of("sample.node", 7, w.Node)
+    nothing = gives(registry_of().find, "sample.node")
+    same = gives(eq, nothing, unknown("sample.node"))
+    assert same is True
+    other = registry_of(owner_of("sample", later))
+    held = gives(getitem, other, w.Node)
+    assert held.doctype is later
+    held = gives(getitem, w.HERE, w.Node)
+    assert held.doctype is w.NODE
+
+
+def test_a_revision_counts_and_what_was_asked_before_does_not() -> None:
+    w = gives(declared)
+    first = registry_of(owner_of("sample", w.NODE))
+    same = registry_of(owner_of("sample", w.NODE))
+    later = registry_of(owner_of("sample", kind_of("sample.node", 7, w.Node)))
+    differ = gives(ne, first, later)
+    assert differ is True
+    gives(getitem, first, w.Node)
+    gives(first.find, "sample.node")
+    gives(first.find, "sample.other")
+    read(first, "doctypes")
+    alike = gives(eq, first, same)
+    assert alike is True
+    one = gives(hash, first)
+    two = gives(hash, same)
+    assert one == two
+
+
+@pytest.mark.parametrize("name", ["class", "version", "tenant"])
+def test_no_name_of_an_owner_is_reserved(name: str) -> None:
+    w = gives(declared)
+    kind = kind_of(f"{name}.tenant", 1, w.Node)
+    here = registry_of(owner_of(name, kind))
+    held = gives(getitem, here, w.Node)
+    assert held.doctype is kind
+
+
+def test_two_classes_alike_in_name_and_fields_are_two() -> None:
+    w = gives(declared)
+    other = gives(_twin)
+    kind = kind_of("other.node", 1, other)
+    here = registry_of(owner_of("sample", w.NODE), owner_of("other", kind))
+    held = gives(getitem, here, other)
+    assert held.doctype is kind
+
+
+def test_one_class_under_two_keys_whatever_the_revision() -> None:
+    w = gives(declared)
+    other = kind_of("other.node", 2, w.Node)
+    messages = all_orders(("sample", (w.NODE,)), ("other", (other,)))
+    rule = "Node: must have one key, not other.node and sample.node"
+    assert messages == {refusal(rule)}
+
+
+def test_alone_every_revision_is_good() -> None:
+    w = gives(declared)
+    later = kind_of("sample.node", 7, w.Node)
+    here = registry_of(owner_of("sample", later))
+    found = gives(here.find, "sample.node")
+    same = gives(eq, found, accepted(later))
+    assert same is True
+
+
+def test_what_a_registry_gives_is_no_doctype_to_own() -> None:
+    w = gives(declared)
+    held = gives(getitem, w.HERE, w.Node)
+    answer = said(Owner, "sample", (held,))
+    assert answer == refusal("sample: must have a tuple of DocTypes")
+
+
+def test_the_owner_in_a_key_is_in_the_same_case() -> None:
+    w = gives(declared)
+    other = kind_of("Sample.node", 1, w.Node)
+    messages = all_orders(("sample", (other,)))
+    assert messages == {refusal("sample: must not own Sample.node")}
+
+
+def test_the_lowest_name_comes_first_whatever_the_fault() -> None:
+    w = gives(declared)
+    node = ("sample", (w.NODE,))
+    messages = all_orders(node, ("zz", (w.NODE,)))
+    assert messages == {refusal("zz: must not own sample.node")}
+    messages = all_orders(node, ("zz", (w.NODE,)), ("aa", ()), ("aa", ()))
+    assert messages == {refusal("aa: must be an owner once")}
+
+
+def test_an_owner_refuses_only_its_name_and_what_is_no_tuple_of_doctypes() -> None:
+    """What stands side by side is judged by the registry."""
+    w = gives(declared)
+    for name, kinds in (("measure", (w.NODE,)), ("sample", (w.NODE, w.NODE))):
+        owner = owner_of(name, *kinds)
+        held = read(owner, "doctypes")
+        assert held == kinds
+
+
+def test_the_order_is_that_of_code_points() -> None:
+    w = gives(declared)
+    pair = (kind_of("a.a", 1, w.Node), kind_of("a.B", 1, w.Item))
+    owners = (owner_of("a", *pair), gives(Owner, "B"), gives(Owner, "a10"))
+    here = registry_of(*owners, gives(Owner, "a2"))
+    names = [one.name for one in here.owners]
+    assert names == ["B", "a", "a10", "a2"]
+    keys = [read(one, "key") for one in read(here, "doctypes")]
+    assert keys == ["a.B", "a.a"]
+
+
+class Alone(Enum):
+    """A choice that has no hash."""
+
+    A = 1
+
+    @override
+    def __eq__(self, other: object) -> bool:
+        return self is other
+
+    __hash__ = None
+
+
+def test_a_registry_has_a_hash_also_where_a_class_or_a_setting_has_none() -> None:
+    def chosen() -> type[Record]:
+        @dataclass(init=False)
+        class Meta(type(Record)):
+            pass
+
+        class Chosen(Record, metaclass=Meta):
+            one: Declared[Alone] = field(ChoiceField(choices=Alone))
+
+        return Chosen
+
+    record = gives(chosen)
+    one = registry_of(owner_of("sample", kind_of("sample.chosen", 1, record)))
+    two = registry_of(owner_of("sample", kind_of("sample.chosen", 1, record)))
+    first = gives(hash, one)
+    second = gives(hash, two)
+    assert first == second

@@ -54,6 +54,38 @@ itself in it.
 - Nothing is asked of a kind, and nothing is read. `repr` shows names and keys, no schema:
   that would show the defaults.
 
+## What it must never do
+
+Each line is an effect, held by a test of the row ([which](kernel-plan/evidence/D-094-registry.md));
+`!!` is the message of the `DefinitionError`. Text or a tuple of a class of one's own doesn't
+count as one: `find` answers with `""`, `Owner` and `Registry` refuse it. An `Owner` refuses only
+its name and what is no tuple of DocTypes; the rest is judged by the `Registry`. The order is
+Python's own for text, by code points: `B` before `a`, `a10` before `a2`, no language, no numbers.
+
+| | Never | Example |
+|---|---|---|
+| 1 | `find` trims, changes case, completes or judges a text; the answer keeps it as asked | `" sample.node"`, `"Sample.node"`, `"node"`, `"sample"` are unknown |
+| 2 | `find` asks what isn't text for its text, hash or equality, or raises | `find([])` gives `UnknownDocType("")` |
+| 3 | an `Owner` keeps or counts the order given | `(NODE, ITEM)` equals `(ITEM, NODE)` |
+| 4 | a kind is called, or a default judged again, after `define` (K06a) | a `validate` that counts stays at 0 |
+| 5 | a registry knows what it wasn't given (CP06) | a new `Registry(())` doesn't find `sample.node` |
+| 6 | `owners` or `doctypes` leave anything out, or an empty one is refused | `Registry(()).doctypes` is `()` |
+| 7 | `HERE[...]` asks a class for more than which it is (K05) | a class alike in name and fields !! `Node: must be in the registry` |
+| 8 | equality or hash leave out a part of an owner, or follow from the order or what was asked; a registry is without a hash | without an empty owner, with revision 7, or with `1.0` for `1.00`: unequal |
+| 9 | `repr` shows a schema or a default | `"secret"` is not in it |
+| 10 | an owner's name of K04 is reserved | `Owner("class")`, `Owner("version")`, key `class.tenant` |
+| 11 | two classes are one because they look alike | both under their own keys are accepted |
+| 12 | one class has two keys, whatever revision or extension | !! `Node: must have one key, not other.node and sample.node` |
+| 13 | what is twice there is merged, or one revision chosen | `(NODE, NODE)` !! `sample.node: must be there once`; revision 7 alone is made |
+| 14 | another container or part is converted | a `Defined` !! `sample: must have a tuple of DocTypes` |
+| 15 | an owner owns what only begins with its name, or differs in case | !! `sample: must not own Sample.node` |
+| 16 | a key, a class and a position stand for each other | `find(Node)` is unknown; `HERE[0]` !! `0: must be in the registry` |
+| 17 | a wrong owner counts as a doubled DocType, or the first given is told | !! `zz: must not own sample.node`; with `aa` twice, `aa` first |
+| 18 | a copy stands behind `HERE[...]` or `find` | `HERE[Node].doctype is NODE` |
+| 19 | a link's target is asked for (K08b) | a link to `other.gone` is accepted |
+| 20 | the source of an added field is asked for (K19b) | a source `hr` without an owner `hr` is accepted |
+| 21 | modules (K19a) or rights (K13a) are asked, or "not allowed" answered (CP06) | `find` needs no actor, tenant or module |
+
 ## For the type checkers
 
 Tried with both, strict, on K06b as built (`c295b2e`): owners with DocTypes of several
