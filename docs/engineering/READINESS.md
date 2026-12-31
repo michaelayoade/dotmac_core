@@ -35,8 +35,10 @@ amendment alongside the original pin. An unresolved amendment prevents
 shortlisting. A later wording revision is not assumed
 to be another accepted design. A shortlisted contract with missing prerequisites
 needs coordinator review to scope independent provisional work after QA.
-Upstream holds still block integration and acceptance. The shortlist itself
-grants no permission to start.
+Generic upstream holds are conservative diagnostics for prior test-only
+reacceptance under [formal acceptance first](../../ROADMAP.md#formal-acceptance-first).
+They do not dispatch work or waive a prerequisite. The shortlist itself grants
+no permission to start.
 
 Before any start, obtain current evidence, check active ownership and record an
 explicit assignment with its containment and verification conditions. Use the

@@ -23,8 +23,10 @@ Verified since last report / what remains provisional
 Active work and owners / main bottleneck / what can run safely alongside it
 Blocked claims / new risks / rework and affected IDs
 Only if a reserved decision is blocked, give the specific constraint, consequence and recommendation
-Next eligible action / pilot slots filled and deviations
+DEC-028 counts / accepted, clean independent samples, builder-complete / next eligible action / pilot slots filled and deviations
 ```
+
+During DEC-028, show accepted, clean independent sample and builder-complete counts separately, with net acceptance under [formal acceptance first](../../ROADMAP.md#formal-acceptance-first).
 
 ## Weekly planning and retrospective
 
