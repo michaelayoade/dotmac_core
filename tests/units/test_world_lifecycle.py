@@ -641,18 +641,12 @@ def two_wrong() -> None:
         call = partial(Lifecycle, the().MULTI, state, start=start, moves=moves)
         heard_2 = said(call)
         assert heard_2 in (allowed or ["made"]), (state, start, moves)
+    # The code is judged before the needs, whatever is wrong with those.
     for code, shown in (("", ""), (None, "None"), ([], "list"), ("a b", "a b")):
         for needs in (None, [], ("_a",), ("z", "z"), ([],)):
-            allowed = (
-                refusal(shown, NAME_RULE),
-                refusal(shown, "must have a tuple of needs"),
-                refusal("_a", NAME_RULE),
-                refusal("list", NAME_RULE),
-                refusal("z", "must be there once"),
-            )
             call = partial(Move, code, State.A, State.B, needs)
             heard_3 = said(call)
-            assert heard_3 in allowed, (code, needs)
+            assert heard_3 == refusal(shown, NAME_RULE), (code, needs)
     words = refusal("lifecycle", "must be a Lifecycle")
     for code, now in (("", None), ([], []), (None, Other.A)):
         heard_4 = said(partial(Lifecycle.after, None, code, now))
@@ -1138,32 +1132,48 @@ def crossed_values() -> None:
     for value in lets_in.VALUES.values():
         # "None" is the one text of the list that is a name.
         named = type(value) is str and value == "None"
+        # What the rule names is K04's to show; which rule it is, is fixed here.
         heard = said(Move, value, *states[:2])
-        assert (heard == "made") is named, value
+        assert heard == "made" if named else heard.endswith(f": {NAME_RULE}"), value
         heard_2 = said(Move, "go", *states[:2], (value,))
-        assert (heard_2 == "made") is named, value
-        empty = type(value) is tuple and not value
+        assert heard_2 == "made" if named else heard_2.endswith(f": {NAME_RULE}"), value
         heard_3 = said(Move, "go", *states[:2], value)
-        assert (heard_3 == "made") is empty, value
+        if type(value) is not tuple:
+            assert heard_3 == refusal("go", "must have a tuple of needs"), value
+        elif not value:
+            assert heard_3 == "made", value
+        else:
+            assert heard_3.endswith(f": {NAME_RULE}"), value
         answer = gives(life.after, "go", State.A, value)
         assert type(answer) is Rejected, value
         assert [type(error) for error in answer.errors] == [Blocked]
         same = gives(eq, gives(getitem, answer.errors, 0).needs, ("None",))
         assert same
-        for call in (
-            partial(Lifecycle, the().MULTI, value, start=State.A, moves=(good,)),
-            partial(Lifecycle, value, the().Multi.first, start=State.A, moves=(good,)),
-            partial(
-                Lifecycle, the().MULTI, the().Multi.first, start=State.A, moves=value
+        no_state = refusal("sample.multi", "must have a choice of its own as its state")
+        no_moves = refusal("sample.multi", "must have a tuple of moves")
+        no_doctype = refusal("doctype", "must be a DocType")
+        make = partial(Lifecycle, the().MULTI, the().Multi.first, start=State.A)
+        for words, call in (
+            (
+                no_state,
+                partial(Lifecycle, the().MULTI, value, start=State.A, moves=(good,)),
             ),
-            partial(
-                Lifecycle, the().MULTI, the().Multi.first, start=State.A, moves=(value,)
+            (
+                no_doctype,
+                partial(
+                    Lifecycle, value, the().Multi.first, start=State.A, moves=(good,)
+                ),
             ),
-            partial(NoLifecycle, value),
-            partial(Lifecycle.after, value, "go", State.A),
+            (no_moves, partial(make, moves=value)),
+            (no_moves, partial(make, moves=(value,))),
+            (no_doctype, partial(NoLifecycle, value)),
+            (
+                refusal("lifecycle", "must be a Lifecycle"),
+                partial(Lifecycle.after, value, "go", State.A),
+            ),
         ):
             heard_4 = said(call)
-            assert heard_4.startswith("DefinitionError: "), value
+            assert heard_4 == words, value
         asked += 1
     assert asked == len(lets_in.VALUES)
 

@@ -376,6 +376,14 @@ def test_a_key_is_there_once(
     assert messages == {refusal("sample.node: must be there once")}
 
 
+def test_two_revisions_of_a_key_are_refused_the_same_in_either_order() -> None:
+    w = gives(declared)
+    second = kind_of("sample.node", 2, w.Node)
+    for kinds in permutations((w.NODE, second)):
+        got = said(Registry, (owner_of("sample", *kinds),))
+        assert got == refusal("sample.node: must be there once")
+
+
 def test_a_doctype_stands_with_its_owner() -> None:
     w = gives(declared)
     messages = all_orders(("measure", (w.NODE,)))
@@ -1031,6 +1039,27 @@ class Alone(Enum):
         return self is other
 
     __hash__ = None
+
+
+def test_registries_that_differ_do_not_all_have_one_hash() -> None:
+    # The numbers are Python's business; that they depend on the owners is not.
+    w = gives(declared)
+    second = kind_of("sample.node", 2, w.Node)
+    compositions = (
+        (),
+        (w.SAMPLE,),
+        (w.MEASURE,),
+        (w.SAMPLE, w.MEASURE),
+        (owner_of("sample", second, w.ITEM), w.MEASURE),
+        (gives(Owner, "bare"), w.MEASURE),
+    )
+    hashes = set[int]()
+    for owners in compositions:
+        first = gives(hash, registry_of(*owners))
+        again = gives(hash, registry_of(*reversed(owners)))
+        assert first == again
+        hashes.add(first)
+    assert len(hashes) > 1
 
 
 def test_a_registry_has_a_hash_also_where_a_class_or_a_setting_has_none() -> None:

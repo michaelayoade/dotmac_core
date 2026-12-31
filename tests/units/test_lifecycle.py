@@ -375,9 +375,10 @@ def test_states_are_told_apart_by_which_they_are() -> None:
     assert same_3
     got = gives(hash, life)
     assert got
-    refuses(
+    heard = refuses(
         DefinitionError, Lifecycle, kind, the().Odd.state, start=Alike.B, moves=(go,)
     )
+    assert str(heard) == "sample.odd: must have its start as the default of state"
 
 
 class Bits(Flag):
@@ -390,7 +391,7 @@ def test_what_is_of_the_class_and_no_choice_is_no_state() -> None:
     both = Bits.ONE | Bits.TWO
     for ends in ((both, Bits.ONE), (Bits.ONE, both)):
         move = gives(Move, "go", *ends)
-        refuses(
+        heard = refuses(
             DefinitionError,
             Lifecycle,
             kind,
@@ -398,6 +399,7 @@ def test_what_is_of_the_class_and_no_choice_is_no_state() -> None:
             start=Bits.ONE,
             moves=(move,),
         )
+        assert str(heard) == "go: must go from a state to a state of Bits"
     go = gives(Move, "go", Bits.ONE, Bits.TWO)
     life = gives(Lifecycle, kind, the().Set.state, start=Bits.ONE, moves=(go,))
     same = gives(
@@ -441,7 +443,8 @@ def test_a_copy_says_the_same() -> None:
             eq, gives(life.after, "correct", State.READY), gives(Accepted, State.NEW)
         )
         assert same_3
-    refuses(DefinitionError, replace, the().READY, needs=("a", "a"))
+    heard = refuses(DefinitionError, replace, the().READY, needs=("a", "a"))
+    assert str(heard) == "a: must be there once"
 
 
 def test_a_new_record_has_the_start_and_nobody_said_it() -> None:
