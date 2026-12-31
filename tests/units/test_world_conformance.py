@@ -1303,3 +1303,164 @@ def test_a_value_that_holds_itself_is_the_same_when_made_again() -> None:
     kind = Judging(Numbered, "number only")
     said_ = once(problems, kind, good=(good,), wrong=(1,))
     assert same(said_, {MORE[0]}), said_
+
+
+@dataclass(frozen=True)
+class Unsaid:
+    """``Reading`` with units that are no part of what it is equal by."""
+
+    value: object
+    _units: str = field(
+        init=False, compare=False, default_factory=lambda: Measure.units
+    )
+
+    @property
+    def units(self) -> str:
+        return self._units
+
+
+@dataclass(frozen=True)
+class Overwritten:
+    """``Stamped``, with units that equality doesn't look at."""
+
+    value: object
+    _units: str = field(default="", compare=False)
+
+    def __post_init__(self) -> None:
+        object.__setattr__(self, "_units", Measure.units)
+
+    @property
+    def units(self) -> str:
+        return self._units
+
+
+@dataclass(frozen=True)
+class Quiet:
+    _units: str = field(compare=False)
+
+    @property
+    def units(self) -> str:
+        return self._units
+
+
+@dataclass(frozen=True)
+class Holding:
+    """Writes over what it is given with something that carries the host's units."""
+
+    value: object
+    held: object = None
+    shape: str = "part"
+
+    def __post_init__(self) -> None:
+        one = Quiet(Measure.units)
+        held = {"part": one, "tuple": (one,), "set": frozenset({one})}
+        object.__setattr__(self, "held", held[self.shape])
+
+    @property
+    def units(self) -> str:
+        one = self.held
+        if type(one) is not Quiet:
+            assert isinstance(one, (tuple, frozenset))
+            one = next(iter(one))
+        assert isinstance(one, Quiet)
+        return one.units
+
+
+@dataclass(frozen=True)
+class Noted:
+    """What equality doesn't look at comes back as it was."""
+
+    value: object
+    _note: object = field(default=("n", Quiet("mm")), compare=False)
+
+
+RULES |= {
+    "unsaid in mm": lambda v: type(v) is Unsaid and v.units == "mm",
+    "overwritten in mm": lambda v: type(v) is Overwritten and v.units == "mm",
+    "holding mm": lambda v: type(v) is Holding and v.units == "mm",
+    "any noted": lambda v: type(v) is Noted,
+}
+
+
+@dataclass(frozen=True)
+class Sealed:
+    """Its units are no part of what it is equal by, and it is given none."""
+
+    _units: str = field(
+        init=False, compare=False, default_factory=lambda: Measure.units
+    )
+
+    @property
+    def units(self) -> str:
+        return self._units
+
+
+@dataclass(frozen=True)
+class Sealing:
+    """Writes over what it is given with a ``Sealed``, alone or in a tuple."""
+
+    value: object
+    held: object = None
+    shape: str = "part"
+
+    def __post_init__(self) -> None:
+        one = Sealed()
+        object.__setattr__(self, "held", one if self.shape == "part" else (one,))
+
+    @property
+    def units(self) -> str:
+        one = self.held
+        if type(one) is tuple:
+            one = one[0]
+        assert isinstance(one, Sealed)
+        return one.units
+
+
+RULES["sealed in mm"] = lambda v: type(v) is Sealing and v.units == "mm"
+
+
+@pytest.mark.parametrize("shape", ["part", "tuple"])
+def test_what_it_is_not_given_is_looked_at_however_deep(
+    shape: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(Measure, "units", "mm")
+    good = once(Sealing, 1, shape=shape)
+    monkeypatch.setattr(Measure, "units", "cm")
+    wrong = once(Sealing, 1, shape=shape)
+    kind = Judging(Sealing, "sealed in mm")
+    said_ = once(problems, kind, good=(good,), wrong=(wrong,))
+    assert same(said_, {untried("Sealing"), untried("Sealed")})
+    named = once(problems, kind, good=(good,), wrong=(wrong,), not_made_again=(Sealed,))
+    assert named == (untried("Sealing"),)
+
+
+@pytest.mark.parametrize(
+    ("of", "rule", "given"),
+    [
+        (Unsaid, "unsaid in mm", {}),
+        (Overwritten, "overwritten in mm", {}),
+        (Holding, "holding mm", {"shape": "part"}),
+        (Holding, "holding mm", {"shape": "tuple"}),
+        (Holding, "holding mm", {"shape": "set"}),
+    ],
+    ids=["not given", "written over", "in a part", "in a tuple", "in a set"],
+)
+def test_what_equality_does_not_look_at_must_come_back_too(
+    of: type, rule: str, given: dict[str, object], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(Measure, "units", "mm")
+    good = once(of, 1, **given)
+    monkeypatch.setattr(Measure, "units", "cm")
+    wrong = once(of, 1, **given)
+    kind = Judging(of, rule)
+    said_ = once(problems, kind, good=(good,), wrong=(wrong,))
+    assert said_ == (untried(of.__name__),)
+    named = once(problems, kind, good=(good,), wrong=(wrong,), not_made_again=(of,))
+    assert named == ()
+
+
+def test_what_comes_back_as_it_was_is_tried_though_equality_passes_it_by() -> None:
+    kind = Judging(Noted, "any noted")
+    good = once(Noted, 1)
+    said_ = once(problems, kind, good=(good,), wrong=(1,))
+    assert said_ == MORE

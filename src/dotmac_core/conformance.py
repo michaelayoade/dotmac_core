@@ -116,6 +116,37 @@ class _Untried:
     of: type[object]  # the class whose value can't be made again
 
 
+def _beside(one: object, other: object) -> list[tuple[object, object]]:
+    """Pair every place in a value with its place in another that is the same."""
+    mine = [part for part, _ in _places(one)]
+    theirs = [part for part, _ in _places(other)]
+    if is_set(one):
+        # Each member has one equal to it there, in whatever order.
+        there = {part: part for part in theirs}
+        return [(part, there[part]) for part in mine]
+    return list(zip(mine, theirs, strict=True))
+
+
+def _is_whole(made: object, whole: object) -> bool:
+    """Say whether two values are the same in every field, however deep.
+
+    ``is_same`` passes over a field that the class leaves out of what it calls
+    equal, so every place is asked about for itself.
+    """
+    waiting = [(made, whole)]
+    # Kept with the values themselves: a number is used again once one is gone.
+    seen: dict[tuple[int, int], tuple[object, object]] = {}
+    while waiting:
+        one, other = waiting.pop()
+        if (id(one), id(other)) in seen:
+            continue
+        seen[id(one), id(other)] = (one, other)
+        if not is_same(one, other):
+            return False
+        waiting += _beside(one, other)
+    return True
+
+
 def _can_be_made_again(
     whole: object, part: object, put: Callable[[object], object]
 ) -> bool:
@@ -126,7 +157,7 @@ def _can_be_made_again(
     if not is_data(whole):
         return True
     try:
-        return is_same(put(part), whole)
+        return _is_whole(put(part), whole)
     except _ORDINARY:
         return False
 
