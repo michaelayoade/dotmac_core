@@ -5,7 +5,7 @@ from concurrent.futures import ThreadPoolExecutor
 from configparser import ConfigParser
 from copy import copy, deepcopy
 from dataclasses import dataclass
-from datetime import UTC, date, datetime
+from datetime import UTC, date, datetime, timedelta, timezone
 from decimal import Decimal
 from enum import Enum
 from functools import cache, partial
@@ -841,8 +841,10 @@ LIMITS: dict[tuple[str, str, str], tuple[list[object], list[object]]] = {
         [{"max_digits": one, "decimal_places": 0} for one in (0, 1001)],
     ),
     ("decimal", "decimal_places", "0 to max_digits"): (
-        [{"max_digits": 3, "decimal_places": one} for one in (0, 3)],
-        [{"max_digits": 3, "decimal_places": one} for one in (-1, 4)],
+        [{"max_digits": 3, "decimal_places": one} for one in (0, 3)]
+        + [{"max_digits": 1000, "decimal_places": 1000}],
+        [{"max_digits": 3, "decimal_places": one} for one in (-1, 4)]
+        + [{"max_digits": 1000, "decimal_places": 1001}],
     ),
     (
         "decimal",
@@ -855,10 +857,12 @@ LIMITS: dict[tuple[str, str, str], tuple[list[object], list[object]]] = {
         [
             WIDE | {"minimum": Decimal(f"{ALL}.{ALL}")},
             WIDE | {"minimum": Decimal(f"-{ALL}.{ALL}")},
+            WIDE | {"decimal_places": 0, "minimum": Decimal(f"-{ALL}")},
             NARROW | {"minimum": Decimal("99.9")},
         ],
         [
             WIDE | {"decimal_places": 0, "minimum": Decimal("9" + ALL)},
+            WIDE | {"decimal_places": 0, "minimum": Decimal(f"-9{ALL}")},
             WIDE | {"decimal_places": 501, "minimum": Decimal(f"0.{ALL}9")},
             NARROW | {"minimum": Decimal(100)},
             NARROW | {"minimum": Decimal("0.01")},
@@ -881,12 +885,21 @@ LIMITS: dict[tuple[str, str, str], tuple[list[object], list[object]]] = {
         [{"minimum": "2026-01-01"}, {"minimum": MOMENT}],
     ),
     ("date", "maximum", "any day, not below minimum"): (
-        [{"maximum": date.min}, {"minimum": DAY, "maximum": DAY}],
+        [
+            {"maximum": date.min},
+            {"maximum": date.max},
+            {"minimum": DAY, "maximum": DAY},
+        ],
         [{"minimum": DAY, "maximum": date.min}],
     ),
     ("datetime", "minimum", "any moment in UTC"): (
         [{"minimum": datetime.min.replace(tzinfo=UTC)}, {"minimum": LATE}],
-        [{"minimum": datetime.min}, {"minimum": DAY}],
+        [
+            {"minimum": datetime.min},
+            {"minimum": DAY},
+            # The first hour before the earliest moment in UTC, said in a zone.
+            {"minimum": datetime.min.replace(tzinfo=timezone(timedelta(hours=1)))},
+        ],
     ),
     ("datetime", "maximum", "any moment in UTC, not below minimum"): (
         [{"maximum": LATE}, {"minimum": MOMENT, "maximum": MOMENT}],
