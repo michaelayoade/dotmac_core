@@ -98,3 +98,15 @@ row's, 4 pass. K11a 23 of 25. K11b 24 of 25; its miss would let a host's error t
 
 Both stay below the limit. The measure is easier than the one before, since repeats count; of the 44 different new ones none passed either. That doesn't show that no
 likely mistake passes.
+
+**Result for K11a and K11b on `cb17fbc` and K06a on `c35ca8a`, the same on both versions.** Nothing was taken out, and all applied.
+
+| Row | Planted | Not noticed | Repeats of earlier ones | New | Different ones among the new |
+|---|---|---|---|---|---|
+| K06a | 50 | 0 | 36 | 14 | 10 |
+| K11a | 50 | 0 | 34 | 16 | 15 |
+| K11b | 50 | 1 | 27 | 23 | 22 |
+
+The miss of K11b counts as one of access: with it, a stored delegation with a DocType written ` sample.note ` gives a context, though it must be refused. No right is
+added by it and nothing of another tenant is shown. By DEC-035 (access is stricter) it stops K11b, whatever the figure. The same mistake, a key that is trimmed, passed in
+K06a's earlier sample and was repaired there only: a repair by cause must look at every row that takes a text.
