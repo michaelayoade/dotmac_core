@@ -6,12 +6,12 @@ from dataclasses import dataclass, replace
 from decimal import Decimal
 from functools import cache
 from itertools import permutations
-from operator import getitem
+from operator import delitem, eq, getitem, ne, setitem
 from types import SimpleNamespace
 from typing import ClassVar, final, override
 
 import pytest
-from fixed import anew, assert_fixed, gives, said
+from fixed import anew, assert_fixed, gives, read, refuses, said
 
 from dotmac_core.decimal_field import DecimalField
 from dotmac_core.declared import Declared, field
@@ -94,7 +94,7 @@ def test_by_class_and_by_key(record: str, kind: str) -> None:
     got = gives(getitem, w.HERE, asked)
     assert type(got) is Defined
     assert got.doctype is expected
-    found = gives(w.HERE.find, expected.key)
+    found = gives(w.HERE.find, read(expected, "key"))
     assert isinstance(found, Accepted)
     assert found.value is expected
 
@@ -103,15 +103,24 @@ def test_every_order_gives_the_same_registry() -> None:
     w = gives(declared)
     for kinds in permutations((w.NODE, w.ITEM)):
         sample = owner_of("sample", *kinds)
-        assert sample == w.SAMPLE
-        assert gives(hash, sample) == gives(hash, w.SAMPLE)
-        assert sample.doctypes == (w.ITEM, w.NODE)
+        answer = gives(eq, sample, w.SAMPLE)
+        assert answer
+        answer = gives(hash, sample)
+        answer2 = gives(hash, w.SAMPLE)
+        assert answer == answer2
+        answer = gives(eq, read(sample, "doctypes"), (w.ITEM, w.NODE))
+        assert answer
         for owners in permutations((sample, w.MEASURE)):
             made = registry_of(*owners)
-            assert made == w.HERE
-            assert gives(hash, made) == gives(hash, w.HERE)
-            assert made.owners == (w.MEASURE, w.SAMPLE)
-            assert made.doctypes == (w.POINT, w.ITEM, w.NODE)
+            answer = gives(eq, made, w.HERE)
+            assert answer
+            answer = gives(hash, made)
+            answer2 = gives(hash, w.HERE)
+            assert answer == answer2
+            answer = gives(eq, made.owners, (w.MEASURE, w.SAMPLE))
+            assert answer
+            answer = gives(eq, read(made, "doctypes"), (w.POINT, w.ITEM, w.NODE))
+            assert answer
 
 
 def test_keys_are_in_order_also_where_one_owner_starts_as_another() -> None:
@@ -125,20 +134,26 @@ def test_keys_are_in_order_also_where_one_owner_starts_as_another() -> None:
 
     short = owner_of("a", kind_of("a.z", 1, w.Item))
     longer = owner_of("a_b", kind_of("a_b.a", 1, gives(other_record)))
-    keys = [one.key for one in registry_of(longer, short).doctypes]
+    keys = [read(one, "key") for one in read(registry_of(longer, short), "doctypes")]
     assert keys == ["a.z", "a_b.a"]
 
 
 def test_an_empty_one_and_an_owner_without_doctypes() -> None:
     empty = registry_of()
-    assert empty.owners == ()
-    assert empty.doctypes == ()
+    answer = gives(eq, empty.owners, ())
+    assert answer
+    answer = gives(eq, read(empty, "doctypes"), ())
+    assert answer
     bare = registry_of(gives(Owner, "bare"))
-    assert bare.owners[0].doctypes == ()
-    assert bare.doctypes == ()
-    assert bare != empty
+    answer = gives(eq, read(gives(getitem, bare.owners, 0), "doctypes"), ())
+    assert answer
+    answer = gives(eq, read(bare, "doctypes"), ())
+    assert answer
+    answer = gives(ne, bare, empty)
+    assert answer
     for here in (empty, bare):
-        assert gives(here.find, "bare.node") == unknown("bare.node")
+        answer = gives(eq, gives(here.find, "bare.node"), unknown("bare.node"))
+        assert answer
 
 
 def test_a_doctype_keeps_its_extended_schema() -> None:
@@ -152,7 +167,8 @@ def test_a_doctype_keeps_its_extended_schema() -> None:
     here = registry_of(owner_of("sample", full))
     held = gives(getitem, here, w.Node).doctype
     assert held.schema is full.schema
-    assert [one.key for one in held.schema.members] == ["name", "hr.shade"]
+    keys = [read(one, "key") for one in held.schema.members]
+    assert keys == ["name", "hr.shade"]
 
 
 def test_two_registries_know_nothing_of_each_other() -> None:
@@ -160,14 +176,16 @@ def test_two_registries_know_nothing_of_each_other() -> None:
     other = kind_of("sample.node", 2, w.Item)
     one = registry_of(owner_of("sample", w.NODE))
     two = registry_of(owner_of("sample", other))
-    assert one != two
-    assert gives(one.find, "sample.node") == accepted(w.NODE)
-    assert gives(two.find, "sample.node") == accepted(other)
-    assert gives(getitem, two, w.Item).doctype is other
-    with pytest.raises(DefinitionError):
-        two[w.Node]
-    with pytest.raises(DefinitionError):
-        one[w.Item]
+    answer = gives(ne, one, two)
+    assert answer
+    answer = gives(eq, gives(one.find, "sample.node"), accepted(w.NODE))
+    assert answer
+    answer = gives(eq, gives(two.find, "sample.node"), accepted(other))
+    assert answer
+    answer = gives(getitem, two, w.Item)
+    assert answer.doctype is other
+    refuses(DefinitionError, getitem, two, w.Node)
+    refuses(DefinitionError, getitem, one, w.Item)
 
 
 def test_equal_as_doctypes_are() -> None:
@@ -180,8 +198,11 @@ def test_equal_as_doctypes_are() -> None:
             kind_of("sample.item", 1, w.Item),
         ),
     )
-    assert again == w.HERE
-    assert gives(hash, again) == gives(hash, w.HERE)
+    answer = gives(eq, again, w.HERE)
+    assert answer
+    answer = gives(hash, again)
+    answer2 = gives(hash, w.HERE)
+    assert answer == answer2
 
 
 def test_not_equal_with_a_default_of_another_scale() -> None:
@@ -202,8 +223,10 @@ def test_not_equal_with_a_default_of_another_scale() -> None:
         doctype = kind_of("sample.price", 1, record, schema)
         return registry_of(owner_of("sample", doctype))
 
-    assert added("1.00") == added("1.00")
-    assert added("1.00") != added("1.0")
+    answer = gives(eq, added("1.00"), added("1.00"))
+    assert answer
+    answer = gives(ne, added("1.00"), added("1.0"))
+    assert answer
 
 
 @final
@@ -235,12 +258,18 @@ def test_no_kind_is_asked_anything() -> None:
     kind = kind_of("sample.count", 1, record)
     Counting.asked.clear()
     here = registry_of(owner_of("sample", kind))
-    assert gives(getitem, here, record).doctype is kind
-    assert gives(here.find, "sample.count") == accepted(kind)
-    assert gives(here.find, "sample.other")
-    assert here == gives(Registry, here.owners)
-    assert gives(hash, here)
-    assert gives(repr, here)
+    answer = gives(getitem, here, record)
+    assert answer.doctype is kind
+    answer = gives(eq, gives(here.find, "sample.count"), accepted(kind))
+    assert answer
+    answer = gives(here.find, "sample.other")
+    assert answer
+    answer = gives(eq, here, gives(Registry, here.owners))
+    assert answer
+    answer = gives(hash, here)
+    assert answer
+    answer = gives(repr, here)
+    assert answer
     assert Counting.asked == []
 
 
@@ -256,18 +285,15 @@ def test_nothing_of_it_changes(answer: Callable[[SimpleNamespace], object]) -> N
 
 def test_nothing_is_added_removed_or_replaced() -> None:
     w = gives(declared)
-    with pytest.raises(TypeError):
-        w.HERE[w.Node] = w.NODE
-    with pytest.raises(TypeError):
-        del w.HERE[w.Node]
-    with pytest.raises((TypeError, ValueError)):
-        replace(w.HERE, doctypes=())
-    with pytest.raises(DefinitionError):
-        replace(w.HERE, owners=(w.SAMPLE, w.SAMPLE))
-    with pytest.raises(DefinitionError):
-        replace(w.SAMPLE, doctypes=[w.NODE])
-    assert gives(replace, w.HERE, owners=(w.MEASURE,)).doctypes == (w.POINT,)
-    assert w.HERE.doctypes == (w.POINT, w.ITEM, w.NODE)
+    refuses(TypeError, setitem, w.HERE, w.Node, w.NODE)
+    refuses(TypeError, delitem, w.HERE, w.Node)
+    refuses((TypeError, ValueError), replace, w.HERE, doctypes=())
+    refuses(DefinitionError, replace, w.HERE, owners=(w.SAMPLE, w.SAMPLE))
+    refuses(DefinitionError, replace, w.SAMPLE, doctypes=[w.NODE])
+    answer = read(gives(replace, w.HERE, owners=(w.MEASURE,)), "doctypes")
+    assert answer == (w.POINT,)
+    answer = read(w.HERE, "doctypes")
+    assert answer == (w.POINT, w.ITEM, w.NODE)
 
 
 def test_repr_shows_names_and_keys_and_no_default() -> None:
@@ -275,9 +301,11 @@ def test_repr_shows_names_and_keys_and_no_default() -> None:
     shown = gives(repr, w.HERE)
     for part in ("sample", "measure", "sample.node", "sample.item", "measure.point"):
         assert part in shown
-    assert "secret" not in shown + gives(repr, w.SAMPLE)
+    answer = gives(repr, w.SAMPLE)
+    assert "secret" not in shown + answer
     huge = kind_of("sample.node", 10**5000, w.Node)
-    assert "sample.node" in gives(repr, registry_of(owner_of("sample", huge)))
+    answer = gives(repr, registry_of(owner_of("sample", huge)))
+    assert "sample.node" in answer
 
 
 def all_orders(*owners: tuple[str, tuple[DocType[Record], ...]]) -> set[str]:
@@ -459,7 +487,8 @@ WRONG: dict[str, Callable[[], object]] = {
 )
 def test_what_is_no_tuple_of_owners_is_refused(make: Callable[[], object]) -> None:
     given = make()
-    assert said(Registry, given) == refusal("owners: must be a tuple of owners")
+    answer = said(Registry, given)
+    assert answer == refusal("owners: must be a tuple of owners")
 
 
 @pytest.mark.parametrize(
@@ -472,7 +501,8 @@ def test_what_is_no_tuple_of_owners_is_refused(make: Callable[[], object]) -> No
 )
 def test_nothing_else_stands_among_owners(make: Callable[[], object]) -> None:
     given = make()
-    assert said(Registry, given) == refusal("owners: must be a tuple of owners")
+    answer = said(Registry, given)
+    assert answer == refusal("owners: must be a tuple of owners")
 
 
 @pytest.mark.parametrize(
@@ -495,7 +525,8 @@ def test_nothing_else_stands_among_owners(make: Callable[[], object]) -> None:
 def test_an_owner_has_a_tuple_of_doctypes(make: Callable[[], object]) -> None:
     given = make()
     words = refusal("sample: must have a tuple of DocTypes")
-    assert said(Owner, "sample", given) == words
+    answer = said(Owner, "sample", given)
+    assert answer == words
 
 
 @pytest.mark.parametrize(
@@ -514,7 +545,8 @@ def test_an_owner_has_a_tuple_of_doctypes(make: Callable[[], object]) -> None:
 def test_an_owner_has_a_name(make: Callable[[], object], shown: str) -> None:
     rule = "must be ASCII letters, digits and _, starting with a letter"
     given = make()
-    assert said(Owner, given) == refusal(f"{shown}: {rule}")
+    answer = said(Owner, given)
+    assert answer == refusal(f"{shown}: {rule}")
 
 
 def _twin() -> type[Record]:
@@ -547,7 +579,8 @@ def _twin() -> type[Record]:
 def test_a_class_that_is_not_there(make: Callable[[], object], shown: str) -> None:
     given = make()
     words = refusal(f"{shown}: must be in the registry")
-    assert said(getitem, gives(declared).HERE, given) == words
+    answer = said(getitem, gives(declared).HERE, given)
+    assert answer == words
 
 
 @pytest.mark.parametrize(
@@ -567,7 +600,8 @@ def test_a_class_that_is_not_there(make: Callable[[], object], shown: str) -> No
 )
 def test_an_unknown_key_is_an_answer(make: Callable[[], object], key: str) -> None:
     w = gives(declared)
-    assert gives(w.HERE.find, make()) == unknown(key)
+    answer = gives(eq, gives(w.HERE.find, make()), unknown(key))
+    assert answer
 
 
 def _of_metaclass(*, alike: bool) -> tuple[type[Record], type[Record]]:
@@ -591,14 +625,18 @@ def test_classes_are_told_apart_by_identity(*, alike: bool) -> None:
     first, second = gives(_of_metaclass, alike=alike)
     one, two = kind_of("sample.one", 1, first), kind_of("sample.two", 1, second)
     assert one.record is not two.record
-    assert one.record == two.record
+    answer = gives(eq, one.record, two.record)
+    assert answer
     here = registry_of(owner_of("sample", one, two))
-    assert gives(getitem, here, one.record).doctype is one
-    assert gives(getitem, here, two.record).doctype is two
+    answer = gives(getitem, here, one.record)
+    assert answer.doctype is one
+    answer = gives(getitem, here, two.record)
+    assert answer.doctype is two
     again = kind_of("sample.again", 1, one.record)
     owner = owner_of("sample", one, two, again)
     rule = "One: must have one key, not sample.again and sample.one"
-    assert said(Registry, (owner,)) == refusal(rule)
+    answer = said(Registry, (owner,))
+    assert answer == refusal(rule)
 
 
 class Several(tuple[DocType[Record], ...]):
@@ -610,9 +648,11 @@ class Several(tuple[DocType[Record], ...]):
 def test_the_doctypes_of_an_owner_are_exactly_a_tuple() -> None:
     several = Several((gives(declared).NODE,))
     words = refusal("sample: must have a tuple of DocTypes")
-    assert said(Owner, "sample", several) == words
+    answer = said(Owner, "sample", several)
+    assert answer == words
 
 
 def test_a_key_read_from_data_is_found() -> None:
     w = gives(declared)
-    assert gives(w.HERE.find, anew("sample.node")) == accepted(w.NODE)
+    answer = gives(eq, gives(w.HERE.find, anew("sample.node")), accepted(w.NODE))
+    assert answer

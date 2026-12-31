@@ -4,7 +4,7 @@ from functools import partial
 from operator import eq, getitem
 from types import SimpleNamespace
 
-from fixed import gives
+from fixed import gives, read
 from rows import Listening, answered, like_object, like_text, like_tuple
 
 from dotmac_core.declared import Declared, field
@@ -72,7 +72,7 @@ def found(call: object, **given: object) -> str:
     """What ``find`` answers: its text for a key that nobody has."""
     answer = gives(call, **given)
     if type(answer) is Rejected:
-        return f"unknown {[one.key for one in answer.errors]}"
+        return f"unknown {[read(one, 'key') for one in answer.errors]}"
     return "found"
 
 

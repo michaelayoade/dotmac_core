@@ -36,7 +36,8 @@ def test_by_name_by_place_and_with_the_least(row: ModuleType) -> None:
             if not any(part.strip("*/") == f"{key}=" for part in written)
         }
         whole = gives(call, **right)
-        assert gives(call, *(right[key] for key in by_place), **by_name) == whole, name
+        answer = gives(call, *(right[key] for key in by_place), **by_name)
+        assert answer == whole, name
         gives(call, **least)
 
 

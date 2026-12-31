@@ -4,11 +4,11 @@ import operator
 from dataclasses import fields
 from functools import cache, partial
 from itertools import combinations, permutations, product
-from operator import getitem
+from operator import eq, getitem
 from weakref import proxy
 
 import lets_in
-from fixed import again, anew, gives, namesake, said, told_apart
+from fixed import again, anew, gives, namesake, read, said, told_apart
 
 from dotmac_core.declared import Declared, field
 from dotmac_core.doctype import Defined, define
@@ -233,9 +233,12 @@ def made_as_said(spec: list, owners: tuple, kinds: dict) -> Registry:
     assert len(registry.owners) == len(owners)
     assert all(a is owners[at] for a, at in zip(registry.owners, order, strict=True))
     listed = [kinds[one] for _name, own in sorted(spec) for one in sorted(own)]
-    assert type(registry.doctypes) is tuple
-    assert len(registry.doctypes) == len(listed)
-    assert all(a is b for a, b in zip(registry.doctypes, listed, strict=True))
+    answer = read(registry, "doctypes")
+    assert type(answer) is tuple
+    answer = read(registry, "doctypes")
+    assert len(answer) == len(listed)
+    answer = read(registry, "doctypes")
+    assert all(a is b for a, b in zip(answer, listed, strict=True))
     return registry
 
 
@@ -279,8 +282,9 @@ def asked(registry: Registry, held: dict, keys: dict, others: tuple) -> None:
             assert type(answer) is Rejected, key
             assert type(answer.errors) is tuple, key
             assert [type(error) for error in answer.errors] == [UnknownDocType], key
-            told = answer.errors[0].key
-            assert (type(told), told) == (str, text), key
+            told = read(gives(getitem, answer.errors, 0), "key")
+            answer = gives(eq, (type(told), told), (str, text))
+            assert answer, key
 
 
 def looking_up() -> None:
@@ -299,10 +303,13 @@ def looking_up() -> None:
             owners = built(turned, kinds)
             for owner, (name, own) in zip(owners, turned, strict=True):
                 assert (type(owner.name), owner.name) == (str, name), turned
-                assert type(owner.doctypes) is tuple, turned
-                assert len(owner.doctypes) == len(own), turned
+                answer = read(owner, "doctypes")
+                assert type(answer) is tuple, turned
+                answer = read(owner, "doctypes")
+                assert len(answer) == len(own), turned
                 expected = [kinds[kind] for kind in sorted(own)]
-                assert all(map(operator.is_, owner.doctypes, expected)), turned
+                answer = read(owner, "doctypes")
+                assert all(map(operator.is_, answer, expected)), turned
             registry = made_as_said(turned, owners, kinds)
             shown = gives(repr, registry)
             assert "secret" not in shown, shown
@@ -323,9 +330,9 @@ def derived() -> None:
     owners = built(layout(), kinds)
     registry = gives(Registry, owners)
     assert [part.name for part in fields(Registry)] == ["owners"]
-    expected = [one for owner in registry.owners for one in owner.doctypes]
+    expected = [one for owner in registry.owners for one in read(owner, "doctypes")]
     for _ in range(2):
-        held = registry.doctypes
+        held = read(registry, "doctypes")
         assert type(held) is tuple
         assert len(held) == len(expected)
         assert all(map(operator.is_, held, expected))
@@ -336,8 +343,10 @@ def derived() -> None:
         partial(object.__setattr__, registry, "doctypes", ()),
         partial(delattr, registry, "doctypes"),
     ):
-        assert said(call).partition(":")[0] in refusals, said(call)
-    assert all(map(operator.is_, registry.doctypes, expected))
+        heard = said(call)
+        assert heard.partition(":")[0] in refusals, heard
+    answer = read(registry, "doctypes")
+    assert all(map(operator.is_, answer, expected))
 
 
 def owners_and_registries() -> None:
@@ -359,7 +368,7 @@ def owners_and_registries() -> None:
     ):
         again(f"DefinitionError: {shown}: {rule}", partial(Owner, name, good), fine)
     wrong = "DefinitionError: aa: must have a tuple of DocTypes"
-    for bad in (None, record, "x", good[0].key, [], {}):
+    for bad in (None, record, "x", read(good[0], "key"), [], {}):
         for at in range(3):
             mixed = (*good[:at], bad, *good[at:])
             again(wrong, partial(Owner, "aa", mixed), fine)
@@ -443,8 +452,10 @@ def named_alike() -> None:
     for _ in range(2):
         answer = gives(registry.find, text("sample.wide"))
         assert type(answer) is Rejected
-        assert [(type(one), one.key) for one in answer.errors] == [(UnknownDocType, "")]
-        assert gives(registry.find, "sample.wide").value is kind
+        found = [(type(one), read(one, "key")) for one in answer.errors]
+        assert found == [(UnknownDocType, "")]
+        answer = gives(registry.find, "sample.wide")
+        assert answer.value is kind
 
 
 class Unhashable(type(Record)):
@@ -487,13 +498,16 @@ def by_which_class() -> None:
         owner = gives(Owner, "sample", turned)
         registry = gives(Registry, (owner,))
         for kind in kinds:
-            assert gives(getitem, registry, kind.record).doctype is kind
-            assert gives(registry.find, kind.key).value is kind
+            answer = gives(getitem, registry, kind.record)
+            assert answer.doctype is kind
+            answer = gives(registry.find, read(kind, "key"))
+            assert answer.value is kind
         for kind in kinds:
             others = tuple(one for one in kinds if one is not kind)
             without = gives(Registry, (gives(Owner, "sample", others),))
             words = f"DefinitionError: {kind.record.__name__}: must be in the registry"
-            assert said(getitem, without, kind.record) == words
+            heard = said(getitem, without, kind.record)
+            assert heard == words
 
     def one_of(kind: object) -> tuple[object, object]:
         owner = gives(Owner, "sample", (kind,))
@@ -504,10 +518,11 @@ def by_which_class() -> None:
         told_apart(*zip(made[:3], made[3:], strict=True))
     for kind in kinds:
         twice = (kind, gives(define, "sample.z", 1, kind.record).doctype)
-        rule = f"must have one key, not {kind.key} and sample.z"
+        rule = f"must have one key, not {read(kind, 'key')} and sample.z"
         words = f"DefinitionError: {kind.record.__name__}: {rule}"
         owner = gives(Owner, "sample", twice)
-        assert said(Registry, (owner,)) == words
+        heard = said(Registry, (owner,))
+        assert heard == words
 
 
 def refusal(subject: str, rule: str) -> str:
@@ -539,8 +554,10 @@ def whatever_revision_or_extension() -> None:
         again(words, partial(Registry, (owner,)), partial(Registry, ()))
     for one in (later, extended):
         registry = gives(Registry, (gives(Owner, "sample", (one,)),))
-        assert gives(getitem, registry, left).doctype is one
-        assert gives(registry.find, "sample.a").value is one
+        answer = gives(getitem, registry, left)
+        assert answer.doctype is one
+        answer = gives(registry.find, "sample.a")
+        assert answer.value is one
 
 
 def names_and_counts() -> None:
@@ -550,7 +567,8 @@ def names_and_counts() -> None:
         key = f"{name}.node"
         kind = gives(define, key, 1, left).doctype
         registry = gives(Registry, (gives(Owner, name, (kind,)),))
-        assert gives(registry.find, key).value is kind, name
+        answer = gives(registry.find, key)
+        assert answer.value is kind, name
     empty = gives(Owner, "node", ())
     for count in (2, 3, 4):
         words = refusal("node", "must be an owner once")
@@ -575,7 +593,8 @@ def crossed_forms() -> None:
     for (name, one), (other, two) in product(first.items(), second.items()):
         words = refusal("sample.node", "must be there once")
         owner = one_owner(one, two)
-        assert said(Registry, (owner,)) == words, (name, other)
+        heard = said(Registry, (owner,))
+        assert heard == words, (name, other)
     for (name, one), (other, two) in product(first.items(), others.items()):
         owner = one_owner(one, two)
         if one.record is two.record:
@@ -583,22 +602,28 @@ def crossed_forms() -> None:
             again(refusal("Node", rule), partial(Registry, (owner,)), empty)
         else:
             registry = gives(Registry, (owner,))
-            assert gives(getitem, registry, one.record).doctype is one, (name, other)
-            assert gives(getitem, registry, two.record).doctype is two, (name, other)
+            answer = gives(getitem, registry, one.record)
+            assert answer.doctype is one, (name, other)
+            answer = gives(getitem, registry, two.record)
+            assert answer.doctype is two, (name, other)
     pairs = []
     for name, kind in first.items():
         made = (one_owner(kind), one_owner(second[name]))
         registries = tuple(gives(Registry, (one,)) for one in made)
         registry = registries[0]
-        assert gives(getitem, registry, kind.record).doctype is kind, name
-        assert gives(registry.find, "sample.node").value is kind, name
-        held = registry.doctypes
+        answer = gives(getitem, registry, kind.record)
+        assert answer.doctype is kind, name
+        answer = gives(registry.find, "sample.node")
+        assert answer.value is kind, name
+        held = read(registry, "doctypes")
         assert len(held) == 1
-        assert held[0] is kind, name
+        answer = gives(getitem, held, 0)
+        assert answer is kind, name
         # A class of the same name that isn't there is told by that name alone.
         missing = lets_in.other_node() if name != "another class" else lets_in.node()
         words = refusal("Node", "must be in the registry")
-        assert said(getitem, registry, missing) == words, name
+        heard = said(getitem, registry, missing)
+        assert heard == words, name
         pairs.append(registries)
     assert len(pairs) == len(first)
     told_apart(*pairs)
@@ -619,13 +644,15 @@ def crossed_keys() -> None:
                 assert answer.value is kinds[key]
             else:
                 assert type(answer) is Rejected, (key, other)
-                assert [one.key for one in answer.errors] == [other]
+                found = [read(one, "key") for one in answer.errors]
+                assert found == [other]
             asked += 1
         for wrong in (*lets_in.SOURCES, *lets_in.LIKE_SOURCES):
             if wrong != name:
                 holder = gives(Owner, wrong, (kinds[key],))
                 words = refusal(wrong, f"must not own {key}")
-                assert said(Registry, (holder,)) == words
+                heard = said(Registry, (holder,))
+                assert heard == words
     assert asked == len(keys) ** 2
 
 
@@ -640,18 +667,18 @@ def crossed_values() -> None:
         answer = gives(registry.find, value)
         assert type(answer) is Rejected, value
         text = value if type(value) is str else ""
-        assert [(type(one), one.key) for one in answer.errors] == [
-            (UnknownDocType, text)
-        ]
+        found = [(type(one), read(one, "key")) for one in answer.errors]
+        assert found == [(UnknownDocType, text)]
         for call in (partial(getitem, registry, value), partial(Owner, "a", value)):
             words = said(call)
             if call.func is Owner and type(value) is tuple and not value:
                 assert words == "made"
             else:
                 assert words.startswith("DefinitionError: "), (value, words)
-        assert said(Registry, value) == (
+        heard = said(Registry, value)
+        assert heard == (
             "made"
-            if type(value) is tuple and not value
+            if type(value) is tuple and (not value)
             else refusal("owners", "must be a tuple of owners")
         ), value
 
@@ -671,7 +698,8 @@ def named_in_the_message() -> None:
         else:
             shown = type(value).__name__
         words = refusal(shown, "must be in the registry")
-        assert said(getitem, registry, value) == words, value
+        heard = said(getitem, registry, value)
+        assert heard == words, value
 
 
 def crossed_counts() -> None:
@@ -695,10 +723,13 @@ def crossed_counts() -> None:
     for owners, count in product(lets_in.HOW_MANY, lets_in.HOW_MANY):
         one = registry(owners, count)
         expected = [kind for name in names[:owners] for kind in kinds[name][:count]]
-        assert len(one.doctypes) == len(expected) == owners * count
-        assert all(map(operator.is_, one.doctypes, expected))
+        answer = read(one, "doctypes")
+        assert len(answer) == len(expected) == owners * count
+        answer = read(one, "doctypes")
+        assert all(map(operator.is_, answer, expected))
         for kind in expected:
-            assert gives(getitem, one, kind.record).doctype is kind
+            answer = gives(getitem, one, kind.record)
+            assert answer.doctype is kind
         if count == 0 or owners:
             made.append((one, registry(owners, count)))
     # With no owner, the number of DocTypes of each changes nothing.
@@ -714,19 +745,25 @@ def other_classes() -> None:
     words = refusal("sample", "must have a tuple of DocTypes")
     other = namesake(type(kind))
     for items in (namesake(tuple), (other,), (kind, other)):
-        assert said(Owner, "sample", items) == words
+        heard = said(Owner, "sample", items)
+        assert heard == words
     rule = "must be ASCII letters, digits and _, starting with a letter"
-    assert said(Owner, namesake(str), ()) == refusal("str", rule)
+    heard = said(Owner, namesake(str), ())
+    assert heard == refusal("str", rule)
     words = refusal("owners", "must be a tuple of owners")
     for owners in (namesake(tuple), (namesake(Owner),), (owner, namesake(Owner))):
-        assert said(Registry, owners) == words
+        heard = said(Registry, owners)
+        assert heard == words
     answer = gives(registry.find, namesake(str))
     assert type(answer) is Rejected
-    assert [(type(one), one.key) for one in answer.errors] == [(UnknownDocType, "")]
+    found = [(type(one), read(one, "key")) for one in answer.errors]
+    assert found == [(UnknownDocType, "")]
     words = refusal("C0", "must be in the registry")
-    assert said(getitem, registry, namesake(gives(classes)[0])) == words
+    heard = said(getitem, registry, namesake(gives(classes)[0]))
+    assert heard == words
     for value, other in ((owner, Owner), (registry, Registry)):
-        assert gives(operator.eq, value, namesake(other)) is False
+        answer = gives(operator.eq, value, namesake(other))
+        assert answer is False
 
 
 def two_wrong() -> None:
@@ -741,14 +778,16 @@ def two_wrong() -> None:
                 f"DefinitionError: {shown}: {rule}",
                 f"DefinitionError: {shown}: must have a tuple of DocTypes",
             )
-            assert said(partial(Owner, name, bad)) in allowed, (name, bad)
+            answer = said(partial(Owner, name, bad))
+            assert answer in allowed, (name, bad)
     # An item that is no owner, beside owners that can't stand together.
     owners = built(layout()[:2], kinds)
     words_of = "DefinitionError: owners: must be a tuple of owners"
     for bad in (None, "x", record, []):
         for mixed in ((bad, *owners, owners[0]), (*owners, owners[0], bad)):
             allowed = (words_of, "DefinitionError: a0: must be an owner once")
-            assert said(partial(Registry, mixed)) in allowed, mixed
+            answer = said(partial(Registry, mixed))
+            assert answer in allowed, mixed
 
 
 def alike() -> None:
@@ -771,8 +810,10 @@ def alike() -> None:
                 )
                 for owner, (_name, own) in zip(owners, spec, strict=True):
                     expected = [kinds[key] for key in sorted(own)]
-                    assert len(owner.doctypes) == len(expected), there
-                    assert all(map(operator.is_, owner.doctypes, expected)), there
+                    answer = read(owner, "doctypes")
+                    assert len(answer) == len(expected), there
+                    answer = read(owner, "doctypes")
+                    assert all(map(operator.is_, answer, expected)), there
                 named = {key: kinds[key] for _name, own in spec for key in own}
                 registry = made_as_said(spec, owners, named)
             held = {ALIKE.index(key): kinds[key] for key in there}
@@ -857,7 +898,8 @@ def parts() -> None:
     told_apart(*((registry(case), registry(case)) for case in compositions))
     # A field left out of the equality would make it count as changeable.
     for case in compositions:
-        assert gives(cannot_change, registry(case)) is True, case
+        answer = gives(cannot_change, registry(case))
+        assert answer is True, case
 
 
 def test_the_world_of_registries() -> None:
