@@ -1,35 +1,46 @@
 """One question for every definition and answer: does it stay as it was made?"""
 
 from collections.abc import Callable
-from dataclasses import FrozenInstanceError, fields
+from dataclasses import fields
 
 
-def tried[**P, T](
-    call: Callable[P, T], /, *args: P.args, **kwargs: P.kwargs
-) -> T | Exception:
-    """Give what one call gives, or what it raised: an assertion then says which.
+def gives[**P, T](call: Callable[P, T], /, *args: P.args, **kwargs: P.kwargs) -> T:
+    """Give what a valid call answers; that it raises is a failed claim about it.
 
-    The call is given with its arguments ready, so that a failure in making them
-    is an exception of the test and no answer of the call.
+    An exception that is returned is no answer either. The record names the line
+    of the test that called: this frame is left out of it.
     """
+    __tracebackhide__ = True
     try:
-        return call(*args, **kwargs)
-    except Exception as raised:  # noqa: BLE001
-        return raised
+        answer = call(*args, **kwargs)
+    except Exception as raised:
+        message = f"{type(raised).__name__}: {raised}"
+        raise AssertionError(message) from raised
+    assert not isinstance(answer, BaseException), (
+        "an exception was returned, not raised"
+    )
+    return answer
 
 
 def said[**P](call: Callable[P, object], /, *args: P.args, **kwargs: P.kwargs) -> str:
-    """Name what one call raised, with its message; ``made`` if nothing was."""
-    answer = tried(call, *args, **kwargs)
-    if isinstance(answer, Exception):
-        return f"{type(answer).__name__}: {answer}"
+    """Name what one call raised, with its message; ``made`` if nothing was.
+
+    A returned exception is told apart from both: it was not raised.
+    """
+    try:
+        answer = call(*args, **kwargs)
+    except Exception as raised:  # noqa: BLE001  # its text is what is asserted
+        return f"{type(raised).__name__}: {raised}"
+    if isinstance(answer, BaseException):
+        return "an exception was returned, not raised"
     return "made"
 
 
 def assert_fixed(answer: object) -> None:
+    __tracebackhide__ = True
     for name in ["extra", *(field.name for field in fields(answer))]:
-        refused = tried(setattr, answer, name, 1)
-        assert isinstance(refused, (FrozenInstanceError, TypeError))
+        refused = said(setattr, answer, name, 1).partition(":")[0]
+        assert refused in ("FrozenInstanceError", "TypeError"), refused
     assert not hasattr(answer, "__dict__")
 
 

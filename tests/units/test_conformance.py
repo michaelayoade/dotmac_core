@@ -8,7 +8,7 @@ from typing import Unpack
 from uuid import UUID
 
 import pytest
-from fixed import tried
+from fixed import gives
 from outside import Point, PointField
 
 from dotmac_core.conformance import problems
@@ -552,7 +552,7 @@ def test_a_kind_that_no_record_takes_says_why() -> None:
 
 
 def test_a_text_field_with_equal_bounds_is_right() -> None:
-    made = tried(TextField, min_length=3, max_length=3)
+    made = gives(TextField, min_length=3, max_length=3)
     assert isinstance(made, TextField)
 
 

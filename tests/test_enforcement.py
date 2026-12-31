@@ -923,7 +923,7 @@ def _returns(value: object) -> object:
 
 def test_gives_answers_only_what_was_returned_and_no_exception() -> None:
     assert fixed.gives(_returns, 1) == 1
-    with pytest.raises(AssertionError, match="^KeyError: 'gone'"):
+    with pytest.raises(AssertionError, match=r"^KeyError: 'gone'"):
         fixed.gives(_raises, KeyError("gone"))
     with pytest.raises(AssertionError, match="returned, not raised"):
         fixed.gives(_returns, KeyError("gone"))
@@ -949,21 +949,21 @@ def test_reads():
 
 
 @pytest.mark.parametrize(
-    ("suite", "failed", "said"),
+    ("suite", "expected"),
     [
-        (FAILS, 0, "faults: 2 of 2 noticed by a test"),
-        (READS_A_COMMENT, 1, "no evidence: the control of thing.py: noticed"),
+        (FAILS, (0, "faults: 2 of 2 noticed by a test")),
+        (READS_A_COMMENT, (1, "no evidence: the control of thing.py: noticed")),
     ],
     ids=["the control is clean", "the control fails"],
 )
 def test_each_module_is_written_back_without_a_fault(
     suite: str,
-    failed: int,
-    said: str,
+    expected: tuple[int, str],
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
     capsys: pytest.CaptureFixture[str],
 ) -> None:
+    failed, said = expected
     path = _made_up(tmp_path, monkeypatch, (suite,))
     path.write_text("# why\n" + MODULE, "utf-8")
     record = tmp_path / "record"

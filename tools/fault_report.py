@@ -40,15 +40,18 @@ def _asserted_at(raised: pytest.ExceptionInfo[BaseException]) -> str:
     """Give the line of the tests that raised it, or nothing if none did.
 
     The frames of pytest are left out: what it raises for a test ends in that
-    test, and what it raises for the program ends in the program.
+    test, and what it raises for the program ends in the program. So are the
+    frames of the tests that hide themselves, as a helper does: the line is then
+    the one that called it.
     """
     pytests = Path(_pytest.__file__).parent
+    tests = Path(os.environ[TESTS])
     own = [
         one
         for one in raised.traceback
         if not Path(str(one.path)).is_relative_to(pytests)
+        and not (Path(str(one.path)).is_relative_to(tests) and one.ishidden(raised))
     ]
-    tests = Path(os.environ[TESTS])
     if not own or not Path(str(own[-1].path)).is_relative_to(tests):
         return ""
     return f"{Path(str(own[-1].path)).relative_to(tests)}:{own[-1].lineno + 1}"

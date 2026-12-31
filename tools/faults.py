@@ -3,6 +3,10 @@
 A fault that no test notices is reported. It means that a test is missing, or
 that the code does something nobody asked for.
 
+Each module is also written back without a fault, by the same road and in the
+same pool: a test that reads a comment or a line number would notice every fault
+(D-088). Unless each such control is not noticed, the run is no evidence.
+
 Three faults are mistakes that reviewers found by hand:
 
 - ``==`` becomes ``is`` and ``!=`` becomes ``is not``, between two values: not
@@ -445,29 +449,55 @@ def outcome(path: Path, faulty: str, base: Baseline) -> Seen:
     return seen
 
 
+def controls() -> list[tuple[Path, str, str]]:
+    """Give each module written back without a fault, as a fault would be."""
+    return [
+        (path, "control", ast.unparse(ast.parse(path.read_text(encoding="utf-8"))))
+        for path in sorted(SOURCE.rglob("*.py"))
+    ]
+
+
 def main(record: str = "") -> int:
     """Try every fault in every module; write each result to ``record``, if given."""
     base = baseline()
     if base.why:
         print(f"no passing baseline: {base.why}")
         return 1
+    unchanged = controls()
     tried = [
         (path, said, faulty)
         for path in sorted(SOURCE.rglob("*.py"))
         for said, faulty in faults(path.read_text(encoding="utf-8"))
     ]
     with ThreadPoolExecutor(max_workers=max(2, (os.cpu_count() or 4) // 2)) as pool:
-        seen = list(pool.map(lambda one: outcome(one[0], one[2], base), tried))
+        both = [*unchanged, *tried]
+        seen = list(pool.map(lambda one: outcome(one[0], one[2], base), both))
+    held, seen = seen[: len(unchanged)], seen[len(unchanged) :]
     rows = list(zip(tried, seen, strict=True))
+    if record:
+        checked = [
+            {"file": path.name, "control": True, **asdict(what)}
+            for (path, _, _), what in zip(unchanged, held, strict=True)
+        ]
+        faulted = [
+            {"file": path.name, "fault": said, **asdict(what)}
+            for (path, said, _), what in rows
+        ]
+        lines = (f"{json.dumps(row)}\n" for row in (*checked, *faulted))
+        Path(record).write_text("".join(lines), "utf-8")
+    spoiled = [
+        (path, what)
+        for (path, _, _), what in zip(unchanged, held, strict=True)
+        if what.outcome != UNNOTICED
+    ]
+    for path, what in spoiled:
+        why = f"{what.outcome} {what.test} {what.at} {what.said}"
+        print(f"no evidence: the control of {path.name}: {why}")
+    if spoiled:
+        return 1
     for (path, said, _), what in rows:
         if what.outcome != NOTICED:
             print(f"{what.outcome}: {path.name} {said} {what.test} {what.at}")
-    if record:
-        lines = (
-            json.dumps({"file": path.name, "fault": said, **asdict(what)})
-            for (path, said, _), what in rows
-        )
-        Path(record).write_text("".join(f"{line}\n" for line in lines), "utf-8")
     counts = Counter(what.outcome for what in seen)
     others = ", ".join(f"{n} {one}" for one, n in counts.items() if one != NOTICED)
     print(f"faults: {counts[NOTICED]} of {len(seen)} noticed by a test; {others}")

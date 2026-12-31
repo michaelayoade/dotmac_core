@@ -9,7 +9,7 @@ from pathlib import Path
 from uuid import UUID, uuid4
 
 import pytest
-from fixed import tried
+from fixed import gives
 from outside import OutOfRange, Point, PointField
 
 from dotmac_core.boolean_field import BooleanField
@@ -127,10 +127,10 @@ def test_the_parts_of_a_schema_are_given_by_their_source() -> None:
         origin: Declared[Point] = field(PointField())
 
     own, extra = schema_of(Sample), schema_of(Extra)
-    full = tried(own.extended, "map", extra)
+    full = gives(own.extended, "map", extra)
     assert isinstance(full, Schema)
-    assert tried(full.part, "map") == extra.members
-    assert tried(full.part, "") == own.members
+    assert gives(full.part, "map") == extra.members
+    assert gives(full.part, "") == own.members
 
 
 # F05: one check for every kind.

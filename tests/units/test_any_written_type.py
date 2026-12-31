@@ -18,7 +18,6 @@ import weakref
 from collections.abc import Callable, Iterator
 
 import pytest
-from fixed import tried
 from test_gone_types import ENTRANCES, kind_of
 
 from dotmac_core.conformance import problems
@@ -72,8 +71,11 @@ def instance_of(name: str, one: object) -> object:
 def gone_from(one: object, instance: object) -> object:
     """Give a proxy for something of this kind that goes away, or ``None``."""
     if isinstance(one, type):
-        passing = tried(type, "Passing", (one,), {})
-        if not isinstance(passing, Exception):  # else it can't be built on
+        try:
+            passing = type("Passing", (one,), {})
+        except Exception:  # noqa: BLE001, S110  # it can't be built on
+            pass
+        else:
             return weakref.proxy(passing)
     return proxy_of(instance)
 

@@ -21,7 +21,7 @@ from uuid import UUID
 from weakref import proxy
 
 import pytest
-from fixed import anew, assert_fixed, said, tried
+from fixed import anew, assert_fixed, gives, said
 
 from dotmac_core import schema
 from dotmac_core.actor import (
@@ -94,13 +94,6 @@ def gone() -> Any:  # noqa: ANN401
 def as_any(value: object) -> Any:  # noqa: ANN401
     """Hand over what the type checkers would refuse."""
     return value
-
-
-def gives[**P, T](call: Callable[P, T], /, *args: P.args, **kwargs: P.kwargs) -> T:
-    """Give what a valid call answers; that it raises is a failed claim about it."""
-    answer = tried(call, *args, **kwargs)
-    assert not isinstance(answer, Exception), answer
-    return answer
 
 
 def read(thing: object, *names: str) -> Any:  # noqa: ANN401
