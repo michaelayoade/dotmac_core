@@ -687,12 +687,6 @@ def test_a_subclass_of_a_doctype_is_none() -> None:
 # The crossing with the shared list of what may come in (DEC-026). The expected
 # answer is worked out here from the paper and from which example was given.
 
-#: The list's links, made twice while the files are loaded. Later in a whole run
-#: ``Ref["Node"]`` may hold the ``str`` subclass that ``test_link.py`` writes (D-095).
-# D-095: take this line out once work/worlds-links is joined, and call ``links()``
-# where ``LINKS`` is read. It is the one call into the core while the file loads.
-LINKS = (links(), links())
-
 #: Examples that are one value built otherwise: two tuples of equal points
 #: (``lets_in``, at ``VALUES``), and the UUID of zeros, which is also an ID.
 ONE_VALUE = (
@@ -707,7 +701,7 @@ def examples() -> dict[str, object]:
     for group, choices in gives(states).items():
         found |= {f"state {group} {at}": one for at, one in enumerate(choices)}
     found |= {f"ID {name}": one for name, one in IDS.items()}
-    found |= {f"link {name}": one for name, one in LINKS[0].items()}
+    found |= {f"link {name}": one for name, one in gives(links).items()}
     found |= {f"ref {name}": one for name, one in gives(refs).items()}
     found |= {f"allowed kind {at}": one for at, one in enumerate(gives(allowed_kinds))}
     return found
@@ -904,6 +898,7 @@ def test_every_value_as_a_default_on_both_sides() -> None:
 
 def test_every_state_and_kind_and_link_as_a_field() -> None:
     groups = gives(states)  # one enumeration for both sides
+    linked = (gives(links), gives(links))  # the links of the list, made apart
 
     def made(side: int) -> dict[str, DocType[Record]]:
         found = {}
@@ -916,7 +911,7 @@ def test_every_state_and_kind_and_link_as_a_field() -> None:
             found[f"kind {name}"] = with_added(
                 gives(Member, "x", gives(make), default=good)
             )
-        for name, link in LINKS[side].items():
+        for name, link in linked[side].items():
             found[f"link {name}"] = with_added(gives(Member, "x", link))
         for name, ref in gives(refs).items():
             member = gives(
@@ -927,7 +922,7 @@ def test_every_state_and_kind_and_link_as_a_field() -> None:
 
     one, other = made(0), made(1)
     chosen = sum(len(choices) for choices in groups.values())
-    assert len(one) == chosen + len(KINDS) + len(LINKS[0]) + len(IDS) > 30
+    assert len(one) == chosen + len(KINDS) + len(linked[0]) + len(IDS) > 30
     assert not (wrong := asked_of_every_two(one, other, set())), wrong[:3]
 
 

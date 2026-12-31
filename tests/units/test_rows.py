@@ -18,7 +18,12 @@ from rows import heard, how, public
 #: A row adds its table here.
 ROWS = (
     row_k06a,
-    row_k06b, row_k07a, row_k08a, row_k11a, row_k11b, row_k15a,
+    row_k06b,
+    row_k07a,
+    row_k08a,
+    row_k11a,
+    row_k11b,
+    row_k15a,
 )
 #: Near misses and silence are asked for these.
 NEAR = (row_k08a,)
