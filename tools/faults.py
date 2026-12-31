@@ -357,7 +357,14 @@ def judged(report: list[dict[str, object]], returned: int, base: Baseline) -> Se
                     return Seen(_broken(end))
                 test, at = str(one["test"]), str(one.get("at", ""))
                 return Seen(name, test, str(one["phase"]), str(one["said"]), at)
-    return Seen(UNNOTICED if _whole(report, end) else _broken(end))
+    if not _whole(report, end):
+        return Seen(_broken(end))
+    # "Not noticed" is said of as many passed tests as without the fault: one that
+    # is gone, or was never reached, has not passed here. Counted, since the name
+    # of a test can hold an address, which differs from run to run.
+    passed = {one["test"] for one in report if one.get("kind") == "passed"}
+    every = end["ended"] == pytest.ExitCode.OK and len(passed) >= len(base.passed)
+    return Seen(UNNOTICED if every else UNVERIFIED)
 
 
 def _broken(end: dict[str, object]) -> str:
@@ -411,6 +418,8 @@ def baseline() -> Baseline:
         kind: frozenset(str(one["test"]) for one in report if one.get("kind") == kind)
         for kind in ("passed", "unverified")
     }
+    # A test with any step that isn't verified has not passed.
+    passed = of["passed"] - of["unverified"]
     failed = next(
         (
             one
@@ -421,9 +430,9 @@ def baseline() -> Baseline:
     )
     if failed is not None:
         why = f"a failure in {failed['test']}"
-    elif not (_whole(report, end) and of["passed"] and returned == pytest.ExitCode.OK):
+    elif not (_whole(report, end) and passed and returned == pytest.ExitCode.OK):
         why = "no test passed, or the run didn't end well"
-    return Baseline(why, of["unverified"], of["passed"])
+    return Baseline(why, of["unverified"], passed)
 
 
 def outcome(path: Path, faulty: str, base: Baseline) -> Seen:
@@ -463,12 +472,20 @@ def main(record: str = "") -> int:
     if base.why:
         print(f"no passing baseline: {base.why}")
         return 1
+    # Listed here, not by ``controls``: a list isn't complete because it says so.
+    modules = sorted(SOURCE.rglob("*.py"))
     unchanged = controls()
+    if not modules or sorted(path for path, _, _ in unchanged) != modules:
+        print("no evidence: not one control for every module")
+        return 1
     tried = [
         (path, said, faulty)
-        for path in sorted(SOURCE.rglob("*.py"))
+        for path in modules
         for said, faulty in faults(path.read_text(encoding="utf-8"))
     ]
+    if not tried:
+        print("no evidence: no fault to try")
+        return 1
     with ThreadPoolExecutor(max_workers=max(2, (os.cpu_count() or 4) // 2)) as pool:
         both = [*unchanged, *tried]
         seen = list(pool.map(lambda one: outcome(one[0], one[2], base), both))
