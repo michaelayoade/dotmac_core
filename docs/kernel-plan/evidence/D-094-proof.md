@@ -57,7 +57,8 @@ K15a 2 of 25, both below the limit. All earlier hand-made faults of K11a (38), K
 
 ## All hand-made faults again, on the repaired tests
 
-Planted by the runner of the samples, not by the builders; nothing left out; the same on 3.12 and 3.13 unless said.
+Planted by the runner of the samples, not by the builders; the same on 3.12 and 3.13 unless said. Corrected: the faults that the builders planted
+themselves, listed in the evidence of each module, aren't among them. They were noticed before the tests were rewritten, and are planted again before a row is accepted.
 
 | Row | Faults | Noticed by an assertion | Not |
 |---|---|---|---|
