@@ -24,6 +24,7 @@ from dotmac_core.actor import (
 )
 from dotmac_core.fields import Accepted, Rejected
 from dotmac_core.record import record_from
+from dotmac_core.schema import schema_of
 
 ADA: Final = UUID(int=11)
 OTHER: Final = UUID(int=12)
@@ -353,3 +354,112 @@ def test_two_identities_in_use_are_one_too_many_whatever_the_subject_object() ->
             # The very same object beside every identity.
             world.pairs = tuple((identity, one) for identity, _ in rows)
             assert answered(desk) == "UNKNOWN", (size, first, second)
+
+
+DIRECTORY: Final = (
+    "DefinitionError: directory: must answer with pairs of an Identity and a Subject"
+)
+VERIFIER: Final = "DefinitionError: verifier: must answer with a Verified"
+
+
+class Hands(World):
+    """A verifier that hands back exactly what the test has set."""
+
+    handed: object = None
+
+    @override
+    def verify(self, evidence: str, now: datetime) -> Any:
+        return self.handed
+
+
+def test_only_an_exact_verified_gives_an_actor() -> None:
+    world = Hands()
+    world.pairs = (pair(1, withdrawn=False),)
+    desk = entry_of(world)
+    claims = World().claims
+
+    values: dict[str, object] = {
+        "a bare ID": ADA,
+        "a name": "ada",
+        "a word": "administrator",
+        "a mapping with a role": {**claims, "role": "administrator"},
+        "a mapping with a tenant": {**claims, "tenant": OTHER},
+        "the claims as a mapping": claims,
+        "a refusal that names itself": "Rejected",
+        "nothing": None,
+    }
+    for name, value in values.items():
+        for handed in (value, gives(Accepted, value)):
+            world.handed = handed
+            got = said(desk.actor, "badge")
+            assert got == VERIFIER, name
+    # An exact one signs in, so that the refusals above are for what was handed.
+    world.handed = gives(record_from, Verified, claims)
+    assert answered(desk) == "actor"
+    members = read(gives(schema_of, Verified), "members")
+    names = [read(one, "name") for one in members]  # type: ignore[attr-defined]
+    assert "role" not in names
+    assert "tenant" not in names
+    for extra in ("role", "tenant"):
+        answer = gives(record_from, Verified, {**claims, extra: "x"})
+        kind = gives(type, answer)
+        assert kind is Rejected, extra
+
+
+def test_a_wrong_form_is_never_converted_or_read_as_true() -> None:
+    """How it is said follows the place: at a making, or during a call."""
+    world = World()
+    world.pairs = (pair(1, withdrawn=False),)
+    desk = entry_of(world)
+    subject: dict[str, object] = {"id": ADA, "kind": ActorKind.USER, "active": True}
+    identity = whole_identity(id=ADA)
+    making: tuple[tuple[type, dict[str, object], str, str], ...] = (
+        (Subject, subject, "active", "subject.active: must be a bool"),
+        (Identity, identity, "withdrawn", "identity.withdrawn: must be a bool"),
+    )
+    # When something is made.
+    for one, parts, name, rule in making:
+        for wrong in ("false", "true", "", 0, 1, None):
+            got = said(one, **{**parts, name: wrong})
+            assert got == f"DefinitionError: {rule}", wrong
+    for text in ("user", "service"):
+        got = said(Subject, **{**subject, "kind": text})
+        assert got == "DefinitionError: subject.kind: must be an ActorKind", text
+        # During a call, the verifier's claims: the refusal.
+        world.claims["kind"] = text
+        assert answered(desk) == "REFUSED", text
+        world.claims["kind"] = ActorKind.USER
+    assert answered(desk) == "actor"
+    # During a call, a list for a tuple: the paper's row for the directory's answer.
+    good = pair(1, withdrawn=False)
+    for wrong_answer in ([good], (list(good),), [], None):
+        world.pairs = wrong_answer  # type: ignore[assignment]
+        got = said(desk.actor, "badge")
+        assert got == DIRECTORY, wrong_answer is None
+
+
+def test_a_wrong_part_in_a_stored_row_ends_the_call() -> None:
+    """A row made inside ``find`` raises there: the directory gave no answer."""
+
+    class Rows(World):
+        wrong: tuple[str, object] = ("active", True)
+
+        @override
+        def find(self, issuer: str, outside_id: str) -> Any:
+            identity = whole_identity(id=ADA)
+            subject: dict[str, object] = {
+                "id": ADA,
+                "kind": ActorKind.USER,
+                "active": True,
+            }
+            name, value = self.wrong
+            (identity if name in identity else subject)[name] = value
+            return ((Identity(**identity), Subject(**subject)),)  # type: ignore[arg-type]
+
+    world = Rows()
+    desk = entry_of(world)
+    assert answered(desk) == "actor"
+    for wrong in (("active", "false"), ("withdrawn", "false"), ("kind", "user")):
+        world.wrong = wrong
+        got = said(desk.actor, "badge")
+        assert got == "EntryError: directory: gave no answer", wrong
