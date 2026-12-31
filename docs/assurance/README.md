@@ -1,6 +1,6 @@
 # P1 · Quality, security and engineering assurance
 
-[Master roadmap](../../ROADMAP.md) · [Standards register](STANDARDS.md) · [Initial evidence review](REVIEW.md)
+[Master roadmap](../../ROADMAP.md) · [Standards register](STANDARDS.md) · [Configuration and evidence](CONFIGURATION.md) · [Initial evidence review](REVIEW.md)
 
 **Use from the next assignment.** This is the project’s manual review procedure. Existing executable gates remain in force. Record the applicable checks in the existing specification and handoff. Link the same evidence wherever it applies. No separate suite, runtime dependency, ISO certification or organisation-wide policy change follows from this procedure.
 

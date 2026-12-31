@@ -2,7 +2,7 @@
 
 [Master roadmap](../../ROADMAP.md) · [Live queue](WORK.md) · [Agent workflow](DELIVERY.md)
 
-**Next work items — K07b and K12a in review, K17a in design, then K08b. First the repair of the fault tool, [D-073](DEFECTS.md).** K05.1a, K06c and K11.0 are accepted. K05.1b to K06b, K07a, K08a, K11a, K11b and K15a were, and are reopened for one part of their evidence. The contracts of fields, schemas and records are [frozen](evidence/K05.1c.md#freeze). The acceptance test for the entire Kernel is an independently installed application made from synthetic modules, running on PostgreSQL with no changes to the Kernel.
+Use the [live queue](WORK.md) for current assignments and the [defect register](DEFECTS.md) for interrupted evidence. The [configuration check](../assurance/CONFIGURATION.md) reports current states and downstream dependencies. The [contract freeze](evidence/K05.1c.md#freeze) records the field, schema and record interfaces. The whole Kernel proof uses an independently installed synthetic application on PostgreSQL with no Kernel edits.
 
 The initial baseline was `7aa60f4`. Use the queue and linked acceptance evidence for current contracts. Future rows are proposals until accepted. A row does not authorise deployment or product migration.
 

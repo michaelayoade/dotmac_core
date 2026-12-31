@@ -111,6 +111,8 @@ Replace the focused test path with the row's tests. The last command is the exis
 
 ## Tracking
 
+Follow [configuration and evidence control](../assurance/CONFIGURATION.md). Run the record check before dispatch and after queue changes. Retain the prior decision and name the affected rows when a shared check is in doubt.
+
 Use `Open → Assigned → Red → Review → Accepted`. Use `Blocked` with the unmet dependency and `Reopened` with the invalidated evidence. For a contract-only row use a failing design counterexample and an independently reviewed decision table. Only the coordinator changes the queue state. Link a report from every accepted row, for example `[Accepted](evidence/K05.1a.md)` once that file exists.
 
 Report progress as accepted rows out of all rows, open dependencies, blocked cases and next eligible IDs. Each row is counted once. This measures verification coverage, not effort or time remaining.
@@ -126,6 +128,7 @@ Work ID and scope
 Base revision / integrated candidate / wheel hashes where relevant
 Owner / independent reviewer / decision date
 Owned files / changed contracts / affected consumers
+Roadmap principle IDs / applicable invariant or customer choice / requirement → case → result
 P1 IDs / risks and exclusions / evidence references / status and next trigger
 Specification and case IDs / tests collected
 Pre-code QA reference, reviewer and prediction / changed assumptions and resolution

@@ -4,6 +4,17 @@
 
 Use the current work item, specification, tests, register and evidence report. The coordinator records decisions where they already belong. A short change can fit on one page. Keep all existing technical gates, review requirements and human authorities.
 
+## Executive delegate
+
+The existing coordinator leads delivery on Michael's behalf within current instructions. This is one role and one dispatch point. Keep the existing agent limit, independent review and decision authorities.
+
+- At dispatch, identify the approved objective, current constraint and evidence for the next eligible action. Prioritise a broken shared guarantee that blocks other work, then the eligible task that removes the most relevant dependency. Keep independent work moving. Respect existing assignments and owner priorities.
+- Separate a recorded instruction, an inferred preference and a recommendation. Cite the current direction or decision when it materially changes priorities. A past preference cannot authorise a new product, commitment, standard or exception.
+- Direct the builder and independent reviewer, reconcile their evidence and follow up on corrective actions. Never waive required checks or let a builder self-accept. Use existing work records and the [brief](REPORTS.md) for coordination.
+- If the owner is unavailable, continue reversible work already in scope. For a reserved decision, pause only affected work. Present the decision, options, recommendation, impact of waiting and next independent action. Product direction, new authority, risk acceptance, external commitments and release decisions stay with authorised humans. Never speak or sign as Michael.
+
+For example, the coordinator can prioritise restoring an unreliable shared check and keep unrelated discovery moving. It cannot decide that a new country is supported because its language or currency is already available.
+
 ## Choose roles by risk
 
 | Responsibility | Who takes it | Required result |
@@ -33,6 +44,8 @@ Check active owners and branches before dispatch. Record the purpose and owned s
 
 ## Dispatch and handoff
 
+Use the [master principles](../../ROADMAP.md#principles-of-composability) and [configuration checks](../assurance/CONFIGURATION.md). Include the applicable principle IDs and one discriminating scenario in the existing brief. Reject a customer-specific constant hidden in a reusable operation.
+
 1. **Choose one outcome.** Check live [Kernel](../kernel-plan/WORK.md) or [domain](../domain-plan/WORK.md) status, predecessor evidence, active branches and file owners. The coordinator records the assignment, base revision, scope, exclusions, reviewer, relevant [P1 checks](../assurance/README.md) and next decision. Enrol eligible Kernel assignments in the pilot at dispatch. Include these instructions in handoffs to older worktrees.
 2. **Explain the risk.** State the consumer, harm if wrong, likelihood and consequence with reasons. Identify the source, scope and testable requirement. Separate authorised policy choices from standards. Use the [standards register](../assurance/STANDARDS.md) and retain its source restrictions. An unresolved source blocks only claims that need it. Use the contract’s strongest plausible failure to choose tests.
 3. **Challenge before code.** For each new or changed material guarantee, give QA the requirement and constraints without the proposed implementation or builder's expected outputs. QA derives a case, predicted outcome, forbidden effects and a plausible wrong implementation that would pass an easier test. Resolve disagreement using the source or decision owner. Record the case ID, reviewer and agreed outcome in the specification before building. If the design changes, challenge the changed expectation again.
@@ -56,6 +69,7 @@ Copy into the existing record and reuse its links. The coordinator supplies the 
 
 ```text
 ID / consumer and outcome / exclusions / predecessor evidence / owner and reviewer / base and files
+Applicable roadmap CP IDs / invariant versus customer choice / owner and counterexample
 Source and P1 IDs / risk and harm / acceptance condition / escalation owner / pilot slot if applicable
 QA author and time / case / independent prediction / forbidden effects / discriminating wrong behaviour
 Red result / candidate and artifacts / checks and exact outcomes / public consumer attempt

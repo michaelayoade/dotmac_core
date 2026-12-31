@@ -35,6 +35,20 @@ Start from C1 unless stated. Change one condition at a time. Assert the diagnost
 | N6 | Stale baseline or disable a required module while its extension remains enabled | V6 refuses the transition and the existing installation remains usable |
 | N7 | Delete a mandatory case, alter the expected graph or reuse evidence after changing a pinned input | The qualification check rejects incomplete or stale proof |
 
+## Internationalisation and isolation
+
+Use the [roadmap boundaries](../../ROADMAP.md#internationalisation-tenancy-and-jurisdiction) for the first applicable capability or caller. A and B below are synthetic tenants. J1 and J2 are synthetic policy scopes, with no claim about a real country. These cases add no legal or translation dependencies to the six calendar fixtures.
+
+| Case and trigger | Change one condition | Required observation |
+|---|---|---|
+| I1 · Tenant-bound capability | A and B use the same local ID, language, currency and J1 with different permitted policy versions. Interleave requests and retry with the other tenant's identifier. | Each authorised context sees only its own data. No cross-tenant lookup, cached answer, replay, aggregate or effect leaks. Reuse applicable K12 and P4 evidence. |
+| I2 · Jurisdiction-dependent policy | Keep A, currency and locale fixed. Use two eligible transactions within A, one governed by J1 and the other by J2. Try missing scope, a caller-supplied override and an unsupported scope. | Authoritative facts select the expected policy IDs and versions even when amounts match. Reject an unauthorised override or unresolved applicability without committing a business result. No fallback to J1. |
+| I3 · Effective-date change | Place an event at a policy boundary where display and governing dates differ. Replay after a policy or display-zone change. | The governing event and its defined clock select the rule. Retain the original facts, applicable jurisdictions, policy versions and outcome. Replay preserves the decision and cannot duplicate effects. |
+| I4 · Localised caller | Present the same typed transaction in two locales or use a test locale. Exercise translated messages, plural forms, non-ASCII text, decimal and date input, and missing translations. | Display may change. Permissions, stable codes, stored values, transaction currency, precision and governing rules stay the same. Refuse ambiguous input without silent reinterpretation. An approved display fallback cannot change policy. |
+| I5 · Supported product profile | Exercise selected pages, generated documents, imports, exports and messages, including right-to-left layouts where supported. | Check readable labels, keyboard and assistive use, layout and round trips. Machine contracts remain stable. Record exactly which profiles and callers passed. |
+
+Use synthetic cases to challenge the design before expanding the supported matrix. A new locale reuses unaffected rule evidence. A new jurisdiction requires its own source review, dated cases and affected journey checks. Follow the release and change rules below.
+
 ## Avoid duplicate work without losing coverage
 
 | Change | Reuse when unaffected | Repeat |

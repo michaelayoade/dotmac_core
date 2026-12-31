@@ -21,6 +21,10 @@ Put a short scope line under the discovery title and in the domain index at `dot
 
 A source's `legal_force_where` in the catalogue informs the inquiry. Explain why it applies to this decision. Separate the research date from the effective period. For overlapping regimes, identify each applicable rule and how conflicts are resolved, or leave that decision open. Never infer jurisdiction from currency, language, user location or a deployment default. Keep local policy selection outside generic calculations.
 
+### Invariants and settings
+
+Apply the [master principles](../../ROADMAP.md#principles-of-composability) and [customer settings boundary](SETTINGS.md). List the fixed invariant, supported choice, authorised setter, scope, validation, versioning and missing-value behaviour. Give two configurations that change the answer without changing code. If the operation is fully invariant, say why. Keep statutory examples out of generic inputs and defaults. Identify separately what would require a new algorithm.
+
 ## 2. Sources that govern
 
 Use the [order of authority](README.md#where-a-rule-comes-from). Link the primary text. Record jurisdiction, effective dates, amendments and adopted profile. Explain why the clause applies to this operation. Separate representation or interchange rules from business behaviour.

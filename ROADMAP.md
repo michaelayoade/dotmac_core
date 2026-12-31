@@ -39,16 +39,43 @@ Use the [product line reference architecture](docs/product-line/README.md) to tu
 
 The design uses public SPLE guidance. No ISO conformity claim, compiler implementation, application assignment or deployment follows from it.
 
+## Principles of composability
+
+Apply these decisions to new work and material changes. At dispatch cite only the relevant IDs in the existing brief. At review challenge each with the affected consumer or a counterexample. An agent cannot turn a convenient default, one country's practice or a prior product into a platform requirement.
+
+| ID | Design rule | What the reviewer must challenge |
+|---|---|---|
+| CP01 | **Customers own policy.** An authorised customer administrator sets the applicable rules, parameters, choices and effective dates for each scope. Research informs setup. | Can the customer change a rate, date or rounding choice without a code change, new build or developer intervention? |
+| CP02 | **Protect invariants.** Define supported choices as validated, typed data. Keep authorisation, isolation, integrity and audit guarantees compulsory. | Refuse an invalid combination, an unauthorised change or a setting that disables protection. Do not run customer-supplied code. |
+| CP03 | **One owner per fact and operation.** Identify the authoritative writer. Other modules use its public contract. | Could a second module, report, import or handler write the same fact or recalculate a posted result? |
+| CP04 | **Keep each layer independent.** Kernel mechanics remain generic. Pure domain operations accept explicit values. Capabilities own orchestration and effects. Interfaces call those operations. | Exercise the operation headlessly. Changing caller, business domain or customer must not require Kernel edits. |
+| CP05 | **Make dependencies optional where possible.** Declare required contracts, version ranges and missing-provider behaviour. Add a small extension before considering a change to a shared foundation. | Install the smallest supported assembly without optional packages. Reject missing required contracts before use. |
+| CP06 | **Make context explicit.** Keep tenant, entity, jurisdiction, currency, language, time zone and user authority distinct. Supply relevant facts only. | Vary one dimension. No hidden clock, shared mutable setting, country guess or cross-tenant fallback may change an unrelated decision. |
+| CP07 | **No silent business defaults.** Distinguish missing, null, zero, false, exempt and unavailable where meaningful. Name the default and its authority if omission is supported. | Omit a required input or give two conflicting settings. Obtain a precise typed refusal without a partial business result. |
+| CP08 | **Version decisions and preserve history.** Retain the facts, scoped configuration version, outcome and attribution needed for explanation and replay. | Edit today's configuration, then read and retry a prior transaction. No silent recomputation. Corrections follow an authorised, traceable operation. |
+| CP09 | **Make effects safe.** Keep dependent writes, audit and durable events consistent. Define retry and recovery behaviour at each boundary. | Interrupt a write and repeat a request. Verify rollback, deduplication and the absence of unauthorised effects. |
+| CP10 | **Prove reuse through public contracts.** Prefer the smallest useful operation. Demonstrate a materially different use or configuration. Protect existing consumers when evolving the contract. | Use an independently installed consumer. Exercise the changed assumption and identify affected versions, migration and recovery before a breaking change. |
+
+**Boundary test.** If a difference is a supported business choice, configure it. If it requires a new algorithm, add a reviewed implementation behind an explicit contract. If it is universal to the framework, demonstrate the need independently of a product before proposing a Kernel change. Never use configurability to bypass mandatory controls.
+
+See [customer-managed settings](docs/domain-plan/SETTINGS.md) for the tax example and [assurance checks](docs/assurance/CONFIGURATION.md) for evidence and change control. Reuse existing cases that prove the same guarantee. A new checklist alone is no reason to reopen qualified work.
+
+## Internationalisation, tenancy and jurisdiction
+
+Design for a tenant operating in several jurisdictions and for many tenants sharing a jurisdiction. Keep three decisions independent. Authorisation determines whose data can be used. The applicable rules depend on the entity, transaction, authority and governing event. Language, regional formats and display time zone determine how a person sees the result. Allow for several legal entities in one tenant. Proving isolation does not authorise a shared deployment. Neither tenant identity nor locale alone selects a legal rule.
+
+| Stage | Work at the existing gate |
+|---|---|
+| P1–P2 · Current design | On touched contracts, keep stable machine codes and typed values separate from translated text. Use the existing K12a–d and K19 isolation and recovery proofs. Keep translations, country rules and currency conventions outside the Kernel. |
+| P3 · Domain knowledge | Mark [jurisdiction and scope](docs/domain-plan/BRIEF.md#domain-and-jurisdiction). Keep neutral calculations reusable. State currency, calendar and governing time zone explicitly only where the decision needs them. |
+| P4 · When a capability needs local policy | Let authorised administrators configure scoped policies, dates and versions. Resolve each transaction against that configuration and preserve the decision for replay. Prove that one tenant can use different regimes without exposing another tenant's records. |
+| P5 · When a product is selected | Identify supported markets, languages, formats, time zones and currencies separately. Start with the smallest approved set. Verify localised entry, display, exports, notifications and accessibility for the selected callers. Qualify each advertised jurisdiction independently. |
+
+Use the [internationalisation and isolation cases](docs/product-line/TESTS.md#internationalisation-and-isolation) when their triggers apply. No additional Kernel work item, translation service, country rollout or product assignment is opened here. Preserve the current critical path. Revisit an accepted contract only when a specific incompatibility is demonstrated.
+
 ## Where to start
 
-This checkpoint records the planning baseline. Consult the live queues and exact acceptance reports before assigning work. Row counts describe signed decisions, not time remaining.
-
-| Baseline | Current decision | Next action |
-|---|---|---|
-| P1 · `dotmac_standards@a180d42` | 108 entries, 73 retained locally. Catalogue integrity and permission to use a particular text are separate checks. | Verify the sources used by each new discovery, resolve missing references and update `used_by`. |
-| P2 · `dotmac_core@414a9c4` | 12 of 49 post-baseline rows accepted, in addition to K01–K05. The joined candidate was `d6cd0ce`. | Complete review of K07b and K12a. K17a is eligible if ownership and capacity permit. |
-| P3 · `dotmac_domain@8567dde` | CAL-01 passed local qualification at `81fb63f`. The library has no release or product approval. | Continue AMT-01 and NET-01 discovery. TAX-01 and AST-01 are in the authorised group and await capacity. |
-| P4 and P5 | No capability or product is qualified by these results. | Review the proposed proof before assigning implementation. Keep product and adapter development parked. |
+Use the [live Kernel queue](docs/kernel-plan/WORK.md), [domain assignments](docs/domain-plan/WORK.md#the-next-four) and [source catalogue](docs/domain-plan/README.md#where-a-rule-comes-from) for current decisions. The [initial evidence review](docs/assurance/REVIEW.md) is a historical snapshot. Row counts describe decisions, not time remaining. Run the [record check](docs/assurance/CONFIGURATION.md) from Core and reconcile active branches before dispatch.
 
 ### Which file controls what?
 
@@ -58,6 +85,8 @@ This checkpoint records the planning baseline. Consult the live queues and exact
 - If live status disagrees with a worktree or evidence, reconcile the specific row before dispatch. At baseline `work/k07b` and `work/k12a` contain active work despite Open labels. Do not assign a second writer. Compare drafts in `work/specs` with accepted signatures before use. For example, the [K08a registry](docs/K08a-registry.md) returns a wrapper and the descriptor is `registry[Node].doctype`.
 
 ## P1 · Evidence and engineering
+
+Use [configuration and evidence control](docs/assurance/CONFIGURATION.md) before dispatch and at handoff. Run `python3.12 -B tools/assurance.py` for live Kernel row states and dependency impact. A clean report verifies record consistency only.
 
 Apply the [quality and security checks](docs/assurance/README.md) at assignment, review and handoff. Use the [standards register](docs/assurance/STANDARDS.md) to distinguish the organisational baseline, engineering guidance and conditional requirements. The [initial evidence review](docs/assurance/REVIEW.md) identifies gaps, including the D-073 exception to the earlier Kernel checkpoint. Use the live queue for reacceptance. Review quality trends, security risks and action effectiveness at programme milestones.
 
@@ -104,7 +133,7 @@ No product order is implied. Existing deployments and data stay untouched. A def
 
 ## Coordinator routine
 
-Use the [AI engineering operating model](docs/engineering/README.md) for role selection, independent QA before code and a public consumer check. Track the [next five new Kernel assignments](docs/engineering/PILOT.md) at dispatch. Use one [daily brief](docs/engineering/REPORTS.md) with weekly planning and monthly management review preparation. Escalate material risks when discovered.
+The existing coordinator acts as [executive delegate](docs/engineering/README.md#executive-delegate) for delivery within approved scope. Use the [AI engineering operating model](docs/engineering/README.md) for role selection, independent QA before code and a public consumer check. Track the [next five new Kernel assignments](docs/engineering/PILOT.md) at dispatch. Use one [daily brief](docs/engineering/REPORTS.md) with weekly planning and monthly management review preparation. Escalate material risks when discovered.
 
 - Read live status, scoped Knowledge, predecessor evidence and applicable instructions. Claim one eligible row with its owner, reviewer, base revision and exclusive paths before editing. Keep one coordinator, at most three concurrent subagents and independent review capacity. Serialize shared mutations and dedicated-server jobs. Never use local Docker.
 - Reuse verified evidence only with matching artifacts, dependency locks, configuration, interpreters and case sets. Test new boundaries and changed assumptions. Run full qualification on the integrated candidate. A changed public meaning, policy, source, enforcement rule or dependency reopens the affected cases.

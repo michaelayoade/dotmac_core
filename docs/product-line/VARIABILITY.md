@@ -10,12 +10,17 @@ This is a contract for a future host tool. The examples are synthetic selections
 |---|---|---|
 | Family design | Stable features, allowed combinations, owners and supported contract ranges | The family owner versions the catalogue. No product-specific branches in shared code. |
 | Build | Requested features, inventory revision and exact compatible artifacts | The resolver produces a reviewable immutable plan. No network lookup of a moving latest version. |
-| Assembly | Approved policy version and effective period, trusted providers and host grants | Bind per assembly. Reconcile the selection with actual installed declarations through K19a/b. |
+| Assembly | Supported policy contracts, trusted providers and host grants | Bind per assembly. Reconcile the selection with actual installed declarations through K19a/b. |
+| Customer setup | An authorised administrator supplies scoped, versioned business parameters and effective dates | Validate choices within installed contracts. A supported settings change needs no rebuild. |
 | Runtime | Requested operation, authenticated actor, tenant or installation scope and current authority | Recheck live permissions on the authorised path. Only K19c may perform a supported activation change. |
+
+For [internationalised products](../../ROADMAP.md#internationalisation-tenancy-and-jurisdiction), bind the supported policy mechanisms at assembly. At runtime, the capability resolves the applicable rule or combination from authorised facts and [customer-managed settings](../domain-plan/SETTINGS.md). Keep user language and regional presentation preferences separate. They confer no permission and never select a tax regime. A single-policy capability can keep its fixed binding.
 
 **Three distinct states.** A package may be absent, installed but disabled, or enabled. A feature requests a target configuration. The actual graph and access checks determine availability. A fresh minimal build excludes unselected optional assets. A disable operation may retain installed code, data and pending work. It must not be simulated by deleting a configuration key.
 
 ## Proposed typed selection
+
+The fixed selections below are reproducible test fixtures. They grant no production policy authority.
 
 Closed record, revision 1. Require all five keys exactly once. `family` is the literal `calendar.v1`. `member` is a non-empty, stable identifier unique within this build. `decision` and `tag` are exact booleans. `missingDay` is a closed enum. This selection expresses intent. An independent, approved inventory must bind each policy choice to one eligible version and effective period for the supplied evaluation date.
 

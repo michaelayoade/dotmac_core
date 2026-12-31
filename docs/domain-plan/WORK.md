@@ -40,6 +40,8 @@ For later decisions copy the phases with a stable ID. A discovery can finish wit
 
 ## Further questions worth investigating
 
+For future research, first identify the stable operation and [customer-configured inputs](SETTINGS.md). A local example may help expose variation. It does not define the rules a customer must activate. The completed discoveries retain their original scope and decisions.
+
 Research leads. Their discovery was assigned on 31 December 2026, see above; building follows only from an accepted discovery and specification. Verify applicability, edition and scope before relying on any named source.
 
 | Candidate | Question and pressure test | First references to assess |
@@ -47,7 +49,7 @@ Research leads. Their discovery was assigned on 31 December 2026, see above; bui
 | AMT-01 | When do line-level and total rounding differ? Which decisions remain with the settlement policy? | ISO 4217 currency metadata, General Decimal Arithmetic and applicable settlement rules |
 | AST-01 | Which earlier facts affect the split between reserve and result on a recovery? | Applicable reporting framework, including IAS 16 and IAS 36 where adopted |
 | NET-01 | Which constraints follow from the address family and prefix, and which belong to operator policy? | Applicable IETF addressing and subnet specifications for the selected use |
-| TAX-01 | What changes when a rate or tax treatment changes on a particular date? | Governing legislation, regulations and official guidance for the jurisdiction and period |
+| TAX-01 | Given an administrator's dated settings and an explicit event date, which configured version applies, and what if none applies? | Governing legislation, regulations and official guidance for the jurisdiction and period |
 
 ## Dispatch and review
 
@@ -65,7 +67,8 @@ Take <ID.phase> only, at <repository and revision>. Own <paths or read-only>.
 Read the domain guide, approved predecessor evidence and applicable agent rules.
 Other agents are active. Preserve their changes. Report unavailable evidence.
 The decision to explain is <question>. Out of scope is <boundary>.
-Trace mandatory rules to primary clauses. Distinguish approved policy options.
+Trace mandatory rules to primary clauses. Separate invariants from administrator settings.
+Use two synthetic customer configurations. Never seed a legal rule from a paper.
 Derive examples and counterexamples independently of prior applications.
 For delivery phases attach the applicable acceptance evidence.
 Return to <coordinator> for <reviewer>. Stop at the assigned exit check.
