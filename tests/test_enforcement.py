@@ -526,7 +526,8 @@ def _said(seen: object) -> object:
         ((XFAILS,), WRONG, "unverified"),
         ((SKIPS,), WRONG, "unverified"),
         ((MARKED,), WRONG, "unverified"),
-        ((MARKED_FAILS,), WRONG, "unverified"),
+        # Expected to fail with and without the fault: known, and no credit.
+        ((MARKED_FAILS,), WRONG, "not noticed"),
         ((SKIPPED_WHOLE,), WRONG, "unverified"),
         ((XFAILS, FAILS), WRONG, "noticed"),
         ((VANISHES,), WRONG, "no tests"),
@@ -698,7 +699,7 @@ def test_an_assertion_without_text_names_its_place(
 ) -> None:
     path = _made_up(tmp_path, monkeypatch, (SILENT,))
     seen = _tried(path, WRONG)
-    assert (seen.outcome, seen.at) == ("noticed", "units/test_0.py:5")
+    assert (seen.outcome, seen.at) == ("noticed", "units/test_0.py:6")
 
 
 #: A test that gives the helper one call, with its argument ready.
