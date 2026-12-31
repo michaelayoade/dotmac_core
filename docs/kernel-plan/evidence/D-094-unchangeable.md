@@ -45,16 +45,18 @@ Each was planted by a script that reads the module's syntax tree, one place at a
 | Kind | Places | Noticed |
 |---|---:|---:|
 | A refusal that is made only the first time | 1 | 1 |
-| Not said asked by truth, so zero or empty counts as not said | 6 | 5 |
-| A class or an object compared by its name | 8 | 7 |
+| Not said asked by truth, so zero or empty counts as not said | 6 | 6 |
+| A class or an object compared by its name | 8 | 8 |
 | An equality or a lookup of values that ignores case | 2 | 1 |
+| An exact class asked with `isinstance`, so a subclass counts | 10 | 8 |
+| Only the first of a sequence looked at | 11 | 11 |
 
 Not noticed:
 
 | Line | Kind | Code | Why |
 |---|---|---|---|
-| `unchangeable.py:100` | Not said asked by truth, so zero or empty counts as not said | `value.tzinfo is None` | The time zone is judged afterwards as a part of the value. |
-| `unchangeable.py:100` | A class or an object compared by its name | `type(value.tzinfo) is timezone` | The time zone is judged afterwards as a part of the value. |
-| `unchangeable.py:199` | An equality or a lookup of values that ignores case | `id(one) in seen` | Both sides are numbers, identities or fixed texts of the program, or the other half of the line still tells. |
+| `unchangeable.py:199` | An equality or a lookup of values that ignores case | `id(one) in seen` | What was seen is held by `id` numbers. |
+| `unchangeable.py:96` | An exact class asked with `isinstance`, so a subclass counts | `type(value) is timezone` | Python refuses a subclass of `timezone`. |
+| `unchangeable.py:100` | An exact class asked with `isinstance`, so a subclass counts | `type(value.tzinfo) is timezone` | Python refuses a subclass of `timezone`. |
 
 Outside the world: Slots, `__post_init__` extras, deeper nests, `Spelling`.

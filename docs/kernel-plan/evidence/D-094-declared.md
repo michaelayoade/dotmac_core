@@ -46,16 +46,9 @@ Each was planted by a script that reads the module's syntax tree, one place at a
 | Kind | Places | Noticed |
 |---|---:|---:|
 | A refusal that is made only the first time | 4 | 4 |
-| Not said asked by truth, so zero or empty counts as not said | 2 | 0 |
-| A class or an object compared by its name | 3 | 2 |
+| Not said asked by truth, so zero or empty counts as not said | 2 | 2 |
+| A class or an object compared by its name | 3 | 3 |
 | An equality or a lookup of values that ignores case | 1 | 1 |
-
-Not noticed:
-
-| Line | Kind | Code | Why |
-|---|---|---|---|
-| `declared.py:52` | Not said asked by truth, so zero or empty counts as not said | `record is None` | A value on a record was accepted before; no record holds another. |
-| `declared.py:63` | Not said asked by truth, so zero or empty counts as not said | `value is None` | A value on a record was accepted before; no record holds another. |
-| `declared.py:63` | A class or an object compared by its name | `type(value) is self.field.value_type` | A value on a record was accepted before; no record holds another. |
+| An exact class asked with `isinstance`, so a subclass counts | 3 | 3 |
 
 Outside the world: Frames of other Python implementations; a class statement run again (`test_first_use.py`).

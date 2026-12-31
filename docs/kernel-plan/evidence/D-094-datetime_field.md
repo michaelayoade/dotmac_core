@@ -35,5 +35,7 @@ Each was planted by a script that reads the module's syntax tree, one place at a
 | A refusal that is made only the first time | 3 | 3 |
 | Not said asked by truth, so zero or empty counts as not said | 1 | 1 |
 | A class or an object compared by its name | 4 | 4 |
+| An exact class asked with `isinstance`, so a subclass counts | 2 | 2 |
+| Only the first of a sequence looked at | 1 | 1 |
 
 Outside the world: Other limits than three hours.

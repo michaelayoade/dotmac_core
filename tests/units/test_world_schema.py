@@ -17,6 +17,7 @@ from fixed import again
 from fixed import gives as once
 
 from dotmac_core.boolean_field import BooleanField
+from dotmac_core.decimal_field import DecimalField
 from dotmac_core.declared import Declared, field
 from dotmac_core.fields import (
     MISSING,
@@ -1044,3 +1045,121 @@ def test_only_the_one_name_is_taken_before_a_record_is_finished() -> None:
         again(words, partial(setattr, bare, name, 1), good)
     gives(setattr, bare, told, 1)
     again(words, partial(setattr, bare, told, 2), good)
+
+
+@final
+@dataclass(frozen=True, slots=True)
+class Seven(FieldType[int, WrongType]):
+    """A kind with a mistake: it takes even nothing for seven."""
+
+    @property
+    @override
+    def value_type(self) -> type[int]:
+        return int
+
+    @override
+    def validate(self, value: object) -> Accepted[int] | Rejected[WrongType]:
+        return Accepted(7)
+
+
+def test_a_value_that_is_left_out_stays_missing() -> None:
+    member = gives(Member, "a", Seven())
+    for _ in range(2):
+        answer = gives(member.validate, MISSING)
+        assert apart(answer) == (Rejected, several((IsMissing,)))
+
+
+class Empty(type):
+    """The class of a catalogue that says how many it lists: none yet."""
+
+    def __len__(cls) -> int:
+        return 0
+
+
+@dataclass(frozen=True)
+class Catalogue[T](metaclass=Empty):
+    at: int = 0
+
+
+@final
+@dataclass(frozen=True, slots=True)
+class Catalogues(FieldType[Catalogue[int], WrongType]):
+    @property
+    @override
+    def value_type(self) -> type[object]:
+        return Catalogue
+
+    @property
+    @override
+    def written_type(self) -> type[object]:
+        return Catalogue[int]
+
+    @override
+    def validate(self, value: object) -> Accepted[Catalogue[int]] | Rejected[WrongType]:
+        return Rejected((WrongType(),))
+
+
+def test_an_empty_catalogue_is_told_with_its_brackets() -> None:
+    space: dict[str, object] = dict(globals(), KIND=Catalogues())
+    body = "class Made(Record):\n    a: Declared[{}] = field(KIND)"
+    words = (
+        "DefinitionError: a: must have its type written as "
+        f"Declared[{__name__}.Catalogue[int]]"
+    )
+    again(
+        words,
+        partial(exec, body.format("int"), space),
+        partial(exec, body.format("Catalogue[int]"), space),
+    )
+
+
+def test_two_fields_whose_settings_can_not_be_compared() -> None:
+    space: dict[str, object] = dict(globals())
+    space["ONE"], space["TWO"] = Tagged(Decimal("sNaN")), Tagged(Decimal("sNaN"))
+    lines = "a: Declared[int] = field(ONE)\n    b: Declared[int] = field(TWO)"
+    assert said(exec, f"class Made(Record):\n    {lines}", space) == "made"
+
+
+@dataclass(frozen=True)
+class Narrower(Spot):
+    """A subclass, as fixed as its base."""
+
+
+@final
+@dataclass(frozen=True, slots=True)
+class Narrows(FieldType[Spot, WrongType]):
+    """Answers every value with one of a subclass."""
+
+    @property
+    @override
+    def value_type(self) -> type[Spot]:
+        return Spot
+
+    @override
+    def validate(self, value: object) -> Accepted[Spot] | Rejected[WrongType]:
+        return Accepted(Narrower())
+
+
+def test_a_subclass_of_the_value_or_of_a_declaration_is_another() -> None:
+    member = gives(Member, "a", Narrows())
+    assert apart(gives(member.validate, 1)) == (Rejected, several((WrongType,)))
+    looked = gives(field, TextField(max_length=3))
+    look = namesake(type(looked))(looked.field, looked.default, looked.place)
+    space: dict[str, object] = dict(globals(), LOOK=look)
+    words = "DefinitionError: a: must be declared with field(...)"
+    body = "class Made(Record):\n    a: Declared[str] = "
+    again(
+        words,
+        partial(exec, body + "LOOK", space),
+        partial(exec, body + "field(TextField(max_length=3))", space),
+    )
+
+
+def test_a_refusal_tells_every_fault_of_every_value() -> None:
+    class Priced(Record):
+        a: Declared[Decimal] = field(DecimalField(max_digits=2, decimal_places=1))
+        b: Declared[str] = field(TextField(max_length=3))
+
+    message = said(Priced, a=Decimal("12.25"), b=1)
+    for part in ("a TooManyWholeDigits", "a TooManyPlaces", "b WrongType"):
+        assert part in message, message

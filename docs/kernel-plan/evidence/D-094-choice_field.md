@@ -37,5 +37,6 @@ Each was planted by a script that reads the module's syntax tree, one place at a
 |---|---:|---:|
 | A refusal that is made only the first time | 3 | 3 |
 | A class or an object compared by its name | 2 | 2 |
+| Only the first of a sequence looked at | 1 | 1 |
 
 Outside the world: Flags, aliases, enumerations changed after the declaration (`test_choice_field.py`).

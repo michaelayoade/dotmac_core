@@ -50,13 +50,8 @@ Each was planted by a script that reads the module's syntax tree, one place at a
 | Kind | Places | Noticed |
 |---|---:|---:|
 | A refusal that is made only the first time | 2 | 2 |
-| Not said asked by truth, so zero or empty counts as not said | 1 | 0 |
+| Not said asked by truth, so zero or empty counts as not said | 1 | 1 |
 | `==` where values must be the same | 1 | 1 |
-
-Not noticed:
-
-| Line | Kind | Code | Why |
-|---|---|---|---|
-| `record.py:25` | Not said asked by truth, so zero or empty counts as not said | `schema is None` | A schema is never taken for nothing, so both forms answer alike. |
+| Only the first of a sequence looked at | 1 | 1 |
 
 Outside the world: More than three sources; records made by code, which is `schema`.

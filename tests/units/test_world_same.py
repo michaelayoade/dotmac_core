@@ -6,9 +6,11 @@ descriptions are equal. The descriptions are plain tuples of labels.
 
 from collections.abc import Callable
 from dataclasses import dataclass, field
+from datetime import timedelta, timezone
 from decimal import Decimal
+from enum import StrEnum
 from itertools import permutations, product
-from typing import Any, Literal, Union
+from typing import Any, Literal, Union, override
 
 from apart import authored, gives, namesake
 
@@ -363,4 +365,67 @@ def test_classes_named_like_a_decimal_or_a_list_and_an_origin_of_zero() -> None:
     vars(one)["__args__"], vars(other)["__args__"] = (int,), (str,)
     if gives(is_same_type, one, other):
         wrong.append("an origin of zero has parts")
+    assert not wrong, wrong
+
+
+class Secret(StrEnum):
+    """An author's texts that don't show themselves."""
+
+    LOW = "key"
+    HIGH = "KEY"
+
+    @override
+    def __repr__(self) -> str:
+        return "Secret(***)"
+
+
+def test_what_differs_in_case_alone_differs() -> None:
+    hour = timedelta(hours=1)
+    assert gives(is_same, timezone(hour, "A"), timezone(hour, "a")) is False
+    assert gives(is_same, Secret.LOW, Secret.HIGH) is False
+
+
+class Marked(tuple[object, ...]):
+    """A tuple that is equal to no other, whatever its parts are."""
+
+    __slots__ = ()
+
+    @override
+    def __eq__(self, other: object) -> bool:
+        return False
+
+    @override
+    def __ne__(self, other: object) -> bool:
+        return True
+
+    @override
+    def __hash__(self) -> int:
+        return 0
+
+
+def test_a_subclass_is_judged_by_what_it_says_itself() -> None:
+    wrong: list[object] = []
+    if gives(is_same, Marked((1,)), Marked((1,))):
+        wrong.append("tuple")
+    for base, value in (
+        (frozenset, {1}),
+        (list, [1]),
+        (Decimal, "1"),
+    ):
+        other = authored(
+            "Unlike",
+            base,
+            __eq__=lambda _self, _other: False,
+            __ne__=lambda _self, _other: True,
+            __hash__=lambda _self: 0,
+        )
+        one, two = other(value), other(value)
+        if gives(is_same, one, two) or (base is list and gives(is_same_type, one, two)):
+            wrong.append(base.__name__)
+    every = {"__eq__": lambda _self, _other: True, "__hash__": lambda _self: 0}
+    wide = authored("Wide", **every)
+    narrow = authored("Narrow", wide)
+    for one, two in ((narrow(), wide()), (wide(), narrow())):
+        if gives(is_same_type, one, two):
+            wrong.append("a class and its subclass")
     assert not wrong, wrong

@@ -568,3 +568,15 @@ def test_a_key_of_another_class_than_text() -> None:
         partial(define, namesake(str)("sample.node"), 1, Node),
         partial(define, "sample.node", 1, Node),
     )
+
+
+def test_a_subclass_of_a_doctype_is_none() -> None:
+    made = gives(define, "sample.node", 1, Node)
+    heir = object.__new__(namesake(DocType))
+    for part in ("key", "revision", "record", "schema"):
+        object.__setattr__(heir, part, getattr(made.doctype, part))
+    again(
+        "DefinitionError: doctype: must be a DocType",
+        partial(Defined, heir),
+        partial(Defined, made.doctype),
+    )

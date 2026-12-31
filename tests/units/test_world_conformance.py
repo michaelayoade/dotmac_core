@@ -511,3 +511,75 @@ def test_a_value_that_python_calls_equal_is_changed() -> None:
 def test_a_part_that_calls_itself_equal_is_not_the_unknown_one() -> None:
     answer = gives(problems, Swallowed(), good=(Swallows(),), wrong=(None,))
     assert apart(answer) == several(), answer
+
+
+@final
+@dataclass(frozen=True, slots=True)
+class Takes1(FieldType[int, WrongType]):
+    """Whole numbers, asked with ``isinstance``: so ``True`` passes."""
+
+    @property
+    @override
+    def value_type(self) -> type[int]:
+        return int
+
+    @override
+    def validate(self, value: object) -> Accepted[int] | Rejected[WrongType]:
+        if isinstance(value, int):
+            return Accepted(value)
+        return Rejected((WrongType(),))
+
+
+def test_a_subclass_of_the_value_type_is_foreign() -> None:
+    answer = gives(problems, Takes1(), good=(), wrong=(None,))
+    assert "bool: WrongType is expected" in answer, answer
+
+
+@final
+@dataclass(frozen=True, slots=True)
+class Deep(FieldType[Box, object]):
+    """Asks everything but what is inside the tuple inside the box."""
+
+    @property
+    @override
+    def value_type(self) -> type[Box]:
+        return Box
+
+    @override
+    def validate(self, value: object) -> Accepted[Box] | Rejected[object]:
+        if type(value) is Box and type(value.part) is tuple and value.extra == 0:
+            return Accepted(value)
+        return Boxes().validate(value)
+
+
+@final
+@dataclass(frozen=True, slots=True)
+class Forgives(FieldType[Box, object]):
+    """A box of the numbers 1 and 2; one of them may be anything."""
+
+    spared: int
+
+    @property
+    @override
+    def value_type(self) -> type[Box]:
+        return Box
+
+    @override
+    def validate(self, value: object) -> Accepted[Box] | Rejected[object]:
+        if type(value) is Box and type(value.part) is frozenset:
+            numbers = {one for one in value.part if type(one) is int}
+            left = 3 - self.spared
+            if len(value.part) == 2 and left in numbers and value.extra == 0:
+                return Accepted(value)
+        return Boxes().validate(value)
+
+
+def test_every_place_is_broken_however_deep() -> None:
+    flagged = "good value 1: accepted with something else inside"
+    answer = gives(problems, Deep(), good=(Box((1,)),), wrong=(Box(30),))
+    assert flagged in answer, answer
+    for spared in (1, 2):
+        kind = Forgives(spared)
+        good = (Box(frozenset({1, 2})),)
+        answer = gives(problems, kind, good=good, wrong=(Box(30),))
+        assert flagged in answer, (spared, answer)

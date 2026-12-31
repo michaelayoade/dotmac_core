@@ -38,17 +38,19 @@ Each was planted by a script that reads the module's syntax tree, one place at a
 | Kind | Places | Noticed |
 |---|---:|---:|
 | A refusal that is made only the first time | 6 | 6 |
-| Not said asked by truth, so zero or empty counts as not said | 12 | 11 |
+| Not said asked by truth, so zero or empty counts as not said | 12 | 12 |
 | A class or an object compared by its name | 8 | 8 |
 | An equality or a lookup of values that ignores case | 3 | 0 |
+| An exact class asked with `isinstance`, so a subclass counts | 3 | 3 |
+| Only the first of a sequence looked at | 4 | 3 |
 
 Not noticed:
 
 | Line | Kind | Code | Why |
 |---|---|---|---|
-| `fields.py:195` | Not said asked by truth, so zero or empty counts as not said | `before_brackets(kind) is None` | It differs only for a class or object made to claim what it is not. |
-| `fields.py:211` | An equality or a lookup of values that ignores case | `len(rest) == len(parts)` | Both sides are numbers, identities or fixed texts of the program, or the other half of the line still tells. |
-| `fields.py:213` | An equality or a lookup of values that ignores case | `len(rest) == 1` | Both sides are numbers, identities or fixed texts of the program, or the other half of the line still tells. |
-| `fields.py:179` | An equality or a lookup of values that ignores case | `id(one) not in seen` | Both sides are numbers, identities or fixed texts of the program, or the other half of the line still tells. |
+| `fields.py:211` | An equality or a lookup of values that ignores case | `len(rest) == len(parts)` | Both counts are of the arguments of one union, before and after null is left out. |
+| `fields.py:213` | An equality or a lookup of values that ignores case | `len(rest) == 1` | A count of arguments is compared with the number one. |
+| `fields.py:179` | An equality or a lookup of values that ignores case | `id(one) not in seen` | The set of what was seen holds `id` numbers only. |
+| `fields.py:285` | Only the first of a sequence looked at | `in_brackets(base)[:1]` | The line already takes the first only. |
 
 Outside the world: Types nested deeper than two.

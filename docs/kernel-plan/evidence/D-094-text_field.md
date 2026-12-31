@@ -44,11 +44,13 @@ Each was planted by a script that reads the module's syntax tree, one place at a
 | A refusal that is made only the first time | 4 | 4 |
 | A class or an object compared by its name | 1 | 1 |
 | An equality or a lookup of values that ignores case | 1 | 0 |
+| An exact class asked with `isinstance`, so a subclass counts | 1 | 1 |
+| Only the first of a sequence looked at | 2 | 2 |
 
 Not noticed:
 
 | Line | Kind | Code | Why |
 |---|---|---|---|
-| `text_field.py:96` | An equality or a lookup of values that ignores case | `category(character) in _FORBIDDEN` | Both sides are numbers, identities or fixed texts of the program, or the other half of the line still tells. |
+| `text_field.py:96` | An equality or a lookup of values that ignores case | `category(character) in _FORBIDDEN` | Folded, the categories of Unicode stay as distinct as before. |
 
 Outside the world: Other characters than those listed; very long text.

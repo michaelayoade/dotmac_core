@@ -106,5 +106,13 @@ Each was planted by a script that reads the module's syntax tree, one place at a
 | A class or an object compared by its name | 7 | 7 |
 | An equality or a lookup of values that ignores case | 2 | 2 |
 | `==` where values must be the same | 2 | 2 |
+| An exact class asked with `isinstance`, so a subclass counts | 5 | 4 |
+| Only the first of a sequence looked at | 1 | 1 |
+
+Not noticed:
+
+| Line | Kind | Code | Why |
+|---|---|---|---|
+| `doctype.py:82` | An exact class asked with `isinstance`, so a subclass counts | `type(record) is not self.record` | No record class has a subclass: its own class refuses one. |
 
 Outside the world: Forged classes and `copy.replace`.

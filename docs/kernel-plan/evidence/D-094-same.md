@@ -49,17 +49,18 @@ Each was planted by a script that reads the module's syntax tree, one place at a
 |---|---:|---:|
 | Not said asked by truth, so zero or empty counts as not said | 2 | 2 |
 | A class or an object compared by its name | 12 | 12 |
-| An equality or a lookup of values that ignores case | 6 | 1 |
+| An equality or a lookup of values that ignores case | 6 | 2 |
 | `==` where values must be the same | 2 | 2 |
+| An exact class asked with `isinstance`, so a subclass counts | 7 | 7 |
+| Only the first of a sequence looked at | 7 | 7 |
 
 Not noticed:
 
 | Line | Kind | Code | Why |
 |---|---|---|---|
-| `same.py:61` | An equality or a lookup of values that ignores case | `repr(one) != repr(other)` | Both sides are numbers, identities or fixed texts of the program, or the other half of the line still tells. |
-| `same.py:63` | An equality or a lookup of values that ignores case | `one != other` | Both sides are numbers, identities or fixed texts of the program, or the other half of the line still tells. |
-| `same.py:63` | An equality or a lookup of values that ignores case | `repr(one) != repr(other)` | Both sides are numbers, identities or fixed texts of the program, or the other half of the line still tells. |
-| `same.py:99` | An equality or a lookup of values that ignores case | `len(one) == len(other)` | Both sides are numbers, identities or fixed texts of the program, or the other half of the line still tells. |
-| `same.py:121` | An equality or a lookup of values that ignores case | `both in seen` | Both sides are numbers, identities or fixed texts of the program, or the other half of the line still tells. |
+| `same.py:61` | An equality or a lookup of values that ignores case | `repr(one) != repr(other)` | A `Decimal` shows its exponent and special values in one case only. |
+| `same.py:63` | An equality or a lookup of values that ignores case | `one != other` | For two texts that differ in case, what each shows is still compared, and differs. |
+| `same.py:99` | An equality or a lookup of values that ignores case | `len(one) == len(other)` | Both counts are lengths of a tuple or a list. |
+| `same.py:121` | An equality or a lookup of values that ignores case | `both in seen` | What was seen is a pair of `id` numbers. |
 
 Outside the world: Cycles other than a data class holding itself; values deeper than three; other classes inside brackets; `Annotated`.

@@ -84,12 +84,16 @@ Each was planted by a script that reads the module's syntax tree, one place at a
 | Not said asked by truth, so zero or empty counts as not said | 1 | 1 |
 | A class or an object compared by its name | 9 | 9 |
 | An equality or a lookup of values that ignores case | 4 | 2 |
+| An exact class asked with `isinstance`, so a subclass counts | 7 | 6 |
+| Only the first of a sequence looked at | 10 | 9 |
 
 Not noticed:
 
 | Line | Kind | Code | Why |
 |---|---|---|---|
-| `kinds.py:102` | An equality or a lookup of values that ignores case | `len(said) == len(settings)` | Both sides are numbers, identities or fixed texts of the program, or the other half of the line still tells. |
-| `kinds.py:288` | An equality or a lookup of values that ignores case | `"." not in one.code` | Both sides are numbers, identities or fixed texts of the program, or the other half of the line still tells. |
+| `kinds.py:102` | An equality or a lookup of values that ignores case | `len(said) == len(settings)` | Both sides are lengths of dictionaries. |
+| `kinds.py:288` | An equality or a lookup of values that ignores case | `"." not in one.code` | Folding neither adds nor removes the ASCII point of a code. |
+| `kinds.py:300` | An exact class asked with `isinstance`, so a subclass counts | `type(null) is not bool` | Python refuses a subclass of `bool`. |
+| `kinds.py:111` | Only the first of a sequence looked at | `_OURS` | The module fails while it is read, so no test is reached to fail by an assertion. |
 
 Outside the world: The settings of each of our own kinds one at a time (`test_kinds.py`); sets larger than five.

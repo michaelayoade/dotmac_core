@@ -400,3 +400,10 @@ def test_a_part_that_python_calls_the_same_is_another() -> None:
             partial(part_of, record, "crm", Tags),
             partial(part_of, good, "crm", Tags),
         )
+
+
+def test_zero_is_no_schema() -> None:
+    fits = partial(record_from, Base, {"a": "q"})
+    for schema in (0, False, ""):
+        assert said(record_from, Base, {"a": "q"}, schema) != "made", schema
+    gives(fits)

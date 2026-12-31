@@ -294,3 +294,45 @@ def test_what_a_field_says_of_its_type_is_taken_as_said() -> None:
         if said_type != expected:
             wrong.append((kind.__name__, said_type))
     assert not wrong, wrong
+
+
+def test_a_class_without_a_truth_between_brackets() -> None:
+    class Untrue(type):
+        def __bool__(cls) -> bool:
+            msg = "a column is neither true nor false"
+            raise TypeError(msg)
+
+    class Column[T](metaclass=Untrue):
+        pass
+
+    assert gives(needs_brackets, Column[int]) is False
+
+
+class Labelled[T]:
+    """Another author's generic base: it says a type, and is no field."""
+
+
+class Twice[T]:
+    """A second one."""
+
+
+class Pair(Spoken[tuple[int, int]]):
+    """A field written with two whole numbers."""
+
+
+class Leads(Spoken[tuple[int, int]], Labelled[tuple[str, str]], Twice[str]):
+    """The field base first."""
+
+
+class Between(Labelled[tuple[str, str]], Spoken[tuple[int, int]], Twice[str]):
+    """The field base in the middle."""
+
+
+class Follows(Labelled[tuple[str, str]], Twice[str], Spoken[tuple[int, int]]):
+    """The field base last."""
+
+
+def test_the_type_is_that_of_the_field_among_all_bases() -> None:
+    for kind in (Pair, Leads, Between, Follows):
+        answer = gives(getattr, kind(), "written_type")
+        assert answer == tuple[int, int], (kind.__name__, answer)

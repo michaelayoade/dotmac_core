@@ -10,16 +10,15 @@ from datetime import UTC, date, datetime, time, timedelta, timezone, tzinfo
 from decimal import Decimal
 from enum import Enum
 from functools import cached_property, partial
+from importlib import import_module
 from itertools import product
-from typing import ForwardRef, Self, cast, get_type_hints, override
+from typing import ForwardRef, Self, get_type_hints, override
 from uuid import UUID
 
 from apart import apart, authored, gives, namesake, said
 from fixed import again
 
 from dotmac_core.choice_field import ChoiceField
-from dotmac_core.link import Link, Ref
-from dotmac_core.schema import Record
 from dotmac_core.unchangeable import (
     Spelling,
     cannot_change,
@@ -351,7 +350,7 @@ def test_a_frozen_data_class_without_a_part_is_fixed() -> None:
     assert gives(cannot_change, Bare()) is True
 
 
-def _link_to_a_name(read_as: type[object]) -> Link[Record]:
+def _link_to_a_name(read_as: type[object]) -> object:
     """Make a link to ``"Node"``, after the program read that name as a class."""
     named = ForwardRef("Node")
 
@@ -360,7 +359,9 @@ def _link_to_a_name(read_as: type[object]) -> Link[Record]:
 
     reader.__annotations__ = {"x": named}
     get_type_hints(reader, localns={"Node": read_as})
-    return Link("sample.node", cast("type[Ref[Record]]", Ref[named]))
+    # Brought in here: the module makes fields while it is read.
+    links = import_module("dotmac_core.link")
+    return links.Link("sample.node", links.Ref[named])
 
 
 def test_two_links_differ_by_what_was_written_alone() -> None:
@@ -370,3 +371,75 @@ def test_two_links_differ_by_what_was_written_alone() -> None:
     assert hash(one) == hash(again_)
     assert (one == other, one != other) == (False, True)
     assert len({one, again_, other}) == 2
+
+
+def _offsets(name: str) -> type[Enum]:
+    """Make another author's list of zones; the one at zero counts as nothing."""
+
+    class Offsets(tzinfo, Enum):
+        GMT = 0
+
+        def __new__(cls, hours: int) -> Self:
+            zone = tzinfo.__new__(cls)
+            zone._value_ = hours
+            return zone
+
+        def __bool__(self) -> bool:
+            return self.value != 0
+
+        def utcoffset(self, _when: datetime | None) -> timedelta:
+            return timedelta(hours=self.value)
+
+    Offsets.__name__ = name
+    return Offsets
+
+
+def test_a_list_of_zones_is_no_fixed_zone() -> None:
+    for name in ("Offsets", "timezone"):
+        zone = _offsets(name)["GMT"]
+        for value in (time(1, tzinfo=zone), datetime(2026, 1, 1, tzinfo=zone)):
+            assert gives(cannot_change, value) is False, (name, value)
+
+
+def test_a_subclass_of_a_fixed_class_is_not_that_class() -> None:
+    values = (
+        namesake(tuple)((1,)),
+        namesake(frozenset)({1}),
+        gives(namesake(UUID), int=1),
+        gives(namesake(datetime), 2026, 1, 1),
+        gives(namesake(time), 1),
+        gives(namesake(date), 2026, 1, 1),
+        object.__new__(namesake(Spelling)),
+        namesake(complex)(1),
+        namesake(timedelta)(1),
+    )
+    wrong = [type(one).__name__ for one in values if gives(cannot_change, one)]
+    assert not wrong, wrong
+
+
+def test_what_a_base_holds_counts_for_its_subclass() -> None:
+    class Kept:
+        @cached_property
+        def later(self) -> int:
+            return 1
+
+    @dataclass(frozen=True)
+    class Recalls(Kept):
+        at: int = 1
+
+    @dataclass(frozen=True, slots=True)
+    class Base:
+        at: int = 1
+
+    @dataclass(frozen=True, slots=True)
+    class Heir(Base):
+        to: int = 2
+
+    @dataclass(frozen=True)
+    class Hidden:
+        at: int = 1
+        aside: int = field(default=2, compare=False)
+
+    assert gives(cannot_change, Recalls()) is False
+    assert gives(cannot_change, Heir()) is True
+    assert gives(cannot_change, Hidden()) is False

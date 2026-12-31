@@ -1,7 +1,9 @@
 """Every small case of declaring a field: names, places, and a second use."""
 
+from dataclasses import dataclass
 from functools import partial
 from itertools import product
+from typing import ClassVar, cast, final, override
 
 from apart import alike, apart, gives, namesake, said
 from fixed import again
@@ -14,7 +16,8 @@ from dotmac_core.declared import (
     field,
     is_declared,
 )
-from dotmac_core.fields import MISSING
+from dotmac_core.fields import MISSING, Accepted, FieldType, Rejected, WrongType
+from dotmac_core.record import record_from, values_of
 from dotmac_core.schema import Record
 from dotmac_core.text_field import TextField
 
@@ -211,3 +214,82 @@ def test_one_declaration_in_each_of_two_classes_is_two() -> None:
     assert first == gives(getattr, First, "a")
     assert first != second
     assert len({first, second}) == 2
+
+
+@dataclass(frozen=True)
+class Span:
+    """A value that has no truth, as many an array or a query has none."""
+
+    wide: int = 0
+
+    def __bool__(self) -> bool:
+        msg = "a span is neither true nor false"
+        raise TypeError(msg)
+
+
+@dataclass(frozen=True)
+class Wider(Span):
+    """A span of a subclass, as fixed as a span."""
+
+
+@final
+@dataclass(frozen=True, slots=True)
+class Spans(FieldType[Span, WrongType]):
+    """Takes the class that the host has loaded at the moment."""
+
+    loaded: ClassVar[type[object]] = Span
+
+    @property
+    @override
+    def value_type(self) -> type[Span]:
+        return cast("type[Span]", Spans.loaded)
+
+    @override
+    def validate(self, value: object) -> Accepted[Span] | Rejected[WrongType]:
+        if type(value) is Spans.loaded:
+            return Accepted(cast("Span", value))
+        return Rejected((WrongType(),))
+
+
+def test_a_value_without_a_truth_is_read_on_every_way() -> None:
+    class Spanned(Record):
+        given: Declared[Span] = field(Spans())
+        left_out: Declared[Span] = field(Spans(), default=Span(2))
+
+    made = gives(record_from, Spanned, {"given": Span(1)})
+    assert type(made) is Accepted, made
+    record = made.value
+    for name, wide in (("given", 1), ("left_out", 2)):
+        for value in (
+            gives(getattr, record, name),
+            gives(values_of(record).read, name, Span),
+            gives(values_of(record).read_by, name, Spans()),
+        ):
+            assert (type(value), value.wide) == (Span, wide)
+
+
+def test_a_value_of_the_class_from_before_a_reload_is_not_handed_out() -> None:
+    class Spanned(Record):
+        given: Declared[Span] = field(Spans())
+
+    record = gives(Spanned, given=Span(1))
+    # A value of a subclass of what is loaded now is not of that class either.
+    Spans.loaded = Wider
+    heir = gives(Spanned, given=Wider(1))
+    Spans.loaded = Span
+    words = "AttributeError: only a record holds values"
+    again(words, partial(getattr, heir, "given"), partial(values_of, heir))
+    Spans.loaded = namesake(Span)
+    try:
+        words = "AttributeError: only a record holds values"
+        again(words, partial(getattr, record, "given"), partial(values_of, record))
+    finally:
+        Spans.loaded = Span
+
+
+def test_a_list_that_is_empty_is_still_no_record() -> None:
+    class Shelf(list[int]):
+        first = field(KIND)
+
+    words = "AttributeError: only a record holds values"
+    again(words, partial(getattr, Shelf(), "first"), partial(getattr, Shelf, "first"))

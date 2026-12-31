@@ -61,13 +61,15 @@ Each was planted by a script that reads the module's syntax tree, one place at a
 | A class or an object compared by its name | 2 | 2 |
 | An equality or a lookup of values that ignores case | 3 | 0 |
 | `==` where values must be the same | 1 | 1 |
+| An exact class asked with `isinstance`, so a subclass counts | 1 | 1 |
+| Only the first of a sequence looked at | 17 | 17 |
 
 Not noticed:
 
 | Line | Kind | Code | Why |
 |---|---|---|---|
-| `conformance.py:152` | An equality or a lookup of values that ignores case | `kind.validate(value) != Rejected((fault,))` | Both sides are numbers, identities or fixed texts of the program, or the other half of the line still tells. |
-| `conformance.py:158` | An equality or a lookup of values that ignores case | `kind.validate(value) != Rejected((WrongType(),))` | Both sides are numbers, identities or fixed texts of the program, or the other half of the line still tells. |
-| `conformance.py:165` | An equality or a lookup of values that ignores case | `one not in found[:at]` | Both sides are numbers, identities or fixed texts of the program, or the other half of the line still tells. |
+| `conformance.py:152` | An equality or a lookup of values that ignores case | `kind.validate(value) != Rejected((fault,))` | Both sides are a `Rejected` of fault objects that hold no text. |
+| `conformance.py:158` | An equality or a lookup of values that ignores case | `kind.validate(value) != Rejected((WrongType(),))` | Both sides are a `Rejected` of `WrongType`, which holds no text. |
+| `conformance.py:165` | An equality or a lookup of values that ignores case | `one not in found[:at]` | Each line is made here; no two of them differ in case alone. |
 
 Outside the world: Values nested deeper than one part; sets as value types (`test_conformance.py`).
