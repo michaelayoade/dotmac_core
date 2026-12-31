@@ -45,12 +45,11 @@ def main(argv: Sequence[str] = ()) -> int:
     with tempfile.TemporaryDirectory() as made:
         python = f"{made}/env/bin/python"
         wheels = f"{made}/dist"
-        offline: tuple[str, ...]
-        offline = ("--no-index", "--find-links", wheels, "dotmac-core")
+        offline = ["--no-index", "--find-links", wheels, "dotmac-core"]
         build = [("uv", "build", "-q", "--wheel", "-o", wheels)]
         if given:  # the file as it is, not built again
             build.clear()
-            offline = ("--no-index", str(Path(given[0]).resolve()))
+            offline = ["--no-index", str(Path(given[0]).resolve())]
         steps: tuple[tuple[str, ...], ...] = (
             *build,
             ("uv", "venv", "-q", "--python", sys.executable, f"{made}/env"),
