@@ -140,6 +140,20 @@ A link never leaves its tenant: K12b and K07c see to that, the link says nothing
 | R4b | target, `Ref[...]`, rule and value that can't be shown, such as a number of 5000 digits, or that are a reference to something gone: `DefinitionError`, and `WrongType` for a value |
 | R5 | both type checkers: a reference to another record class in the constructor and as a default, also with the `Ref` and its DocType made in the same line; a `Ref` of a named class for `Ref[Record]`; R4 but for the quotes; `Link("sample.node", Node)`; `on_delete="cascade"` |
 
+## Small world
+
+`tests/units/test_world_link.py` (DEC-023, D-094).
+
+- **Items:** the targets `sample.node`, `legacy.node` and `sample.tag`, each as
+  `Ref[Node]`, `Ref["Node"]` and `Ref[Record]`, the rule left out and said: 18 links,
+  plain and in `Nullable`; two IDs under each of the three keys.
+- **Cases:** 45 wrong rules, 27 wrong second arguments and 18 wrong targets; 864
+  validations of references and 432 of other values, one link after another, there and
+  back; `link_of` and `may_be_null` for 110 members named `parent`, `node`, `name` and
+  `maybe`, there and back; 324 pairs of links compared.
+- **Outside:** declarations on a class (K05.1a, K05.1b), values through a record, kinds
+  from outside, and `Ref[...]` with something that can't be shown.
+
 ## Test impact
 
 - New: `tests/units/test_link.py`, `tests/typing_link.py`, `tests/refused/link_wrong.py`.

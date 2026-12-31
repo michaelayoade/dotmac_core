@@ -126,6 +126,20 @@ K06c, K06b (`check_doctype`), K06a (`AnyDocType`), K01.8, `shown` of `fields.py`
 | R7a | a DocType, a state, a code and a need that can't be shown, or are a reference to something gone: `DefinitionError`; as `code` or `now` of `after`: `UnknownMove`, `UnknownState` |
 | R8 | both type checkers: a start of another enumeration; a move with both ends, only its start, or only its end in another one, each made before and in the same call, first and last in the tuple, and where a `Life` is asked for; an optional state, the answer used without asking |
 
+## Small world
+
+`tests/units/test_world_lifecycle.py` (DEC-023, D-094).
+
+- **Items:** three states; the needs none, `z`, `z a` and `z a m`, said in every
+  combination, with and without a name that no move knows.
+- **Cases:** every pair of states, also the same one, with every number of needs: 36
+  lifecycles and 6,912 questions. Two lifecycles with the same codes are asked in turn,
+  2,646 questions. Three choice fields with three defaults, and each other field, as the
+  state. A wrong move first, in the middle and last; a code twice from one state at each
+  pair of places.
+- **Outside:** the order in which `Blocked` names what is missing: the paper names none,
+  so the test compares which names, each once. A class built on `Lifecycle`.
+
 ## Accepted when
 
 The row K15a of [the queue](kernel-plan/WORK.md) holds, the tests failed first, Gate B of

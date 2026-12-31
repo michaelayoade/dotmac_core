@@ -108,6 +108,21 @@ file with K07a or K15a.
 | R8 | adding, removing or replacing afterwards |
 | R9 | both type checkers: `HERE[int]`, `HERE[Node].doctype` as a `DocType[Item]`, `save(HERE[Item].doctype, Node())` and `load(HERE[Item].doctype, Ref(HERE[Node].doctype, id))` with all made in the call, `find(...)` used without asking, `Registry((NODE,))`, a change of `doctypes` |
 
+## Small world
+
+`tests/units/test_world_registry.py` (DEC-023, D-094).
+
+- **Items:** three owners `aa`, `mm` and `zz` with the DocTypes `.a`, `.b` and `.c`,
+  each of a class of its own, and empty owners first, between and last.
+- **Faults:** at each of the nine places a key of another owner, the same key again with
+  the same DocType, another revision or another class; the class of each place at each
+  other place; every owner twice; one fault in each of two owners, and two in one.
+- **Cases:** 215 compositions, each in three orders: 645. Two registries that differ are
+  asked in turn for every class and key, those that are there and those that aren't.
+  Wrong owners and wrong items first, in the middle and last.
+- **Cut:** one fault in each of at most two owners. Two faults of one owner and one key
+  aren't built: the paper names no order between them.
+
 ## Accepted when
 
 The row K08a of [the queue](kernel-plan/WORK.md) holds, the tests failed first, Gate B of

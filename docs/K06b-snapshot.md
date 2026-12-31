@@ -112,6 +112,19 @@ K06a, K05, K01.7, K01.2, and `is_same` of `same.py`. A `DocType` is exact about 
 | R5a | an ID in data that is text, `None`, or a UUID with a list as `is_safe`: `Rejected` by `ID`, no exception |
 | R6 | both type checkers: `load(TAG, one)`, `Ref[Record]` or `Ref[Tag]` for a `Ref[Node]`, a snapshot of `TAG` with a `Node`, also with the `Ref` made in the same line, `next(Tag(...))`, `Ref(NODE, "x")`, an assignment to `version` |
 
+## Small world
+
+`tests/units/test_world_snapshot.py` (DEC-023, D-094).
+
+- **Items:** DocTypes `sample.node`, `sample.tag`, `other.node` and `sample.node2`; the
+  IDs zero, one and the highest; the versions 1, 2 and the highest; eight triples of
+  decimals, alike but in one value or in how it is written, first, middle or last.
+- **Cases:** 12 references, each asked of 4 DocTypes; per DocType 4 bad IDs, 7 bad
+  versions and 3 bad records; three records advanced in all 6 orders, two steps each,
+  every snapshot made so far read again after each step, with one refused step between;
+  9,216 pairs of 96 snapshots compared; a record with and without an extension.
+- **Outside:** the values of fields other than decimals and text; `repr` of a default.
+
 ## Test impact
 
 - New: `tests/units/test_snapshot.py`, `tests/typing_snapshot.py`,
