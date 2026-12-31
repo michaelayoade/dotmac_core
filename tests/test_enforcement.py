@@ -458,15 +458,15 @@ def test_limit():
 
     unittest.TestCase().assertEqual(thing.limit(), 1)
 """
-ONLY_WITH_THE_FAULT = """
+#: The program names the case: with the fault it is one that never passed.
+RENAMED = """
 import pytest
 
-def test_limit():
-    import thing
+import thing
 
-    if thing.limit() == 1:
-        pytest.skip("not here")
-    assert thing.limit() == 1
+@pytest.mark.parametrize("limit", [1], ids=[f"n{thing.LIMIT}"])
+def test_limit(limit):
+    assert thing.limit() == limit
 """
 RAISES_THEN_PASSES = """
 from pathlib import Path
@@ -643,6 +643,17 @@ def test_without_a_passing_baseline_nothing_is_tried(
     assert capsys.readouterr().out.startswith("no passing baseline: ")
 
 
+#: Skipped without the fault, by what the program answers.
+ONLY_WITH_THE_FAULT = """
+import pytest
+
+def test_limit():
+    import thing
+
+    if thing.limit() == 1:
+        pytest.skip("not here")
+    assert thing.limit() == 1
+"""
 #: The program orders the parameters: with the fault the case that was skipped
 #: stands under the name of the one that passed.
 REORDERED = """
@@ -681,6 +692,7 @@ def test_skips_after(after):
     ("suite", "named"),
     [
         (REORDERED, "test_0.py::test_given[n0]"),
+        (ONLY_WITH_THE_FAULT, "test_0.py::test_limit"),
         (SKIPPED_TEST, "test_0.py::test_elsewhere"),
         (XFAILS_ALWAYS, "test_0.py::test_expected"),
         (MARKED_FAILS, "test_0.py::test_marked"),
@@ -690,6 +702,7 @@ def test_skips_after(after):
     ],
     ids=[
         "the program orders the parameters",
+        "a skip that the program decides",
         "a skip",
         "an xfail",
         "a marked xfail",
@@ -730,7 +743,7 @@ def test_the_baseline_wants_each_collected_test_once(
         ((FAILS_AND_DIES,), WRONG, "cut short"),
         ((FAILS,), PROGRAM_FAILS, "raised"),
         ((UNITTEST,), WRONG, "raised"),
-        ((ONLY_WITH_THE_FAULT, PASSES), WRONG, "unverified"),
+        ((RENAMED, PASSES), WRONG, "unverified"),
         ((RAISES_THEN_PASSES,), WRONG, "raised"),
     ],
     ids=[

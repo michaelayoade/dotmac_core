@@ -287,9 +287,7 @@ class Baseline:
     """The run without a fault; ``why`` it can't be built on, or nothing."""
 
     why: str
-    #: The tests that are skipped or expected to fail without a fault.
-    known: frozenset[str] = frozenset()
-    #: The tests that passed: only their assertions count.
+    #: Every test that was collected: only their assertions count.
     passed: frozenset[str] = frozenset()
 
 
@@ -338,13 +336,13 @@ def _whole(report: list[dict[str, object]], end: dict[str, object]) -> bool:
     )
 
 
-def _named(report: list[dict[str, object]], kind: str) -> frozenset[str]:
-    return frozenset(str(one["test"]) for one in report if one.get("kind") == kind)
-
-
 def _passed(report: list[dict[str, object]]) -> frozenset[str]:
     """Name the tests that passed: their call did, and no step is unverified."""
-    return _named(report, "passed") - _named(report, "unverified")
+    of = {
+        kind: frozenset(str(one["test"]) for one in report if one.get("kind") == kind)
+        for kind in ("passed", "unverified")
+    }
+    return of["passed"] - of["unverified"]
 
 
 def judged(report: list[dict[str, object]], returned: int, base: Baseline) -> Seen:
@@ -359,9 +357,8 @@ def judged(report: list[dict[str, object]], returned: int, base: Baseline) -> Se
         else one
         for one in report
     ]
-    new = [one for one in said if str(one.get("test")) not in base.known]
     for phase, kind, name in SHOWN:
-        for one in new if kind == "unverified" else said:
+        for one in said:
             # A skip is only what its own row says.
             fits = kind == one.get("kind") if kind else one.get("kind") != "unverified"
             if phase in ("", one["phase"]) and fits:
@@ -423,20 +420,18 @@ def baseline() -> Baseline:
     why = _unfinished(end, returned)
     if why or end is None:
         return Baseline(why)
+    # Every collected test passed, once: no skip, xfail or other unverified step.
+    spoils = ("assertion", "exception", "xpass", "error", "unverified")
+    bad = [str(one["test"]) for one in report if one.get("kind") in spoils]
     passed = _passed(report)
-    failed = next(
-        (
-            one
-            for one in report
-            if one.get("kind") in ("assertion", "exception", "xpass", "error")
-        ),
-        None,
-    )
-    if failed is not None:
-        why = f"a failure in {failed['test']}"
-    elif not (_whole(report, end) and passed and returned == pytest.ExitCode.OK):
-        why = "no test passed, or the run didn't end well"
-    return Baseline(why, _named(report, "unverified"), passed)
+    started = [str(one["test"]) for one in report if one["phase"] == "started"]
+    bad += [one for one, n in Counter(started).items() if n > 1 or one not in passed]
+    if bad:
+        return Baseline(f"not passed, or named twice: {bad[0]}")
+    ran_all = started and len(started) == end["collected"]
+    if not (ran_all and _whole(report, end) and returned == pytest.ExitCode.OK):
+        return Baseline("the run didn't go through")
+    return Baseline("", passed)
 
 
 def outcome(path: Path, faulty: str, base: Baseline) -> Seen:
