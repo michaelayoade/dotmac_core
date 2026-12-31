@@ -413,6 +413,33 @@ def test_what_a_cached_property_keeps_is_the_programs_own() -> None:
     assert not claim, answer
 
 
+class OwnName(str):
+    """A name of a class of its own, as the functional way of an Enum takes."""
+
+    __slots__ = ()
+
+
+def test_the_name_python_keeps_may_be_of_a_class_of_its_own() -> None:
+    made = Enum("Named", [(OwnName("A"), 1), (OwnName("B"), 2)])
+    claim = gives(holds_only_fixed, next(iter(made)))
+    assert claim
+    answer = said(ChoiceField, choices=made)
+    claim = answer.startswith("DefinitionError")
+    assert not claim, answer
+
+
+@pytest.mark.parametrize("put", [list, lambda: OwnName("A")], ids=["list", "text"])
+def test_what_a_program_puts_in_the_place_of_the_name_is_judged(
+    put: Callable[[], object],
+) -> None:
+    class Marked(Enum):
+        A = 1
+
+    Marked.A._name_ = put()  # what a program could do
+    claim = gives(holds_only_fixed, Marked.A)
+    assert claim is False
+
+
 def test_classes_that_only_have_the_name() -> None:
     wrong = []
     for value in (
