@@ -40,3 +40,7 @@ noticed (3 were asked for), of the 5 that had only crashed 2 (4 were asked for).
 near misses 1, silence 0. No fault in the program was shown. What still passes: digits sorted as numbers, names sorted by their parts, a
 field called `id` refused, a class found by its name as text. What still only crashes: a property read outside a claim, and twice an object
 that is gone, given to the call.
+
+## New samples for K07a and K08a (DEC-031)
+
+Sealed before the repair of the known misses was named: K07a, 25 mistakes, `f3197ad6…a33b`; K08a, 25 mistakes, `48bb4d56…4eab`.
