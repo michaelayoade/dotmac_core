@@ -1008,6 +1008,142 @@ def test_a_first_use_case_hands_its_helper_one_ready_call() -> None:
     ] == []
 
 
+#: Tests of a made-up module: two files import it, one of them under its name.
+FAILS_LIMIT = """
+def test_first():
+    import thing
+
+    assert thing.limit() == 1
+
+def test_second():
+    pass
+"""
+OTHERS = """
+def test_first():
+    pass
+
+def test_second():
+    pass
+"""
+#: In the usual order; only the last two are the module's own.
+FILES = {
+    "test_a.py": OTHERS,
+    "test_b.py": FAILS_LIMIT,
+    "test_c_thing.py": FAILS_LIMIT,
+    "test_d_thing.py": OTHERS,
+}
+
+
+def _with_files(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, files: dict[str, str]
+) -> Path:
+    path = _made_up(tmp_path, monkeypatch, ())
+    for name, text in files.items():
+        (tmp_path / "tests" / "units" / name).write_text(text, "utf-8")
+    return path
+
+
+def _started(path: Path, options: tuple[str, ...]) -> list[str]:
+    ran = faults._run(path, path.read_text("utf-8"), options, 30)  # noqa: SLF001
+    assert ran is not None
+    return [
+        str(one["test"]).removeprefix("tests/units/")
+        for one in ran[0]
+        if one["phase"] == "started"
+    ]
+
+
+def _usual(files: dict[str, str]) -> list[str]:
+    return [f"{name}::test_{n}" for name in files for n in ("first", "second")]
+
+
+def test_the_quick_run_starts_with_the_files_of_the_module(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    path = _with_files(tmp_path, monkeypatch, FILES)
+    quick, full = _started(path, ("-qx",)), _started(path, ("-q",))
+    own = ["test_c_thing.py", "test_b.py"]
+    rest = ["test_a.py", "test_d_thing.py"]
+    assert quick == _usual(dict.fromkeys(own + rest, ""))
+    # The same tests, each once, under the same names; the full run as before.
+    assert full == _usual(FILES)
+    assert sorted(quick) == sorted(full)
+
+
+def test_a_module_without_files_of_its_own_runs_in_the_usual_order(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    files = dict.fromkeys(("test_a.py", "test_b_thing.py"), OTHERS)
+    path = _with_files(tmp_path, monkeypatch, files)
+    assert faults.own_tests(path) == []
+    assert _started(path, ("-qx",)) == _usual(files)
+
+
+@pytest.mark.parametrize(
+    ("line", "own"),
+    [
+        ("import dotmac_core.thing", True),
+        ("from dotmac_core import thing", True),
+        ("from dotmac_core import other, thing as renamed", True),
+        ("from dotmac_core.thing import LIMIT", True),
+        ("def test_late():\n    from dotmac_core.thing import LIMIT", True),
+        ("import dotmac_core", False),
+        ("from dotmac_core.thing_more import LIMIT", False),
+        ("from . import thing", False),
+        ("import (", False),
+    ],
+)
+def test_a_file_of_a_module_is_one_that_imports_it(
+    line: str,
+    own: bool,  # noqa: FBT001
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    _with_files(tmp_path, monkeypatch, {"test_a.py": line})
+    path = faults.SOURCE / "dotmac_core" / "thing.py"
+    assert faults.own_tests(path) == (["tests/units/test_a.py"] if own else [])
+
+
+@pytest.mark.parametrize(
+    "fault", [MODULE + "UNUSED = 1\n", ast.unparse(ast.parse(MODULE))]
+)
+def test_what_none_notices_has_passed_every_test(
+    fault: str, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A fault that no test notices, and a control."""
+    path = _with_files(tmp_path, monkeypatch, FILES)
+    base = faults.baseline()
+    assert (base.why, len(base.passed)) == ("", 8)
+    ran = faults._run(path, fault, ("-qx",), 30)  # noqa: SLF001
+    assert ran is not None
+    assert faults._passed(ran[0]) == base.passed  # noqa: SLF001
+    assert faults.outcome(path, fault, base).outcome == "not noticed"
+
+
+def test_a_file_that_does_not_load_still_leads_to_the_second_run(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    broken = (
+        "def test_never():\n    pass\n\n\nimport thing\n\nassert thing.limit() == 1\n"
+    )
+    path = _with_files(tmp_path, monkeypatch, {**FILES, "test_e_thing.py": broken})
+    base = faults.baseline()
+    asked: list[tuple[str, ...]] = []
+    real = faults._run  # noqa: SLF001
+
+    def run(where: Path, faulty: str, options: tuple[str, ...], seconds: int) -> object:
+        asked.append(options)
+        return real(where, faulty, options, seconds)
+
+    monkeypatch.setattr(faults, "_run", run)
+    seen = faults.outcome(path, WRONG, base)
+    assert (seen.outcome, seen.test) == (
+        "noticed",
+        "tests/units/test_b.py::test_first",
+    )
+    assert asked == [options for options, _ in faults.RUNS]
+
+
 #: A made-up module with several faults, and a test that notices each.
 SEVERAL = "LIMIT = 1\nOTHER = 2\n\n\ndef limit():\n    return LIMIT\n"
 NOTICES = """

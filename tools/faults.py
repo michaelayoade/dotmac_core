@@ -413,11 +413,46 @@ def _broken(end: dict[str, object]) -> str:
     return "cut short" if collected else "no tests"
 
 
+# The signature of ``cache`` brings in an implicit Any; none is written here.
+@cache  # type: ignore[misc]
+def _imported(test: Path) -> frozenset[str]:
+    """Name what a test file imports; nothing if it can't be read as Python."""
+    try:
+        tree = ast.parse(test.read_bytes())
+    except (SyntaxError, ValueError):
+        return frozenset()
+    found: set[str] = set()
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Import):
+            found.update(one.name for one in node.names)
+        elif isinstance(node, ast.ImportFrom) and node.module and not node.level:
+            found.add(node.module)
+            found.update(f"{node.module}.{one.name}" for one in node.names)
+    return frozenset(found)
+
+
+def own_tests(path: Path) -> list[str]:
+    """Name the test files that import the module at ``path``, its name first.
+
+    For the order of the quick run only: if wrong, it costs time, never a result.
+    """
+    module = ".".join(path.relative_to(SOURCE).with_suffix("").parts)
+    name = f"_{path.stem.lstrip('_')}_"
+    own = [
+        test
+        for test in sorted((ROOT / "tests" / "units").rglob("*.py"))
+        if module in _imported(test)
+    ]
+    own.sort(key=lambda test: name not in f"_{test.stem}_")
+    return [test.relative_to(ROOT).as_posix() for test in own]
+
+
 def _run(
     path: Path, faulty: str, options: tuple[str, ...], seconds: int
 ) -> tuple[list[dict[str, object]], int] | None:
     """Run the unit tests once, against a copy that holds ``faulty`` at ``path``.
 
+    A run that stops at the first failure starts with the module's own files.
     Give its report and exit code, or ``None`` if it ran too long.
     """
     with tempfile.TemporaryDirectory() as made:
@@ -428,6 +463,7 @@ def _run(
         shutil.copytree(SOURCE, copied, ignore=ignored)
         (copied / path.relative_to(SOURCE)).write_text(faulty, encoding="utf-8")
         report = Path(made) / "report"
+        first = own_tests(path) if "-qx" in options else []
         try:
             ran = subprocess.run(
                 (*PYTEST, *options, "-o", f"pythonpath={copied}", "tests/units"),
@@ -436,6 +472,7 @@ def _run(
                     **CLEAN,
                     "FAULT_REPORT": str(report),
                     "FAULT_TESTS": str(ROOT / "tests"),
+                    "FAULT_FIRST": os.pathsep.join(first),
                 },
                 capture_output=True,
                 timeout=seconds,
