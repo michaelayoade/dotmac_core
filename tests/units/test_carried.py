@@ -101,6 +101,7 @@ class Itself:
     def __getattribute__(self, name: str) -> object:
         Itself.asked.append(name)
         if len(Itself.asked) > PATIENCE:
+            # ``gives`` makes an assertion of it, before a test that has no end.
             raise RuntimeError(name)
         return super().__getattribute__(name)
 
@@ -174,7 +175,7 @@ def test_what_is_carried_can_change(value: object) -> None:
 )
 def test_what_is_carried_cannot_change(value: object) -> None:
     claim = gives(cannot_change, value)
-    assert claim
+    assert claim is True
     claim_2 = gives(
         eq,
         gives(gives(Member, "a", Of(type(value))).validate, value),
