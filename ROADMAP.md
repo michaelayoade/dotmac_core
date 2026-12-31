@@ -112,7 +112,52 @@ The [executive delegate](docs/engineering/README.md#executive-delegate) uses the
 | DP27 | Selective escalation | Resolve routine issues from evidence. Escalate only when a specific constraint or reserved decision prevents progress. State why and continue independent work. |
 | DP28 | Institutional memory | Check prior decisions and lessons before dispatch. Reconsider settled choices when new evidence, changed scope or an authorised instruction warrants it. |
 
+### Integration and delivery
+
+These principles govern Git, CI and delivery decisions across P1–P5. Apply them through the [decision hierarchy](#decision-hierarchy). Record the decision before changing a control. The [Git and CI/CD guide](docs/engineering/GIT.md) describes platform settings and verification. A principle alone grants no operational permission.
+
+| ID | Principle | How to apply it |
+|---|---|---|
+| DP29 | Decide before activation | Establish the objective, scope, authority, alternatives, evidence and recovery path before changing a shared control. Distinguish proposed, configured and independently verified states. Hold activation when authority or prerequisite evidence is missing. |
+| DP30 | Explicit Git ownership | Give each change an owner, base revision and exclusive scope. Check active branches and preserve other writers' work. One coordinator integrates. Resolve overlap before writing. |
+| DP31 | Protected integration | Require a protected pull request, independent review of the candidate and resolution of blocking findings. Prohibit direct changes, force pushes and deletion of the integration branch. Record reviewer identity and evidence even when one operator integrates. Builders cannot approve their own work. |
+| DP32 | Verify the exact candidate | Tie checks and review to the proposed integration, its current base, dependencies and artifacts. Reconcile changed inputs and repeat affected verification before merge. Verify the resulting integrated revision. |
+| DP33 | Keep development moving | Run focused checks while editing. Start review and CI in parallel as soon as inputs are ready. Avoid duplicate branch and PR runs when they prove the same guarantee on identical inputs. Preserve required independent reproduction and full integrated qualification. Hold only the affected merge or release. Continue independent work while checks run. Measure waiting and rework before adding controls. |
+| DP34 | Protect check integrity | Require successful execution of all mandatory checks. Missing, skipped, cancelled or inconclusive work leaves the guarantee open. Never weaken a test to pass. Independently demonstrate rejection and success before replacing a control. Maintain protection throughout the change. |
+| DP35 | Build once and retain identity | Create versioned artifacts from pinned inputs. Record their digests and provenance. Promote only the verified bytes. Treat a rebuild as a new candidate. Never reuse a released identity for different bytes. |
+| DP36 | Separate release authority | Decide local acceptance, hosted enforcement, release and deployment separately. Require applicable approvals, licensing, dependency evidence, support ownership and operational proof for the identified artifacts. A green build grants no release authority. |
+| DP37 | Prove recovery before exposure | Test recovery before affecting users or durable state. Include rollback compatibility, migration, reconciliation, backup and restore where applicable. Hold the affected change when recovery is unproven. A code revert alone cannot establish data recovery. |
+| DP38 | Learn from delivery evidence | Record missed assumptions, escaped defects, ineffective controls and avoidable waiting. Assign prevention and check its effect on a comparable case. Reopen ineffective actions and review measured outcomes weekly. |
+
+### Readiness and verification stages
+
+DP33 applies to a named guarantee on an exact candidate. Record readiness in the existing assignment brief. The [Kernel queue](docs/kernel-plan/WORK.md) still owns dependencies and verdicts. The coordinator may advance one activity while another waits for evidence.
+
+| Readiness | What can start | What must still wait |
+|---|---|---|
+| Design-ready | Research, independent examples and specification against a named need. Identify unsettled inputs. | No implementation, integration or acceptance follows from a draft. |
+| Contract-ready | After independent review of stable signatures and behaviour, write tests and bounded provisional code in an isolated worktree. | No integration or reliance on an unverified implementation. Reconcile against the actual predecessor before proceeding. |
+| Integration-ready | Combine a reviewed candidate with its real, accepted dependencies for integration checks. Verify current base, consumer impact, ownership and upstream holds. | A passing focused run alone cannot clear the protected merge or qualify the component. |
+| Acceptance-ready | Present the exact candidate, accepted prerequisites, complete applicable B and C evidence and independent review for a coordinator decision. | Readiness cannot set a queue state, lift a hold or authorise release. |
+
+**Contract-first dispatch.** Record the consumer, pinned contract and predecessor revisions, independent QA prediction, implementation owner, reviewer, exclusive files, open proof, bounded assumptions and reconciliation owner. State how to discard or adapt the work if inputs change. Compare the expected time saved with likely rework. Unknown behaviour, a broken guarantee the work requires, conflicting ownership or an explicit stop blocks the affected activity. No substitution for real authority, tenant isolation, persistence or recovery proof. Revisit the assignment on any contract, prerequisite or hold change.
+
+For example, a reviewed graph API can support independent contract tests while its dependencies await qualification. The graph must still be verified with the accepted registry and relationship implementations. K17a's explicit wait for K12a still applies.
+
+| Stage | Feedback target | Decision |
+|---|---|---|
+| A · Development | Under 2 minutes | Run the distinguishing example and focused checks. Continue unrelated edits. |
+| B · Integration | Under 5 minutes | Check the proposed combination, affected contracts and regressions. Start independent review early. |
+| C · Qualification | Under 20 minutes | Complete the applicable full suite, supported environments, fault checks and integration proof. |
+| D · Release | Only when authorised | Verify identified artifacts, publication authority, operational readiness and tested recovery for the authorised action. |
+
+Run B and C concurrently when their inputs are fixed. A required result remains mandatory even when a timing target is missed. Measure elapsed time from the first job starting to the last required result for that stage, including failures. Report queue and review wait, time to first failure and total time to verified decision separately. Keep interrupted and pending work visible. These targets guide optimisation and do not set job timeouts.
+
+**Evidence and learning.** Reuse only matching verified evidence under [configuration control](docs/assurance/CONFIGURATION.md). Confirm the entire affected scope and preserve required independent reproduction. A failed shared check holds all claims that rely on it. Continue unrelated work. Aim for zero needless duplicate qualification runs, 100% compulsory proof and zero unresolved blockers at acceptance. Use 80% first-review acceptance as an advisory improvement goal. Show successes over comparable first decisions, sample size, pending reviews, escapes and follow-up limits. Never suppress a finding to improve the metric.
+
 ### Delivery speed and risk
+
+**Git and CI/CD should minimise time to verified delivery.** A local edit, commit or permitted branch push does not require a full qualification run. Scale feedback to the affected guarantees. Start long checks early and give waiting agents other eligible work. A shared check failure holds the claims that rely on it. An unrelated change can continue. Address queue delays, duplicate runs and slow jobs at their cause. A higher timeout alone does not make a check faster.
 
 **Choose the fastest route to a verified result within the approved objective and safeguards.** Use the [decision hierarchy](#decision-hierarchy) to judge trade-offs and optimise elapsed time among plans that meet the same higher-priority needs. Count time spent waiting, integrating, correcting and reviewing. Give ready, independent work the available capacity immediately. Reassign capacity as soon as a result arrives. Avoid waiting for a whole batch, a meeting or a staffing decision.
 
@@ -177,7 +222,7 @@ Use the [live Kernel queue](docs/kernel-plan/WORK.md), [domain assignments](docs
 
 ## P1 · Evidence and engineering
 
-P1 owns [Git management and CI/CD](docs/engineering/GIT.md). Use isolated branches, independent review, protected pull requests and verification of the exact integrated candidate. Preserve mandatory checks across workflow changes. Record local acceptance, hosted enforcement, release and deployment separately. DEC-014 covers Core pushes and CI. Other publication and operational decisions remain reserved.
+P1 applies [DP29–DP38](#integration-and-delivery) through [Git management and CI/CD](docs/engineering/GIT.md). Use isolated branches, independent review, protected pull requests and verification of the exact integrated candidate. Preserve mandatory checks across workflow changes. Record local acceptance, hosted enforcement, release and deployment separately. DEC-014 covers Core pushes and CI. Other publication and operational decisions remain reserved.
 
 P1 owns [Knowledge Management and Continuous Learning](docs/engineering/KNOWLEDGE.md) across all programmes. Before substantial work, search Knowledge MCP with explicit scope and retrieve the relevant records. Verify current decisions and evidence with their owners. Carry applicable lessons into the assignment. At handoff the coordinator updates durable references, reconciles superseded guidance and checks effectiveness at the next comparable case. Weekly reviews flag recurrences and missing observations.
 

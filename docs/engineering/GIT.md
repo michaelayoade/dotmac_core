@@ -2,11 +2,11 @@
 
 [Roadmap](../../ROADMAP.md) · [Current authority](DECISIONS.md#current-authority) · [Acceptance](../kernel-plan/DELIVERY.md) · [Configuration evidence](../assurance/CONFIGURATION.md) · [Learning](KNOWLEDGE.md)
 
-P1 covers development, integration and preparation for release. Local acceptance, hosted enforcement, release and deployment each require evidence. The coordinator records the applicable decision in the existing work item.
+The [master principles DP29–DP38](../../ROADMAP.md#integration-and-delivery) govern delivery decisions. This guide records how Core applies and verifies them. Local acceptance, hosted enforcement, release and deployment each require evidence. The coordinator records the applicable decision in the existing work item.
 
 ## Authority and scope
 
-DEC-014 covers Core's public repository, pushes and CI. DEC-015 reserves rights and excludes outside contributions. Check every proposed public diff, commit, PR, log and artifact for credentials, personal or customer data, restricted texts and private infrastructure details. Keep sensitive evidence in its controlled system.
+DEC-014 covers Core's public repository, pushes and CI. Check the applicable licence and contribution decision at the candidate revision. Licensing does not authorise release or accepting outside contributions. Check every proposed public diff, commit, PR, log and artifact for credentials, personal or customer data, restricted texts and private infrastructure details. Keep sensitive evidence in its controlled system.
 
 Domain and Standards keep their own local checks and history. Publication of those repositories, paid services, package publication, releases and deployments require separate authority. These instructions grant no new access.
 
@@ -17,6 +17,14 @@ Domain and Standards keep their own local checks and history. Publication of tho
 3. **Review independently.** A reviewer who did not implement the change checks the exact candidate, counterexample, forbidden effects, tests and changed expectations. Record reviewer, revision, findings and disposition. The coordinator verifies that evidence before merge. The sole GitHub writer cannot approve their own PR. Independent technical review is recorded in the PR or linked evidence. GitHub enforces the PR and checks, not the identity of an independent reviewer in that evidence. Reassess required platform approvals when another eligible reviewer is available.
 4. **Verify integration.** Resolve conversations and bring the branch up to date with main. Record the base, PR head, tested merge revision and hosted run. Reconcile changed inputs and repeat affected review after either head or base changes. A stale review or successful run on another revision cannot clear this candidate. Merge only when all required checks succeeded, independent review covers the candidate and applicable holds are clear. Prefer a merge commit to preserve the reviewed commits and ancestry.
 5. **Verify after merge.** Record the resulting main revision, its run and any difference from the tested tree. If main fails, hold affected work, identify the cause and use a reviewed fix or revert through the same protections. Preserve history. Retire branches only after their owner releases them and the evidence is recoverable.
+
+## Keep development moving
+
+Use focused checks for the changed behaviour while editing. Start independent review and compatible checks in parallel. Keep branch work moving while hosted checks run. Only rely on a dependency once its required guarantees are verified.
+
+Avoid launching equivalent long suites for a branch push and its PR. Compare the revision, integration base, artifacts, dependencies, interpreter, configuration and cases before reusing proof. A changed merge candidate requires its affected checks. Cancel obsolete runs only when safe. Preserve required checks and independent reproduction.
+
+Measure time to first failure, CI queue and review wait, duplicate runs and correction effort through the existing weekly review. Prefer partitioning a slow suite with proof of complete coverage to repeating the same slow run. Use the existing handoff. No separate approval or meeting is needed for routine Git steps.
 
 ## Required checks and change control
 

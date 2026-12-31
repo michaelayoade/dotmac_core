@@ -12,7 +12,10 @@ Link the work item or decision. Describe the change, affected contracts and cons
 
 - Base, PR head and tested integration revision
 - Required run, job results and outstanding holds
-- Focused checks and any reused evidence
+- Readiness, pinned contracts, provisional assumptions and reconciliation owner
+- A/B/C results and elapsed times, queue wait, duplicate runs and reason for each repeat
+- Evidence reused, trusted source, matching inputs and any outstanding independent reproduction
+- For failures, affected guarantees and consumers, owner and evidence required to resume
 - Workflow, dependency, artifact and data impacts
 
 ## Recovery and learning
