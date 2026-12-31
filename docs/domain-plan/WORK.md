@@ -1,5 +1,7 @@
 # Domain work queue
 
+Use the [engineering operating model](../engineering/README.md) for dispatch and handoff. Have a second reader derive a discriminating example before implementation. Domain rows are outside the Kernel pilot. Discovery can end with a reviewed gap or a decision to build nothing.
+
 [Master roadmap](../../ROADMAP.md) · [Current assignments](#the-next-four) · [Domain coverage](COVERAGE.md)
 
 The coordinator owns the queue, shared files and acceptance decisions. One row covers one decision at one phase. Use an independent domain workspace for delivery. Until one is assigned, return research as a reviewable brief and leave implementation unassigned. No phase depends on a K milestone. Integration into a module is a separate assignment with its own prerequisites.
@@ -32,7 +34,7 @@ rows when its discovery is accepted, and only if it recommends a library.
 | AMT-01.D | None | As CAL-01.D, for the question below | Accepted after three reviews, 31 December 2026, `dotmac_domain@d9c2758`, `docs/discovery/AMT-01.md`. **No library now:** `decimal` and `fractions` do, with five facts named by the caller. Splitting a total so that its parts add up is described, and waits for a named caller |
 | NET-01.D | None | The same | Accepted after two reviews, 31 December 2026, `dotmac_domain@b73635a`, `docs/discovery/NET-01.md`. **No library now:** Python does the arithmetic. The check whether an address is excluded on a link is described, and waits for a named caller |
 | TAX-01.D | A free agent | The same. What the law means, and its dates in dispute, are for a qualified person: they are named, not decided | Accepted after three reviews, 31 December 2026, `dotmac_domain@e65b17c`, `docs/discovery/TAX-01.md`. **No library now:** which version of a dated rule counts on a day is described, and waits for a named caller. Ten questions wait for a tax lawyer |
-| AST-01.D | A free agent | The same, without the texts of IFRS and IAS: they need a licence before an AI system may read them. It may end with that as its result | Review |
+| AST-01.D | A free agent | The same, without the texts of IFRS and IAS: they need a licence before an AI system may read them. It may end with that as its result | Accepted after two reviews, 31 December 2026, `dotmac_domain@44ba0f7`, `docs/discovery/AST-01.md`. **No library now:** the adopted standards are blocked by their licence, and the Companies Act allows two readings. Questions wait for a lawyer, an accountant and the owner |
 
 For later decisions copy the phases with a stable ID. A discovery can finish with unresolved questions. Those questions block only the specifications that depend on them. A decision that belongs elsewhere ends with a reviewed disposition and destination. Do not create empty build rows. Mark the pilot qualified only after Q. No row starts automatically.
 

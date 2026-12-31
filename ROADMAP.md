@@ -102,6 +102,8 @@ No product order is implied. Existing deployments and data stay untouched. A def
 
 ## Coordinator routine
 
+Use the [AI engineering operating model](docs/engineering/README.md) for role selection, independent QA before code and a public consumer check. Track the [next five new Kernel assignments](docs/engineering/PILOT.md) at dispatch. Use one [daily brief](docs/engineering/REPORTS.md) with weekly planning and monthly management review preparation. Escalate material risks when discovered.
+
 - Read live status, scoped Knowledge, predecessor evidence and applicable instructions. Claim one eligible row with its owner, reviewer, base revision and exclusive paths before editing. Keep one coordinator, at most three concurrent subagents and independent review capacity. Serialize shared mutations and dedicated-server jobs. Never use local Docker.
 - Reuse verified evidence only with matching artifacts, dependency locks, configuration, interpreters and case sets. Test new boundaries and changed assumptions. Run full qualification on the integrated candidate. A changed public meaning, policy, source, enforcement rule or dependency reopens the affected cases.
 - At handoff update the owning queue and link the report. Record completed guarantees, blocked IDs with reasons, remaining decisions and next eligible rows. Update this map only when direction, ownership or a programme dependency changes. Keep local qualification, hosted verification, release and deployment distinct.

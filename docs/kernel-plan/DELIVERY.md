@@ -11,7 +11,7 @@ The coordinator owns [WORK.md](WORK.md), shared integration files and the final 
 1. Read the repository [ledger](../../README.md), [trust boundary](../TRUST.md), [architecture](ARCHITECTURE.md), assigned row, predecessor evidence and [cases](TESTS.md). Follow the applicable workspace instructions, including scoped knowledge search. Check the current branch, revision and uncommitted changes. Preserve other agents' work.
 2. Choose an Open row whose prerequisites have been accepted. Mark it Assigned with owner, revision and file boundaries. Resolve overlapping ownership before implementation. One owner integrates shared changes such as the check runner, import list, manifest and public API.
 3. Write a short unit specification. Include a consumer example, exact type signatures, invariants, typed faults, negative cases, dependencies, exclusions, compatibility and test impact. For policy or schema changes record migration and recovery. Review any new authority boundary before implementation.
-4. Add the tests. Capture the failing command, test ID and intended assertion on the pre-change code. An environmental error or unrelated collection failure is not red evidence. Where behaviour exists, cite a passing regression case and add a negative control that detects its removal.
+4. Before code, use the [independent QA step](../engineering/README.md#dispatch-and-handoff). Record the reviewer, time, predicted outcome and a case that would detect a plausible wrong implementation. Resolve any disagreement and link the case in the specification. Add the tests. Capture the failing command, test ID and intended assertion on the pre-change code. An environmental error or unrelated collection failure is not red evidence. Where behaviour exists, cite a passing regression case and add a negative control that detects its removal.
 5. Build the smallest change. Follow the three stages below. An independent reviewer verifies the failures and probes a fresh boundary case. Classify each finding, reproduce confirmed defects with regression tests and refresh affected evidence after repair.
 6. Attach the evidence below. The coordinator records the outcome and updates the ledger only when the last row of a unit has passed. Do not automatically publish code, trigger paid infrastructure, migrate products or begin a later unit outside the assignment.
 
@@ -21,7 +21,10 @@ The coordinator owns [WORK.md](WORK.md), shared integration files and the final 
 Take row <ID> from docs/kernel-plan/WORK.md at <revision>.
 Your owned files are <paths>. Other agents are active. Preserve their work.
 Read docs/TRUST.md, docs/assurance/README.md, the row's dependencies and linked case IDs.
+Check pilot eligibility with the coordinator. Obtain independent QA before code.
+Record the predicted result, discriminating case and unresolved decisions.
 Deliver its contract, failing evidence, smallest implementation and tests.
+For public changes, report the fresh consumer attempt and recovery from misuse.
 Follow docs/kernel-plan/DELIVERY.md. Report each finding with its contract,
 reproduction, severity, affected rows and whether it blocks acceptance.
 Record exact positive and negative results, changed files and defect IDs.
@@ -116,6 +119,8 @@ Report beside it, from the [register](DEFECTS.md#three-measures): escaped defect
 
 ### Evidence template
 
+For [pilot rows](../engineering/PILOT.md#measurement-at-handoff), include the measurement fields below this record and link it from the pilot slot. Keep the original assignment timestamp even when blocked or reassigned.
+
 ```text
 Work ID and scope
 Base revision / integrated candidate / wheel hashes where relevant
@@ -123,6 +128,8 @@ Owner / independent reviewer / decision date
 Owned files / changed contracts / affected consumers
 P1 IDs / risks and exclusions / evidence references / status and next trigger
 Specification and case IDs / tests collected
+Pre-code QA reference, reviewer and prediction / changed assumptions and resolution
+Public consumer task and recovery result or exclusion / remaining risks
 Before — command, intended failed assertion and observed result
 After — command, Python version, suite outcome, coverage, faults detected/total
 Negative examples and observed diagnostic or refused effect

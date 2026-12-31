@@ -1,5 +1,7 @@
 # Atomic work queue
 
+At dispatch, apply the [operating model](../engineering/README.md) and check [pilot enrolment](../engineering/PILOT.md#enrolment). Before implementation link the independent QA prediction and discriminating case in the specification. Keep this queue authoritative for state.
+
 Use one row per assignment. `After` lists every immediate prerequisite. K05 is the accepted baseline. A row becomes eligible when all predecessors are accepted and its files are available. **Open** is unassigned. Record the other [states and evidence](DELIVERY.md) in the last column. A row's ID also identifies its test group. All rows inherit the [common gates](DELIVERY.md) and [fixture definitions](TESTS.md).
 
 A builder delivers the contract in the third column. The next two columns are minimum executable assertions for that contract. Start by making them fail for the intended reason. Add edge cases for each exposed branch. Public names are proposals. The row owns only the named behaviour.
@@ -57,7 +59,7 @@ The proposed adapter package has a separate installation and test environment. *
 
 | ID | After | Deliverable | Must succeed | Must refuse or contain | State |
 |---|---|---|---|---|---|
-| K17a | K11b, K06b | Audit entry and redaction contract | Persistable actor attribution, target, revision, operation, correlation and safe changed fields survive actor removal | Missing attribution, raw secrets or unapproved field contents in history, exceptions or logs | Assigned, design in review, `work/k17a` |
+| K17a | K11b, K06b | Audit entry and redaction contract | Persistable actor attribution, target, revision, operation, correlation and safe changed fields survive actor removal | Missing attribution, raw secrets or unapproved field contents in history, exceptions or logs | Assigned, design accepted `c831045`, `work/k17a`; its code uses K12a and starts when that is accepted |
 | K18a | K19b | Owned event types and typed envelope | A producer declares a name, schema version, stable event ID, correlation and payload | Undeclared producer, duplicate owner, invalid or incompatible payload | Open |
 | K16b | K16a, K10c, K12c | Command transaction coordinator, still internal | Authorise before invocation, recheck after lock, and execute one effect in one unit of work | Revocation between check and lock, undeclared write, failed handler or second commit rolls back | Open |
 | K16c | K16b | Durable replay and concurrency | Simultaneous identical requests produce one effect and the same authorised result, including after reconnect | Reused key with changed request, stale version and replay after revocation | Open |
