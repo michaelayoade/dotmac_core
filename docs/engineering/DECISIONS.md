@@ -275,6 +275,14 @@ Decided. (1) Near misses and silence stay in K08a, where they are built and gree
 
 Principles: DP04, DP13, DP19, DP21, DP38.
 
+**DEC-034 · 31 December 2026 · A list of forbidden effects per row, and an end to sampling; two conditions go to the owner (D-094).** K07a missed 5 of 25 and K08a 7 of 25 in new samples, after 90 of 90 known mistakes were noticed. Two reviewers judged the cause and the measure apart from each other ([figures](../kernel-plan/evidence/D-094-proof.md)). Both: the misses are real; the tests don't tell neighbouring meanings apart; with the ban on all earlier mistakes each round got harder (the same early tests of K08a missed 0 of 18 in the first round and 12 of 24 in the last); a sample of 25 with a limit of 16% proves little either way; repeating it selects luck.
+
+Decided by the coordinator, since it only adds. (1) All misses are repaired by their cause and replayed. (2) Each row gets a finite list in its paper of what it must never do, read, refuse or accept, written by somebody who doesn't know the misses, each line tested. K08a first; it goes to other rows if a sample of somebody else shows that it helps (DEC-030, 4). (3) No row is sampled again and again: after the next sample there is no further one, and a row over the limit goes to the owner with its figure. (4) For access every miss that lets in, gives a right or shows another tenant's data stops the row, whatever the figure, and the list is compulsory there.
+
+**For the owner, since each eases a condition after a bad result (DP13).** (a) The next sample is drawn without the ban on earlier mistakes: two new authors, 25 each, repeats shown apart, the same limit (8 of 50 stops). (b) The extended fault tool, refused four times, is a finder and no condition of acceptance (DEC-032). The tool on `main` stays mandatory at 100%. Until the owner answers, both conditions hold as they stand, and sealed samples stay closed.
+
+Principles: DP04, DP13, DP19, DP34, DP38. One reviewer would drop the limit and keep the sample as a finder; declined, as the wider weakening.
+
 ## Recording a material choice
 
 The coordinator adds an entry when a decision affects multiple assignments, changes a shared contract or priority, introduces significant cost or risk, or needs an authorised decision. Link an existing decision record instead of repeating it. Give new entries the next unused DEC number. Preserve earlier entries and cross-link superseding decisions. Record a pending recommendation as pending. Do not treat it as permission to proceed.
