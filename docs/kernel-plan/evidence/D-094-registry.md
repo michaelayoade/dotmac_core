@@ -156,3 +156,11 @@ is now a read-only property, and `owners` is the only part of a `Registry`.
 - Classes that only share a name (`tuple`, `Owner`, `str`) are refused in the
   world, so no check can compare classes by name. The tool doesn't read
   `one.key == text` and says so; keys alike each way are in the world.
+- `registry.py:122` `one.key == text` was changed by hand (`is`, either beginning,
+  any case): noticed on both versions by the keys alike and made anew.
+
+## Which class it is, not its hash
+
+A record class without a hash, and two different classes that call themselves
+equal and have one hash, stand in one registry (`by_which_class`). `id` taken as
+`hash`, or `is` as `==`, is noticed by an assertion on both versions.

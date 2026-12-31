@@ -5,16 +5,19 @@ from decimal import Decimal
 from enum import Enum
 from functools import partial
 from itertools import permutations, product
+from operator import getitem
 from uuid import UUID
 
 from fixed import again, gives, said, told_apart
 
+from dotmac_core.boolean_field import BooleanField
 from dotmac_core.choice_field import ChoiceField
 from dotmac_core.decimal_field import DecimalField
 from dotmac_core.declared import Declared, field
 from dotmac_core.doctype import define
 from dotmac_core.fields import Accepted
 from dotmac_core.integer_field import HIGHEST, IntegerField
+from dotmac_core.nullable import Nullable
 from dotmac_core.record import record_from
 from dotmac_core.schema import Member, Record, Schema, schema_of
 from dotmac_core.snapshot import BESIDE, ID, Ref, Snapshot
@@ -400,9 +403,7 @@ def added_values() -> None:
     keys = (None, *names, *(f"hr.{name}" for name in names))
     records = [pair(key) for key in keys]
     # A record with such a choice has no hash of its own: only compare them.
-    for (at, two), (other_at, others) in product(enumerate(records), repeat=2):
-        for one, other in product(two, others):
-            assert gives(operator.eq, one, other) is (at == other_at), (at, other_at)
+    told_apart(*records, hashed=False)
     told_apart(
         *(tuple(gives(ref.at, doctype, 1, one) for one in two) for two in records)
     )
@@ -427,6 +428,101 @@ def extensions() -> None:
     told_apart(*((kind(one), kind(one)) for one in added))
 
 
+def namesakes() -> None:
+    """A class that only has the name of the needed one is another class."""
+    node = KINDS["sample.node"]
+    ref = gives(Ref, node, IDS[1])
+    record = gives(Node, name="a")
+    one = gives(ref.at, node, 1, record)
+    parts = {"doctype": node, "ref": ref, "version": 1, "record": record}
+    other = type("Snapshot", (), parts)()
+    assert gives(operator.eq, one, other) is False
+    assert gives(operator.ne, one, other) is True
+    words = refusal("Ref", "must be written with a record class or its name")
+    text = type("str", (str,), {})("Node")
+    again(words, partial(getitem, Ref, text), partial(getitem, Ref, "Node"))
+
+
+def apart_schemas() -> None:
+    """A schema that is equal is the same one, and so are DocTypes made with it."""
+    own = schema_of(Node)
+    plain = KINDS["sample.node"]
+    fresh = gives(Schema, own.name, own.members)
+    other = gives(define, "sample.node", 1, Node, schema=fresh).doctype
+    assert gives(operator.eq, plain, other) is True
+    narrow = gives(Node, name="a")
+    made = gives(record_from, Node, {"name": "a"}, gives(Schema, own.name, own.members))
+    assert type(made) is Accepted
+    snapshots = []
+    for doctype, record in product((plain, other), (narrow, made.value)):
+        ref = gives(Ref, doctype, IDS[1])
+        one = gives(ref.at, doctype, 1, record)
+        holds(one, doctype, ref, 1, record)
+        holds(gives(one.next, record), doctype, ref, 2, record)
+        snapshots.append(one)
+    for one, two in product(snapshots, repeat=2):
+        assert gives(operator.eq, one, two) is True
+        assert gives(hash, one) == gives(hash, two)
+        held = {one: 7}
+        assert gives(held.get, two) == 7
+
+
+class Blank(Enum):
+    """Choices that count as false."""
+
+    A = ""
+    B = 0
+
+    def __bool__(self) -> bool:
+        return False
+
+
+class Row(Record):
+    number: Declared[int | None] = field(Nullable(IntegerField()), default=None)
+    choice: Declared[Blank | None] = field(
+        Nullable(ChoiceField(choices=Blank)), default=None
+    )
+    flag: Declared[bool | None] = field(Nullable(BooleanField()), default=None)
+    amount: Declared[Decimal | None] = field(Nullable(TWO_PLACES), default=None)
+    other: Declared[int | None] = field(Nullable(IntegerField()), default=None)
+    second: Declared[bool | None] = field(Nullable(BooleanField()), default=None)
+
+
+def empty_values() -> None:
+    """Zero, a false choice, false, nothing and two writings of zero all differ."""
+    empty = (
+        {},
+        {"number": 0},
+        {"other": 0},
+        {"second": False},
+        {"choice": Blank.A},
+        {"choice": Blank.B},
+        {"flag": False},
+        {"amount": Decimal(0)},
+        {"amount": Decimal("0.00")},
+        {"number": 0, "choice": Blank.A},
+        {"number": 0, "flag": False},
+        {"choice": Blank.A, "flag": False},
+        {"number": 0, "choice": Blank.B, "flag": False, "amount": Decimal(0)},
+    )
+    doctype = gives(define, "sample.row", 1, Row).doctype
+    ref = gives(Ref, doctype, IDS[1])
+
+    def snapshot(data: dict) -> object:
+        answer = gives(record_from, Row, data)
+        assert type(answer) is Accepted, data
+        return gives(ref.at, doctype, 1, answer.value)
+
+    told_apart(*((snapshot(data), snapshot(data)) for data in empty))
+    # Whether nothing was said or left out doesn't count.
+    said_nothing = dict.fromkeys(
+        ("number", "choice", "flag", "amount", "other", "second")
+    )
+    one, two = snapshot({}), snapshot(said_nothing)
+    assert gives(operator.eq, one, two) is True
+    assert gives(hash, one) == gives(hash, two)
+
+
 def record_of(schema: Schema) -> object:
     answer = record_from(Node, {"name": "a"}, schema)
     assert isinstance(answer, Accepted)
@@ -445,3 +541,6 @@ def test_the_world_of_snapshots() -> None:
     extended()
     added_values()
     extensions()
+    namesakes()
+    apart_schemas()
+    empty_values()

@@ -129,3 +129,10 @@ the last value or all but the outer values left out of the comparison.
 
 Observation: a record that holds a choice without a hash has no hash itself
 (`TypeError`), while its snapshot has one. The world only compares such records.
+
+## Classes compared by name, and comparisons the tool doesn't read
+
+A namesake stands at each place in the world (`namesakes`); the tool's further
+faults are all noticed. It makes no faults of the hand-written equality: `parts`,
+`comparing`, `added_values`, `namesakes` and `empty_values` hold it, through the
+one helper for equality and hash, `told_apart`.

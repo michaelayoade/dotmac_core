@@ -141,6 +141,96 @@ def two_wrong() -> None:
         assert answer in (allowed or ["made"]), (target, written, rule)
 
 
+def namesakes() -> None:
+    """A class that only has the name of the needed one is another class."""
+    words = refusal("sample.node", "must be written as Ref[...]")
+    good = partial(Link, "sample.node", Ref["Node"])
+
+    class Namesake[R]:
+        pass
+
+    Namesake.__name__ = "Ref"
+    # An alias of its own class that has the name of Python's.
+    alias = type(Ref[Node])
+    look_alike = type(alias.__name__, (alias,), {}, _root=True)(Ref, Node)
+
+    class Later:
+        __forward_arg__ = "Node"
+        __forward_module__ = None
+
+        def __call__(self) -> None:
+            pass
+
+    Later.__name__ = type(ForwardRef("Node")).__name__
+    text = type("str", (str,), {})("Node")
+    for written in (
+        Namesake[Node],
+        look_alike,
+        gives(getitem, Ref, Later()),
+        gives(getitem, Ref, ForwardRef(text)),
+    ):
+        again(words, partial(Link, "sample.node", written), good)
+    rules = Enum("OnDelete", {"RESTRICT": "restrict"})
+    words = refusal("sample.node", "must have a supported rule for deleting")
+    bad = partial(Link, "sample.node", Ref["Node"], on_delete=rules.RESTRICT)
+    again(words, bad, good)
+    assert gives(Link, "sample.node", Ref[Falsy]).to is Falsy
+    link = gives(good)
+    ref = type("Ref", (), {"target": "sample.node", "id": UUID(int=7)})()
+    for answer in twice(link, ref):
+        rejected(answer, WrongType)
+
+
+def namesake_members() -> None:
+    """A member, a link and a ``Nullable`` are told by their classes."""
+    link = gives(Link, "sample.node", Ref["Node"])
+    plain = gives(Member, "a", link)
+    for name, held in (("Link", None), ("Nullable", link)):
+        member = gives(Member, "a", link)
+        other = type(name, (), {"field": held, "on_delete": OnDelete.RESTRICT})()
+        object.__setattr__(member, "field", other)
+        for _ in range(2):
+            assert gives(link_of, member) is None, name
+            assert gives(may_be_null, member) is False, name
+        assert gives(link_of, plain) is link
+    words = "DefinitionError: member: must be a Member"
+    other = type("Member", (), {"field": link})()
+    for ask in (link_of, may_be_null):
+        again(words, partial(ask, other), partial(ask, plain))
+
+
+class Empty(type(Record)):
+    """A class of records that counts as false."""
+
+    def __bool__(cls) -> bool:
+        return False
+
+
+class Falsy(Record, metaclass=Empty):
+    name: Declared[str] = field(TextField(max_length=9))
+
+
+class Unhashable(type(Record)):
+    """A class of records that has no hash."""
+
+    __hash__ = None
+
+
+class NoHash(Record, metaclass=Unhashable):
+    name: Declared[str] = field(TextField(max_length=9))
+
+
+def without_hash() -> None:
+    """A link to a class without a hash is compared like any other."""
+    cases = (Ref[NoHash], Ref["NoHash"], Ref[Falsy])
+
+    def link(written: object) -> object:
+        return gives(Link, "sample.node", written)
+
+    # The paper gives a link no hash of its own: only equality is asked.
+    told_apart(*((link(one), link(one)) for one in cases), hashed=False)
+
+
 def keywords() -> None:
     """A name is looked up among Python's words: whole, not by its beginning."""
     words = refusal("sample.node", "must be written as Ref[...]")
@@ -320,6 +410,9 @@ def test_the_world_of_links() -> None:
     one_part_of_the_writing()
     refusals()
     keywords()
+    namesakes()
+    namesake_members()
+    without_hash()
     two_wrong()
     validating(made)
     reading(made)

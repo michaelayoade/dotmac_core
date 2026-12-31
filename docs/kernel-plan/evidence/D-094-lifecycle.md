@@ -152,3 +152,23 @@ Planted alone on both versions; each noticed by an assertion of the world.
 Planted alone on both versions; each noticed by an assertion of the world: one or
 both states put into a move's hash; a need's double judged with or before the
 names; the states, or `now`, read by iteration instead of from `__members__`.
+
+## Classes compared by name, and comparisons the tool doesn't read
+
+A namesake stands at each place (`namesakes`). Each line below was changed by
+hand, on both versions, and noticed by an assertion. The hand-written equality
+of `Move` and `Lifecycle` is held by `parts`, `comparing`, `odd_states` and
+`namesakes`.
+
+| At | Held by |
+|---|---|
+| `lifecycle.py:62` the name of a state | equal choices shown apart (`only_equal`) |
+| `lifecycle.py:94`, `95` states of a move | moves over equal choices (`only_equal`) |
+| `lifecycle.py:130` the state field | a value equal to everything (`only_equal`) |
+| `lifecycle.py:146`, `182`, `202` | `equal_values` |
+| `lifecycle.py:204` the code | a code made anew (`only_equal`), codes alike (`alike`) |
+| `lifecycle.py:211` the state a move leaves | `equal_members` |
+| `lifecycle.py:212` a need that is said | a need made anew (`only_equal`), needs alike (`alike`) |
+
+Not held: whether a lifecycle with the same moves in another order is equal. The
+paper doesn't say it; today it isn't.

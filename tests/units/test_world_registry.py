@@ -3,7 +3,8 @@
 import operator
 from dataclasses import fields
 from functools import partial
-from itertools import combinations, product
+from itertools import combinations, permutations, product
+from operator import getitem
 from weakref import proxy
 
 from fixed import again, anew, gives, said, told_apart
@@ -451,6 +452,65 @@ def named_alike() -> None:
         assert gives(registry.find, "sample.wide").value is kind
 
 
+class Unhashable(type(Record)):
+    """A class of records that has no hash."""
+
+    __hash__ = None
+
+
+class Alike(type(Record)):
+    """Classes of records that all call themselves equal, with one hash."""
+
+    def __eq__(cls, other: object) -> bool:
+        return type(other) is Alike
+
+    def __hash__(cls) -> int:
+        return 1
+
+
+class NoHash(Record, metaclass=Unhashable):
+    name: Declared[str] = field(TextField(max_length=3))
+
+
+class Left(Record, metaclass=Alike):
+    name: Declared[str] = field(TextField(max_length=3))
+
+
+class Right(Record, metaclass=Alike):
+    name: Declared[str] = field(TextField(max_length=3))
+
+
+def by_which_class() -> None:
+    """A class is told by which it is, not by its hash or by what it says."""
+    classes = {"sample.left": Left, "sample.right": Right, "sample.none": NoHash}
+    kinds = [gives(define, key, 1, one).doctype for key, one in classes.items()]
+    for turned in permutations(kinds):
+        owner = gives(Owner, "sample", turned)
+        registry = gives(Registry, (owner,))
+        for kind in kinds:
+            assert gives(getitem, registry, kind.record).doctype is kind
+            assert gives(registry.find, kind.key).value is kind
+        for kind in kinds:
+            others = tuple(one for one in kinds if one is not kind)
+            without = gives(Registry, (gives(Owner, "sample", others),))
+            words = f"DefinitionError: {kind.record.__name__}: must be in the registry"
+            assert said(getitem, without, kind.record) == words
+
+    def one_of(kind: object) -> tuple[object, object]:
+        owner = gives(Owner, "sample", (kind,))
+        return owner, gives(Registry, (owner,))
+
+    owners, registries = zip(*(one_of(kind) for kind in kinds * 2), strict=True)
+    for made in (owners, registries):
+        told_apart(*zip(made[:3], made[3:], strict=True))
+    for kind in kinds:
+        twice = (kind, gives(define, "sample.z", 1, kind.record).doctype)
+        rule = f"must have one key, not {kind.key} and sample.z"
+        words = f"DefinitionError: {kind.record.__name__}: {rule}"
+        owner = gives(Owner, "sample", twice)
+        assert said(Registry, (owner,)) == words
+
+
 def two_wrong() -> None:
     """Two parts wrong at once end in the words of one of them, and nothing else."""
     kinds = doctypes([layout()])
@@ -585,6 +645,7 @@ def test_the_world_of_registries() -> None:
     two_wrong()
     extensions()
     named_alike()
+    by_which_class()
     alike()
     cases()
     parts()

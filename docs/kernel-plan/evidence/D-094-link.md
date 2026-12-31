@@ -124,3 +124,18 @@ Planted alone on both versions; each noticed by an assertion of the world.
 Links that differ by `to` alone, and by what was written alone, are now in the
 world. `on_delete` has one member, so no two links can differ by it.
 `field(compare=False)` on it is still noticed: a link then counts as changeable.
+
+## Classes compared by name, and comparisons the tool doesn't read
+
+A namesake stands at each place (`namesakes`, `namesake_members`). Each line
+below was changed by hand, on both versions, and noticed by an assertion.
+
+| At | Held by |
+|---|---|
+| `link.py:99` no module of its own | the written forms of the world |
+| `link.py:128` `to is None` | a record class that counts as false (`namesakes`) |
+| `link.py:156` the target of a reference | `validating`: equal texts apart, keys alike |
+
+Observation: a link to a record class without a hash has no hash (`TypeError`),
+though the class may stand in a registry. The paper doesn't say; only equality
+is asked of such links.
