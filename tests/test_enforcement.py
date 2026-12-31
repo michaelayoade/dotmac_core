@@ -847,3 +847,13 @@ def test_the_two_runs_of_mypy_have_a_cache_each() -> None:
         for command in (checked, check.REFUSE_MYPY)
     ]
     assert caches[0] != caches[1]
+
+
+@pytest.mark.parametrize(
+    ("cores", "parts", "expected"), [(4, 1, 2), (12, 1, 6), (1, 1, 2), (4, 9, 4)]
+)
+def test_only_a_shard_takes_every_core(
+    cores: int, parts: int, expected: int, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(faults.os, "cpu_count", lambda: cores)
+    assert faults.workers(parts) == expected

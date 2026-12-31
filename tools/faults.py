@@ -373,6 +373,12 @@ def code(faulty: str) -> str:
     return hashlib.sha256(faulty.encode()).hexdigest()
 
 
+def workers(parts: int) -> int:
+    """Say how many faults to try at once; a shard has its runner to itself."""
+    cores = os.cpu_count() or 4
+    return cores if parts > 1 else max(2, cores // 2)
+
+
 def main(record: str = "", part: int = 1, parts: int = 1) -> int:
     """Try every fault in every module; write each result to ``record``, if given.
 
@@ -392,7 +398,7 @@ def main(record: str = "", part: int = 1, parts: int = 1) -> int:
         print("faults: nothing to try")
         return 1
     known = frozenset(baseline.unverified)
-    with ThreadPoolExecutor(max_workers=max(2, (os.cpu_count() or 4) // 2)) as pool:
+    with ThreadPoolExecutor(max_workers=workers(parts)) as pool:
         seen = list(pool.map(lambda one: outcome(one[0], one[2], known), tried))
     rows = list(zip(tried, seen, strict=True))
     for (path, said, _), what in rows:
