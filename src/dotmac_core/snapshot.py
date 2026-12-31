@@ -20,8 +20,9 @@ class _Call(Protocol):
 
 
 class _Reader(Protocol):
-    def __call__(self, holder: object, name: str, /) -> _Call:
-        """Give what is held under a name and can be called."""
+    """``getattr``, for what is held under a name and can be called."""
+
+    def __call__(self, holder: object, name: str, /) -> _Call: ...
 
 
 # ``getattr`` with a result that has no ``Any`` in it.
