@@ -34,3 +34,9 @@ tests before the trial, and on those with it. The trial carries if at least half
 Before the trial, on both versions: 30 of 40 noticed by an assertion, 5 only by a crash, 5 passed. None was taken out. "Half of what passed"
 is made precise now, before the new tests are known: at least 3 of the 5 that passed are noticed by an assertion, and at least 4 of the 5
 that only crashed.
+
+**Result: the trial failed.** On both versions 33 of 40 are noticed by an assertion, 3 only by a crash, 4 pass. Of the 5 that had passed 1 is
+noticed (3 were asked for), of the 5 that had only crashed 2 (4 were asked for). By kind of check: right uses as claims added 2, signatures 0,
+near misses 1, silence 0. No fault in the program was shown. What still passes: digits sorted as numbers, names sorted by their parts, a
+field called `id` refused, a class found by its name as text. What still only crashes: a property read outside a claim, and twice an object
+that is gone, given to the call.
