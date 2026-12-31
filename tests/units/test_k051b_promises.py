@@ -784,3 +784,48 @@ def test_an_error_of_a_record_names_a_value_that_is_no_mapping() -> None:
 
     answer = said(fail)
     assert answer == "RecordError: Sample: WrongType"
+
+
+def test_a_declaration_used_again_is_refused_however_far_apart() -> None:
+    def first_again() -> None:
+        class Sample(Record):
+            a: Declared[int] = declare(gives(IntegerField))
+            b: Declared[int] = declare(gives(IntegerField))
+            c: Declared[int] = a
+
+    def second_again() -> None:
+        class Sample(Record):
+            a: Declared[int] = declare(gives(IntegerField))
+            b: Declared[int] = declare(gives(IntegerField))
+            c: Declared[int] = declare(gives(IntegerField))
+            d: Declared[int] = b
+
+    answer = said(first_again)
+    assert answer == "DefinitionError: c: must not be used a second time"
+    answer = said(second_again)
+    assert answer == "DefinitionError: d: must not be used a second time"
+
+
+def test_a_part_has_no_parts_of_its_own() -> None:
+    """``part_of`` is asked of the whole record; a part holds no source."""
+
+    def declared_base() -> type[Record]:
+        class Base(Record):
+            name: Declared[str] = declare(gives(TextField, max_length=9))
+
+        return Base
+
+    def declared_grading() -> type[Record]:
+        class Grading(Record):
+            grade: Declared[int] = declare(gives(IntegerField))
+
+        return Grading
+
+    base, grading = gives(declared_base), gives(declared_grading)
+    schema = gives(gives(schema_of, base).extended, "hr", gives(schema_of, grading))
+    given = {"name": "a", "hr.grade": 1}
+    answer = gives(record_from, base, given, schema)
+    assert type(answer) is Accepted
+    part = gives(part_of, answer.value, "hr", grading)
+    heard = said(part_of, part, "hr", grading)
+    assert heard == "DefinitionError: hr: is not a part declared by Grading"
