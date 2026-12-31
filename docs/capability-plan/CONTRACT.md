@@ -53,8 +53,8 @@ All work in one tenant. A command takes a request ID, and in its request **`seri
 | `place` | `year`, `month`, `day`, added fields †‡ | **the placement** | it, and event `decision.placed` |
 | `activate` | `expected`, `starts`, `ends`, `missing` | **the new version**, not the schedule | both |
 | `withdraw` | `expected`, ID **and version** of the policy record | **the ID and version that were sent**, also on a replay (C42) | deletes it; the schedule |
-| `preview`, a query | `year`, `month`, `day`, and a proposed `starts`, `ends`, `missing`; no `series` | a typed answer, not kept: `outcome`, `on`, and `by`, `PROPOSED` or `EXISTING` | nothing: no key, event or audit |
-| `series`, a query | – | the host's current series | nothing |
+| `preview`, a query | `year`, `month`, `day`, and a proposed `starts`, `ends`, `missing`; no `series` | a typed answer, not kept: `outcome`, `on`, and `by`, `PROPOSED` or `EXISTING` | no business record, audit entry, event or key |
+| `series`, a query | – | the host's current series | as `preview` |
 
 - A result is in the actor's view of today, also on a replay (C38); without the right to see it, ID and version only (C17). The result's record, or for a deletion the one named, is the *first target* of C39. His lines alone tell his reach (step 1 below), so a version that was withdrawn since is no lost reach.
 - Inside `place` is a pure function, `decide(request, version)`. P4.2 can prove it alone.
@@ -85,7 +85,7 @@ All work in one tenant. A command takes a request ID, and in its request **`seri
 
 `withdraw` takes a version that hasn't started (`AlreadyStarted`) and that no placement points to (`Conflict`, C31).
 
-**Two changes at once.** A unique number isn't enough: while A prepares a version, B may replace the last one by a longer one. So each change reads the schedule first, then the versions, and saves the schedule with `edits` plus 1. Of two, one wins (K10c); the other gets `Conflict`, nothing written. If there is no schedule yet, the one-for-each-tenant rule lets one win.
+**Two changes at once.** A unique number isn't enough: while A prepares a version, B may replace the last one by a longer one. So each change reads the schedule first, then the versions, and saves the schedule with `edits` plus 1. Of two, one wins (K10c); the other gets `Conflict` and writes no business record, audit entry, event or key, only a refusal note is kept. If there is no schedule yet, the one-for-each-tenant rule lets one win.
 
 **Two reads are enough:** the last version that starts up to a month, and the first one after it. They gave the same answer as all versions for 266,280 edits in a throwaway model.
 
@@ -134,10 +134,10 @@ Other answers: K11.0 section 5 for sign-in, rights and tenants; `UnknownField(na
 
 | What happens | Afterwards | Recovery |
 |---|---|---|
-| Stopped before the commit, at any write | nothing written | the same key |
+| Stopped before the commit, at any write | no business record, audit entry, event or key | the same key |
 | Answer lost, or commit `Unconfirmed` ‡ | one placement or none | the same key finds out |
 | Two equal requests at once | one placement, one event | both get it |
-| Right withdrawn while waiting, or before a retry | nothing new, nothing shown (C36, C39) | – |
+| Right withdrawn while waiting, or before a retry | no business record, audit entry, event or key is added, nothing shown (C36, C39); a refusal note is kept | – |
 | No worker, or a module switched off | records and pending events are kept | delivery later, same event ID |
 | Restore of an older backup | no command is taken | section 7 |
 
@@ -156,7 +156,7 @@ Handed to K09d and K12d, which specify how the host's recovery writes this, and 
 | Case | Start | Must hold |
 |---|---|---|
 | **June and August** | North's backup of 1 June. On 5 June key `n2` places 31 September: 30 September, version 1. On 10 June OMIT is activated from July. Restore on 5 August | `n2` gives 30 September if evidence brought it back, else it is refused. Never `OMITTED`, and no second event under another ID |
-| **Two restores in a row** | The same backup twice. A command that was done after the first restore is repeated after the second; its `expected` fits again, also when it is null | refused, nothing written, unless evidence brought its key back. The first recovery doesn't count for the second |
+| **Two restores in a row** | The same backup twice. A command that was done after the first restore is repeated after the second; its `expected` fits again, also when it is null | refused with a refusal note, and no business record, audit entry, event or key written, unless evidence brought its key back. The first recovery doesn't count for the second |
 | **A backup from before the schedule** | The tenant has no schedule, version or placement in it; a receipt names a version's ID | no command before the recovery. The version comes back under that same ID and number, or it stays unknown, and so does what rests on it |
 
 ## 8. Two customers, one build
@@ -191,7 +191,7 @@ North and South are tenants of **one assembly** †‡. Dates are invented; the 
 | G | Row 3 for a changed policy, section 6 for pending work, section 7 for a restore. "Never recomputes" holds: what isn't recorded is refused |
 | **CT1**, new | Two tenants in **one** assembly with different policies at the same time, interleaved |
 | **CT2**, new | The administrator's side: gap, overlap, late start, no right, two first activations, and withdraw plus activate against activate |
-| **CT3**, new | A **super administrator** tries the general create, patch and delete on a placement and a policy. All refused, nothing written |
+| **CT3**, new | A **super administrator** tries the general create, patch and delete on a placement and a policy. All refused (C14), each with a refusal note; no business record, audit entry, event or key written |
 
 ## 10. Contradictions in the plan
 
