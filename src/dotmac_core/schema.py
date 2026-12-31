@@ -89,7 +89,31 @@ class UnknownField:
     name: str
 
 
-type SchemaFault = Refused | UnknownField
+#: ``WrongType`` alone: what was given holds no names with values.
+type SchemaFault = Refused | UnknownField | WrongType
+
+
+def _is_mapping(given: object) -> TypeGuard[Mapping[object, object]]:
+    return isinstance(given, Mapping)
+
+
+def _copied(given: object) -> dict[str, object] | None:
+    """Copy names with values into our own dictionary; ``None`` for all else.
+
+    It is looked at once, here. What a mapping raises while it is copied is its own.
+    """
+    if not _is_mapping(given):
+        return None
+    copy = dict(given)
+    said = {name: one for name, one in copy.items() if is_text(name)}
+    return said if len(said) == len(copy) else None
+
+
+def _told(fault: SchemaFault) -> list[str]:
+    if isinstance(fault, WrongType):
+        return [type(fault).__name__]
+    ones = fault.errors if isinstance(fault, Refused) else (fault,)
+    return [f"{fault.name} {type(one).__name__}" for one in ones]
 
 
 @final
@@ -98,11 +122,7 @@ class RecordError(ValueError):
 
     def __init__(self, record: str, errors: tuple[SchemaFault, ...]) -> None:
         """Say everything that is wrong."""
-        said = [
-            f"{fault.name} {type(one).__name__}"
-            for fault in errors
-            for one in (fault.errors if isinstance(fault, Refused) else (fault,))
-        ]
+        said = [one for fault in errors for one in _told(fault)]
         super().__init__(f"{record}: {', '.join(said)}")
         self.errors: Final = errors
 
@@ -126,7 +146,7 @@ class Member(KeepsIdentity):
         check_kind(self.name, self.field)
         if self.default is not MISSING and (
             isinstance(self.validate(self.default), Rejected)
-            or not self._may_hold(self.default)
+            or not self._may_hold(self.default, self.default)
         ):
             rule = "the default must be a value that the field accepts"
             raise DefinitionError(self.name, rule)
@@ -167,15 +187,16 @@ class Member(KeepsIdentity):
         if judged is MISSING:  # no kind decides whether a value is needed
             return Rejected((IsMissing(),))
         answer = self.field.validate(judged)
-        if isinstance(answer, Accepted) and not self._may_hold(answer.value):
+        if isinstance(answer, Accepted) and not self._may_hold(judged, answer.value):
             return Rejected((WrongType(),))
         return answer
 
-    def _may_hold(self, value: object) -> bool:
-        # A mistake in a kind must not put a wrong value in a record.
-        return value is None or (
-            type(value) is self.value_type and cannot_change(value)
-        )
+    def _may_hold(self, judged: object, value: object) -> bool:
+        # A mistake in a kind must not put a wrong value in a record; null is an
+        # answer to null only.
+        if value is None:
+            return judged is None
+        return type(value) is self.value_type and cannot_change(value)
 
 
 @final
@@ -218,14 +239,15 @@ class Schema:
             replace(one, source="") for one in self.members if one.source == source
         )
 
-    def validate(
-        self, given: Mapping[str, object]
-    ) -> Accepted[Values] | Rejected[SchemaFault]:
+    def validate(self, given: object) -> Accepted[Values] | Rejected[SchemaFault]:
         """Say whether the values may be used, and if not, everything wrong."""
+        said = _copied(given)
+        if said is None:
+            return Rejected((WrongType(),))
         values: list[Value] = []
         faults: list[SchemaFault] = []
         for member in self.members:
-            value = given.get(member.key, MISSING)
+            value = said.get(member.key, MISSING)
             answer = member.validate(value)
             if isinstance(answer, Accepted):
                 was_given = value is not MISSING
@@ -233,7 +255,7 @@ class Schema:
             else:
                 faults.append(Refused(member.key, answer.errors))
         known = {member.key for member in self.members}
-        faults += [UnknownField(name) for name in given if name not in known]
+        faults += [UnknownField(name) for name in said if name not in known]
         return Rejected(tuple(faults)) if faults else Accepted(Values(tuple(values)))
 
 

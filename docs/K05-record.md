@@ -13,7 +13,8 @@ way to make one, so whoever has a record needs no further check.
 | `record_from(Example, given)` | data from outside | `Rejected`, the same faults, no exception |
 
 **The schema judges.** K05 has no rule of its own: required, null, defaults, unknown
-names and types are those of K04, by the same code, with the same faults.
+names and types are those of K04, by the same code, with the same faults; so data that is
+no mapping of names is a `WrongType` here too.
 
 | | |
 |---|---|

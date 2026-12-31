@@ -10,6 +10,7 @@ from decimal import Decimal
 from enum import Enum
 from functools import cache, partial
 from operator import eq, mul
+from pathlib import Path
 from types import MappingProxyType
 from typing import override
 from weakref import WeakKeyDictionary
@@ -716,3 +717,192 @@ def test_the_decimal_limits_stay_apart() -> None:
         gives(Accepted, gives(DecimalField, **said)),
     )
     assert claim
+
+
+def judged(build: Callable[..., object], *given: object, **said_: object) -> object:
+    return gives(build, *given, **said_)
+
+
+@pytest.mark.parametrize("make", [home, point], ids=["ready", "with settings"])
+@pytest.mark.parametrize("null", ["false", "true", "", 0, 1, None, [], 1.0], ids=repr)
+def test_a_kind_itself_takes_yes_or_no_for_null_only(
+    make: Callable[[], Kind], null: object
+) -> None:
+    kind = gives(make)
+    wrong = gives(Rejected, (gives(WrongSetting, "null", "must be true or false"),))
+    claim = gives(eq, judged(kind.build, {}, null=null), wrong)
+    assert claim
+    through = gives(Kinds, (kind,))
+    claim = gives(eq, judged(through.build, read(kind, "code"), {}, null=null), wrong)
+    assert claim
+
+
+@pytest.mark.parametrize("make", [home, point], ids=["ready", "with settings"])
+@pytest.mark.parametrize(
+    "settings",
+    [None, 3, "", "ab", [], [1], {1: "a"}, {"highest": 1, 2: 1}, MappingProxyType({})],
+    ids=[
+        "none",
+        "number",
+        "empty text",
+        "text",
+        "empty list",
+        "list",
+        "key",
+        "key beside a name",
+        "no dictionary",
+    ],
+)
+def test_a_kind_itself_takes_the_settings_that_the_application_takes(
+    make: Callable[[], Kind], settings: object
+) -> None:
+    kind = gives(make)
+    rule = "must be a dictionary of names"
+    wrong = gives(Rejected, (gives(WrongSetting, "settings", rule),))
+    claim = gives(eq, judged(kind.build, settings, null=False), wrong)
+    assert claim
+    through = gives(Kinds, (kind,))
+    claim = gives(eq, judged(through.build, read(kind, "code"), settings), wrong)
+    assert claim
+
+
+PAPER = Path(__file__).parents[2] / "docs" / "K05.1c-allowed-kinds.md"
+SAID_AS: dict[object, str] = {
+    int: "whole number",
+    Decimal: "decimal",
+    date: "day",
+    datetime: "moment in UTC",
+}
+
+
+def stored_table() -> list[tuple[str, ...]]:
+    """Read the paper's table of what stands in stored data."""
+    text = PAPER.read_text(encoding="utf-8")
+    section = text.split("## What stands in stored data\n")[1].split("\n## ")[0]
+    rows = [line for line in section.splitlines() if line.startswith("| `")]
+    return [
+        tuple(cell.strip().replace("`", "") for cell in row.strip("|").split("|"))
+        for row in rows
+    ]
+
+
+def test_the_papers_table_of_stored_data_is_that_of_our_own_kinds() -> None:
+    found: list[tuple[str, ...]] = []
+    for kind in BUILT_IN:
+        settings = gives(getattr, kind, "settings")
+        if settings is None:
+            found.append((gives(getattr, kind, "code"), "none", "", ""))
+            continue
+        assert isinstance(settings, Schema)
+        for member in settings.members:
+            written = SAID_AS[gives(getattr, member, "written_type")]
+            null = ", or null" if gives(getattr, member, "takes_null") else ""
+            missing = "refused"
+            if not gives(getattr, member, "required"):
+                missing = "null" if member.default is None else f"{member.default}"
+            found.append(
+                (gives(getattr, kind, "code"), member.name, written + null, missing)
+            )
+    assert [row[:4] for row in stored_table()] == found
+
+
+TOP, LOW = HIGHEST, LOWEST
+ALL = "9" * 500
+LATE = datetime(9999, 12, 31, 23, 59, 59, 999999, tzinfo=UTC)
+WIDE = {"max_digits": 1000, "decimal_places": 500}
+NARROW = {"max_digits": 3, "decimal_places": 1}
+#: Under each limit as the paper words it: settings that are taken, and refused.
+LIMITS: dict[tuple[str, str, str], tuple[list[object], list[object]]] = {
+    ("text", "max_length", f"1 to {TOP}, not below min_length"): (
+        [{"max_length": 1}, {"max_length": TOP}, {"max_length": 2, "min_length": 2}],
+        [
+            {"max_length": 0},
+            {"max_length": TOP + 1},
+            {"max_length": 1, "min_length": 2},
+        ],
+    ),
+    ("text", "min_length", f"1 to {TOP}"): (
+        [{"max_length": TOP, "min_length": 1}, {"max_length": TOP, "min_length": TOP}],
+        [
+            {"max_length": 5, "min_length": 0},
+            {"max_length": TOP, "min_length": TOP + 1},
+        ],
+    ),
+    ("integer", "minimum", f"{LOW} to {TOP}"): (
+        [{"minimum": LOW}, {"minimum": TOP}],
+        [{"minimum": LOW - 1}, {"minimum": TOP + 1}],
+    ),
+    ("integer", "maximum", f"{LOW} to {TOP}, not below minimum"): (
+        [{"maximum": LOW}, {"maximum": TOP}, {"minimum": 1, "maximum": 1}],
+        [{"maximum": LOW - 1}, {"maximum": TOP + 1}, {"minimum": 1, "maximum": 0}],
+    ),
+    ("decimal", "max_digits", "1 to 1000"): (
+        [{"max_digits": one, "decimal_places": 0} for one in (1, 1000)],
+        [{"max_digits": one, "decimal_places": 0} for one in (0, 1001)],
+    ),
+    ("decimal", "decimal_places", "0 to max_digits"): (
+        [{"max_digits": 3, "decimal_places": one} for one in (0, 3)],
+        [{"max_digits": 3, "decimal_places": one} for one in (-1, 4)],
+    ),
+    (
+        "decimal",
+        "minimum",
+        (
+            "500 digits at most on each side of the point, within max_digits and "
+            "decimal_places"
+        ),
+    ): (
+        [
+            WIDE | {"minimum": Decimal(f"{ALL}.{ALL}")},
+            WIDE | {"minimum": Decimal(f"-{ALL}.{ALL}")},
+            NARROW | {"minimum": Decimal("99.9")},
+        ],
+        [
+            WIDE | {"decimal_places": 0, "minimum": Decimal("9" + ALL)},
+            WIDE | {"decimal_places": 501, "minimum": Decimal(f"0.{ALL}9")},
+            NARROW | {"minimum": Decimal(100)},
+            NARROW | {"minimum": Decimal("0.01")},
+            NARROW | {"minimum": Decimal("NaN")},
+        ],
+    ),
+    ("decimal", "maximum", "as minimum, and not below it"): (
+        [
+            WIDE | {"maximum": Decimal(f"{ALL}.{ALL}")},
+            NARROW | {"minimum": Decimal(1), "maximum": Decimal(1)},
+        ],
+        [
+            WIDE | {"decimal_places": 0, "maximum": Decimal("9" + ALL)},
+            NARROW | {"maximum": Decimal(100)},
+            NARROW | {"minimum": Decimal(1), "maximum": Decimal(0)},
+        ],
+    ),
+    ("date", "minimum", "any day"): (
+        [{"minimum": date.min}, {"minimum": date.max}],
+        [{"minimum": "2026-01-01"}, {"minimum": MOMENT}],
+    ),
+    ("date", "maximum", "any day, not below minimum"): (
+        [{"maximum": date.min}, {"minimum": DAY, "maximum": DAY}],
+        [{"minimum": DAY, "maximum": date.min}],
+    ),
+    ("datetime", "minimum", "any moment in UTC"): (
+        [{"minimum": datetime.min.replace(tzinfo=UTC)}, {"minimum": LATE}],
+        [{"minimum": datetime.min}, {"minimum": DAY}],
+    ),
+    ("datetime", "maximum", "any moment in UTC, not below minimum"): (
+        [{"maximum": LATE}, {"minimum": MOMENT, "maximum": MOMENT}],
+        [{"minimum": LATE, "maximum": MOMENT}],
+    ),
+}
+
+
+def test_the_limits_in_the_papers_table_are_those_of_our_own_kinds() -> None:
+    rows = [(row[0], row[1], row[4]) for row in stored_table() if row[1] != "none"]
+    assert rows == list(LIMITS)
+    kinds = gives(Kinds, BUILT_IN)
+    for (code, *_), (taken, refused) in LIMITS.items():
+        for said_ in taken:
+            answer = gives(kinds.build, code, said_)
+            assert isinstance(answer, Accepted), (code, said_)
+        for said_ in refused:
+            answer = gives(kinds.build, code, said_)
+            assert isinstance(answer, Rejected), (code, said_)

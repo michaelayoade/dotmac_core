@@ -1,16 +1,19 @@
 """A kind of field from another package, under the same check as our own."""
 
 import re
+from collections.abc import Callable
 from dataclasses import dataclass
 from dataclasses import field as setting
 from datetime import UTC, date, datetime, time, timedelta, timezone, tzinfo
 from decimal import Decimal
 from enum import Enum
+from operator import contains, eq
 from pathlib import Path
+from typing import cast, override
 from uuid import UUID, uuid4
 
 import pytest
-from fixed import gives
+from fixed import gives, refuses
 from outside import OutOfRange, Point, PointField
 
 from dotmac_core.boolean_field import BooleanField
@@ -30,6 +33,7 @@ from dotmac_core.fields import (
     WrongType,
 )
 from dotmac_core.integer_field import IntegerField
+from dotmac_core.kinds import Kinds, ReadyKind
 from dotmac_core.nullable import Nullable
 from dotmac_core.record import part_of, record_from, values_of
 from dotmac_core.schema import (
@@ -42,6 +46,7 @@ from dotmac_core.schema import (
 )
 from dotmac_core.text_field import TextField
 from dotmac_core.uuid_field import UuidField
+from dotmac_core.values import Value, Values
 
 
 class State(Enum):
@@ -512,3 +517,88 @@ def test_f05_no_kind_of_our_own_is_left_out() -> None:
     ours = {path.stem for path in folder.glob("*_field.py")}
     shown = {type(kind).__module__.rpartition(".")[2] for kind, _ in EVERY}
     assert shown == ours | {"outside"}
+
+
+@dataclass(frozen=True)
+class Forgetful(FieldType[int, object]):
+    """A kind with a mistake: for text it answers that the value is null."""
+
+    @property
+    @override
+    def value_type(self) -> type[int]:
+        return int
+
+    @override
+    def validate(self, value: object) -> Accepted[int] | Rejected[object]:
+        if value is None:
+            return Rejected((IsNull(),))
+        if type(value) is int:
+            return Accepted(value)
+        return cast("Accepted[int]", Accepted(None))
+
+
+REFUSED = (Refused("count", (WrongType(),)),)
+MADE_UP = "must be a value that the field accepts"
+
+
+def counted() -> type[Record]:
+    class Sample(Record):
+        count: Declared[int] = field(Forgetful())
+
+    return Sample
+
+
+def empty_or_counted() -> type[Record]:
+    class Sample(Record):
+        count: Declared[int | None] = field(Nullable(Forgetful()), default=None)
+
+    return Sample
+
+
+@pytest.mark.parametrize("make", [counted, empty_or_counted])
+@pytest.mark.parametrize("given", ["oops", "", 1.0, b"1"])
+def test_a_kind_puts_no_null_where_no_null_was_judged(
+    make: Callable[[], type[Record]], given: object
+) -> None:
+    Sample = gives(make)  # noqa: N806
+    schema = gives(schema_of, Sample)
+    refused = refuses(RecordError, Sample, count=given)
+    assert refused.errors == REFUSED
+    claim = gives(eq, gives(record_from, Sample, {"count": given}), Rejected(REFUSED))
+    assert claim
+    claim = gives(eq, gives(schema.validate, {"count": given}), Rejected(REFUSED))
+    assert claim
+    claim = gives(
+        eq,
+        gives(schema.members[0].validate, given),
+        Rejected((WrongType(),)),
+    )
+    assert claim
+    built = gives(Kinds, (gives(ReadyKind, "x.forgetful", Forgetful()),))
+    made = gives(built.build, "x.forgetful", {}, null=make is empty_or_counted)
+    assert isinstance(made, Accepted)
+    member = gives(Member, "count", made.value)
+    claim = gives(eq, gives(member.validate, given), Rejected((WrongType(),)))
+    assert claim
+
+
+def test_a_null_that_was_judged_is_still_accepted() -> None:
+    Sample = gives(empty_or_counted)  # noqa: N806
+    for one in (gives(Sample), gives(Sample, count=None)):
+        held = gives(values_of, one)
+        assert gives(held.of, "count") is None
+    member = gives(Member, "count", Nullable(Forgetful()))
+    claim = gives(eq, gives(member.validate, None), Accepted(None))
+    assert claim
+
+
+def test_a_default_that_the_kind_takes_for_null_is_refused_when_declared() -> None:
+    for kind in (Forgetful(), Nullable(Forgetful())):
+        raised = refuses(DefinitionError, Member, "count", kind, default="oops")
+        claim = gives(contains, gives(str, raised), MADE_UP)
+        assert claim
+
+
+def test_a_value_is_not_read_as_what_a_kind_makes_null_of_it() -> None:
+    held = gives(Values, (gives(Value, "count", "oops", given=True),))
+    refuses(TypeError, held.read_by, "count", Forgetful())
