@@ -905,10 +905,15 @@ def has_read_its_result() -> tuple[type[Enum], Callable[[], None]]:
     return Made, lambda: cast("list[int]", gives(getattr, one, "tags")).append(1)
 
 
-def standing_on(base: type[object], *built: object, value: object = 1) -> type[Enum]:
+def standing_on(
+    base: type[object],
+    *built: object,
+    value: object = 1,
+    made_by: type[EnumType] = EnumType,
+) -> type[Enum]:
     """Make an enumeration on a class of Python that builds its choice itself."""
 
-    class Made(base, Enum):  # type: ignore[misc,valid-type]  # made for each case
+    class Made(base, Enum, metaclass=made_by):  # type: ignore[misc,valid-type]
         __hash__ = Enum.__hash__
 
         def __new__(cls, given: object) -> Self:
@@ -2120,3 +2125,227 @@ def test_a_part_with_an_underscore_need_not_be_compared() -> None:
 
     claim = gives(cannot_change, Quiet())
     assert claim is True
+
+
+class ByName(type):
+    """A class of a program that takes any class of its name for itself."""
+
+    @override
+    def __eq__(cls, other: object) -> bool:
+        return isinstance(other, type) and cls.__name__ == other.__name__
+
+    @override
+    def __hash__(cls) -> int:
+        return hash(cls.__name__)
+
+
+class EnumByName(ByName, EnumType):
+    """The same for an enumeration."""
+
+
+def by_name(name: str, *bases: type[object], **body: object) -> type[object]:
+    """Make a class of a program that compares by name, under a known name."""
+    return ByName(name, bases, dict(body))
+
+
+def one_of_a(name: str, **holds: object) -> object:
+    """Give a value of such a class, which holds a list."""
+    one = by_name(name)()
+    for under, what in {**holds, "tags": []}.items():
+        setattr(one, under, what)
+    return one
+
+
+#: Python's classes that are looked up, each with what is read from a value of one.
+LOOKED_UP: dict[str, dict[str, object]] = {
+    "str": {},
+    "tuple": {},
+    "complex": {},
+    "UUID": {"int": 1, "is_safe": None},
+    "timezone": {"utcoffset": lambda _: None, "tzname": lambda _: None},
+    "datetime": {"tzinfo": None},
+    "time": {"tzinfo": None},
+    "Spelling": {},
+    "Said": {"basic": 1},
+    "Enum": {},
+}
+
+
+@pytest.mark.parametrize("name", LOOKED_UP)
+def test_a_value_of_a_class_only_named_like_one_is_judged(name: str) -> None:
+    claim = gives(cannot_change, one_of_a(name, **LOOKED_UP[name])) is False
+    assert claim
+
+
+def own_cached_property() -> type[object]:
+    """Make a program's own class with the name of Python's ``cached_property``."""
+
+    def keeps(self: object, ask: object) -> None:
+        vars(self)["ask"] = ask
+
+    def answers(self: object, one: object, _: object = None) -> object:
+        return self if one is None else vars(self)["ask"]
+
+    return by_name("cached_property", __init__=keeps, __get__=answers)
+
+
+def beside_its_own_cached_property() -> None:
+    later = cast("Callable[[object], object]", own_cached_property())
+
+    class State(Enum):
+        OPEN = [1]  # noqa: RUF012  # a list, which has to be refused
+        label = later(lambda _: "open")
+
+    answer = said(ChoiceField, choices=State)
+    claim = answer == REFUSED
+    assert claim, answer
+
+
+def on_a_list_named_str() -> None:
+    made = standing_on(by_name("str", list), made_by=EnumByName)
+    claim = gives(holds_only_fixed, next(iter(made))) is False
+    assert claim
+
+
+def carried_by_one_named_frozenset() -> None:
+    marked = by_name("frozenset", __iter__=lambda _: iter(()))()
+    vars(marked)["tags"] = 1
+    held = gives(carried, marked)
+    claim = gives(eq, held, {"tags": 1})
+    assert claim, held
+
+
+def type_named_str() -> None:
+    claim = gives(makes_unchangeable, by_name("str")) is False
+    assert claim
+    claim = gives(makes_unchangeable, by_name("Enum")) is False
+    assert claim
+
+
+def zone_named_timezone() -> tzinfo:
+    """Give a zone that is a choice, of a class that compares by name."""
+    bases: tuple[type, ...] = (tzinfo, Enum)
+    body = EnumByName.__prepare__("timezone", bases)
+    body["ONE"] = ()
+    made = cast("type[Enum]", EnumByName("timezone", bases, body))
+    zone = next(iter(made))
+    # Its value is a fixed one, so that the choice itself is judged as staying.
+    vars(zone)["_value_"] = 1
+    return cast("tzinfo", zone)
+
+
+def a_time_in_such_a_zone() -> None:
+    zone = zone_named_timezone()
+    claim = gives(cannot_change, zone) is True
+    assert claim
+    moment = datetime(2026, 1, 1, tzinfo=zone)
+    claim = gives(cannot_change, moment) is False
+    assert claim
+
+
+def a_choice_of_a_time_in_such_a_zone() -> None:
+    made = standing_on(datetime, 2026, 1, 1, 0, 0, 0, 0, zone_named_timezone())
+    claim = gives(holds_only_fixed, next(iter(made))) is False
+    assert claim
+
+
+def under_a_base_named_str() -> None:
+    base = by_name("str", later=cached_property(lambda _: []))
+    data = make_dataclass("Data", [], bases=(base,), frozen=True)
+    claim = gives(cannot_change, data()) is False
+    assert claim
+
+
+def a_mark_named_as_a_slot() -> None:
+    mark = by_name("member_descriptor")()
+    data = make_dataclass("Data", [], namespace={"mark": mark}, frozen=True)
+    vars(mark)["__objclass__"] = data
+    claim = gives(cannot_change, data()) is True
+    assert claim
+
+
+def a_slot_borrowed_from_a_namesake() -> None:
+    first = by_name("Data", __slots__=("held",))
+    second = by_name("Data", borrowed=vars(first)["held"])
+    claim = gives(cannot_change, dataclass(frozen=True)(second)()) is True
+    assert claim
+
+
+def a_namesake_as_the_class_of_a_choice() -> None:
+    class Marked(Enum):
+        ONE = 1
+
+    vars(Marked.ONE)["__objclass__"] = by_name("Marked")
+    claim = gives(holds_only_fixed, Marked.ONE) is False
+    assert claim
+
+
+def under_a_name_of_a_class_named_str() -> None:
+    name = cast("Callable[[str], str]", by_name("str", str))("extra")
+    vars(name)["tags"] = []
+    one = Frozen(1, 1, 1)
+    vars(one)[name] = 1
+    claim = gives(cannot_change, one) is False
+    assert claim
+
+
+def a_choice_named_by_a_class_named_str() -> None:
+    class Marked(Enum):
+        ONE = 1
+
+    kind = by_name("str", str, later=cached_property(lambda _: []))
+    vars(Marked.ONE)["_name_"] = cast("Callable[[str], str]", kind)("ONE")
+    claim = gives(cannot_change, Marked.ONE) is False
+    assert claim
+
+
+def beside_a_mark_of_its_own_cached_property() -> None:
+    mark = cast("Callable[[object], object]", own_cached_property())(lambda _: 1)
+    data = make_dataclass("Data", [], namespace={"label": mark}, frozen=True)
+    claim = gives(cannot_change, data()) is True
+    assert claim
+
+
+def a_choice_stays(base: type[object], *built: object) -> None:
+    """Judge a choice on classes that are only named like Python's: it stays."""
+    made = standing_on(base, *built, made_by=EnumByName)
+    claim = gives(cannot_change, next(iter(made))) is True
+    assert claim
+
+
+def on_a_class_named_tuple() -> None:
+    a_choice_stays(by_name("tuple"))
+
+
+def a_day_on_a_class_named_tuple() -> None:
+    a_choice_stays(ByName("Under", (by_name("tuple"), datetime), {}), 2026, 1, 1)
+
+
+def an_hour_on_a_class_named_datetime() -> None:
+    a_choice_stays(ByName("Under", (by_name("datetime"), time), {}), 1)
+
+
+#: Each further place where a class is looked up, with one that compares by name.
+NAMESAKES = (
+    beside_its_own_cached_property,
+    on_a_list_named_str,
+    carried_by_one_named_frozenset,
+    type_named_str,
+    a_time_in_such_a_zone,
+    a_choice_of_a_time_in_such_a_zone,
+    under_a_base_named_str,
+    a_mark_named_as_a_slot,
+    a_slot_borrowed_from_a_namesake,
+    a_namesake_as_the_class_of_a_choice,
+    under_a_name_of_a_class_named_str,
+    a_choice_named_by_a_class_named_str,
+    beside_a_mark_of_its_own_cached_property,
+    on_a_class_named_tuple,
+    a_day_on_a_class_named_tuple,
+    an_hour_on_a_class_named_datetime,
+)
+
+
+@pytest.mark.parametrize("case", NAMESAKES, ids=lambda case: case.__name__)
+def test_a_class_only_named_like_one_is_not_it(case: Callable[[], None]) -> None:
+    case()

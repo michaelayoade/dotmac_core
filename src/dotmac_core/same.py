@@ -10,7 +10,7 @@ from typing import Final, Literal, TypeGuard, Union
 from uuid import UUID
 
 from dotmac_core.fields import before_brackets, in_brackets, is_class
-from dotmac_core.unchangeable import carried
+from dotmac_core.unchangeable import Said, carried
 
 # The same function, with a result that has to be looked at before it is used.
 part_of: Final[Callable[[object, str], object]] = getattr
@@ -52,10 +52,24 @@ def _pairs(one: object, other: object) -> list[tuple[object, object]] | None:
         same = {part: part for part in other}
         inside = [(part, same.get(part, _NOTHING)) for part in one]
         return [(len(one), len(other)), *inside]
+    if _is_said(one):
+        return _of_kinds(one, other)
     # ``==`` leaves out a UUID's ``is_safe``, and a data class the parts it names so.
     if is_data(one) or issubclass(type(one), UUID):
         return _by_name(one, other)
     return None
+
+
+def _is_said(value: object) -> TypeGuard[Said]:
+    return type(value) is Said
+
+
+def _of_kinds(one: Said, other: object) -> list[tuple[object, object]]:
+    """Pair what two kinds said of themselves; written types are compared as types."""
+    mine, theirs = carried(one), carried(other)
+    del mine["written_type"], theirs["written_type"]
+    written = _is_said(other) and is_same_type(one.written_type, other.written_type)
+    return [(True, written), *((mine[name], theirs[name]) for name in mine)]
 
 
 def _by_name(one: object, other: object) -> list[tuple[object, object]]:
