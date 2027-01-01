@@ -21,7 +21,7 @@ from ctypes import (
     py_object,
     pythonapi,
 )
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, make_dataclass
 from datetime import UTC, date, datetime, time, timedelta, timezone, tzinfo
 from decimal import Decimal
 from enum import Enum, EnumType, Flag, IntEnum, IntFlag, StrEnum, auto
@@ -770,6 +770,35 @@ def test_a_value_kept_under_an_equal_name_is_found(held: object) -> None:
 
     claim = gives(cannot_change, Made.ONE) is (held == 5)
     assert claim
+
+
+def test_a_slot_whose_name_only_begins_as_the_value_does_is_not_the_value() -> None:
+    longer = "_value_seen"
+
+    class Made(slotted("_value_", longer), Enum):  # type: ignore[misc]
+        ONE = 1
+
+        def __init__(self, _: int) -> None:
+            self._value_ = 5
+
+    # Written afterwards, so it is the program's own, like any attribute.
+    setattr(Made.ONE, longer, [])
+    claim = gives(cannot_change, Made.ONE) is True
+    assert claim
+
+
+def test_a_data_class_that_inherits_a_new_of_its_own_is_refused() -> None:
+    class Plain:
+        pass
+
+    class Making:
+        def __new__(cls, *_: object) -> Self:
+            return super().__new__(cls)
+
+    for base, right in ((Plain, True), (Making, False)):
+        made = make_dataclass("Made", [], bases=(base,), frozen=True)
+        claim = gives(cannot_change, made()) is right
+        assert claim, base.__name__
 
 
 def test_what_python_puts_into_a_slot_is_passed_over_as_elsewhere() -> None:
