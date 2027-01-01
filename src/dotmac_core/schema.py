@@ -398,6 +398,19 @@ def _members(body: dict[str, object]) -> Iterator[tuple[object, Member]]:
         yield one, member
 
 
+def _used(
+    declared: tuple[tuple[object, Member], ...],
+    outer: list[tuple[tuple[object, Member], ...]],
+) -> list[Member]:
+    """Give the members whose declaration is used: written on, or being written."""
+    held = [found for one in outer for found, _ in one]
+    return [
+        member
+        for found, member in declared
+        if part_of(found, "_of") is not None or any(found is other for other in held)
+    ]
+
+
 def _write_on(declared: tuple[tuple[object, Member], ...]) -> None:
     """Write on the declarations of a class, on all of them or on none.
 
@@ -405,17 +418,13 @@ def _write_on(declared: tuple[tuple[object, Member], ...]) -> None:
     its kind was asked, or in another thread.
     """
     with _WRITING:
-        # Listed before it is asked: a class made from here on is refused, and one
-        # made before has written. So it is right wherever a finalizer comes in.
-        _BEING_WRITTEN.append(declared)
         try:
-            held = [found for one in _BEING_WRITTEN[:-1] for found, _ in one]
-            used = [
-                member
-                for found, member in declared
-                if part_of(found, "_of") is not None
-                or any(found is other for other in held)
-            ]
+            # Listed before it is asked: a class made from here on is refused, and one
+            # made before has written. So it is right wherever a finalizer comes in.
+            _BEING_WRITTEN.append(declared)
+            # A function of its own, so don't fold it back: a comprehension inside
+            # a ``try`` can let a signal handler's exception skip ``with`` on 3.13.
+            used = _used(declared, _BEING_WRITTEN[:-1])
             if not used:
                 # All are used before a name is dropped, which may run a finalizer.
                 for declaration, member in declared:
@@ -424,7 +433,9 @@ def _write_on(declared: tuple[tuple[object, Member], ...]) -> None:
                     object.__setattr__(declaration, "name", member.name)
                 return
         finally:
-            _BEING_WRITTEN.pop()
+            # No call in here, so that nothing can come between.
+            if _BEING_WRITTEN and _BEING_WRITTEN[-1] is declared:
+                del _BEING_WRITTEN[-1]
     raise DefinitionError(used[0].name, "must not be used a second time")
 
 
