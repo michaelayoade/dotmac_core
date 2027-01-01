@@ -4816,10 +4816,10 @@ def test_a_member_shows_what_it_showed() -> None:
 def test_of_two_dangling_ways_back_the_lowest_name_is_told() -> None:
     def build() -> tuple[Structure, ...]:
         other = new_define("sample.other", 1, Tag()).doctype
-        return tags_back(), new_way(the_node(), "also", other, by=Tag().node)
+        return tags_back(), new_way(the_node(), "units", other, by=Tag().node)
 
     ways = gives(build)
-    want = told("sample.node.also", "must have both ends, and sample.other isn't there")
+    want = told("sample.node.tags", "must have both ends, and sample.tag isn't there")
     for order in (ways, gives(lambda: ways[::-1])):
         got = refused((the_node(), the_item()), order)
         assert got == want
