@@ -33,6 +33,7 @@ from dotmac_core.fields import (
     Absence,
     Accepted,
     DefinitionError,
+    Field,
     FieldType,
     Rejected,
     absence,
@@ -239,14 +240,27 @@ def test_an_extended_schema_and_a_second_lifecycle() -> None:
 @final
 @dataclass(frozen=True)
 class Counting(FieldType[int, Absence]):
-    """A kind that keeps count of what it is asked."""
+    """A kind that notes every question it is asked."""
 
     asked: ClassVar[list[object]] = []
 
     @property
     @override
     def value_type(self) -> type[int]:
+        self.asked.append("value_type")
         return int
+
+    @property
+    @override
+    def written_type(self) -> type[int]:
+        self.asked.append("written_type")
+        return int
+
+    @property
+    @override
+    def basic(self) -> Field[object, object]:
+        self.asked.append("basic")
+        return super().basic
 
     @override
     def validate(self, value: object) -> Accepted[int] | Rejected[Absence]:
@@ -255,28 +269,81 @@ class Counting(FieldType[int, Absence]):
 
 
 def test_no_kind_is_asked_anything() -> None:
-    def declare_count() -> type[Record]:
+    def declare_count() -> tuple[type[Record], Declared[State], Declared[int]]:
         class Count(Record):
+            before: Declared[int] = field(Counting(), default=1)
             state: Declared[State] = field(
                 ChoiceField(choices=State), default=State.NEW
             )
             count: Declared[int] = field(Counting(), default=2)
 
-        return Count
+        # Taken here, where the type checkers still know their types.
+        return Count, Count.state, Count.count
 
-    Count = gives(declare_count)  # noqa: N806 - a class
+    record, own_state, count = gives(declare_count)
 
-    kind = gives(define, "sample.count", 1, Count).doctype
+    kind = gives(define, "sample.count", 1, record).doctype
+    assert Counting.asked
     Counting.asked.clear()
-    life = gives(Lifecycle, kind, Count.state, start=State.NEW, moves=(the().CORRECT,))
-    got = gives(life.after, "correct", State.READY)
-    assert got
+
+    go = gives(Move, "go", State.NEW, State.READY, needs=("x",))
+    wrong_state = cast("Declared[State]", count)
+    no_tuple = cast("tuple[Move[State, State], ...]", [go])
+    elsewhere = cast("Move[State, State]", gives(Move, "go", State.NEW, Other.READY))
+    refusal = "DefinitionError: sample.count: must have"
+    not_a_state = f"{refusal} a choice of its own as its state"
+    not_the_start = f"{refusal} its start as the default of state"
+    not_moves = f"{refusal} a tuple of moves"
+    twice = (
+        "DefinitionError: go: must leave NEW once in sample.count, not again to READY"
+    )
+    not_of_state = "DefinitionError: go: must go from a state to a state of State"
+    heard = [
+        said(Lifecycle, kind, state, start=start, moves=moves)
+        for state, start, moves in (
+            (wrong_state, State.NEW, (go,)),
+            (own_state, State.DONE, (go,)),
+            (own_state, State.NEW, ()),
+            (own_state, State.NEW, no_tuple),
+            (own_state, State.NEW, (go, go)),
+            (own_state, State.NEW, (elsewhere,)),
+        )
+    ]
+    words = [not_a_state, not_the_start, not_moves, not_moves, twice, not_of_state]
+    assert heard == words
+
+    life = gives(Lifecycle, kind, own_state, start=State.NEW, moves=(go,))
+    met = frozenset({"x"})
+    answers = [
+        gives(life.after, "go", State.NEW, met),
+        gives(life.after, "go", State.NEW),
+        gives(life.after, "go", State.DONE),
+        gives(life.after, "on", State.NEW),
+        gives(life.after, "go", "new"),
+    ]
+    expected = [
+        gives(Accepted, State.READY),
+        gives(Rejected, (gives(Blocked, ("x",)),)),
+        gives(Rejected, (gives(NotFromHere),)),
+        gives(Rejected, (gives(UnknownMove),)),
+        gives(Rejected, (gives(UnknownState),)),
+    ]
+    each = gives(eq, answers, expected)
+    assert each
+
+    none = gives(NoLifecycle, kind)
     same = gives(eq, life, copy(life))
     assert same
-    got_2 = gives(hash, life)
-    assert got_2
-    got_3 = gives(repr, life)
-    assert got_3
+    same_2 = gives(eq, none, copy(none))
+    assert same_2
+    unlike = gives(eq, life, none)
+    assert not unlike
+    gives(hash, life)
+    gives(hash, none)
+    shown = gives(repr, life)
+    assert shown
+    shown_2 = gives(repr, none)
+    assert shown_2
     assert Counting.asked == []
 
 
