@@ -27,6 +27,8 @@ from apart import authored, gives, namesake, said
 from fixed import again
 
 from dotmac_core.choice_field import ChoiceField
+from dotmac_core.declared import Declared
+from dotmac_core.declared import field as declare
 from dotmac_core.fields import (
     MISSING,
     Absence,
@@ -35,7 +37,9 @@ from dotmac_core.fields import (
     Rejected,
     absence,
 )
-from dotmac_core.schema import Member
+from dotmac_core.integer_field import IntegerField
+from dotmac_core.record import part_of, record_from
+from dotmac_core.schema import Member, Record, schema_of
 from dotmac_core.unchangeable import (
     Spelling,
     cannot_change,
@@ -1139,6 +1143,80 @@ def test_a_data_class_as_a_base_is_the_value_and_a_choice_field_refuses_it() -> 
     answer = WHERE["ready kind"](Made)
     claim = answer.startswith("DefinitionError")
     assert not claim, answer
+
+
+def keeps_a_result(one: Enum) -> None:
+    cast("list[int]", gives(getattr, one, "moves")).append(1)
+
+
+def gets_a_label(one: Enum) -> None:
+    gives(setattr, one, "label", [])
+
+
+#: What comes to a choice after its record was declared.
+LATER = {"a kept result": keeps_a_result, "a label": gets_a_label}
+
+
+@pytest.mark.parametrize("later", LATER)
+def test_a_judged_field_is_not_judged_again(later: str) -> None:
+    class State(Enum):
+        A = 1
+
+        @cached_property
+        def moves(self) -> list[int]:
+            return []
+
+    class Add(Record):
+        state: Declared[State] = declare(
+            gives(ChoiceField, choices=State), default=State.A
+        )
+
+    class Main(Record):
+        number: Declared[int] = declare(IntegerField())
+
+    plain = gives(schema_of, Main)
+    own = gives(schema_of, Add)
+    whole = gives(plain.extended, "x", own)
+    made = gives(record_from, Main, {"number": 1, "x.state": State.A}, whole)
+    record = cast("Accepted[Main]", made).value
+    LATER[later](State.A)
+    claim = said(plain.extended, "x", own) == "made"
+    assert claim
+    claim = said(whole.part, "x") == "made"
+    assert claim
+    claim = said(whole.extended, "y", own) == "made"
+    assert claim
+    claim = said(part_of, record, "x", Add) == "made"
+    assert claim
+    for copied in (copy, deepcopy):
+        again_ = gives(copied, record)
+        claim = said(part_of, again_, "x", Add) == "made"
+        assert claim, copied.__name__
+    part = gives(part_of, record, "x", Add)
+    claim = gives(getattr, part, "state") is State.A
+    assert claim
+    # Its members are as they were, under the source they were taken to.
+    kept = gives(gives(plain.extended, "x", own).part, "x")
+    claim = gives(eq, kept, own.members)
+    assert claim, kept
+    claim = [one.key for one in whole.members] == ["number", "x.state"]
+    assert claim
+
+
+def test_many_choices_that_hold_each_other_are_walked_once() -> None:
+    made = Enum("Linked", [(f"C{at}", at) for at in range(400)])
+    every = tuple(made)
+    for one in every:
+        one.__dict__["peers"] = every
+    for what in (
+        partial(ChoiceField, choices=made),
+        partial(Member, "a", AnyKind(made)),
+    ):
+        began = monotonic()
+        answer = said(what)
+        took = monotonic() - began
+        claim = answer == "made" and took < 1.5
+        assert claim, (answer, took)
 
 
 def test_classes_that_only_have_the_name() -> None:
