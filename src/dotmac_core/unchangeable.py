@@ -6,7 +6,7 @@ from datetime import date, datetime, time, timedelta, timezone
 from decimal import Decimal
 from enum import Enum
 from functools import cached_property
-from types import BuiltinFunctionType, MemberDescriptorType
+from types import MemberDescriptorType
 from typing import Final, Protocol, TypeGuard, final, runtime_checkable
 from uuid import UUID
 
@@ -34,7 +34,7 @@ _LATER: Final[type[object]] = cached_property
 _read: Final[Callable[[MemberDescriptorType, object, type[object]], object]] = (
     MemberDescriptorType.__get__
 )
-#: Classes of Python, written in C, that keep nothing or what can be asked for.
+#: Classes of Python whose room holds nothing that can change, or what can be asked.
 _STAYS: Final[tuple[type[object], ...]] = (
     *_FIXED,
     *_FIXED_TOO,
@@ -43,6 +43,8 @@ _STAYS: Final[tuple[type[object], ...]] = (
     tuple,
     frozenset,
 )
+#: The size of one place for a value: that of an item of a tuple.
+_POINTER: Final = tuple.__itemsize__
 #: Those among them that keep something.
 _ASKED: Final[tuple[type[object], ...]] = (tuple, frozenset, datetime, time)
 #: What a base of Python's own keeps is asked of that base, past the program.
@@ -157,25 +159,43 @@ def _is_pythons(choice: Enum, name: str, value: object) -> bool:
     return name == "_name_" and any(value is one for one in known)
 
 
+def _has_hidden_room(kind: type[object]) -> bool:
+    """Say whether a value of this class has room that can't be looked at.
+
+    A class keeps something on its values only where they have room for it. Down to
+    one of ``_STAYS``, every byte has to be a slot that a class statement named, or
+    the ``__dict__`` or ``__weakref__``; all of these are looked at or hold nothing
+    of their own. A class written in C that has more keeps it out of sight.
+    """
+    base, slots = kind, 0
+    while not _is_one_of(base, _STAYS):
+        held = _held_by(base)
+        if "__slots__" in held:  # the members of a class in C are no such names
+            slots += sum(_is_slot(one, base) for one in held.values())
+        base = base.__base__ or object
+    # These two take room of their own only where it is counted in the size.
+    slots += kind.__dictoffset__ > 0 >= base.__dictoffset__
+    slots += kind.__weakrefoffset__ > 0 >= base.__weakrefoffset__
+    room = base.__basicsize__ + slots * _POINTER
+    return kind.__basicsize__ > room or kind.__itemsize__ != base.__itemsize__
+
+
 def _in_bases(choice: Enum) -> tuple[object, ...] | None:
     """Give what the classes under a choice keep for it; ``None`` if it can change.
 
-    A class written in C makes its values itself and keeps them out of sight. So
-    one that isn't known to keep nothing, or what can be asked for, may change:
-    a list, a dictionary, a set and whatever stands on them.
+    A list, a dictionary, a set and whatever stands on them keep what they hold out
+    of sight, and so does any class with room of that kind.
     """
     kind: type[object] = type(choice)
-    for base in kind.__mro__:
-        made_in_c = type(_held_by(base).get("__new__")) is BuiltinFunctionType
-        if made_in_c and not _is_one_of(base, _STAYS):
-            return None
+    if _has_hidden_room(kind):
+        return None
     if not issubclass(kind, _ASKED):  # asked for every record: one look, mostly
         return ()
     for base in (tuple, frozenset):
         if issubclass(kind, base):
             return tuple(_walker(base, "__iter__")(choice))
-    base = datetime if issubclass(kind, datetime) else time
-    zone = _reader(_held_by(base)["tzinfo"], "__get__")(choice)
+    timed = datetime if issubclass(kind, datetime) else time
+    zone = _reader(_held_by(timed)["tzinfo"], "__get__")(choice)
     return () if zone is None or type(zone) is timezone else None
 
 

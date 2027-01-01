@@ -8,11 +8,13 @@ from array import array
 from collections import OrderedDict, deque
 from collections.abc import Callable
 from copy import copy, deepcopy
+from cProfile import Profile
 from dataclasses import dataclass, field
 from datetime import UTC, date, datetime, time, timedelta, timezone, tzinfo
 from decimal import Decimal
 from enum import Enum, EnumType, Flag, IntEnum, IntFlag, StrEnum, auto
 from functools import cached_property, partial
+from io import IncrementalNewlineDecoder
 from itertools import product
 from operator import eq
 from pickle import dumps, loads
@@ -882,6 +884,8 @@ CHANGING: tuple[type[object], ...] = (
     Table,
     SimpleNamespace,
     KeyError,
+    Profile,
+    IncrementalNewlineDecoder,
 )
 
 
@@ -1056,6 +1060,14 @@ class Stateless:
         return "said"
 
 
+class Bare[T]:
+    """A generic mixin without state."""
+
+
+class Worded(str):
+    __slots__ = ("first",)
+
+
 class Own(tzinfo):
     """A zone of one's own, which may answer in its own way each time."""
 
@@ -1084,6 +1096,15 @@ STAYS: dict[str, Callable[[], type[Enum]]] = {
     "frozen set": lambda: standing_on(frozenset, (1,)),
     "mixin without state": lambda: standing_on(Stateless),
     "flag": lambda: Flag("Made", ["ONE", "TWO"]),
+    "mixin with slots": lambda: standing_on(slotted("first", "second")),
+    "slots for a dict and a weak reference": lambda: standing_on(
+        slotted("__dict__", "__weakref__", "first")
+    ),
+    "slots of a class and of its base": lambda: standing_on(
+        type("Two", (slotted("first"),), {"__slots__": ("second",)})
+    ),
+    "generic mixin": lambda: standing_on(Bare),
+    "text with slots above it": lambda: standing_on(Worded, "a"),
 }
 
 
