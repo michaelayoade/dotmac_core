@@ -44,7 +44,7 @@ An **answer** names, of the `Assembly`: `installed` and `enabled` by their names
 | A15a | A9's `sample+rows` alone | right: who owns `li` stands in the same module, which can't need itself |
 | A15b | `bare alpha` with `sample 1–1?`, `bare beta` with `sample 2–2?`, no `sample` | both enabled: ranges that don't meet hurt nobody while it is absent |
 | A16 | `measure` alone, with `sample 1–1?` and an optional link `x` to the misspelt `sample.nod` | right; inactive `measure.point.x → sample.nod`. Nobody can know it yet; with `sample` there: A50 |
-| A17 | A5, asked for `sample`, `measure`, `separate`, `custom`, `kernel`, `Sample` | `ENABLED`, `INSTALLED`, then four times `ABSENT` |
+| A17 | A5, asked for `sample`, `measure`, `separate`, `custom`, `kernel`, `Sample` | `ENABLED`, `INSTALLED`, then four times `ABSENT`. For `kernel` that is today's answer, and no promise after K19c |
 | A18 | A2 | `graph.registry[Node].doctype is NODE`; for both type checkers it is a `DocType[Node]` |
 | A19 | `sample+last`, `measure`, on nothing | installed both, all else `()` |
 | A20 | A6; then `Assembly(one.installed, enabled=...)` with `measure` off, and on again | the second equals A5, the third A6; A6 itself didn't change |
@@ -146,7 +146,7 @@ An **answer** names, of the `Assembly`: `installed` and `enabled` by their names
 |---|---|---|
 | A73 | `beta` needs nobody, or `measures`, or `alpha`, which needs `measure` | `!! beta: must need measure to point there with beta.li.near` |
 | A74 | the same, and `beta.li` is `Owned` by `near` | the same: told before the owner of rows. With `measure 1–1?`: A53 |
-| A75 | `alpha` has a link to `kernel.switch` | `!! alpha: must need kernel to point there with alpha.kl.a`; the need itself: A57 |
+| A75 | `alpha` has a link to `kernel.switch`, without the need; then with `kernel 1–1` | `!! alpha: must need kernel to point there with alpha.kl.a`; then the need is refused, `!! kernel: must not be the name of a module`. One case with two answers: they stay or change together, with K19c |
 | A76 | the control: `measure 1–1` needed, `near` required, `Owned` or not | made |
 | A77 | `alpha.fo` names `Point` in quotes for `measure.point`, at the top of a file or in a function; `measure` needed always, optionally or not at all | `!! alpha.fo.up: must be written without quotes, since measure.point belongs to measure` |
 | A78 | the control: the same link with the class `Point`, and with `Record` | made |
@@ -180,7 +180,7 @@ A83, A77 without the need: the words of A77.
 | a reference is a `Link` | `beta.b` with `z` and `b`, `beta.a` with `c` | `!! beta.a.c: must be a Link, since its values are references`; `beta.b` alone: `beta.b.b` |
 | the need to point | `beta.a` with `z` to `alpha.x` and `y` to `measure.x`, `beta.b` with `q` to `alpha.x`; no needs | `!! beta: must need alpha to point there with beta.a.z`; with `alpha 1–1`: `!! beta: must need measure to point there with beta.a.y` |
 | owners of rows | `beta.a` owned by `near` to `measure.point`, `beta.b` by `z` to `alpha.x`; both needs optional | `!! beta: must need alpha, not optionally, since beta.b.z says who owns each row` |
-| links that wait | the DocTypes of the second line, both needs optional | `!! beta.a.z: must be optional, since alpha may be absent` |
+| links that wait | the DocTypes of the second line, their links never null, both needs optional | `!! beta.a.z: must be optional, since alpha may be absent` |
 | the other end of a `Reverse` | ways back from `OLD`, and from `measure.point` with a field of `hr` | `!! measure.point: must come without the fields of hr` |
 | quotes | A85: `beta.a` names `Node` of `sample.node` in quotes, `beta.b` `Point` of `measure.point` | `!! beta.a.up: must be written without quotes, since sample.node belongs to sample` |
 

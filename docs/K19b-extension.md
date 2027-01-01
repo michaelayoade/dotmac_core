@@ -57,6 +57,8 @@ extensions. `NODE.checked` and `Node(name="a")` know the plain schema, and the a
 
 `src/dotmac_core/extension.py`, a file of its own: it knows nothing of `Module`, so it can be built beside K19a.
 
+    KERNEL: Final = "kernel"                  # moves here from module.py, which imports this file: one source (CP03)
+
     class Adds:                               # final, frozen, slots, kw_only
         to: str                               # the key of the DocType, so nothing has to be imported (CP05)
         fields: Schema                        # not in repr, as it would show defaults
@@ -103,6 +105,7 @@ One fault is told, as in K19a: one rule after the other over all modules, the lo
 | | Rule | Otherwise `DefinitionError` |
 |---|---|---|
 | 1a | **one declaration, when it is made.** `Adds`: `to` is a key | K06a's: `node: must be an owner and a name` |
+| | its owner isn't `kernel`, for a module and for the customer alike (DEC-065). K19c may loosen it | `kernel.switch: must not be added to, since it is the Kernel's own` |
 | | the fields are a `Schema` | `sample.node: must be given fields as a Schema` |
 | | none has a source; then, none was taken out of an application ([below](#nothing-of-one-application-reaches-another)) | `sample.node: must be given fields without a source, not measure`; `sample.node: must be given fields of its own, not those of an application: shade` |
 | | **each may be left out:** it has a default; then, no link in it is written in quotes, which K08b never takes in an added field | `sample.node: must be given fields with a default, unlike high, near`; `sample.node: must be given links without quotes, unlike near` |
@@ -155,7 +158,7 @@ A DocType that an application extended holds the customer's fields and their def
 **Who sees the mark.** `hash` and `repr` don't. `==` does since [DEC-053](engineering/DECISIONS.md), for it reads everything a field carries:
 
 - Two equal applications are equal, and a record of one is taken by the other (B3, B11), since the mark is the same object.
-- **A DocType that somebody extended by hand, with the same fields, is another one** than the application's: not equal, and each refuses the other's record (B24). That is right: the one road is the DocType of the application. By hand against by hand stays as in 0.1.
+- **A DocType that somebody extended by hand, with the same fields, is another one** than the application's: not equal, and each refuses the other's record (B24). That is right: the one road is the DocType of the application. Take `alpha`, which makes its records with a schema that it extended by hand with its own fields. It is refused in its own first test, with `sample` alone beside it. If `==` left the mark out, that would pass, and fail only once `beta` adds a field too: whoever installs both would hear what only `alpha` can repair (CP05). By hand against by hand stays as in 0.1.
 - **`part_of` has to leave it out.** It asks whether `Size` declared this part, and `Size` belongs to no application. So it marks both sides before it compares. Without that, `part_of(answer, "measure", Size)` is refused for every record of an application: found in this trial, and B7 notices it.
 - Written with `pickle` and read again, such a DocType isn't equal to itself, since its mark is another object. Storing that way isn't offered (K01.1).
 
@@ -186,7 +189,7 @@ Every place where a module can name, demand or claim something, with two authors
 | a field, and a way back of somebody else | don't meet. Only `beta` could meet itself, and is told in 1a |
 | a need, or a link | each asked by itself |
 | the place of a field | `aaa` stands before `alpha`, which moves by one. No name changes, and values are found by key: note for K09a |
-| the names `custom` and `kernel` | no module can have them, told to its author |
+| the names `custom` and `kernel` | no module can have them, told to its author; to a DocType of `kernel` nobody can add, told when the `Adds` is made |
 | two needs of one module in ranges that don't meet | **can't stand together once that module is installed** (K19a, 3b), or if one of them requires it. The message names each that the installed version doesn't suit: one, or both. While it is absent and both need it optionally, both are right (A60 to A60c) |
 | two modules with one name | **can't stand together** (DEC-021), as with packages. `Alpha` and `alpha` are two, and K09b keeps their namespaces apart (K19a) |
 | one record class under two keys | **can't stand together** (DEC-010) |
@@ -254,7 +257,7 @@ All of it in throwaway prototypes, 3.12.15 and 3.13.16; the tests of the reposit
 - **Before that,** with K08b's own code: every other answer in [the cases written out](kernel-plan/evidence/K19b-cases.md), but for what type checkers say.
 - **The first prototype** (`e93e577`): X1 to X23, X25 to X34, X36, X37, with faults in every order of modules, of `adds`, `needs` and `custom`; X6 in 162 applications, X19 in its 24, two threads for X1, 52 wrong objects for X36; and 6,079 states of on and off of four modules with random needs, links and customer's fields: what 6 took, 7 never refused.
 - **Wrong designs, to see that the cases notice them:** a compulsory field let in fails X6 and X27, a cache by DocType fails X1 to X3, added links judged by the owner of the DocType fail X20, needs left to the graph fail X17, an absent target refused fails X9, `custom` always last fails X1. Only own links asked, or not the default, or not `custom`, fail X23; ways back not asked, or without their DocType, fail X7; needs before owning fails X37; the mark without `part_of`'s two lines fails B7.
-- **Only reasoned:** X35. Of the four rules compared above, 1 was tried in an earlier form, 2 and 4 weren't.
+- **Only reasoned:** X35 and B34. Of the four rules compared above, 1 was tried in an earlier form, 2 and 4 weren't.
 
 ## What may come in
 
@@ -310,6 +313,7 @@ Every module of a test that adds says `stores=True`. The list below is tested li
 | 11 | a customer's field stops a module from being switched off | B21, B51 |
 | 12 | a field of what is off is taken in data | B4, B23 |
 | 13 | who installs hears what only the author can repair | B36 to B49, B56, B59: each is told by the declaration alone |
+| 13a | a field is added to a DocType of the Kernel, and waits there unseen until a Kernel brings it | B34 |
 | 14 | a default or the fields of an `Adds` stand in a `repr` | `"secret"` as a default of `alpha` and of a customer |
 | 15 | a kind, its hash too, is asked by an `Adds`, a `Module` or an `Assembly` | a kind that counts |
 | 16 | a module adds fields and says that it stores nothing, and hears of it only when somebody gives it a database | B46, B59 |
@@ -345,13 +349,14 @@ Accepted at `e0516c4`, and again at `f4f5a3f`. **Two statements were turned roun
 | Change | By |
 |---|---|
 | a link in quotes is refused when the `Adds` is made | DEC-026 (6), in the [evidence](kernel-plan/evidence/K19b-table.md), after `e0516c4` |
-| `Adds` stands in `extension.py`, not in `module.py`, and `CUSTOM` is K19a's | one owner for each file (CP03), and building side by side |
+| `Adds` stands in `extension.py`, not in `module.py`, and `CUSTOM` is K19a's. `KERNEL` moves from there to `extension.py` | one owner for each file (CP03), and building side by side |
 | K08b is there, with code; where each helper comes from | `work/k08b`, `work/k07b-now` |
 | no crossing; signatures, claims, the list "never"; tests of 0.3 stand on 0.1 to 0.3 | DEC-030, DEC-033, DEC-034, DEC-038 |
 | lifecycles aren't this row's | DEC-043, 2: [K19a](K19a-assembly.md#lifecycles) |
 | a reference is a `Link`; what an application extended is no constant. Both are stricter | DEC-043, 1 and 5 |
 | `check_imports` is the row K19.1, with a paper of its own; the need of an own link is K19a's | DEC-043, 3; DEC-051; DEC-065 |
-| what is said of the mark, and `part_of`; two roads more that stay open; what no code checks; the rows of 0.1 that are proved again | DEC-053; the reading of `f2cfbed` |
+| what is said of the mark, and `part_of`; two roads more that stay open; what no code checks; the rows of 0.1 that are proved again | DEC-053; the [reading](kernel-plan/evidence/K19-reading.md) of `f2cfbed` |
+| nobody adds to a DocType of `kernel` | DEC-065; the reading of `c5deb5f` |
 | who adds says `stores=True` | DEC-052 |
 | corrected: `to` counts in the equality of `Adds`; when two ranges clash, and who is named; B16's version | the review |
 

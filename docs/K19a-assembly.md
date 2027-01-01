@@ -56,7 +56,7 @@ in `graph.links` of the third, with the same declarations. That is Q22 as well: 
 `src/dotmac_core/module.py`, for who writes a module. All arguments are said by name.
 
     CUSTOM: Final = "custom"                  # no module has these two names: the source of a customer's fields,
-    KERNEL: Final = "kernel"                  # and the owner of the Kernel's own DocTypes. Promised when K19c uses it
+    KERNEL: Final = "kernel"                  # and the owner of the Kernel's own DocTypes. Not a promised name; K19b moves it
 
     class Needs:                              # final, frozen, slots, kw_only
         module: str
@@ -150,7 +150,8 @@ In a `Module` they are judged in this order: name, version, `stores`, needs, Doc
 
 - **There is no 5.** It was the rule about namespaces, and went with DEC-021. The other numbers stay, and K19b puts one rule there.
 - **`custom` and `kernel` are told to the author,** when the module is declared or needed, and not to whoever installs it beside a customer's fields, or with a later Kernel. A module that had the name `kernel` by then would be wrong without having changed; to give a name free later breaks nobody.
-  So no module can need `kernel`, nor point to a DocType of it, until K19c says otherwise.
+  So no module can need `kernel`, nor point to a DocType of it: told that it must need `kernel`, its author is refused when he does (A75). The two answers belong together until K19c, which changes both or none; nor can anybody add to one ([K19b](K19b-extension.md#the-rules-in-their-order)).
+  That `presence("kernel")` is `ABSENT` is so today, and isn't promised after K19c.
 - **The need to point** looks at one module and its own needs: not at the needs of its needs, and not at whether the other is on, off or absent. So such a link never reaches an application, where the optional need of a third module could hide it (N2).
 - **2a has no place in DEC-019.** It comes before the needs: a misspelt name also makes a module "not enabled", and the cause comes before what follows from it.
 - **A circle** is every module that needs itself by way of others, with all that it needs and that need it back. Two circles that share a module are one. Who only leads to it isn't named.
@@ -355,7 +356,7 @@ Accepted at `e0516c4`. No rule or message of the accepted text went away or got 
 | undeclared imports are judged by K19.1, not by K19b | DEC-043, 3; DEC-051 |
 | `stores` counts what a module adds; the rule is K19b's, since only there a module can add | DEC-052 |
 | `kernel` is kept; the need to point with an own link is judged here; what 0.3 doesn't show; K19.1's own paper | DEC-065 |
-| quotes for another module's DocType are refused; cases with two faults; `setting` in a circle; what no code checks; `stores=False` with own DocTypes | the reading of `f2cfbed`; DEC-052 |
+| quotes for another module's DocType are refused; cases with two faults; `setting` in a circle; what no code checks; `stores=False` with own DocTypes | the [reading](kernel-plan/evidence/K19-reading.md) of `f2cfbed`; DEC-052 |
 | corrected: who owns rows may stand in the same module, as in K07b's own example; a record that stands directly in a function may name itself in quotes, as K08b says | the review |
 
 ## Impact
@@ -366,7 +367,7 @@ Accepted at `e0516c4`. No rule or message of the accepted text went away or got 
 | Shared, a line or two each | `tools/architecture.py` (`UNITS`), `tools/assurance.py` (`OWNERS`), `tools/check.py` (`TYPED`), `tests/units/test_rows.py` (`ROWS`) | the coordinator joins them |
 | Not touched | every accepted module; no expectation of an existing test changes | – |
 
-**Waits** for K08b to be accepted and for the last reading of this paper; then it starts from K08b's accepted branch ([DEC-065](engineering/DECISIONS.md), last paragraph; K11a and K11b, for which it waited too, are accepted). Nothing of 0.3 joins `main` before 0.2 is qualified. Side by side with K19b: [there](K19b-extension.md#impact-and-what-can-be-built-side-by-side).
+**Waits** for K15a, its own prerequisite, to be accepted again: [D-130](kernel-plan/DEFECTS.md) reopened it, and until then the hold on new assignments stands ([DEC-065](engineering/DECISIONS.md), last paragraph). Then for K08b to be accepted, from whose branch it starts. Until both, no code and no tests. Nothing of 0.3 joins `main` before 0.2 is qualified. Side by side with K19b: [there](K19b-extension.md#impact-and-what-can-be-built-side-by-side).
 
 ## Nothing left to decide
 

@@ -34,6 +34,7 @@
 | B10g | `alpha` links to `other.item`, written `Ref[Other]`, where `Other` has a field of B10b or B10f; `other` isn't there | refused when `Other` is declared, in those words: there is no class to link to |
 | B10h | controls: the plain `NODE` in B10b, B10e, B10f and B10g, and an extension made by hand with `define(..., schema=...)` in B10b and B10e | taken: no application made them. Only `ChoiceField` refuses a DocType as the value of a choice, as before (K01.8) |
 | B24 | **a twin made by hand:** `define("sample.node", 1, Node, schema=…)` of the plain schema extended by `custom` and `measure` with the fields of `ONE` | not equal to the DocType of `ONE`, though the hashes are; each refuses the other's record: `!! sample.node: must have a record of this DocType`. Two twins by hand are equal, as before. `part_of(…, "measure", Size)` is right for both records |
+| | **why:** `alpha` adds `n`, and makes its record with the plain schema that it extended by hand by `alpha`; `sample` and `alpha` alone, then with `beta`, which adds `n` too | refused by `checked` of the application's DocType both times, in those words; so `alpha`'s own first test shows it, and not only whoever installs `beta` |
 | B11 | one `Adds` object as that of `alpha` and as `custom`; the same `alpha` in an application without `custom` | `name`, `alpha.n`, `custom.n`; `name`, `alpha.n` |
 
 ## None, one, two, many, and in which order
@@ -67,6 +68,7 @@
 | B31 | a schema with fields of `measure` and `alpha` | `!! sample.node: must be given fields without a source, not alpha, measure` |
 | B32 | `Adds(..., source="measure")` | Python's `TypeError`; both type checkers refuse it |
 | B33 | a module called `custom` | A57 of K19a |
+| B34 | `to` is `"kernel.switch"`, in the `Adds` of a module or of a customer | `!! kernel.switch: must not be added to, since it is the Kernel's own`, when the `Adds` is made: no application is asked. Also told before `fields` that is no `Schema`. Controls: `"Kernel.switch"`, `"kernels.switch"` and `"sample.kernel"` are right |
 
 ## Refused when it is declared
 
