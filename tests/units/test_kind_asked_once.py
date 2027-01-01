@@ -6,12 +6,14 @@ refused is refused by the package, and not by the rule of the kind.
 
 import sys
 from collections.abc import Callable, Iterator
+from contextlib import suppress
 from dataclasses import dataclass
+from dis import get_instructions
 from enum import Enum
-from functools import partial
+from functools import cache, partial
 from operator import eq
-from threading import Event, Thread
-from types import CodeType
+from threading import Event, RLock, Thread
+from types import CodeType, FunctionType
 from typing import Final, cast
 from weakref import finalize
 
@@ -33,6 +35,7 @@ from kind_table import (
     reset,
 )
 
+from dotmac_core import schema as schema_module
 from dotmac_core.conformance import problems
 from dotmac_core.declared import Declaration, Declared, field
 from dotmac_core.fields import (
@@ -562,57 +565,211 @@ def test_a_class_made_when_the_first_name_is_dropped_is_refused() -> None:
     assert claim_read
 
 
-def at_instruction(step: int, do: Callable[[], object]) -> Callable[[], bool]:
-    """Do something before one instruction of the writing, as a finalizer may.
+def writing_codes() -> list[CodeType]:
+    """Give the code of the writing and of what asks for it, and all that is in it."""
+    codes = [
+        cast("FunctionType", one).__code__
+        for name, one in vars(schema_module).items()
+        if name in ("_write_on", "_used")
+    ]
+    for code in codes:  # grows while it is walked
+        codes += [one for one in code.co_consts if isinstance(one, CodeType)]
+    return codes
 
-    Give what ends the watch and says whether that instruction was reached.
+
+def watched(step: int, do: Callable[[], object]) -> Callable[[], list[str]]:
+    """Do something at one point of the writing, as a signal or a finalizer may.
+
+    A point is before one instruction, or just after a call returned, which is where
+    a signal handler runs then. Give what ends the watch and names the points seen.
     """
     tools = sys.monitoring
-    seen: list[int] = []
+    codes = writing_codes()
+    seen: list[str] = []
 
-    def see(code: CodeType, offset: int) -> object:
-        if code.co_name != "_write_on":
-            return tools.DISABLE
-        seen.append(offset)
+    def come(point: str) -> None:
+        seen.append(point)
         if len(seen) == step + 1:
             do()  # what runs in here isn't watched
-        return None
 
-    def end() -> bool:
-        tools.set_events(4, 0)
-        tools.register_callback(4, tools.events.INSTRUCTION, None)
+    def before(code: CodeType, offset: int) -> None:
+        come(named(code)[offset])
+
+    def after(*_: object) -> None:
+        come("after a call")
+
+    def called(*_: object) -> None:
+        """Do nothing: Python tells of a return only when calls are watched."""
+
+    calls = (tools.events.INSTRUCTION, tools.events.CALL, tools.events.C_RETURN)
+
+    def switch(events: int, callbacks: tuple[Callable[..., None] | None, ...]) -> None:
+        for event, callback in zip(calls, callbacks, strict=True):
+            tools.register_callback(4, event, callback)
+        for code in codes:
+            tools.set_local_events(4, code, events)
+
+    def end() -> list[str]:
+        switch(0, (None, None, None))
         tools.free_tool_id(4)
-        return len(seen) > step
+        return seen
 
     tools.use_tool_id(4, "the writing")
-    tools.register_callback(4, tools.events.INSTRUCTION, see)
-    tools.restart_events()
-    tools.set_events(4, tools.events.INSTRUCTION)
+    switch(tools.events.INSTRUCTION | tools.events.CALL, (before, called, after))
     return end
 
 
-def test_a_class_made_at_any_instruction_of_the_writing_leaves_one() -> None:
+@cache
+def named(code: CodeType) -> dict[int, str]:
+    """Name each instruction; the call that leaves a ``with`` gets its own name."""
+    every = list(get_instructions(code))
+    names = {one.offset: one.opname for one in every}
+    for at, one in enumerate(every):
+        leaving = [(a.opname, a.argval) for a in every[max(at - 3, 0) : at]]
+        if one.opname == "CALL" and leaving == [("LOAD_CONST", None)] * 3:
+            names[one.offset] = "leaving the with"
+    return names
+
+
+def pair_body() -> dict[str, object]:
+    """Give the kept body of a class with two declarations, ``a`` and ``b``."""
+    body = kept_body()
+    place = body["a"].place  # type: ignore[attr-defined]
+    kind = cast("FieldType[int, str]", TextField(max_length=3))
+    body["b"] = gives(Declaration, kind, MISSING, place, "")
+    cast("dict[str, object]", body["__annotations__"])["b"] = Declared[str]
+    return body
+
+
+def test_a_class_made_at_any_point_of_the_writing_leaves_one() -> None:
     step = 0
     reached = True
     while reached:
-        body = kept_body()
+        body = pair_body()
         made: list[type[Record]] = []
         answers: list[str] = []
 
         def attempt(body: dict[str, object], made: list[type[Record]]) -> None:
             made.append(make(body))
 
-        again = partial(said, attempt, body, made)
-        end = at_instruction(step, lambda a=answers, b=again: a.append(b()))
+        def other(
+            body: dict[str, object], made: list[type[Record]], answers: list[str]
+        ) -> None:
+            """Make a class that shares only the second declaration."""
+            written = cast("dict[str, object]", body["__annotations__"])
+            first, typed = body.pop("a"), written.pop("a")
+            answers.append(said(attempt, body, made))
+            body["a"], written["a"] = first, typed
+
+        end = watched(step, partial(other, body, made, answers))
         try:
-            answers.append(again())
+            answers.append(said(attempt, body, made))
         finally:
-            reached = end()
+            seen = end()
+        reached = step < len(seen)
         if reached:
-            claim = sorted(answers) == [USED, "made"] and len(made) == 1
-            assert claim, (step, answers)
-            claim_read = read(gives(made[0], a=1), "a") == 1
+            refused = "DefinitionError: b: must not be used a second time"
+            claim = sorted(answers) == [refused, "made"] and len(made) == 1
+            assert claim, (step, seen[step], answers)
+            given = {"a": 1} if len(schema_of(made[0]).members) == 2 else {}
+            claim_read = read(gives(made[0], **given, b="x"), "b") == "x"
             assert claim_read, step
             step += 1
-    claim_steps = step > 20
+    claim_steps = step > 40
     assert claim_steps, step
+
+
+class Stopped(BaseException):
+    """What a signal handler raises, such as ``KeyboardInterrupt``."""
+
+
+#: Instructions before which Python runs no signal handler: it runs one after a
+#: call, at a jump back and where a function starts. An exception that something
+#: else raises before one of these can leave the lock or the list held.
+NO_HANDLER_HERE: Final = frozenset(
+    {
+        "NOP",
+        "LOAD_GLOBAL",
+        "LOAD_CONST",
+        "LOAD_FAST",
+        "TO_BOOL",
+        "BINARY_SUBSCR",
+        "IS_OP",
+        "POP_JUMP_IF_FALSE",
+        "DELETE_SUBSCR",
+        "leaving the with",
+    }
+)
+
+
+def is_free(lock: RLock) -> bool:
+    """Say whether another thread could take the lock now."""
+    taken: list[bool] = []
+
+    def take() -> None:
+        if lock.acquire(blocking=False):
+            lock.release()
+            taken.append(True)
+
+    asking = Thread(target=take)
+    asking.start()
+    asking.join(30)
+    return bool(taken)
+
+
+def test_an_exception_at_any_point_of_the_writing_holds_nothing() -> None:
+    lock = cast("RLock", vars(schema_module)["_WRITING"])
+    listed = cast("list[object]", vars(schema_module)["_BEING_WRITTEN"])
+    step = 0
+    reached = True
+    held: list[tuple[int, str]] = []
+
+    def stop() -> None:
+        raise Stopped
+
+    while reached:
+        body = pair_body()
+        end = watched(step, stop)
+        try:
+            with suppress(Stopped):
+                make(body)
+        finally:
+            seen = end()
+        reached = step < len(seen)
+        if reached:
+            if is_free(lock) and not listed:
+                answers: list[str] = []
+                next_one = Thread(
+                    target=lambda a=answers: a.append(said(make, pair_body())),
+                    daemon=True,
+                )
+                next_one.start()
+                next_one.join(30)
+                claim = answers == ["made"]
+                assert claim, (step, seen[step], answers)
+            else:
+                held.append((step, seen[step]))
+                while not is_free(lock):
+                    lock.release()
+                listed.clear()
+            step += 1
+    claim_steps = step > 40
+    assert claim_steps, step
+    claim = all(point in NO_HANDLER_HERE for _, point in held)
+    assert claim, held
+
+
+def test_the_first_of_two_used_meanwhile_is_named() -> None:
+    body = kept_body()
+    later = body.pop("a")
+    kind = cast("FieldType[int, str]", TextField(max_length=3))
+    body["b"] = gives(Declaration, kind, MISSING, later.place, "")  # type: ignore[attr-defined]
+    body["a"] = later  # both are fresh when they are looked at
+    written = cast("dict[str, object]", body["__annotations__"])
+    written["b"] = Declared[str]
+    made: list[type[Record]] = []
+    MEANWHILE.append(lambda: made.append(gives(make, body)))
+    claim = said(make, body)
+    assert claim == "DefinitionError: b: must not be used a second time"
+    claim_made = len(made) == 1
+    assert claim_made
