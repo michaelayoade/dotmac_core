@@ -43,6 +43,8 @@ _STAYS: Final[tuple[type[object], ...]] = (
     tuple,
     frozenset,
 )
+#: Those among them that keep something.
+_ASKED: Final[tuple[type[object], ...]] = (tuple, frozenset, datetime, time)
 #: What a base of Python's own keeps is asked of that base, past the program.
 _walker: Final[Callable[[object, str], Callable[[object], Iterator[object]]]] = getattr
 _reader: Final[Callable[[object, str], Callable[[object], object]]] = getattr
@@ -167,15 +169,14 @@ def _in_bases(choice: Enum) -> tuple[object, ...] | None:
         made_in_c = type(_held_by(base).get("__new__")) is BuiltinFunctionType
         if made_in_c and not _is_one_of(base, _STAYS):
             return None
+    if not issubclass(kind, _ASKED):  # asked for every record: one look, mostly
+        return ()
     for base in (tuple, frozenset):
         if issubclass(kind, base):
             return tuple(_walker(base, "__iter__")(choice))
-    for base in (datetime, time):
-        if issubclass(kind, base):
-            zone = _reader(_held_by(base)["tzinfo"], "__get__")(choice)
-            if zone is not None and type(zone) is not timezone:
-                return None
-    return ()
+    base = datetime if issubclass(kind, datetime) else time
+    zone = _reader(_held_by(base)["tzinfo"], "__get__")(choice)
+    return () if zone is None or type(zone) is timezone else None
 
 
 def _on_choice(choice: Enum) -> tuple[object, ...] | None:
@@ -275,16 +276,21 @@ def carried(value: object) -> dict[object, object]:
     return named
 
 
+def _value_of(choice: Enum) -> tuple[object, ...]:
+    held = _held_by(choice)
+    if "_value_" in held:
+        return (held["_value_"],)
+    # Kept in a slot: this road is that of every record, so look there only now.
+    return tuple(one for name, one in _in_slots(choice) if name == "_value_")
+
+
 def _inside(value: object) -> tuple[object, ...] | None:
     """Give what a value holds; ``None`` if it can change itself."""
     if _is_choice(value):
         # What the program puts on a choice afterwards is its own; what its class
         # stands on is not something put there.
         below = _in_bases(value)
-        if below is None:
-            return None
-        kept = (*_held_by(value).items(), *_in_slots(value))
-        return (*below, *(one for name, one in kept if name == "_value_"))
+        return None if below is None else (*below, *_value_of(value))
     if type(value) is Spelling:
         return ()
     if _is_one_of(type(value), _FIXED_TOO) or is_class(value):
