@@ -616,3 +616,19 @@ def test_a_class_made_at_any_instruction_of_the_writing_leaves_one() -> None:
             step += 1
     claim_steps = step > 20
     assert claim_steps, step
+
+
+def test_the_first_of_two_used_meanwhile_is_named() -> None:
+    body = kept_body()
+    later = body.pop("a")
+    kind = cast("FieldType[int, str]", TextField(max_length=3))
+    body["b"] = gives(Declaration, kind, MISSING, later.place, "")  # type: ignore[attr-defined]
+    body["a"] = later  # both are fresh when they are looked at
+    written = cast("dict[str, object]", body["__annotations__"])
+    written["b"] = Declared[str]
+    made: list[type[Record]] = []
+    MEANWHILE.append(lambda: made.append(gives(make, body)))
+    claim = said(make, body)
+    assert claim == "DefinitionError: b: must not be used a second time"
+    claim_made = len(made) == 1
+    assert claim_made
