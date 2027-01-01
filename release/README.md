@@ -26,12 +26,12 @@ fern = Plant(name="Fern", height=Decimal("12.5"), sown=None)
 assert fern.bed == "north"
 ```
 
-Write each field as `name: Declared[type] = field(kind)`, in the class itself. `Nullable`: `None` is an answer, but must be said. `default=`: it may be left out. Records never change. Wrong values raise `RecordError`, with `.errors`; a wrong description `DefinitionError`.
+Write each field as `name: Declared[type] = field(kind)`, in the class itself. `Nullable`: `None` is an answer, but must be said. `default=`: it may be left out. Records never change. Wrong values raise `RecordError`, with `.errors`; a wrong description `DefinitionError`. A record class takes no keywords: `order=True` passes the type checkers, and Python raises `TypeError`.
 
 ## Values from outside: a typed answer
 
 ```python
-from dotmac_core.fields import Accepted, IsMissing, Rejected
+from dotmac_core.fields import Accepted, IsMissing, Rejected, WrongType
 from dotmac_core.record import part_of, record_from, values_of
 from dotmac_core.schema import Refused, UnknownField
 
@@ -39,6 +39,8 @@ answer = record_from(Plant, {"name": "", "sown": None, "colour": "green"})
 name, height = Refused("name", (IsEmpty(),)), Refused("height", (IsMissing(),))
 assert answer == Rejected((name, height, UnknownField("colour")))
 assert [one.name for one in values_of(fern).items if not one.given] == ["bed"]
+assert record_from(Plant, None) == Rejected((WrongType(),))
+assert record_from(Plant, {1: "Fern"}) == Rejected((WrongType(),))
 ```
 
 The answer is `Accepted(value)` or `Rejected(errors)`, with everything wrong at once. A schema that doesn't extend the record's own raises `DefinitionError`. A mapping is read by `[name]`, once; what it raises is its own. An error is a `SchemaFault`: `Refused`, `UnknownField`, or `WrongType` for no mapping or a key that is no text. `values_of` tells what was given.
@@ -121,6 +123,27 @@ assert problems(EvenField(), good=(0, 4), wrong=(3,)) == ()
 Use it as `field(EvenField())`. A setting is one more line in the class, such as `most: int = 100`; refuse a wrong one in `__post_init__` with `DefinitionError(setting, rule)`, two texts, kept as `.setting` and `.rule`. Settings and values can't change. `validate` takes any object: declaring a field already asks it about `None` and the default. A record takes only the exact `value_type`, and null only for null. All else is `WrongType`, also if the kind raises an `Exception` or gives no proper answer (a refusal holds exactly a `tuple` of at least one fault); `problems` names both. It gives a tuple of texts, empty if all is well, but misses a fault that holds the refused value: avoid it.
 
 To let data choose it, add to `Kinds((*BUILT_IN, ...))` `ReadyKind("garden.even", EvenField())`, or `KindWithSettings("garden.even", record=EvenSettings, make=make_even)`: a record of settings and a function that makes the kind from it. A `DefinitionError(setting, rule)` raised there reaches data as that `WrongSetting`; any other `Exception` as one whose `setting` is `"settings"`. If it gives no field, that raises `DefinitionError`. Read a value with `values_of(record).read_by("own.count", EvenField())`. K05.1b: `tuple[int, int]`.
+
+## Wrong kinds
+
+A mistake in a kind is a typed answer too: another type, null for what wasn't null, no answer or an `Exception` is `WrongType`; a `make` that raises other than `DefinitionError` is `WrongSetting` of `settings`.
+
+```python
+@dataclass(frozen=True)
+class Careless(EvenField):
+    @override
+    def validate(self, value: object) -> Accepted[int] | Rejected[Absence | NotEven]:
+        # For 1 it answers with a bool, which is no int.
+        return Accepted(True) if value == 1 else EvenField.validate(self, value)
+
+
+class Counted(Record):
+    count: Declared[int] = field(Careless())
+
+
+wrong = Refused("count", (WrongType(),))
+assert record_from(Counted, {"count": 1}) == Rejected((wrong,))
+```
 
 ## Limits
 
