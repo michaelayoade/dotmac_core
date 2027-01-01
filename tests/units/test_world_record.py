@@ -1,15 +1,19 @@
 """Every small record with fields from elsewhere: two authors, and their parts."""
 
+from copy import copy, deepcopy
 from dataclasses import dataclass
-from functools import cache, partial
+from enum import Enum
+from functools import cache, cached_property, partial
 from itertools import permutations, product
 from operator import eq, ne
-from typing import final, override
+from typing import cast, final, override
 
+import pytest
 from apart import apart, gives, said, twice
 from fixed import again, told_apart
 
 from dotmac_core.boolean_field import BooleanField
+from dotmac_core.choice_field import ChoiceField
 from dotmac_core.declared import Declared, field
 from dotmac_core.fields import Accepted, FieldType, Rejected, WrongType
 from dotmac_core.integer_field import IntegerField
@@ -514,3 +518,66 @@ def test_zero_is_no_schema() -> None:
         claim_1_8 = said(record_from, Base, {"a": "q"}, schema)
         assert claim_1_8 != "made", schema
     gives(fits)
+
+
+def keeps_a_result(one: Enum) -> None:
+    cast("list[int]", gives(getattr, one, "moves")).append(1)
+
+
+def gets_a_label(one: Enum) -> None:
+    gives(setattr, one, "label", [])
+
+
+#: What comes to a choice after its record was declared.
+LATER = {"a kept result": keeps_a_result, "a label": gets_a_label}
+
+
+def two_records() -> tuple[type[Enum], type[Record], type[Record]]:
+    class State(Enum):
+        A = 1
+
+        @cached_property
+        def moves(self) -> list[int]:
+            return []
+
+    class Add(Record):
+        state: Declared[State] = field(ChoiceField(choices=State), default=State.A)
+
+    class Main(Record):
+        number: Declared[int] = field(IntegerField())
+
+    return State, Add, Main
+
+
+@pytest.mark.parametrize("later", LATER)
+def test_a_judged_field_is_not_judged_again(later: str) -> None:
+    states, add, main = gives(two_records)
+    one = next(iter(states))
+    plain = gives(schema_of, main)
+    own = gives(schema_of, add)
+    whole = gives(plain.extended, "x", own)
+    made = gives(record_from, main, {"number": 1, "x.state": one}, whole)
+    record = cast("Accepted[Record]", made).value
+    LATER[later](one)
+    claim = said(plain.extended, "x", own) == "made"
+    assert claim
+    claim = said(whole.part, "x") == "made"
+    assert claim
+    claim = said(whole.extended, "y", own) == "made"
+    assert claim
+    claim = said(part_of, record, "x", add) == "made"
+    assert claim
+    for copied in (copy, deepcopy):
+        again_ = gives(copied, record)
+        claim = said(part_of, again_, "x", add) == "made"
+        assert claim, copied.__name__
+    part = gives(part_of, record, "x", add)
+    claim = gives(getattr, part, "state") is one
+    assert claim
+    # Its members are as they were, under the source they were taken to.
+    kept = gives(gives(plain.extended, "x", own).part, "x")
+    claim = gives(eq, kept, own.members)
+    assert claim, kept
+    keys = [gives(getattr, one, "key") for one in whole.members]
+    claim = keys == ["number", "x.state"]
+    assert claim

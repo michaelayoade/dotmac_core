@@ -4,16 +4,24 @@ A value is built from a description of labels. It can't change exactly if no
 label of its description is one that the paper calls changeable.
 """
 
+from abc import ABC
+from array import array
+from collections import OrderedDict, deque
 from collections.abc import Callable
 from copy import copy, deepcopy
+from cProfile import Profile
 from dataclasses import dataclass, field
 from datetime import UTC, date, datetime, time, timedelta, timezone, tzinfo
 from decimal import Decimal
 from enum import Enum, EnumType, Flag, IntEnum, IntFlag, StrEnum, auto
 from functools import cached_property, partial
+from io import BytesIO, IncrementalNewlineDecoder
 from itertools import product
-from pickle import dumps, loads
-from typing import ClassVar, Self, override
+from operator import eq
+from pickle import Pickler, dumps, loads
+from time import monotonic
+from types import MemberDescriptorType, SimpleNamespace
+from typing import ClassVar, Self, cast, override
 from uuid import UUID
 from weakref import proxy
 
@@ -22,9 +30,19 @@ from apart import authored, gives, namesake, said
 from fixed import again
 
 from dotmac_core.choice_field import ChoiceField
+from dotmac_core.fields import (
+    MISSING,
+    Absence,
+    Accepted,
+    FieldType,
+    Rejected,
+    absence,
+)
+from dotmac_core.schema import Member
 from dotmac_core.unchangeable import (
     Spelling,
     cannot_change,
+    carried,
     holds_only_fixed,
     makes_unchangeable,
 )
@@ -426,13 +444,27 @@ def test_every_ordinary_enumeration_is_still_taken(form: str) -> None:
         assert claim, one
 
 
-def test_what_a_cached_property_keeps_is_the_programs_own() -> None:
-    _ = Lazy.A.word, Lazy.A._kept  # noqa: SLF001  # so that it keeps them
-    claim = gives(holds_only_fixed, Lazy.A)
-    assert claim
-    answer = said(ChoiceField, choices=Lazy)
-    claim = answer.startswith("DefinitionError")
-    assert not claim, answer
+@pytest.mark.parametrize("name", ["word", "_kept"])
+def test_what_a_cached_property_has_kept_is_judged(name: str) -> None:
+    class Read(Enum):
+        ONE = 1
+
+        @cached_property
+        def word(self) -> list[int]:
+            return [1]
+
+        @cached_property
+        def _kept(self) -> list[int]:
+            return [2]
+
+    claim = gives(holds_only_fixed, Read.ONE)
+    assert claim is True
+    gives(getattr, Read.ONE, name)
+    claim = gives(holds_only_fixed, Read.ONE)
+    assert claim is False
+    answer = said(ChoiceField, choices=Read)
+    claim = answer == REFUSED
+    assert claim, answer
 
 
 class OwnName(str):
@@ -539,13 +571,13 @@ def test_a_cached_property_of_a_base_is_one_too() -> None:
 
     _ = Marked.ONE.word
     claim = gives(holds_only_fixed, Marked.ONE)
-    assert claim is True
+    assert claim is False
     answer = said(ChoiceField, choices=Marked)
-    claim = answer.startswith("DefinitionError")
-    assert not claim, answer
+    claim = answer == REFUSED
+    assert claim, answer
 
 
-def test_only_a_cached_property_makes_a_name_the_programs_own() -> None:
+def test_what_a_program_puts_over_a_name_of_its_class_is_judged() -> None:
     class Plain(Enum):
         ONE = 1
 
@@ -564,6 +596,831 @@ def test_only_a_cached_property_makes_a_name_the_programs_own() -> None:
         one.__dict__[name] = []
         claim = gives(holds_only_fixed, one)
         assert claim is False, name
+
+
+def slotted(*names: str) -> type[object]:
+    """Make a base that keeps these names in slots of its own."""
+    return type("Keeps", (), {"__slots__": names})
+
+
+def filled(bases: tuple[type[object], ...], name: str, value: object) -> type[Enum]:
+    """Make an enumeration on these bases whose ``__init__`` fills one slot."""
+
+    class Marked(*bases, Enum):  # type: ignore[misc]  # made for each case
+        ONE = 1
+
+        def __init__(self, _: int) -> None:
+            # Past anything that a class below calls by the same name.
+            slot = next(
+                held
+                for one in bases[0].__mro__
+                if type(held := one.__dict__.get(name)) is MemberDescriptorType
+            )
+            slot.__set__(self, value)
+
+    return Marked
+
+
+def judged(made: type[Enum]) -> tuple[object, object, str]:
+    one = next(iter(made))
+    return (
+        gives(holds_only_fixed, one),
+        gives(cannot_change, one),
+        said(ChoiceField, choices=made),
+    )
+
+
+def below(base: type[object], **over: object) -> type[object]:
+    return type("Below", (base,), {"__slots__": (), **over})
+
+
+#: Where a slot can stand: the bases, and the name under which it is found.
+PLACES: dict[str, tuple[Callable[[], tuple[type[object], ...]], str]] = {
+    "plain": (lambda: (slotted("tags"),), "tags"),
+    "one underscore": (lambda: (slotted("_tags"),), "_tags"),
+    "two underscores": (lambda: (slotted("__tags"),), "_Keeps__tags"),
+    "around": (lambda: (slotted("__tags__"),), "__tags__"),
+    "of a base's base": (lambda: (below(slotted("tags")),), "tags"),
+    "one of two": (lambda: (slotted("empty", "tags"),), "tags"),
+    "beside an empty base": (lambda: (slotted("tags"), slotted()), "tags"),
+    "beside a dict": (lambda: (slotted("tags", "__dict__"),), "tags"),
+    "under a property": (
+        lambda: (below(slotted("tags"), tags=property(lambda _: 1)),),
+        "tags",
+    ),
+    "under an attribute": (lambda: (below(slotted("tags"), tags=1),), "tags"),
+    "under a cached property": (
+        lambda: (below(slotted("tags"), tags=cached_property(lambda _: 1)),),
+        "tags",
+    ),
+}
+
+
+@pytest.mark.parametrize("place", PLACES)
+def test_what_a_slot_of_a_choice_holds_is_judged(place: str) -> None:
+    bases, name = PLACES[place]
+    wrong = []
+    for held, made in HELD.items():
+        holds, _, answer = judged(filled(bases(), name, made()))
+        if holds is not False or answer != REFUSED:
+            wrong.append((held, holds, answer))
+    assert not wrong, wrong
+    holds, fixed, answer = judged(filled(bases(), name, ("a", 1, frozenset({2}))))
+    claim = holds is True and fixed is True
+    assert claim, (holds, fixed, answer)
+    claim = answer.startswith("DefinitionError")
+    assert not claim, answer
+
+
+def test_a_slot_under_a_slot_or_an_attribute_of_the_name_is_judged() -> None:
+    lower = below(slotted("tags"))
+    over = type("Over", (lower,), {"__slots__": ("tags",)})
+
+    class Twice(over, Enum):  # type: ignore[misc,valid-type]  # made above
+        ONE = 1
+
+        def __init__(self, _: int) -> None:
+            lower.__mro__[1].__dict__["tags"].__set__(self, [])
+            self.tags = 1
+
+    class Beside(slotted("tags", "__dict__"), Enum):  # type: ignore[misc]
+        ONE = 1
+
+        def __init__(self, _: int) -> None:
+            self.tags = []
+            self.__dict__["tags"] = 1
+
+    for made in (Twice, Beside):
+        holds, _, answer = judged(made)
+        claim = holds is False and answer == REFUSED
+        assert claim, (holds, answer)
+
+
+def test_empty_slots_and_slots_of_the_body_and_for_weak_references() -> None:
+    class Body(Enum):
+        __slots__ = ("tags",)
+        ONE = 1
+
+        def __init__(self, _: int) -> None:
+            self.tags = []
+
+    class Empty(slotted("tags", "__weakref__"), Enum):  # type: ignore[misc]
+        ONE = 1
+
+    class Quiet(slotted("tags"), Enum):  # type: ignore[misc]
+        ONE = 1
+
+        def __getattr__(self, name: str) -> object:
+            # Asked only for what isn't there; Python asks for its own names too.
+            raise (TypeError if name == "tags" else AttributeError)(name)
+
+    claim = judged(Body)[2] == REFUSED
+    assert claim
+    for made in (Empty, Quiet):
+        holds, fixed, answer = judged(made)
+        claim = holds is True and fixed is True
+        assert claim, (holds, fixed, answer)
+        claim = answer.startswith("DefinitionError")
+        assert not claim, answer
+
+
+def keeping_its_value(value: object) -> type[Enum]:
+    class Marked(slotted("_value_"), Enum):  # type: ignore[misc]
+        ONE = 1
+
+        def __init__(self, _: int) -> None:
+            self._value_ = value
+
+    return Marked
+
+
+def test_the_value_of_a_choice_is_judged_where_a_slot_keeps_it() -> None:
+    for value, right in (([1], False), (1, True)):
+        holds, fixed, answer = judged(keeping_its_value(value))
+        claim = holds is right and fixed is right
+        assert claim, (holds, fixed, answer)
+
+
+def test_what_python_puts_into_a_slot_is_passed_over_as_elsewhere() -> None:
+    made = slotted("_name_", "__objclass__", "_sort_order_")
+
+    class Marked(made, Enum):  # type: ignore[misc,valid-type]  # made above
+        ONE = 1
+
+    claim = judged(Marked)[0] is True
+    assert claim
+    for name in ("_name_", "__objclass__"):
+        holds, _, answer = judged(filled((slotted(name),), name, []))
+        claim = holds is False and answer == REFUSED
+        assert claim, (name, holds, answer)
+
+
+def test_a_slot_of_another_class_is_not_asked() -> None:
+    taken = slotted("tags").__dict__["tags"]
+
+    class Marked(Enum):
+        stolen = taken
+        ONE = 1
+
+    class Borrowed:
+        __slots__ = ()
+        stolen = taken
+
+    class Other(Borrowed, Enum):
+        ONE = 1
+
+    for made in (Marked, Other):
+        holds, fixed, answer = judged(made)
+        claim = holds is True and fixed is True
+        assert claim, (holds, fixed, answer)
+
+
+def test_a_data_class_keeps_nothing_from_view_under_the_same_name() -> None:
+    @dataclass(frozen=True)
+    class Under(below(slotted("tags"), tags=property(lambda _: 1))):  # type: ignore[misc]
+        one: int = 1
+
+        def __post_init__(self) -> None:
+            slot = type(self).__mro__[2].__dict__["tags"]
+            slot.__set__(self, [])
+
+    @dataclass(frozen=True)
+    class Beside(slotted("tags", "__dict__")):  # type: ignore[misc]
+        one: int = 1
+
+        def __post_init__(self) -> None:
+            object.__setattr__(self, "tags", [])
+            self.__dict__["tags"] = 2
+
+    for value in (Under(), Beside()):
+        claim = gives(cannot_change, value) is False
+        assert claim, value
+    held = gives(carried, Beside())
+    claim = list(cast("dict[object, object]", held).values()) == [[], 1, 2]
+    assert claim, held
+
+
+def keeps_in_its_value() -> tuple[type[Enum], Callable[[], None]]:
+    held: list[int] = []
+    return Enum("Made", {"ONE": (1, held)}), lambda: held.append(1)
+
+
+def keeps_as_an_attribute() -> tuple[type[Enum], Callable[[], None]]:
+    class Made(Enum):
+        ONE = 1
+
+        def __init__(self, _: int) -> None:
+            self.tags: list[int] = []
+
+    return Made, lambda: None
+
+
+def keeps_in_a_slot() -> tuple[type[Enum], Callable[[], None]]:
+    return filled((slotted("tags"),), "tags", []), lambda: None
+
+
+def keeps_under_a_cached_name() -> tuple[type[Enum], Callable[[], None]]:
+    class Made(Enum):
+        ONE = 1
+
+        def __init__(self, _: int) -> None:
+            self.tags = []
+
+        @cached_property
+        def tags(self) -> list[int]:
+            return []
+
+    return Made, lambda: None
+
+
+def has_read_its_result() -> tuple[type[Enum], Callable[[], None]]:
+    class Made(Enum):
+        ONE = 1
+
+        @cached_property
+        def tags(self) -> list[int]:
+            return []
+
+    one = next(iter(Made))
+    return Made, lambda: cast("list[int]", gives(getattr, one, "tags")).append(1)
+
+
+def standing_on(base: type[object], *built: object, value: object = 1) -> type[Enum]:
+    """Make an enumeration on a class of Python that builds its choice itself."""
+
+    class Made(base, Enum):  # type: ignore[misc,valid-type]  # made for each case
+        __hash__ = Enum.__hash__
+
+        def __new__(cls, given: object) -> Self:
+            new = cast("Callable[..., Self]", base.__new__)
+            one = new(cls, *built)
+            one._value_ = given
+            return one
+
+        def __init__(self, _: object) -> None:
+            pass
+
+        ONE = value
+
+    return cast("type[Enum]", Made)
+
+
+class Bag(list[int]):
+    """A class built on a list."""
+
+
+class Table(OrderedDict[int, int]):
+    """A class two steps from a dictionary."""
+
+
+#: Python's classes whose values can change, and classes built on them.
+CHANGING: tuple[type[object], ...] = (
+    list,
+    dict,
+    set,
+    bytearray,
+    deque,
+    array,
+    Bag,
+    Table,
+    SimpleNamespace,
+    KeyError,
+    Profile,
+    IncrementalNewlineDecoder,
+    type(Pickler(BytesIO()).memo),
+)
+
+
+def stands_on(base: type[object]) -> tuple[type[Enum], Callable[[], None]]:
+    built = ("i",) if base is array else ()
+    return standing_on(base, *built), lambda: None
+
+
+#: Each way in which a choice keeps a list.
+KEEPS = {
+    **{f"on {one.__name__}": partial(stands_on, one) for one in CHANGING},
+    "value": keeps_in_its_value,
+    "attribute": keeps_as_an_attribute,
+    "slot": keeps_in_a_slot,
+    "cached name set": keeps_under_a_cached_name,
+    "cached result read": has_read_its_result,
+}
+
+
+def holding(peer: object, *, as_value: bool) -> type[Enum]:
+    """Make an enumeration whose choice holds another thing."""
+    if as_value:
+        return Enum("Holding", {"ONE": peer})
+
+    class Holding(Enum):
+        ONE = 1
+
+        def __init__(self, _: int) -> None:
+            self.peer = peer
+
+    return Holding
+
+
+@dataclass(frozen=True)
+class AnyKind(FieldType[object, Absence]):
+    """A kind of somebody else's: any value of its type, and one setting."""
+
+    kind: type[object]
+    setting: object = None
+
+    @override
+    @property
+    def value_type(self) -> type[object]:
+        return self.kind
+
+    @override
+    def validate(self, value: object) -> Accepted[object] | Rejected[Absence]:
+        return Accepted(value) if type(value) is self.kind else absence(value)
+
+
+def member(kind: AnyKind, default: object = MISSING) -> str:
+    return said(Member, "a", kind, default=default)
+
+
+#: Each place in which a choice is judged when something is declared.
+WHERE: dict[str, Callable[[type[Enum]], str]] = {
+    "choice field": lambda made: said(ChoiceField, choices=made),
+    "ready kind": lambda made: member(AnyKind(made)),
+    "setting": lambda made: member(AnyKind(int, next(iter(made)))),
+    "setting in a tuple": lambda made: member(AnyKind(int, (1, (next(iter(made)),)))),
+    "default": lambda made: member(AnyKind(made), next(iter(made))),
+    "default in a data class": lambda made: member(
+        AnyKind(Frozen), Frozen(1, (next(iter(made)),), 3)
+    ),
+    "value of another": lambda made: said(
+        ChoiceField, choices=holding(next(iter(made)), as_value=True)
+    ),
+    "attribute of another": lambda made: said(
+        ChoiceField, choices=holding(next(iter(made)), as_value=False)
+    ),
+    "in a tuple in another": lambda made: said(
+        ChoiceField, choices=holding((1, (next(iter(made)),)), as_value=True)
+    ),
+}
+
+
+@pytest.mark.parametrize("keeps", KEEPS)
+@pytest.mark.parametrize("where", WHERE)
+def test_a_list_on_a_choice_is_refused_wherever_it_stands(
+    where: str, keeps: str
+) -> None:
+    made, ready = KEEPS[keeps]()
+    ready()
+    answer = WHERE[where](made)
+    claim = answer.startswith("DefinitionError")
+    assert claim, answer
+
+
+@pytest.mark.parametrize("where", WHERE)
+def test_a_choice_that_holds_only_the_fixed_is_taken_wherever_it_stands(
+    where: str,
+) -> None:
+    class Made(StrEnum):
+        ONE = "one"
+
+        def __init__(self, _: str) -> None:
+            self.limits = (1, frozenset({"a"}))
+            self.me = self
+
+    answer = WHERE[where](Made)
+    claim = answer.startswith("DefinitionError")
+    assert not claim, answer
+
+
+@pytest.mark.parametrize("where", ["ready kind", "setting", "default"])
+def test_a_kind_of_somebody_else_may_keep_a_data_class_on_a_choice(
+    where: str,
+) -> None:
+    class Made(Enum):
+        ONE = Frozen(1, 2, 3)
+
+    answer = WHERE[where](Made)
+    claim = answer.startswith("DefinitionError")
+    assert not claim, answer
+    answer = WHERE["choice field"](Made)
+    claim = answer == REFUSED
+    assert claim, answer
+
+
+def test_what_is_put_on_a_choice_after_the_declaration_stays_the_programs() -> None:
+    class Made(Enum):
+        ONE = 1
+
+        @cached_property
+        def tags(self) -> list[int]:
+            return []
+
+    one = Made.ONE
+    declared = (
+        gives(Member, "a", gives(ChoiceField, choices=Made)),
+        gives(Member, "a", AnyKind(Made), default=one),
+    )
+    cast("list[int]", gives(getattr, one, "tags")).append(1)
+    gives(setattr, one, "label", [])
+    for made in declared:
+        claim = said(made.validate, one) == "made"
+        assert claim
+        claim = gives(eq, gives(made.validate, one), gives(Accepted, one))
+        assert claim
+
+
+def test_choices_that_hold_each_other_are_judged_once() -> None:
+    class Two(Enum):
+        ONE = 1
+        TWO = 2
+
+    Two.ONE.__dict__["peer"] = Two.TWO
+    Two.TWO.__dict__["peer"] = (Two.ONE, Two.TWO)
+    claim = gives(holds_only_fixed, Two.ONE) is True
+    assert claim
+    Two.TWO.__dict__["far"] = []
+    claim = gives(holds_only_fixed, Two.ONE) is False
+    assert claim
+
+
+def test_a_value_shared_many_times_is_looked_at_once() -> None:
+    value: object = (1,)
+    for _ in range(20):
+        value = (value, value)
+    made = Enum("Deep", {"ONE": (value,)})
+    began = monotonic()
+    holds = gives(holds_only_fixed, next(iter(made)))
+    took = monotonic() - began
+    claim = holds is True and took < 1.0
+    assert claim, (holds, took)
+
+
+class Stateless:
+    __slots__ = ()
+
+    def say(self) -> str:
+        return "said"
+
+
+class Bare[T]:
+    """A generic mixin without state."""
+
+
+class Worded(str):
+    __slots__ = ("first",)
+
+
+class Own(tzinfo):
+    """A zone of one's own, which may answer in its own way each time."""
+
+    @override
+    def utcoffset(self, moment: datetime | None) -> timedelta:
+        return timedelta(0)
+
+
+#: Bases that keep nothing that can change.
+STAYS: dict[str, Callable[[], type[Enum]]] = {
+    "text": lambda: standing_on(str, "a"),
+    "int": lambda: standing_on(int, 1),
+    "float": lambda: standing_on(float, 1.5),
+    "complex": lambda: standing_on(complex, 1),
+    "bytes": lambda: standing_on(bytes, b"a"),
+    "decimal": lambda: standing_on(Decimal, "1.5"),
+    "date": lambda: standing_on(date, 2027, 1, 1),
+    "length of time": lambda: standing_on(timedelta, 1),
+    "moment": lambda: standing_on(datetime, 2027, 1, 1),
+    "moment in a fixed zone": lambda: standing_on(
+        datetime, 2027, 1, 1, 0, 0, 0, 0, UTC
+    ),
+    "time of day": lambda: standing_on(time, 1),
+    "time in a fixed zone": lambda: standing_on(time, 1, 0, 0, 0, UTC),
+    "tuple": lambda: standing_on(tuple, (1, "a")),
+    "frozen set": lambda: standing_on(frozenset, (1,)),
+    "mixin without state": lambda: standing_on(Stateless),
+    "flag": lambda: Flag("Made", ["ONE", "TWO"]),
+    "mixin with slots": lambda: standing_on(slotted("first", "second")),
+    "slots for a dict and a weak reference": lambda: standing_on(
+        slotted("__dict__", "__weakref__", "first")
+    ),
+    "slots of a class and of its base": lambda: standing_on(
+        type("Two", (slotted("first"),), {"__slots__": ("second",)})
+    ),
+    "generic mixin": lambda: standing_on(Bare),
+    "text with slots above it": lambda: standing_on(Worded, "a"),
+}
+
+
+@pytest.mark.parametrize("base", STAYS)
+@pytest.mark.parametrize("where", WHERE)
+def test_a_choice_on_a_base_that_stays_as_it_is_is_taken(where: str, base: str) -> None:
+    answer = WHERE[where](STAYS[base]())
+    claim = answer.startswith("DefinitionError")
+    assert not claim, answer
+
+
+#: The same bases, holding what can change.
+HOLDS: dict[str, Callable[[], type[Enum]]] = {
+    "a list in a tuple": lambda: standing_on(tuple, ([],)),
+    "a list deep in a tuple": lambda: standing_on(tuple, (1, (2, []))),
+    "an object in a frozen set": lambda: standing_on(frozenset, (Own(),)),
+    "a zone of one's own": lambda: standing_on(datetime, 2027, 1, 1, 0, 0, 0, 0, Own()),
+    "a time in one's own zone": lambda: standing_on(time, 1, 0, 0, 0, Own()),
+}
+
+
+@pytest.mark.parametrize("held", HOLDS)
+@pytest.mark.parametrize("where", WHERE)
+def test_what_a_base_keeps_for_a_choice_is_judged(where: str, held: str) -> None:
+    answer = WHERE[where](HOLDS[held]())
+    claim = answer.startswith("DefinitionError")
+    assert claim, answer
+
+
+def test_the_base_of_a_choice_counts_while_the_program_runs_too() -> None:
+    """A value may hold a choice of an enumeration that no declaration named."""
+    for base in (list, Bag):
+        one = next(iter(standing_on(base)))
+        claim = gives(cannot_change, Frozen(1, (one,), 3)) is False
+        assert claim, base
+    claim = gives(cannot_change, (next(iter(standing_on(tuple, ([],)))),)) is False
+    assert claim
+    claim = gives(cannot_change, (next(iter(standing_on(str, "a"))),)) is True
+    assert claim
+
+
+def test_a_data_class_as_a_base_is_the_value_and_a_choice_field_refuses_it() -> None:
+    @dataclass(frozen=True)
+    class Base:
+        one: int = 1
+
+    class Made(Base, Enum):
+        ONE = 1
+
+    answer = said(ChoiceField, choices=Made)
+    claim = answer == REFUSED
+    assert claim, answer
+    answer = WHERE["ready kind"](Made)
+    claim = answer.startswith("DefinitionError")
+    assert not claim, answer
+
+
+def test_many_choices_that_hold_each_other_are_walked_once() -> None:
+    made = Enum("Linked", [(f"C{at}", at) for at in range(400)])
+    every = tuple(made)
+    for one in every:
+        one.__dict__["peers"] = every
+    for what in (
+        partial(ChoiceField, choices=made),
+        partial(Member, "a", AnyKind(made)),
+    ):
+        began = monotonic()
+        answer = said(what)
+        took = monotonic() - began
+        claim = answer == "made" and took < 1.5
+        assert claim, (answer, took)
+
+
+def on_a_list(names: object, base: type[object] = list) -> type[object]:
+    """A class on a list, or another base, with these ``__slots__``."""
+    return type("Kept", (base,), {"__slots__": names})
+
+
+def named_again(base: type[object]) -> type[object]:
+    """One slot that stands under several names: one place, not several."""
+    made = on_a_list(("a",), base)
+    for name in "bcdefg":
+        setattr(made, name, made.__dict__["a"])
+    return made
+
+
+def with_borrowed_slots(base: type[object]) -> type[object]:
+    """Slots of other classes, which stand for no place of this one."""
+    made = on_a_list((), base)
+    for name in "abcd":
+        setattr(made, name, slotted("taken").__dict__["taken"])
+    return made
+
+
+#: Classes with more room than the places they name.
+UNEXPLAINED: dict[str, Callable[[], type[Enum]]] = {
+    "a list with three slots": lambda: standing_on(on_a_list(("a", "b", "c"))),
+    "a dictionary with four slots": lambda: standing_on(
+        on_a_list(("a", "b", "c", "d"), dict)
+    ),
+    "a list with one slot named as one text": lambda: standing_on(on_a_list("abc")),
+    "a list with one slot under many names": lambda: standing_on(named_again(list)),
+    "a dictionary with one slot under many names": lambda: standing_on(
+        named_again(dict)
+    ),
+    "a list with slots of other classes": lambda: standing_on(
+        with_borrowed_slots(list)
+    ),
+    "a mixin before a list": lambda: standing_on(type("Both", (Bare, list), {})),
+    "super": lambda: standing_on(super),
+    "a class method": lambda: standing_on(classmethod, len),
+    "a static method": lambda: standing_on(staticmethod, len),
+}
+
+#: Each room in each place. A descriptor of Python, given as the value of a choice,
+#: makes no choice, so those can't stand there.
+PLACED = [
+    (where, room)
+    for room in UNEXPLAINED
+    for where in WHERE
+    if where != "value of another"
+    or room not in ("super", "a class method", "a static method")
+]
+
+
+@pytest.mark.parametrize(("where", "room"), PLACED)
+def test_every_place_of_room_needs_a_slot_of_its_own(where: str, room: str) -> None:
+    answer = WHERE[where](UNEXPLAINED[room]())
+    claim = answer.startswith("DefinitionError")
+    assert claim, answer
+
+
+#: Bases whose room is explained, however it was written.
+EXPLAINED: dict[str, Callable[[], type[Enum]]] = {
+    "text with one slot named as one text": lambda: standing_on(
+        on_a_list("firstname", str), "a"
+    ),
+    "a mixin before text": lambda: standing_on(
+        type("Both", (Bare, str), {"__slots__": ()}), "a"
+    ),
+    "text with a slot under two names": lambda: standing_on(named_again(str), "a"),
+}
+
+
+@pytest.mark.parametrize("base", EXPLAINED)
+@pytest.mark.parametrize("where", WHERE)
+def test_room_that_is_named_is_taken_however_it_is_written(
+    where: str, base: str
+) -> None:
+    answer = WHERE[where](EXPLAINED[base]())
+    claim = answer.startswith("DefinitionError")
+    assert not claim, answer
+
+
+@pytest.mark.parametrize("how", ["removed", "another's in its place"])
+def test_a_slot_that_is_no_longer_there_leaves_room_out_of_sight(how: str) -> None:
+    base = slotted("tags")
+    made = filled((base,), "tags", [])
+    if how == "removed":
+        del base.tags  # type: ignore[attr-defined]  # made above
+    else:
+        base.tags = slotted("tags").__dict__["tags"]  # type: ignore[attr-defined]
+    answer = said(ChoiceField, choices=made)
+    claim = answer == REFUSED
+    assert claim, answer
+
+
+def test_every_choice_of_an_enumeration_is_judged_not_the_first_alone() -> None:
+    made = Enum("Made", {"ONE": 1, "TWO": 2, "THREE": 3})
+    every = tuple(made)
+    every[1].__dict__["tags"] = []
+    for where in ("choice field", "ready kind"):
+        answer = WHERE[where](made)
+        claim = answer.startswith("DefinitionError")
+        assert claim, (where, answer)
+
+
+#: Classes of Python that keep something out of sight and let a data class on them.
+HIDING: tuple[type[object], ...] = (
+    IncrementalNewlineDecoder,
+    Profile,
+    type(Pickler(BytesIO()).memo),
+)
+
+
+def frozen_on(*bases: type[object], **how: bool) -> type[object]:
+    """A frozen data class with one part, on these classes."""
+    body = {"__annotations__": {"x": int}, "x": 1}
+    made = type("Kept", bases, body)
+    return cast("type[object]", dataclass(frozen=True, **how)(made))
+
+
+def taken(answer: str) -> bool:
+    return not answer.startswith("DefinitionError")
+
+
+#: Each road on which a data class, or its value, is taken as fixed.
+DATA_PLACES: dict[str, Callable[[type[object]], bool]] = {
+    "value": lambda kind: gives(cannot_change, kind()),
+    "in a tuple": lambda kind: gives(cannot_change, (1, (kind(),))),
+    "part of a data class": lambda kind: gives(cannot_change, Frozen(1, (kind(),), 3)),
+    "type of values": lambda kind: gives(makes_unchangeable, kind),
+    "ready kind": lambda kind: taken(member(AnyKind(kind))),
+    "setting": lambda kind: taken(member(AnyKind(int, kind()))),
+    "default": lambda kind: taken(member(AnyKind(kind), kind())),
+    "on a choice of a ready kind": lambda kind: taken(
+        member(AnyKind(holding(kind(), as_value=False)))
+    ),
+}
+
+
+@pytest.mark.parametrize("slots", [False, True], ids=["", "with slots"])
+@pytest.mark.parametrize("base", HIDING, ids=lambda base: base.__name__)
+@pytest.mark.parametrize("place", DATA_PLACES)
+def test_a_data_class_on_a_class_with_room_out_of_sight_is_refused(
+    place: str, base: type[object], *, slots: bool
+) -> None:
+    answer = DATA_PLACES[place](frozen_on(base, slots=slots))
+    assert answer is False
+
+
+#: Frozen data classes that keep nothing from view.
+SEEN: dict[str, Callable[[], type[object]]] = {
+    "plain": frozen_on,
+    "with slots": lambda: frozen_on(slots=True),
+    "with slots and a weak reference": lambda: frozen_on(slots=True, weakref_slot=True),
+    "on a class with slots": lambda: frozen_on(slotted("tags"), slots=True),
+    "on a class with no room": lambda: frozen_on(ABC),
+}
+
+
+@pytest.mark.parametrize("made", SEEN)
+@pytest.mark.parametrize("place", DATA_PLACES)
+def test_a_data_class_that_keeps_all_in_sight_is_taken(place: str, made: str) -> None:
+    answer = DATA_PLACES[place](SEEN[made]())
+    assert answer is True
+
+
+def shy(base: type[object], held: object) -> type[Enum]:
+    """An enumeration on a class that shows nothing of what it holds."""
+    body = {"__slots__": (), "__iter__": lambda _: iter(())}
+    return standing_on(type("Shy", (base,), body), (held,))
+
+
+@pytest.mark.parametrize("base", [tuple, frozenset])
+@pytest.mark.parametrize("where", WHERE)
+def test_what_a_group_holds_is_asked_of_python_not_of_the_class(
+    where: str, base: type[object]
+) -> None:
+    answer = WHERE[where](shy(base, Tagged()))
+    assert not taken(answer), answer
+    answer = WHERE[where](shy(base, 1))
+    assert taken(answer), answer
+
+
+class Tagged:
+    """A value that keeps a list, and has a hash."""
+
+    def __init__(self) -> None:
+        self.tags: list[int] = []
+
+
+def at_a_zone(base: type[object], name: str) -> type[Enum]:
+    """An enumeration on a date or time with a zone of this name."""
+    zone = timezone(timedelta(0), name)
+    day = (2027, 1, 1) if base is datetime else ()
+    return standing_on(base, *day, 1, 0, 0, 0, zone)
+
+
+class Labelled(str):
+    """A name of a class of its own, with room for more."""
+
+    __slots__ = ("__dict__",)
+
+
+def with_a_list() -> str:
+    name = Labelled("x")
+    name.tags = []  # type: ignore[attr-defined]  # it has room
+    return name
+
+
+@pytest.mark.parametrize("base", [datetime, time])
+@pytest.mark.parametrize("where", WHERE)
+def test_the_name_of_a_zone_under_a_choice_is_judged(
+    where: str, base: type[object]
+) -> None:
+    answer = WHERE[where](at_a_zone(base, with_a_list()))
+    assert not taken(answer), answer
+    answer = WHERE[where](at_a_zone(base, "x"))
+    assert taken(answer), answer
+
+
+#: Values of Python's own classes that were given something changeable to keep.
+GIVEN: dict[str, Callable[[], object]] = {
+    "a zone's name": lambda: timezone(timedelta(0), with_a_list()),
+    "a time's zone name": lambda: time(1, tzinfo=timezone(timedelta(0), with_a_list())),
+    "a key's word on its safety": lambda: UUID(int=1, is_safe=[]),  # type: ignore[arg-type]
+}
+
+#: The roads on which such a value is taken as fixed.
+VALUE_PLACES: dict[str, Callable[[object], bool]] = {
+    "value": lambda value: gives(cannot_change, value),
+    "in a tuple": lambda value: gives(cannot_change, (1, (value,))),
+    "part of a data class": lambda value: gives(cannot_change, Frozen(1, value, 3)),
+    "setting": lambda value: taken(member(AnyKind(int, value))),
+    "default": lambda value: taken(member(AnyKind(type(value)), value)),
+}
+
+
+@pytest.mark.parametrize("given", GIVEN)
+@pytest.mark.parametrize("place", VALUE_PLACES)
+def test_what_a_value_of_python_was_given_is_asked(place: str, given: str) -> None:
+    answer = VALUE_PLACES[place](GIVEN[given]())
+    assert answer is False
 
 
 def test_classes_that_only_have_the_name() -> None:
@@ -793,7 +1650,7 @@ def test_a_part_that_was_never_filled_in() -> None:
     assert claim is False
 
 
-def test_a_result_that_a_choice_kept_is_its_own() -> None:
+def test_a_result_that_a_choice_kept_is_judged_when_declared() -> None:
     class Reckoning(Enum):
         ONE = 1
 
@@ -801,9 +1658,17 @@ def test_a_result_that_a_choice_kept_is_its_own() -> None:
         def listed(self) -> list[int]:
             return [self.value]
 
-    assert Reckoning.ONE.listed == [1]
-    claim = said(ChoiceField, choices=Reckoning)
-    assert claim == "made"
+    before = gives(ChoiceField, choices=Reckoning)
+    claim = Reckoning.ONE.listed == [1]
+    assert claim
+    # The field made before goes on; a new one judges what is kept by now.
+    claim = gives(
+        eq, gives(before.validate, Reckoning.ONE), gives(Accepted, Reckoning.ONE)
+    )
+    assert claim
+    answer = said(ChoiceField, choices=Reckoning)
+    claim = answer == REFUSED
+    assert claim, answer
 
 
 def test_a_part_with_an_underscore_need_not_be_compared() -> None:

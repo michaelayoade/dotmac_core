@@ -10,7 +10,7 @@ way to make one, so whoever has a record needs no further check.
 | Way | For | If something is wrong |
 |---|---|---|
 | `Example(...)` | code; the type checkers see every name and type | `RecordError`, with everything wrong in `.errors` |
-| `record_from(Example, given)` | data from outside | `Rejected`, the same faults, no exception |
+| `record_from(Example, given)` | data from outside | `Rejected`, the same faults, no exception but what a mapping of yours raises |
 
 **The schema judges.** K05 has no rule of its own: required, null, defaults, unknown
 names and types are those of K04, by the same code, with the same faults; so data that is
@@ -57,9 +57,10 @@ loses which class it holds, a record, a field, a member, a declaration, a kind a
 - Python may already have lost which class it was before we get it: it remembers
   `Box[A]` and `A | None`, and can hand them out again for a class that is equal to
   `A` and has its hash.
-- `==` that Python makes, as that of a data class, follows Python. So two `UUID`s that
-  differ only in `is_safe` are one: a schema whose kind differs in that alone is taken,
-  and where the kind then names another class for its values, reading refuses.
+- A data class, such as a kind, is compared by all that it carries, also a part that it
+  leaves out of its own `==`, and a `UUID` by its number and `is_safe`. So a schema with
+  kinds of its own is another schema where they carry a thing of their own each, a bare
+  `object()` for instance.
 - A note beside a type (`Annotated`) that is itself a class or a type is compared as the
   type is, and a tuple or list part by part; every other by its class and then by
   Python's own `==`, and what it holds inside isn't judged. So `1`, `True` and `1.0` are
