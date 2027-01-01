@@ -545,6 +545,16 @@ Reconsider when the next five rows are assessed.
 
 Reconsider if the contract, supported Python versions, release boundary or dependency policy changes.
 
+**DEC-055 · 1 January 2027 · Third-party libraries are optional, private implementation details with pinned and owned updates.** Authority: the owner’s direction in this session. This extends DEC-054 and the roadmap’s [asset fit assessment](../../ROADMAP.md#existing-asset-and-evidence-assessment).
+
+- **Core boundary:** the Core package imports no third-party runtime package. A library may be considered only behind a separately optional integration boundary, so applications that do not use that capability do not install the library. Gate 1 and Gate 2 must reject a candidate whose design requires placing its dependency in Core. This is stricter than merely declaring an optional extra if importing Core would still load the package.
+- **Public contract:** Core and application-owned public names, annotations, return values, faults and serialized contracts never expose third-party library types. An integration translates between the library and Dotmac-owned public types. The library can later be replaced without changing those public contracts.
+- **Version and licence:** any approved integration pins the exact library version in the reproducible dependency lock, records transitive dependency resolution and verifies the applicable licence before adoption.
+- **Update ownership:** each approved library names a responsible person or role and records how updates, security advisories and compatibility changes are monitored. An unowned dependency cannot pass Gate 2.
+- **Effect on Core 0.1:** none. Its release definition still requires no dependencies. These constraints do not select a library, authorize implementation, or amend any Core 0.1 acceptance criterion.
+
+Apply these as mandatory pass/fail criteria in Gate 2 and at every later dependency change. Reconsider only through an explicit owner decision.
+
 ## Recording a material choice
 
 The coordinator adds an entry when a decision affects multiple assignments, changes a shared contract or priority, introduces significant cost or risk, or needs an authorised decision. Link an existing decision record instead of repeating it. Give new entries the next unused DEC number. Preserve earlier entries and cross-link superseding decisions. Record a pending recommendation as pending. Do not treat it as permission to proceed.
