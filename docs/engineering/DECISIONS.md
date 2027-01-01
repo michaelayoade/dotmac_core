@@ -442,6 +442,16 @@ Review: at the designs' acceptance and at the verdict on 0.2.
 - **Tried before it is built out (DP10):** it must notice the 34 and the nine with the check of the source switched off. If it doesn't, the work stops there and comes back to the coordinator; no third means is started on the builder's own account.
 - **Until then** nothing is taken out (DP34), and K11a and K11b stay reopened. They belong to 0.4; 0.1 and 0.2 go first (DP08).
 
+**DEC-048 · 1 January 2027 · A separate check of each candidate against the master principles and current decisions.** Authority: the owner's direction of this day.
+
+- **Who and when:** an agent that neither built nor reviewed the candidate, at dispatch and at handoff, on the exact revision. It runs beside the technical review, never after it.
+- **What it reports, for each finding:** the requirement or decision that applies; the changed files and claims it affects; the concrete mismatch, with evidence; whether it blocks acceptance or is a recommendation; the smallest correction.
+- **What it doesn't do:** repeat the code review, invent criteria, or hold work over an optional improvement.
+- **After it:** the coordinator settles each finding by the decision that owns the matter. Only a genuine blocker goes back to the builder.
+- **First case:** the third candidate of Core 0.1, on the release boundary (DEC-036), the limits of recovery (DEC-028), the sampling rule (DEC-035) and the standards that apply.
+
+Principles: DP01, DP11, DP18, DP32, DP33. Reconsider if it adds waiting time, or finds nothing in five candidates in a row.
+
 ## Recording a material choice
 
 The coordinator adds an entry when a decision affects multiple assignments, changes a shared contract or priority, introduces significant cost or risk, or needs an authorised decision. Link an existing decision record instead of repeating it. Give new entries the next unused DEC number. Preserve earlier entries and cross-link superseding decisions. Record a pending recommendation as pending. Do not treat it as permission to proceed.
