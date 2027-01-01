@@ -7,14 +7,14 @@ from dotmac_core.boolean_field import BooleanField
 from dotmac_core.choice_field import ChoiceField
 from dotmac_core.declared import Declared, field
 from dotmac_core.doctype import define
-from dotmac_core.integer_field import IntegerField
 from dotmac_core.lifecycle import Lifecycle, Move
 from dotmac_core.link import Link
+from dotmac_core.nullable import Nullable
 from dotmac_core.registry import Owner
 from dotmac_core.schema import Record
 from dotmac_core.snapshot import Ref
 
-from outside_catalogue.library import Book
+from outside_catalogue.base import Book, Shelf
 
 
 class LoanState(Enum):
@@ -26,18 +26,14 @@ class LoanState(Enum):
 
 
 class Loan(Record):
-    book: Declared[Ref[Book]] = field(Link("library.book", Ref[Book]))
+    book: Declared[Ref[Book]] = field(Link("base.book", Ref[Book]))
+    # Where the reader fetches it.
+    shelf: Declared[Ref[Shelf] | None] = field(
+        Nullable(Link("base.shelf", Ref[Shelf])), default=None
+    )
     state: Declared[LoanState] = field(
         ChoiceField(choices=LoanState), default=LoanState.REQUESTED
     )
-
-
-class Slip(Record):
-    """A row with two required links: it can be owned by one of them, not by both."""
-
-    book: Declared[Ref[Book]] = field(Link("library.book", Ref[Book]))
-    loan: Declared[Ref[Loan]] = field(Link("lending.loan", Ref[Loan]))
-    number: Declared[int] = field(IntegerField(minimum=1))
 
 
 class BookRules(Record):
@@ -47,7 +43,6 @@ class BookRules(Record):
 
 
 LOAN: Final = define("lending.loan", 1, Loan).doctype
-SLIP: Final = define("lending.slip", 1, Slip).doctype
 OWNER: Final = Owner("lending", (LOAN,))
 
 MOVES: Final = (

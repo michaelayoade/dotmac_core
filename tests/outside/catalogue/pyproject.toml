@@ -11,13 +11,10 @@ dependencies = ["dotmac-core"]
 [tool.hatch.build.targets.wheel]
 packages = ["src/outside_catalogue"]
 
-# mistyped.py is wrong on purpose: check.py holds both checkers to its marked lines.
 [tool.mypy]
 strict = true
 mypy_path = "src"
-exclude = ['^mistyped\.py$', '^build/']
 
 [tool.pyright]
 typeCheckingMode = "strict"
 extraPaths = ["src"]
-exclude = ["mistyped.py", "build", "**/.*"]

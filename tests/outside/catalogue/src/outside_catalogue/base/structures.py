@@ -4,6 +4,6 @@ from typing import Final
 
 from dotmac_core.structure import Structure, Tree
 
-from outside_catalogue.library import PLACE, Place
+from outside_catalogue.base import SHELF, Shelf
 
-STRUCTURES: Final[tuple[Structure, ...]] = (Tree(PLACE, by=Place.parent),)
+STRUCTURES: Final[tuple[Structure, ...]] = (Tree(SHELF, by=Shelf.parent),)

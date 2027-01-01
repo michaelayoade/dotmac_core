@@ -1,4 +1,4 @@
-"""The base: books, places, desks and who sits at them."""
+"""The base: books, shelves, desks and who sits at them."""
 
 from typing import Final
 
@@ -11,7 +11,7 @@ from dotmac_core.schema import Record
 from dotmac_core.snapshot import Ref
 from dotmac_core.text_field import TextField
 
-from outside_catalogue.library.isbn import IsbnField
+from outside_catalogue.base.isbn import IsbnField
 
 
 class Book(Record):
@@ -22,12 +22,12 @@ class Book(Record):
     isbn: Declared[str] = field(IsbnField())
 
 
-class Place(Record):
+class Shelf(Record):
     """A shelf stands in a room, a room on a floor: a tree."""
 
     label: Declared[str] = field(TextField(max_length=20))
-    parent: Declared[Ref["Place"] | None] = field(
-        Nullable(Link("library.place", Ref["Place"])), default=None
+    parent: Declared[Ref["Shelf"] | None] = field(
+        Nullable(Link("base.shelf", Ref["Shelf"])), default=None
     )
 
 
@@ -36,23 +36,23 @@ class Place(Record):
 class Desk(Record):
     label: Declared[str] = field(TextField(max_length=20))
     staffed_by: Declared[Ref["Librarian"] | None] = field(
-        Nullable(Link("library.librarian", Ref["Librarian"])), default=None
+        Nullable(Link("base.librarian", Ref["Librarian"])), default=None
     )
 
 
 class Librarian(Record):
     badge: Declared[str] = field(TextField(max_length=12))
-    desk: Declared[Ref[Desk]] = field(Link("library.desk", Ref[Desk]))
+    desk: Declared[Ref[Desk]] = field(Link("base.desk", Ref[Desk]))
 
 
-BOOK: Final = define("library.book", 1, Book).doctype
-PLACE: Final = define("library.place", 1, Place).doctype
-DESK: Final = define("library.desk", 1, Desk).doctype
-LIBRARIAN: Final = define("library.librarian", 1, Librarian).doctype
+BOOK: Final = define("base.book", 1, Book).doctype
+SHELF: Final = define("base.shelf", 1, Shelf).doctype
+DESK: Final = define("base.desk", 1, Desk).doctype
+LIBRARIAN: Final = define("base.librarian", 1, Librarian).doctype
 
 LIVES: Final = (
     NoLifecycle(BOOK),
-    NoLifecycle(PLACE),
+    NoLifecycle(SHELF),
     NoLifecycle(DESK),
     NoLifecycle(LIBRARIAN),
 )

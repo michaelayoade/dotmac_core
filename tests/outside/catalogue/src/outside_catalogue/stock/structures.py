@@ -4,12 +4,12 @@ from typing import Final
 
 from dotmac_core.structure import Owned, Reverse, Structure
 
-from outside_catalogue.library import BOOK
-from outside_catalogue.library.restore import WORKSHOP
-from outside_catalogue.stock import COPY, Copy
+from outside_catalogue.base import SHELF
+from outside_catalogue.base.restore import WORKSHOP
+from outside_catalogue.stock import ITEM, Item
 
 STRUCTURES: Final[tuple[Structure, ...]] = (
-    Owned(COPY, by=Copy.book, order=Copy.position),
-    Reverse(BOOK, "records", COPY, by=Copy.book),
-    Reverse(WORKSHOP, "copies", COPY, by=Copy.mended_by),
+    Owned(ITEM, by=Item.book, order=Item.position),
+    Reverse(SHELF, "items", ITEM, by=Item.shelf),
+    Reverse(WORKSHOP, "mending", ITEM, by=Item.mended_by),
 )

@@ -1,4 +1,4 @@
-"""A claim of the first author that is wrong only beside the second's: who owns a crate.
+"""A claim of the first author that is wrong only beside the second's: who owns an item.
 
 Each side is right by itself. It names the other's type by its key, which is all it knows.
 """
@@ -13,9 +13,9 @@ from dotmac_core.schema import Record
 from dotmac_core.snapshot import Ref
 
 
-class Crate(Record):
-    bundle: Declared[Ref[Record]] = field(Link("lending.bundle", Ref[Record]))
-    number: Declared[int] = field(IntegerField(minimum=1))
+class BoxedItem(Record):
+    box: Declared[Ref[Record]] = field(Link("lending.box", Ref[Record]))
+    position: Declared[int] = field(IntegerField(minimum=1))
 
 
-CRATE: Final = define("stock.crate", 1, Crate).doctype
+ITEM: Final = define("stock.item", 1, BoxedItem).doctype

@@ -1,61 +1,64 @@
-"""Both type checkers refuse exactly the marked lines of mistyped.py.
+"""wrong.py is refused at exactly its marked lines, each by the code and rule it names.
 
 Run from this folder, with mypy and pyright beside dotmac-core and outside-catalogue:
 `python check.py`.
 """
 
-import json
-import os
 import re
 import subprocess
 import sys
-import tempfile
 from pathlib import Path
 
 HERE = Path(__file__).parent
+MARK = re.compile(r"# expect-mypy: (\S+) expect-pyright: (\S+)$")
 
 
-def marked(name: str) -> set[int]:
-    lines = (HERE / name).read_text().splitlines()
-    return {number for number, line in enumerate(lines, 1) if "# refused:" in line}
-
-
-def reported(command: list[str], pattern: str) -> set[int]:
+def run(module: str) -> str:
     done = subprocess.run(
-        command, cwd=HERE, capture_output=True, text=True, check=False
+        [sys.executable, "-m", module, "wrong.py"],
+        cwd=HERE,
+        capture_output=True,
+        text=True,
+        check=False,
     )
-    return {int(number) for number in re.findall(pattern, done.stdout, re.MULTILINE)}
+    return done.stdout
+
+
+def mypy_says() -> set[tuple[int, str]]:
+    found = re.findall(
+        r"^wrong\.py:(\d+): error:.*\[(\S+)\]$", run("mypy"), re.MULTILINE
+    )
+    return {(int(line), code) for line, code in found}
+
+
+def pyright_says() -> set[tuple[int, str]]:
+    # An error may go on over several lines; its rule stands at the end of the last.
+    blocks = re.split(r"wrong\.py:(\d+):\d+ - ", run("pyright"))[1:]
+    found: set[tuple[int, str]] = set()
+    for line, block in zip(blocks[::2], blocks[1::2], strict=True):
+        rules = re.findall(r"\((report\w+)\)", block)
+        if block.startswith("error"):
+            found.add((int(line), rules[-1] if rules else "no rule"))
+    return found
 
 
 def main() -> int:
-    name = "mistyped.py"
-    wanted = marked(name)
+    lines = (HERE / "wrong.py").read_text().splitlines()
+    marks = [
+        (number, mark)
+        for number, line in enumerate(lines, 1)
+        if (mark := MARK.search(line))
+    ]
     failed = 0
-    with tempfile.TemporaryDirectory() as folder:
-        project = Path(folder) / "pyrightconfig.json"
-        # Pyright takes only paths relative to the settings file.
-        target = os.path.relpath(HERE.resolve() / name, Path(folder).resolve())
-        settings = {"typeCheckingMode": "strict", "include": [target]}
-        project.write_text(json.dumps(settings))
-        mypy = [
-            "-m",
-            "mypy",
-            "--config-file=",
-            "--strict",
-            f"--cache-dir={folder}",
-            name,
-        ]
-        pyright = ["-m", "pyright", "-p", str(project), "--pythonpath", sys.executable]
-        for checker, arguments, pattern in (
-            ("mypy", mypy, rf"^{re.escape(name)}:(\d+): error:"),
-            ("pyright", pyright, rf"{re.escape(name)}:(\d+):\d+ - error:"),
-        ):
-            got = reported([sys.executable, *arguments], pattern)
-            if got != wanted or not wanted:
-                failed = 1
-                print(f"{checker}: accepted {wanted - got}, refused too {got - wanted}")
-            else:
-                print(f"{checker} refuses exactly the {len(wanted)} marked lines")
+    for checker, group, says in (("mypy", 1, mypy_says), ("pyright", 2, pyright_says)):
+        wanted = {(number, mark.group(group)) for number, mark in marks}
+        got = says()
+        if got != wanted or not wanted:
+            failed = 1
+            print(f"{checker}: expected and not said {sorted(wanted - got)}")
+            print(f"{checker}: said and not expected {sorted(got - wanted)}")
+        else:
+            print(f"{checker} refuses exactly the {len(wanted)} marked lines")
     return failed
 
 

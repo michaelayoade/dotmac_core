@@ -7,17 +7,20 @@ from dotmac_core.lifecycle import Life
 from dotmac_core.registry import Owner, Registry
 from dotmac_core.schema import schema_of
 
-from outside_catalogue import lending, library, stock
-from outside_catalogue.library import restore
+from outside_catalogue import base, lending, stock
+from outside_catalogue.base import restore
 
-BOOK_SCHEMA: Final = schema_of(library.Book).extended(
+BOOK_SCHEMA: Final = schema_of(base.Book).extended(
     "lending", schema_of(lending.BookRules)
 )
-FULL_BOOK: Final = define("library.book", 1, library.Book, schema=BOOK_SCHEMA).doctype
+FULL_BOOK: Final = define("base.book", 1, base.Book, schema=BOOK_SCHEMA).doctype
 
-LIBRARY: Final = Owner(
-    "library", (FULL_BOOK, library.PLACE, library.DESK, library.LIBRARIAN)
-)
-OWNERS: Final = (LIBRARY, stock.OWNER, lending.OWNER, restore.OWNER)
+BASE: Final = Owner("base", (FULL_BOOK, base.SHELF, base.DESK, base.LIBRARIAN))
+OWNERS: Final = (BASE, stock.OWNER, lending.OWNER, restore.OWNER)
 HERE: Final = Registry(OWNERS)
-LIVES: Final[tuple[Life, ...]] = (*library.LIVES, *stock.LIVES, *lending.LIVES)
+LIVES: Final[tuple[Life, ...]] = (
+    *base.LIVES,
+    *restore.LIVES,
+    *stock.LIVES,
+    *lending.LIVES,
+)

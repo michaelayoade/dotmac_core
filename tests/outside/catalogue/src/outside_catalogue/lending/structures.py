@@ -5,9 +5,9 @@ from typing import Final
 from dotmac_core.structure import Reverse, Structure
 
 from outside_catalogue.lending import LOAN, Loan
-from outside_catalogue.library import BOOK
+from outside_catalogue.base import SHELF
 
 # The same plain name as the other author's: the whole names differ.
 STRUCTURES: Final[tuple[Structure, ...]] = (
-    Reverse(BOOK, "records", LOAN, by=Loan.book),
+    Reverse(SHELF, "items", LOAN, by=Loan.shelf),
 )
