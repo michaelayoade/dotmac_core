@@ -561,6 +561,15 @@ Reconsider if the contract, supported Python versions, release boundary or depen
   - Null still gives `None` without asking the kind, and `read_by` doesn't judge whether a reader's kind or what it gives can change: the record isn't touched by it. K05.1b names both. (DP13: a limit said, no promise dropped)
   - Several interpreters in one process, and Python without its global lock, were never tried and aren't promised; the start page and 0.1.md say so. (DP17)
 
+**DEC-056 · 1 January 2027 · Outside packages are allowed through the two gates of DEC-054, beside the core and not in it.** Authority: the owner, 1 January 2027: dependencies are allowed "using a framework", and every question is resolved by the master roadmap. The coordinator applied its principles (DEC-050). This is the recorded change of policy that DEC-054 asks for.
+
+- **Core 0.1 stays without runtime dependencies.** [Line 3](../releases/0.1.md#4-ready-when) is unchanged. A package put under accepted parts now would reopen their proof without a need that anybody has shown. (DP03, DP07, DP13)
+- **From 0.2 on, a package may be used once it has passed both gates,** each time for a named need. The policy no longer stands in the way; gate 1 still asks whether this need justifies a package, and gate 2 which one. (DP06, DP04)
+- **The pure wheel stays free of them.** What needs a package goes into a distribution of its own beside it, as the [architecture](../kernel-plan/ARCHITECTURE.md) has for PostgreSQL, SQLAlchemy and Alembic. Who doesn't need it doesn't install it. (CP04, CP05)
+- **A public contract of ours names no type of the package,** unless giving that type is its declared purpose, so that the package can be replaced. (CP03, CP10)
+- **Each package has** a version range and a lock with digests, a licence that fits ours, checked provenance, and a named role that follows its security notices and versions. (DP35, DP36)
+- **Gate 1 for Core 0.1 is still completed,** as DEC-054 asks. If it finds a need that this entry missed, the entry is looked at again. Selecting a package, building with it and releasing stay separate decisions.
+
 ## Recording a material choice
 
 The coordinator adds an entry when a decision affects multiple assignments, changes a shared contract or priority, introduces significant cost or risk, or needs an authorised decision. Link an existing decision record instead of repeating it. Give new entries the next unused DEC number. Preserve earlier entries and cross-link superseding decisions. Record a pending recommendation as pending. Do not treat it as permission to proceed.
