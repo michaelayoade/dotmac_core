@@ -63,7 +63,9 @@ def show_graph() -> None:
     )
     expect(graph.inactive, ())
     expect(graph.links[3].end is HERE[stock.Book].doctype, True)
-    backwards = Registry((lending.OWNER, Owner("stock", tuple(reversed(STOCK.doctypes)))))
+    backwards = Registry(
+        (lending.OWNER, Owner("stock", tuple(reversed(STOCK.doctypes))))
+    )
     expect(Graph(backwards, tuple(reversed(structures))), graph)
     expect(
         [(one.start.key, one.by) for one in graph.pointing_to(stock.SHELF)],
@@ -113,7 +115,10 @@ def show_graph_refusals() -> None:
 
     later = define("stock.copy", 2, stock.Copy).doctype
     stale = Owned(later, by=stock.Copy.book, order=stock.Copy.position)
-    refused("stock.copy: must be described in revision 1, not 2", lambda: Graph(HERE, (stale,)))
+    refused(
+        "stock.copy: must be described in revision 1, not 2",
+        lambda: Graph(HERE, (stale,)),
+    )
     shown("a wrong revision is refused")
 
     holds = Reverse(stock.SHELF, "holds", stock.COPY, by=stock.Copy.shelf)
@@ -125,11 +130,17 @@ def show_graph_refusals() -> None:
     shown("a way back to nothing is refused")
 
     other = define("stock.book", 1, OtherBook).doctype
-    swapped = Owner("stock", tuple(other if one.key == other.key else one for one in STOCK.doctypes))
+    swapped = Owner(
+        "stock", tuple(other if one.key == other.key else one for one in STOCK.doctypes)
+    )
     refused(
         "stock.copy.book: must be written as the class of stock.book",
         lambda: Graph(Registry((swapped, lending.OWNER))),
     )
-    refused("care.repair: must be in the registry", lambda: Graph(HERE).pointing_to(REPAIR))
+    refused(
+        "care.repair: must be in the registry", lambda: Graph(HERE).pointing_to(REPAIR)
+    )
     python_refuses((TypeError, ValueError), wrongly(dataclasses.replace, Graph(HERE)))
-    shown("another class under a key, and a question about what isn't there, are refused")
+    shown(
+        "another class under a key, and a question about what isn't there, are refused"
+    )

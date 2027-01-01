@@ -66,7 +66,9 @@ LOAN_LIFE: Final = Lifecycle(
         Move("cancel", LoanState.REQUESTED, LoanState.CANCELLED),
         Move("renew", LoanState.OUT, LoanState.OUT),
         Move("take_back", LoanState.OUT, LoanState.RETURNED),
-        Move("lose", LoanState.OUT, LoanState.LOST, needs=("member_told", "fee_entered")),
+        Move(
+            "lose", LoanState.OUT, LoanState.LOST, needs=("member_told", "fee_entered")
+        ),
     ),
 )
 

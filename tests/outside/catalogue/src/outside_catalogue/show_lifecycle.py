@@ -3,6 +3,9 @@
 from enum import Enum
 from uuid import UUID
 
+from dotmac_core.choice_field import ChoiceField
+from dotmac_core.declared import Declared, field
+from dotmac_core.doctype import define
 from dotmac_core.fields import Accepted, Rejected
 from dotmac_core.lifecycle import (
     Blocked,
@@ -13,13 +16,27 @@ from dotmac_core.lifecycle import (
     UnknownMove,
     UnknownState,
 )
+from dotmac_core.nullable import Nullable
 from dotmac_core.record import values_of
+from dotmac_core.schema import Record
 from dotmac_core.snapshot import Ref
 
 from outside_catalogue import lending, stock
 from outside_catalogue.assembly import HERE, LIVES
 from outside_catalogue.expect import NotAsExpected, expect, refused, shown, wrongly
 from outside_catalogue.lending import LOAN, LOAN_LIFE, Loan, LoanState
+
+
+class Renewal(Record):
+    """A state without a default: nothing says where a new one begins."""
+
+    state: Declared[LoanState] = field(ChoiceField(choices=LoanState))
+
+
+class Hold(Record):
+    state: Declared[LoanState | None] = field(
+        Nullable(ChoiceField(choices=LoanState)), default=LoanState.REQUESTED
+    )
 
 
 class Other(Enum):
@@ -73,7 +90,9 @@ def show_lifecycle() -> None:
         Rejected((Blocked(("member_told", "fee_entered")),)),
     )
     expect(
-        LOAN_LIFE.after("lose", LoanState.OUT, frozenset({"member_told", "unheard_of"})),
+        LOAN_LIFE.after(
+            "lose", LoanState.OUT, frozenset({"member_told", "unheard_of"})
+        ),
         Rejected((Blocked(("fee_entered",)),)),
     )
     shown("a condition that isn't met blocks the move and is named")
@@ -102,6 +121,17 @@ def show_lifecycle_refusals() -> None:
         "stock.book: must have a choice of its own as its state",
         lambda: Lifecycle(stock.BOOK, Loan.state, start=start, moves=moves),
     )
+    renewal = define("lending.renewal", 1, Renewal).doctype
+    refused(
+        "lending.renewal: must have its start as the default of state",
+        lambda: Lifecycle(renewal, Renewal.state, start=start, moves=moves),
+    )
+    hold = define("lending.hold", 1, Hold).doctype
+    refused(
+        "lending.hold: must have a choice of its own as its state",
+        wrongly(Lifecycle, hold, Hold.state, start=start, moves=moves),
+    )
+    refused("doctype: must be a DocType", wrongly(NoLifecycle, Loan))
     refused(
         "lending.loan: must have its start as the default of state",
         lambda: Lifecycle(LOAN, Loan.state, start=out, moves=moves),
@@ -129,8 +159,14 @@ def show_lifecycle_refusals() -> None:
             moves=(*moves, Move("hand_over", start, LoanState.CANCELLED)),
         ),
     )
-    refused("hand over: must be ASCII letters, digits and _, starting with a letter", lambda: Move("hand over", start, out))
-    refused("_paid: must be ASCII letters, digits and _, starting with a letter", lambda: Move("pay", start, out, needs=("_paid",)))
+    refused(
+        "hand over: must be ASCII letters, digits and _, starting with a letter",
+        lambda: Move("hand over", start, out),
+    )
+    refused(
+        "_paid: must be ASCII letters, digits and _, starting with a letter",
+        lambda: Move("pay", start, out, needs=("_paid",)),
+    )
     refused(
         "paid: must be there once",
         lambda: Move("pay", start, out, needs=("paid", "paid")),

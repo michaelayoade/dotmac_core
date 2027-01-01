@@ -24,7 +24,9 @@ def refused(message: str, action: Callable[[], object]) -> None:
         raise NotAsExpected(f"nothing was refused, expected {message!r}")
 
 
-def python_refuses(kinds: tuple[type[Exception], ...], action: Callable[[], object]) -> None:
+def python_refuses(
+    kinds: tuple[type[Exception], ...], action: Callable[[], object]
+) -> None:
     """Expect Python's own error, where a paper promises that and no DefinitionError."""
     try:
         action()

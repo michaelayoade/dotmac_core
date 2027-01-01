@@ -96,7 +96,9 @@ def show_description() -> None:
     expect(part_of(answer.value, "lending", lending.LoanRules).reference_only, False)
     copy = Ref(FULL_COPY, UUID(int=2)).at(FULL_COPY, 1, answer.value)
     expect(copy.record, answer.value)
-    shown("another author's field is added by the application and described with its source")
+    shown(
+        "another author's field is added by the application and described with its source"
+    )
 
 
 def show_doctype_refusals() -> None:
@@ -105,10 +107,13 @@ def show_doctype_refusals() -> None:
     refused("doctype: must be a DocType", wrongly(Defined, "stock.book"))
     python_refuses((TypeError,), wrongly(dataclasses.replace, stock.BOOK))
     python_refuses(
-        (TypeError, ValueError), wrongly(dataclasses.replace, define("a.b", 1, stock.Book))
+        (TypeError, ValueError),
+        wrongly(dataclasses.replace, define("a.b", 1, stock.Book)),
     )
     for key in ("book", "stock.book.old", "stock.", "2stock.book"):
-        refused(f"{key}: must be an owner and a name", lambda: define(key, 1, stock.Book))
+        refused(
+            f"{key}: must be an owner and a name", lambda: define(key, 1, stock.Book)
+        )
     refused(
         "stock.book: must have a whole number from 1",
         lambda: define("stock.book", 0, stock.Book),
@@ -156,7 +161,9 @@ def show_snapshot_refusals() -> None:
         lambda: Ref(FULL_COPY, BOOK_ID).at(FULL_COPY, 1, plain),
     )
     refused("doctype: must be a DocType", wrongly(Description, stock.Book))
-    refused("limit: must have a value that can't change", lambda: Constraint("limit", []))
+    refused(
+        "limit: must have a value that can't change", lambda: Constraint("limit", [])
+    )
     refused("7: must be a name", wrongly(Constraint, 7, 1))
     refused("member: must be a Member", wrongly(constraints_of, "title"))
     shown("a wrong reference, version or description is refused")

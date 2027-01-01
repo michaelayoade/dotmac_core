@@ -46,7 +46,9 @@ def _links() -> list[tuple[str, str, str, bool]]:
             link = link_of(member)
             if link is not None:
                 expect(link.on_delete, OnDelete.RESTRICT)
-                links.append((doctype.key, member.key, link.target, may_be_null(member)))
+                links.append(
+                    (doctype.key, member.key, link.target, may_be_null(member))
+                )
     return links
 
 

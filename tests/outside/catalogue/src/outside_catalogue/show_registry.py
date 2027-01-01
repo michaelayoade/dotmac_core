@@ -58,8 +58,13 @@ def show_registry_refusals() -> None:
     refused("owners: must be a tuple of owners", wrongly(Registry, [STOCK]))
     refused("owners: must be a tuple of owners", wrongly(Registry, (stock.BOOK,)))
     refused("stock: must be an owner once", lambda: Registry((STOCK, Owner("stock"))))
-    refused("st ock: must be ASCII letters, digits and _, starting with a letter", lambda: Owner("st ock"))
-    refused("stock: must have a tuple of DocTypes", wrongly(Owner, "stock", [stock.BOOK]))
+    refused(
+        "st ock: must be ASCII letters, digits and _, starting with a letter",
+        lambda: Owner("st ock"),
+    )
+    refused(
+        "stock: must have a tuple of DocTypes", wrongly(Owner, "stock", [stock.BOOK])
+    )
     refused(
         "lending: must not own stock.book",
         lambda: Registry((Owner("lending", (stock.BOOK,)),)),
@@ -78,7 +83,10 @@ def show_registry_refusals() -> None:
     refused(message, lambda: Registry((lending_part, stock_part)))
     refused("Stranger: must be in the registry", lambda: HERE[Stranger])
     refused("int: must be in the registry", wrongly(HERE.__getitem__, int))
+    refused("float: must be in the registry", wrongly(HERE.__getitem__, 1.5))
     refused("0: must be in the registry", wrongly(HERE.__getitem__, 0))
     python_refuses((AttributeError,), lambda: setattr(HERE, "owners", ()))
     expect(Ref(HERE[stock.Book].doctype, UUID(int=1)).target, "stock.book")
-    shown("a wrong composition is refused: the same name twice, a foreign key, two keys")
+    shown(
+        "a wrong composition is refused: the same name twice, a foreign key, two keys"
+    )

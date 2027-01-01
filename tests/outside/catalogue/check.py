@@ -22,7 +22,9 @@ def marked() -> set[tuple[str, int]]:
 
 
 def reported(command: list[str], pattern: str) -> set[tuple[str, int]]:
-    done = subprocess.run(command, cwd=HERE, capture_output=True, text=True, check=False)
+    done = subprocess.run(
+        command, cwd=HERE, capture_output=True, text=True, check=False
+    )
     found = re.findall(pattern, done.stdout, re.MULTILINE)
     return {(Path(name).name, int(number)) for name, number in found}
 
@@ -38,8 +40,13 @@ def main() -> int:
         (
             "pyright",
             [
-                sys.executable, "-m", "pyright", "--project", "refused/pyrightconfig.json",
-                "--pythonpath", sys.executable,
+                sys.executable,
+                "-m",
+                "pyright",
+                "--project",
+                "refused/pyrightconfig.json",
+                "--pythonpath",
+                sys.executable,
             ],
             r"^\s*(\S+?\.py):(\d+):\d+ - error:",
         ),
@@ -49,7 +56,9 @@ def main() -> int:
         got, wanted = reported(command, pattern), marked()
         if got != wanted or not wanted:
             failed = 1
-            print(f"{checker}: not refused {sorted(wanted - got)}, extra {sorted(got - wanted)}")
+            print(
+                f"{checker}: not refused {sorted(wanted - got)}, extra {sorted(got - wanted)}"
+            )
         else:
             print(f"shown {checker} refuses exactly the {len(wanted)} marked lines")
     return failed

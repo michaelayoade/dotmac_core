@@ -9,14 +9,17 @@ from dotmac_core.schema import schema_of
 
 from outside_catalogue import lending, stock
 
-COPY_SCHEMA: Final = schema_of(stock.Copy).extended("lending", schema_of(lending.LoanRules))
+COPY_SCHEMA: Final = schema_of(stock.Copy).extended(
+    "lending", schema_of(lending.LoanRules)
+)
 FULL_COPY: Final = define("stock.copy", 1, stock.Copy, schema=COPY_SCHEMA).doctype
 
 
 def _extended(owner: Owner, full: AnyDocType) -> Owner:
     """The same owner, with one of its DocTypes exchanged for its extended form."""
     return Owner(
-        owner.name, tuple(full if one.key == full.key else one for one in owner.doctypes)
+        owner.name,
+        tuple(full if one.key == full.key else one for one in owner.doctypes),
     )
 
 

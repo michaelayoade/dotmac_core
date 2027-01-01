@@ -13,7 +13,14 @@ from dotmac_core.structure import Owned, Reverse, Structure, Tree, check_structu
 
 from outside_catalogue import lending, stock
 from outside_catalogue.assembly import HERE
-from outside_catalogue.expect import NotAsExpected, expect, python_refuses, refused, shown, wrongly
+from outside_catalogue.expect import (
+    NotAsExpected,
+    expect,
+    python_refuses,
+    refused,
+    shown,
+    wrongly,
+)
 from outside_catalogue.lending import structures_k07b as lending_part
 from outside_catalogue.stock import structures_k07b as stock_part
 
@@ -61,7 +68,11 @@ def way_back_from_the_application() -> Reverse:
 
 
 def all_structures() -> tuple[Structure, ...]:
-    return (*stock_part.STRUCTURES, *lending_part.STRUCTURES, way_back_from_the_application())
+    return (
+        *stock_part.STRUCTURES,
+        *lending_part.STRUCTURES,
+        way_back_from_the_application(),
+    )
 
 
 def show_structures() -> None:
@@ -92,7 +103,10 @@ def show_structure_refusals() -> None:
         "stock.copy: by must be a required link of its own",
         wrongly(Owned, stock.COPY, by=copy.shelf, order=copy.position),
     )
-    refused("farm.ring: must not own itself", lambda: Owned(RING, by=Ring.after, order=Ring.number))
+    refused(
+        "farm.ring: must not own itself",
+        lambda: Owned(RING, by=Ring.after, order=Ring.number),
+    )
     refused(
         "stock.copy: order must be a required whole number of its own",
         wrongly(Owned, stock.COPY, by=copy.book, order=stock.Shelf.label),
@@ -129,12 +143,23 @@ def show_structure_refusals() -> None:
         Owned(HEN, by=Hen.egg, order=Hen.number),
     )
     for pair in (circle, (circle[1], circle[0])):
-        refused("farm.egg, farm.hen: must not own each other", lambda: check_structures(pair))
+        refused(
+            "farm.egg, farm.hen: must not own each other",
+            lambda: check_structures(pair),
+        )
     shown("a circle of owners is refused")
 
     copies = Reverse(stock.BOOK, "copies", stock.COPY, by=copy.book)
     others = Reverse(stock.BOOK, "others", stock.COPY, by=copy.book)
-    refused("stock.book.copies: must be there once", lambda: check_structures((copies, copies)))
-    refused("stock.copy.book: must have one way back", lambda: check_structures((copies, others)))
-    python_refuses((TypeError, ValueError), wrongly(dataclasses.replace, by_loan, owner="x"))
+    refused(
+        "stock.book.copies: must be there once",
+        lambda: check_structures((copies, copies)),
+    )
+    refused(
+        "stock.copy.book: must have one way back",
+        lambda: check_structures((copies, others)),
+    )
+    python_refuses(
+        (TypeError, ValueError), wrongly(dataclasses.replace, by_loan, owner="x")
+    )
     shown("the same way back twice, and two ways back for one link, are refused")
