@@ -19,14 +19,31 @@ import pytest
 if TYPE_CHECKING:
     from collections.abc import Generator
 
-#: The environment names the file to write, and the folder of the tests.
+#: The environment names the file to write, the folder of the tests, and the
+#: test files to run first.
 REPORT: Final = "FAULT_REPORT"
 TESTS: Final = "FAULT_TESTS"
+FIRST: Final = "FAULT_FIRST"
 
 
 def _write(**said: object) -> None:
     with Path(os.environ[REPORT]).open("a", encoding="utf-8") as report:
         report.write(json.dumps(said) + "\n")
+
+
+def pytest_collection_modifyitems(items: list[pytest.Item]) -> None:
+    """Put the tests of the named files first, in that order; drop and add none.
+
+    A stable sort by file, so each file's tests and fixtures stay together.
+    Arguments can't do this: pytest merges a file into the folder that holds it.
+    """
+    named = os.environ.get(FIRST, "").split(os.pathsep)
+    place = {name: at for at, name in enumerate(named)}
+
+    def at(item: pytest.Item) -> int:
+        return place.get(item.nodeid.partition("::")[0], len(place))
+
+    items.sort(key=at)
 
 
 def pytest_collectreport(report: pytest.CollectReport) -> None:
