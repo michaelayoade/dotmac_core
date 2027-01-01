@@ -8,7 +8,7 @@ from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
 from enum import Enum
 from itertools import combinations
-from typing import TypeGuard, final
+from typing import NamedTuple, TypeGuard, final
 
 from dotmac_core.declared import check_name
 from dotmac_core.doctype import AnyDocType, check_doctype
@@ -102,8 +102,7 @@ def _differ(first: _Claim, second: _Claim) -> bool:
     return first is not second
 
 
-@dataclass(eq=False)  # only read: never compared or hashed
-class _Seen:
+class _Seen(NamedTuple):
     """A link as the registry has it; ``end`` is ``None`` while it is inactive."""
 
     start: AnyDocType

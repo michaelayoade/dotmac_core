@@ -186,7 +186,7 @@ each other become one file, or one side says `Ref[Record]`.
 
 ## Depends on
 
-K08a, K07b (`check_structures`, its three classes, `Reverse.key`), K07a (`link_of`, `may_be_null`), K06b (`check_doctype`, `Ref`), K06a (`AnyDocType`),
+K08a, K07b (`check_structures`, its three classes, `Reverse.key`), K07a (`link_of`, `may_be_null`), K06b (`Ref`), K06a (`AnyDocType`, `check_doctype`),
 K05.1a (`derives`), K04 (`check_name`, `Member`).
 
 ## For the type checkers
