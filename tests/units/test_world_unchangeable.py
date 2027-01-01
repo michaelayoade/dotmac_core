@@ -14,10 +14,10 @@ from datetime import UTC, date, datetime, time, timedelta, timezone, tzinfo
 from decimal import Decimal
 from enum import Enum, EnumType, Flag, IntEnum, IntFlag, StrEnum, auto
 from functools import cached_property, partial
-from io import IncrementalNewlineDecoder
+from io import BytesIO, IncrementalNewlineDecoder
 from itertools import product
 from operator import eq
-from pickle import dumps, loads
+from pickle import Pickler, dumps, loads
 from time import monotonic
 from types import MemberDescriptorType, SimpleNamespace
 from typing import ClassVar, Self, cast, override
@@ -886,6 +886,7 @@ CHANGING: tuple[type[object], ...] = (
     KeyError,
     Profile,
     IncrementalNewlineDecoder,
+    type(Pickler(BytesIO()).memo),
 )
 
 

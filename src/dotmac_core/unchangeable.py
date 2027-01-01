@@ -163,9 +163,9 @@ def _has_hidden_room(kind: type[object]) -> bool:
     """Say whether a value of this class has room that can't be looked at.
 
     A class keeps something on its values only where they have room for it. Down to
-    one of ``_STAYS``, every byte has to be a slot that a class statement named, or
-    the ``__dict__`` or ``__weakref__``; all of these are looked at or hold nothing
-    of their own. A class written in C that has more keeps it out of sight.
+    one of ``_STAYS``, every byte has to be a slot that a class statement named: the
+    ``__dict__`` and ``__weakref__`` of such a class take none of that room. A class
+    written in C that has more keeps it out of sight.
     """
     base, slots = kind, 0
     while not _is_one_of(base, _STAYS):
@@ -173,11 +173,8 @@ def _has_hidden_room(kind: type[object]) -> bool:
         if "__slots__" in held:  # the members of a class in C are no such names
             slots += sum(_is_slot(one, base) for one in held.values())
         base = base.__base__ or object
-    # These two take room of their own only where it is counted in the size.
-    slots += kind.__dictoffset__ > 0 >= base.__dictoffset__
-    slots += kind.__weakrefoffset__ > 0 >= base.__weakrefoffset__
     room = base.__basicsize__ + slots * _POINTER
-    return kind.__basicsize__ > room or kind.__itemsize__ != base.__itemsize__
+    return kind.__basicsize__ > room or kind.__itemsize__ > base.__itemsize__
 
 
 def _in_bases(choice: Enum) -> tuple[object, ...] | None:
