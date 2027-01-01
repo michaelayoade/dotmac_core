@@ -4,6 +4,8 @@ A value is built from a description of labels. It can't change exactly if no
 label of its description is one that the paper calls changeable.
 """
 
+from array import array
+from collections import OrderedDict, deque
 from collections.abc import Callable
 from copy import copy, deepcopy
 from dataclasses import dataclass, field
@@ -15,7 +17,7 @@ from itertools import product
 from operator import eq
 from pickle import dumps, loads
 from time import monotonic
-from types import MemberDescriptorType
+from types import MemberDescriptorType, SimpleNamespace
 from typing import ClassVar, Self, cast, override
 from uuid import UUID
 from weakref import proxy
@@ -840,8 +842,57 @@ def has_read_its_result() -> tuple[type[Enum], Callable[[], None]]:
     return Made, lambda: cast("list[int]", gives(getattr, one, "tags")).append(1)
 
 
+def standing_on(base: type[object], *built: object, value: object = 1) -> type[Enum]:
+    """Make an enumeration on a class of Python that builds its choice itself."""
+
+    class Made(base, Enum):  # type: ignore[misc,valid-type]  # made for each case
+        __hash__ = Enum.__hash__
+
+        def __new__(cls, given: object) -> Self:
+            new = cast("Callable[..., Self]", base.__new__)
+            one = new(cls, *built)
+            one._value_ = given
+            return one
+
+        def __init__(self, _: object) -> None:
+            pass
+
+        ONE = value
+
+    return cast("type[Enum]", Made)
+
+
+class Bag(list[int]):
+    """A class built on a list."""
+
+
+class Table(OrderedDict[int, int]):
+    """A class two steps from a dictionary."""
+
+
+#: Python's classes whose values can change, and classes built on them.
+CHANGING: tuple[type[object], ...] = (
+    list,
+    dict,
+    set,
+    bytearray,
+    deque,
+    array,
+    Bag,
+    Table,
+    SimpleNamespace,
+    KeyError,
+)
+
+
+def stands_on(base: type[object]) -> tuple[type[Enum], Callable[[], None]]:
+    built = ("i",) if base is array else ()
+    return standing_on(base, *built), lambda: None
+
+
 #: Each way in which a choice keeps a list.
 KEEPS = {
+    **{f"on {one.__name__}": partial(stands_on, one) for one in CHANGING},
     "value": keeps_in_its_value,
     "attribute": keeps_as_an_attribute,
     "slot": keeps_in_a_slot,
@@ -996,6 +1047,98 @@ def test_a_value_shared_many_times_is_looked_at_once() -> None:
     took = monotonic() - began
     claim = holds is True and took < 1.0
     assert claim, (holds, took)
+
+
+class Stateless:
+    __slots__ = ()
+
+    def say(self) -> str:
+        return "said"
+
+
+class Own(tzinfo):
+    """A zone of one's own, which may answer in its own way each time."""
+
+    @override
+    def utcoffset(self, moment: datetime | None) -> timedelta:
+        return timedelta(0)
+
+
+#: Bases that keep nothing that can change.
+STAYS: dict[str, Callable[[], type[Enum]]] = {
+    "text": lambda: standing_on(str, "a"),
+    "int": lambda: standing_on(int, 1),
+    "float": lambda: standing_on(float, 1.5),
+    "complex": lambda: standing_on(complex, 1),
+    "bytes": lambda: standing_on(bytes, b"a"),
+    "decimal": lambda: standing_on(Decimal, "1.5"),
+    "date": lambda: standing_on(date, 2027, 1, 1),
+    "length of time": lambda: standing_on(timedelta, 1),
+    "moment": lambda: standing_on(datetime, 2027, 1, 1),
+    "moment in a fixed zone": lambda: standing_on(
+        datetime, 2027, 1, 1, 0, 0, 0, 0, UTC
+    ),
+    "time of day": lambda: standing_on(time, 1),
+    "time in a fixed zone": lambda: standing_on(time, 1, 0, 0, 0, UTC),
+    "tuple": lambda: standing_on(tuple, (1, "a")),
+    "frozen set": lambda: standing_on(frozenset, (1,)),
+    "mixin without state": lambda: standing_on(Stateless),
+    "flag": lambda: Flag("Made", ["ONE", "TWO"]),
+}
+
+
+@pytest.mark.parametrize("base", STAYS)
+@pytest.mark.parametrize("where", WHERE)
+def test_a_choice_on_a_base_that_stays_as_it_is_is_taken(where: str, base: str) -> None:
+    answer = WHERE[where](STAYS[base]())
+    claim = answer.startswith("DefinitionError")
+    assert not claim, answer
+
+
+#: The same bases, holding what can change.
+HOLDS: dict[str, Callable[[], type[Enum]]] = {
+    "a list in a tuple": lambda: standing_on(tuple, ([],)),
+    "a list deep in a tuple": lambda: standing_on(tuple, (1, (2, []))),
+    "an object in a frozen set": lambda: standing_on(frozenset, (Own(),)),
+    "a zone of one's own": lambda: standing_on(datetime, 2027, 1, 1, 0, 0, 0, 0, Own()),
+    "a time in one's own zone": lambda: standing_on(time, 1, 0, 0, 0, Own()),
+}
+
+
+@pytest.mark.parametrize("held", HOLDS)
+@pytest.mark.parametrize("where", WHERE)
+def test_what_a_base_keeps_for_a_choice_is_judged(where: str, held: str) -> None:
+    answer = WHERE[where](HOLDS[held]())
+    claim = answer.startswith("DefinitionError")
+    assert claim, answer
+
+
+def test_the_base_of_a_choice_counts_while_the_program_runs_too() -> None:
+    """A value may hold a choice of an enumeration that no declaration named."""
+    for base in (list, Bag):
+        one = next(iter(standing_on(base)))
+        claim = gives(cannot_change, Frozen(1, (one,), 3)) is False
+        assert claim, base
+    claim = gives(cannot_change, (next(iter(standing_on(tuple, ([],)))),)) is False
+    assert claim
+    claim = gives(cannot_change, (next(iter(standing_on(str, "a"))),)) is True
+    assert claim
+
+
+def test_a_data_class_as_a_base_is_the_value_and_a_choice_field_refuses_it() -> None:
+    @dataclass(frozen=True)
+    class Base:
+        one: int = 1
+
+    class Made(Base, Enum):
+        ONE = 1
+
+    answer = said(ChoiceField, choices=Made)
+    claim = answer == REFUSED
+    assert claim, answer
+    answer = WHERE["ready kind"](Made)
+    claim = answer.startswith("DefinitionError")
+    assert not claim, answer
 
 
 def test_classes_that_only_have_the_name() -> None:
