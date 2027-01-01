@@ -2,7 +2,7 @@
 
 from collections.abc import Iterator, Mapping, MutableMapping
 from contextlib import suppress
-from dataclasses import KW_ONLY, dataclass, replace
+from dataclasses import KW_ONLY, dataclass
 from types import MappingProxyType
 from typing import (
     Final,
@@ -33,7 +33,11 @@ from dotmac_core.fields import (
     shown,
 )
 from dotmac_core.same import is_same, is_same_type, is_union
-from dotmac_core.unchangeable import cannot_change, makes_unchangeable
+from dotmac_core.unchangeable import (
+    cannot_change,
+    is_fixed_as_declared,
+    makes_unchangeable,
+)
 from dotmac_core.values import Holder, Value, Values
 
 _NONE_WRITTEN: Final[Mapping[str, object]] = MappingProxyType({})
@@ -62,7 +66,7 @@ def check_kind(name: str, kind: object) -> None:
     """Refuse what is no field, or could change afterwards; for every kind alike."""
     if not _is_field(kind):
         raise DefinitionError(name, "must be a field")
-    if not cannot_change(kind):
+    if not is_fixed_as_declared(kind):
         raise DefinitionError(name, "must be a field that can't change")
     if not makes_unchangeable(kind.value_type):
         raise DefinitionError(name, "must have values that can't change")
@@ -149,6 +153,7 @@ class Member(KeepsIdentity):
         if self.default is not MISSING and (
             isinstance(self.validate(self.default), Rejected)
             or not self._may_hold(self.default, self.default)
+            or not is_fixed_as_declared(self.default)
         ):
             rule = "the default must be a value that the field accepts"
             raise DefinitionError(self.name, rule)
@@ -201,6 +206,22 @@ class Member(KeepsIdentity):
         return type(value) is self.value_type and cannot_change(value)
 
 
+def _under(member: Member, source: str) -> Member:
+    """Give a judged member under another source, without judging it again.
+
+    What came to a choice since the declaration is the program's own.
+    """
+    made = object.__new__(Member)
+    for name, value in (
+        ("name", member.name),
+        ("field", member.field),
+        ("default", member.default),
+        ("source", source),
+    ):
+        object.__setattr__(made, name, value)
+    return made
+
+
 @final
 @dataclass(frozen=True, slots=True)
 class Schema:
@@ -228,18 +249,19 @@ class Schema:
     def extended(self, source: str, more: "Schema") -> "Schema":
         """Give a new schema with the fields of another source added."""
         check_name(source)
+        # Its members are taken as judged, so it has to be one that judged them.
+        if type(more) is not Schema:
+            raise DefinitionError(source, "must be a schema")
         if self.part(source):
             raise DefinitionError(source, "is already a source")
         if any(member.source for member in more.members):
             raise DefinitionError(source, "must not have sources itself")
-        added = tuple(replace(one, source=source) for one in more.members)
+        added = tuple(_under(one, source) for one in more.members)
         return Schema(self.name, self.members + added)
 
     def part(self, source: str) -> tuple[Member, ...]:
         """Give the members of one source as they were declared there."""
-        return tuple(
-            replace(one, source="") for one in self.members if one.source == source
-        )
+        return tuple(_under(one, "") for one in self.members if one.source == source)
 
     def validate(self, given: object) -> Accepted[Values] | Rejected[SchemaFault]:
         """Say whether the values may be used, and if not, everything wrong."""
