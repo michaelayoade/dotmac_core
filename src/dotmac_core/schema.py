@@ -362,7 +362,7 @@ def _name(member: Member) -> str:
     return f"{member.value_type.__name__}[...]"
 
 
-def _members(body: dict[str, object]) -> Iterator[Member]:
+def _members(body: dict[str, object]) -> Iterator[tuple[object, Member]]:
     types = body.get("__annotations__")
     written = types if _are_types(types) else _NONE_WRITTEN
     place = body.place if isinstance(body, Body) else object()
@@ -379,17 +379,16 @@ def _members(body: dict[str, object]) -> Iterator[Member]:
         if one.place is not place:
             rule = "must be made by field(...) in this class itself"
             raise DefinitionError(name, rule)
-        if any(one is other for other in used):
+        # A class that was made has written on it: its body isn't declared again.
+        if any(one is other for other in used) or part_of(one, "_of") is not None:
             raise DefinitionError(name, "must not be used a second time")
         used.append(one)
         member = Member(name, one.field, default=one.default)
-        # What the record reads later, asked no second time.
-        object.__setattr__(one, "_of", member.value_type)
         if not _is_written_as(written.get(name), member):
             null = " | None" if member.takes_null else ""
             type_ = f"Declared[{_name(member)}{null}]"
             raise DefinitionError(name, f"must have its type written as {type_}")
-        yield member
+        yield one, member
 
 
 class _Definition(type):
@@ -422,7 +421,12 @@ class _Definition(type):
     ) -> None:
         (base,) = bases
         if base is not Holder:
-            super().__setattr__("__schema__", Schema(name, tuple(_members(body))))
+            declared = tuple(_members(body))
+            schema = Schema(name, tuple(member for _, member in declared))
+            # Written once, when all is judged: what a record reads later.
+            for declaration, member in declared:
+                object.__setattr__(declaration, "_of", member.value_type)
+            super().__setattr__("__schema__", schema)
 
     @override
     def __setattr__(cls, name: str, value: object) -> None:

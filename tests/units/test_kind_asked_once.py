@@ -6,11 +6,13 @@ refused is refused by the package, and not by the rule of the kind.
 
 from collections.abc import Callable, Iterator
 from dataclasses import dataclass
+from enum import Enum
 from typing import Final, cast, final, override
 
 import pytest
 from fixed import gives, read, refuses, said
 
+from dotmac_core.conformance import problems
 from dotmac_core.declared import Declared, field
 from dotmac_core.description import Constraint, constraints_of
 from dotmac_core.doctype import define
@@ -99,7 +101,10 @@ class Told(FieldType[object, str]):
     @override
     def validate(self, value: object) -> Accepted[object] | Rejected[str]:
         if value is None:
-            return Accepted(value) if told("null") else Rejected(("no null",))
+            null = told("null")
+            if type(null) is int:  # it has come to turn null into a value
+                return Accepted(null)
+            return Accepted(value) if null else Rejected(("no null",))
         if type(value) in (int, str):
             return Accepted(value)
         return Rejected(("another",))
@@ -486,3 +491,76 @@ def test_read_by_asks_the_readers_kind_once() -> None:
         values.read_by("a", Told())
     claim = gives(values.of, "a") == 1
     assert claim
+
+
+def test_the_declaration_takes_the_answer_that_its_member_kept() -> None:
+    change("of", int, str)
+    made = gives(declared, ROADS["plain"](Writes()))
+    claim = read(gives(made, a=1), "a") == 1
+    assert claim
+
+
+def test_null_that_was_not_taken_makes_no_value_either() -> None:
+    made = gives(declared, Told())
+    member = gives(Member, "a", Told())
+    change("null", 5)
+    claim = refused_as(turned(made, None))
+    assert claim
+    claim = gives(member.validate, None) == Rejected((WrongType(),))
+    assert claim
+
+
+def test_the_kit_asks_the_value_type_once() -> None:
+    gives(problems, Writes(), good=(1,), wrong=())
+    claim = ASKED.count("of") == 1
+    assert claim, ASKED
+
+
+def test_a_body_that_made_a_class_is_not_declared_again() -> None:
+    kept: list[dict[str, object]] = []
+
+    class Sale(Record):
+        a: Declared[int] = field(cast("FieldType[int, str]", Told()))
+        kept.append(locals())
+
+    record = gives(Sale, a=1)
+    change("of", str)
+    claim = said(type(Sale), "Sale", (Record,), kept[0])
+    assert claim == "DefinitionError: a: must not be used a second time"
+    claim_read = read(record, "a") == 1
+    assert claim_read
+
+
+def test_a_body_whose_class_was_refused_has_used_nothing() -> None:
+    kept: list[dict[str, object]] = []
+
+    def refused() -> None:
+        class Sale(Record):
+            a: Declared[int] = field(cast("FieldType[int, str]", Told()))
+            wrong = 1
+            kept.append(locals())
+
+    claim = said(refused)
+    assert claim == "DefinitionError: wrong: must be declared with field(...)"
+    del kept[0]["wrong"]
+    gives(type(Record), "Sale", (Record,), kept[0])
+
+
+@dataclass(frozen=True)
+class Keeps(Told):
+    """One with a setting that holds anything."""
+
+    kept: object = None
+
+
+def test_the_basic_that_a_member_keeps_is_looked_into() -> None:
+    class Shade(Enum):
+        RED = 1
+
+    # A basic of its own, which no setting of the field holds.
+    change("basic", Keeps(kept=Shade.RED))
+    member = gives(Member, "a", Told())
+    gives(Member, "b", Keeps(kept=member))
+    gives(setattr, Shade.RED, "seen", [])
+    claim = said(Member, "b", Keeps(kept=member))
+    assert claim == "DefinitionError: b: must be a field that can't change"

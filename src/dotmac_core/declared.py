@@ -34,8 +34,9 @@ class Declaration[Given, Taken](KeepsIdentity):
     place: object
     #: Python fills this in when the class is made.
     name: str = ""
-    #: The class of its values as its member keeps it; the schema fills this in.
-    _of: type[object] = part(init=False, repr=False, compare=False, default=object)
+    #: The class of its values as its member keeps it: written once, by the class
+    #: that was made of this declaration.
+    _of: type[object] | None = part(init=False, repr=False, compare=False, default=None)
 
     def __set_name__(self, owner: type[object], name: str) -> None:
         """Learn the name, once: a second use is refused by the class itself."""

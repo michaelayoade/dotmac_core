@@ -83,7 +83,7 @@ class Spelling:
 class Said:
     """What a kind said of itself when it was declared, after it was judged.
 
-    Nothing is looked into here, so only ``check_kind`` makes one.
+    Its written type is not looked into, so only ``check_kind`` makes one.
     """
 
     value_type: type[object]
@@ -389,8 +389,14 @@ def _inside(value: object) -> tuple[object, ...] | None:
         # stands on is not something put there.
         below = _in_bases(value)
         return None if below is None else (*below, *_kept_under(value, "_value_"))
-    if type(value) is Spelling or type(value) is Said:
+    if type(value) is Spelling:
         return ()
+    if type(value) is Said:
+        # Its ``basic`` is read for its settings, so it is looked into. The class is
+        # the program's own. The written type only says which class that is, was
+        # judged so, and no rule is read from it; Python's alias with brackets would
+        # count as changeable, whatever stands in it.
+        return (value.basic,)
     if _is_one_of(type(value), _FIXED_TOO) or is_class(value):
         return ()
     for look in (_in_python, _in_time):
