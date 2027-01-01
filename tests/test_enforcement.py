@@ -2734,22 +2734,109 @@ def test_a_part_that_runs_too_long_is_never_noticed(
     assert (seen.outcome, len(seen.runs)) == ("ran too long", runs)
 
 
+#: Of the module; with the fault its process ends, the first time or every time.
+DIES_ONCE = """
+import os
+from pathlib import Path
+
+def test_once():
+    import thing
+
+    if thing.limit() != 1:
+        seen = Path(__file__).with_name("seen_{0}")
+        first = not seen.exists()
+        seen.write_text("")
+        if first:
+            os._exit(1)
+        assert {1}
+"""
+BROKE_AROUND = SETUP.replace("def test_one(one):", "def test_around(one):")
+
+
+def _of_parts(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, *suite: str
+) -> faults.Seen:
+    names = ("test_a", "test_b", "test_c")[: len(suite)]
+    files = dict(zip(names, suite, strict=True))
+    path = _made_up_parts(tmp_path, monkeypatch, **files)
+    bases = faults.baselines()
+    assert [one.why for one in bases] == [""] * len(suite)
+    return faults.outcome(path, WRONG, *bases)
+
+
+def _failed_in(part: str) -> str:
+    return f"tests/units/{part}.py::test_limit"
+
+
+# What one part breaks or hangs, no assertion of another part makes up for.
+@pytest.mark.parametrize(
+    ("suite", "expected", "runs"),
+    [
+        ((GONE, FAILS), "no report", 2),
+        ((STOPPED, FAILS), "cut short", 2),
+        ((VANISHES, FAILS), "no tests", 2),
+        ((STOPS, GONE, FAILS), "no report", 3),
+        ((DIES_ONCE.format("a", "True"), FAILS), "no report", 2),
+    ],
+    ids=[
+        "its process dies",
+        "it is interrupted",
+        "its tests are gone",
+        "it dies in the second run",
+        "it dies once, then passes",
+    ],
+)
+def test_a_part_that_is_lost_is_never_overruled(
+    suite: tuple[str, ...],
+    expected: str,
+    runs: int,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    seen = _of_parts(tmp_path, monkeypatch, *suite)
+    assert (seen.outcome, len(seen.runs)) == (expected, runs)
+
+
+def test_a_part_that_dies_once_and_then_asserts_is_noticed_and_says_so(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Today's rule for one and the same fault: the second run of that part."""
+    suite = (DIES_ONCE.format("a", "False"), PASSES)
+    seen = _of_parts(tmp_path, monkeypatch, *suite)
+    assert (seen.outcome, seen.test, len(seen.runs)) == (
+        "noticed",
+        "tests/units/test_a.py::test_once",
+        2,
+    )
+    assert "| first run: no report, tests/units/test_a.py::test_once" in seen.said
+
+
+# A part that didn't load, or that raised, doesn't keep an assertion from counting:
+# today's rule, where one run of all tests goes on after a file that didn't load.
 @pytest.mark.parametrize(
     "broken",
-    [STOPS, RAISES, GONE],
-    ids=["does not load", "raises", "its process dies"],
+    [STOPS, RAISES, BROKE_AROUND],
+    ids=["does not load", "raises", "breaks around a test"],
 )
 def test_a_part_that_fails_otherwise_does_not_stop_another_from_noticing(
     broken: str, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    path = _made_up_parts(tmp_path, monkeypatch, test_a=broken, test_b=FAILS)
-    seen = faults.outcome(path, WRONG, *faults.baselines())
-    assert (seen.outcome, seen.test) == (
-        "noticed",
-        "tests/units/test_b.py::test_limit",
-    )
+    seen = _of_parts(tmp_path, monkeypatch, broken, FAILS)
     # The quick run ends at the first part; both are then run again.
-    assert len(seen.runs) == 3
+    assert (seen.outcome, seen.test, len(seen.runs)) == (
+        "noticed",
+        _failed_in("test_b"),
+        3,
+    )
+
+
+# A run ends at the first assertion: what comes after it isn't run, as today.
+@pytest.mark.parametrize("later", [GONE, SLOW], ids=["would die", "would hang"])
+def test_a_part_after_the_one_that_notices_is_not_run(
+    later: str, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    seen = _of_parts(tmp_path, monkeypatch, FAILS, later)
+    assert (seen.outcome, len(seen.runs)) == ("noticed", 1)
 
 
 @pytest.mark.parametrize(
@@ -2760,7 +2847,7 @@ def test_a_part_that_fails_otherwise_does_not_stop_another_from_noticing(
         ((STOPS, RAISES), "raised", 3),
         ((RAISES, STOPS), "raised", 3),
         ((STOPS, OWN_PASSES), "did not load", 3),
-        ((GONE, RAISES), "no report", 3),
+        ((GONE, RAISES), "no report", 2),
         ((RAISES, GONE), "no report", 3),
     ],
     ids=[
