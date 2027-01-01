@@ -153,14 +153,25 @@ def told(where: str, rule: str) -> str:
     return f"DefinitionError: {where}: {rule}"
 
 
-def differs(held: str, given: str) -> str | None:
+#: How a structure at each place is named: a way back whole, others by the link.
+NAMED: dict[str, str] = {
+    "way target": f"{HERE}.ref.marks",
+    "tree": f"{HERE}.up",
+    "owned": f"{HERE}.home",
+    "way source": f"{HOME}.sample.branches",
+    "way to itself": f"{HERE}.kids",
+}
+
+
+def differs(held: str, given: str, place: str) -> str | None:
     """What a structure about ``given`` is told where the registry has ``held``."""
     (mine, my_class), (other, other_class) = counted(held), counted(given)
     if mine != other:
-        return told(HERE, f"must be described in revision {mine}, not {other}")
+        rule = f"must be described in revision {mine}, not {other}"
+        return told(HERE, f"{rule}, as {NAMED[place]} says")
     if my_class != other_class:
         rule = "must be described with the class that is in the registry"
-        return told(HERE, rule)
+        return told(HERE, f"{rule}, unlike {NAMED[place]}")
     return None
 
 
@@ -229,7 +240,7 @@ def expected(place: str, presence: str, held: str, given: str) -> str:
         same = there and counted(held) == counted(given)
         return "made" if same else missing
     if there:
-        return differs(held, given) or "made"
+        return differs(held, given, place) or "made"
     called = "hub.home.sample.branches" if place == "way source" else f"{HERE}.kids"
     dangling = told(called, f"must have both ends, and {HERE} isn't there")
     return {"way target": "made", "tree": missing, "owned": missing}.get(
@@ -349,8 +360,10 @@ def test_two_forms_said_of_an_absent_doctype() -> None:
         (a, a_class), (b, b_class) = counted(one), counted(other)
         if a != b:
             low, high = sorted((a, b))
+            at = ("aa", "bb") if a < b else ("bb", "aa")
+            rule = f"must be described in one revision, not {low}, as {HERE}.{at[0]}"
             want = told(
-                HERE, f"must be described in one revision, not {low} and {high}"
+                HERE, f"{rule}.marks says, and {high}, as {HERE}.{at[1]}.marks says"
             )
         elif a_class != b_class:
             who = f"{HERE}.aa.marks and {HERE}.bb.marks"
@@ -379,12 +392,13 @@ def test_two_forms_said_of_a_doctype_that_is_there(held: str) -> None:
     for one, other in product(forms, others):
         tree = structures_at("tree", gives(lambda: forms[one]))  # noqa: B023  # called at once, in the loop
         given = (*tree, *structures_at("way source", gives(lambda: others[other])))  # noqa: B023  # called at once, in the loop
-        wrong = [n for n in (one, other) if counted(n)[0] != counted(held)[0]]
+        # The way back's name is the lower one, so it is asked first.
+        sayings = ((other, "way source"), (one, "tree"))
+        wrong = [at for at in sayings if counted(at[0])[0] != counted(held)[0]]
         if wrong:
-            lowest = min(wrong, key=lambda name: counted(name)[0])
-            want = differs(held, lowest)
+            want = differs(held, *min(wrong, key=lambda at: counted(at[0])[0]))
         else:
-            want = differs(held, one) or differs(held, other) or "made"
+            want = differs(held, *sayings[0]) or differs(held, *sayings[1]) or "made"
         got = said(Graph, registry, given)
         assert got == want, (one, other)
         answers.add(str(want))
@@ -420,13 +434,18 @@ def test_none_to_three_revisions_said_of_one_key(there: int) -> None:
                 for revision, source, at in zip(said_of, marks, modules, strict=False)
             )
             wrong = sorted(set(said_of) - {there})
+            saying = list(zip(said_of, modules, strict=False))
+            says = {
+                number: f"{HERE}.{min(at for n, at in saying if n == number)}.marks"
+                for number in wrong
+            }
             if there and wrong:
                 rule = f"must be described in revision {there}, not {wrong[0]}"
-                want = told(HERE, rule)
+                want = told(HERE, f"{rule}, as {says[wrong[0]]} says")
             elif not there and len(wrong) > 1:
                 low, high = wrong[:2]
-                rule = f"must be described in one revision, not {low} and {high}"
-                want = told(HERE, rule)
+                rule = f"must be described in one revision, not {low}, as {says[low]}"
+                want = told(HERE, f"{rule} says, and {high}, as {says[high]} says")
             else:
                 want = "made"
             got = said(Graph, registry, given, may)

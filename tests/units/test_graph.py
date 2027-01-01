@@ -1694,7 +1694,9 @@ def test_qa_6_r5_a_way_back_over_a_field_that_is_gone() -> None:
     )
     assert got == want
     assert refused((the_node(), renamed), (items_back(),)) == told(
-        "sample.item", "must be described with the class that is in the registry"
+        "sample.item",
+        "must be described with the class that is in the registry, "
+        "unlike sample.node.items",
     )
 
 
@@ -1706,20 +1708,24 @@ def test_qa_5_r5_another_revision() -> None:
     item = stale(Item(), "sample.item")
     given = (gives(Owned, item, by=Item().node, order=Item().position),)
     assert refused((the_node(), the_item()), given) == told(
-        "sample.item", "must be described in revision 1, not 2"
+        "sample.item",
+        "must be described in revision 1, not 2, as sample.item.node says",
     )
     assert graph((the_node(), item), given)
     node = stale(Node(), "sample.node")
     tree = gives(Tree, node, by=Node().parent)
     assert refused((the_node(), the_item()), (tree,)) == told(
-        "sample.node", "must be described in revision 1, not 2"
+        "sample.node",
+        "must be described in revision 1, not 2, as sample.node.parent says",
     )
     back = gives(Reverse, node, "items", the_item(), by=Item().node)
     assert refused((the_node(), the_item()), (back,)) == told(
-        "sample.node", "must be described in revision 1, not 2"
+        "sample.node",
+        "must be described in revision 1, not 2, as sample.node.items says",
     )
     assert refused((node, the_item()), (items_back(),)) == told(
-        "sample.node", "must be described in revision 2, not 1"
+        "sample.node",
+        "must be described in revision 2, not 1, as sample.node.items says",
     )
 
 
@@ -1780,7 +1786,8 @@ def test_r5_a_stale_source_of_an_inactive_way_back() -> None:
     old = new_define("measure.mark", 2, Foreign()).doctype
     back = gives(Reverse, the_node(), "marks", old, by=Foreign().near)
     assert refused((foreign_mark(),), (back,), ("sample",)) == told(
-        "measure.mark", "must be described in revision 1, not 2"
+        "measure.mark",
+        "must be described in revision 1, not 2, as sample.node.measure.marks says",
     )
 
 
@@ -1788,7 +1795,9 @@ def test_r5_another_record() -> None:
     other = new_define("sample.node", 1, OtherNode()).doctype
     tree = gives(Tree, the_node(), by=Node().parent)
     assert refused((other,), (tree,)) == told(
-        "sample.node", "must be described with the class that is in the registry"
+        "sample.node",
+        "must be described with the class that is in the registry, "
+        "unlike sample.node.parent",
     )
 
 
@@ -1890,7 +1899,10 @@ def test_r4c_a_small_world(beside: tuple[str, ...]) -> None:
         claims = {one for one in (first, second, *shown) if one is not Record}
         if revisions[0] != revisions[1]:
             assert said_of == told(
-                "measure.point", "must be described in one revision, not 1 and 2"
+                "measure.point",
+                "must be described in one revision, not 1, "
+                "as measure.point.sample.nears says, and 2, "
+                "as measure.point.sample.fars says",
             )
         elif len(claims) > 1:
             assert said_of == told(
@@ -2286,7 +2298,8 @@ def test_r5a_the_rules_of_the_ends_in_their_order() -> None:
     # A revision, before a class.
     for order in permutations((old, other)):
         assert refused(here, order) == told(
-            "sample.item", "must be described in revision 1, not 2"
+            "sample.item",
+            "must be described in revision 1, not 2, as sample.item.node says",
         )
     # A class, before a field of the same name.
     alpha, _, _, ways = two_authors()
@@ -2294,7 +2307,9 @@ def test_r5a_the_rules_of_the_ends_in_their_order() -> None:
     named = new_define("sample.node", 1, Node(), schema=more).doctype
     for order in permutations((gives(lambda: ways[0]), other)):
         assert refused((named, the_item(), alpha, kept()), order) == told(
-            "sample.tree", "must be described with the class that is in the registry"
+            "sample.tree",
+            "must be described with the class that is in the registry, "
+            "unlike sample.tree.up",
         )
 
 
@@ -2345,7 +2360,8 @@ def test_r5a_three_revisions() -> None:
     given = (new_tree(kept(2), by=Kept().up), new_tree(kept(3), by=Kept().up))
     for order in permutations(given):
         assert refused((kept(),), order) == told(
-            "sample.tree", "must be described in revision 1, not 2"
+            "sample.tree",
+            "must be described in revision 1, not 2, as sample.tree.up says",
         )
 
 
@@ -2383,11 +2399,17 @@ def test_r5a_revisions_of_an_absent_doctype_and_one_that_is_there() -> None:
     old = new_owned(stale_item, by=Item().node, order=Item().position)
     for order in permutations(ways):
         assert refused((mine,), order, ("measure",)) == told(
-            "measure.point", "must be described in one revision, not 1 and 2"
+            "measure.point",
+            "must be described in one revision, not 1, "
+            "as measure.point.sample.near says, and 2, "
+            "as measure.point.sample.far says",
         )
     for order in permutations((*ways[:2], old)):
         assert refused((mine, the_node(), the_item()), order, ("measure",)) == told(
-            "measure.point", "must be described in one revision, not 1 and 2"
+            "measure.point",
+            "must be described in one revision, not 1, "
+            "as measure.point.sample.near says, and 2, "
+            "as measure.point.sample.far says",
         )
 
 
@@ -2455,7 +2477,7 @@ def test_a_later_description_of_a_present_doctype_counts() -> None:
     wrong_one = new_define(anew("sample.tree"), 2, Kept()).doctype
     given = (new_tree(right, by=Kept().up), new_tree(wrong_one, by=Kept().up))
     assert refused((kept(),), given) == told(
-        "sample.tree", "must be described in revision 1, not 2"
+        "sample.tree", "must be described in revision 1, not 2, as sample.tree.up says"
     )
 
 
@@ -2607,8 +2629,13 @@ def test_r5a_a_revision_too_long_to_show() -> None:
     newer = new_tree(kept(HUGE), by=Kept().up)
     older = new_tree(kept(), by=Kept().up)
     rule = "must be described in revision"
-    assert refused((kept(),), (newer,)) == told("sample.tree", f"{rule} 1, not int")
-    assert refused((kept(HUGE),), (older,)) == told("sample.tree", f"{rule} int, not 1")
+    says = "as sample.tree.up says"
+    assert refused((kept(),), (newer,)) == told(
+        "sample.tree", f"{rule} 1, not int, {says}"
+    )
+    assert refused((kept(HUGE),), (older,)) == told(
+        "sample.tree", f"{rule} int, not 1, {says}"
+    )
     made = graph((kept(HUGE),), (newer,))
     got = [gives(lambda: row[3]) for row in links(made)]  # noqa: B023  # called at once, in the loop
     want = [Bond.PARENT]
@@ -2617,11 +2644,11 @@ def test_r5a_a_revision_too_long_to_show() -> None:
 
 @pytest.mark.parametrize(
     ("numbers", "told_as"),
-    [((1, HUGE), "1 and int"), ((HUGE, HUGE + 1), "int and int")],
+    [((1, HUGE), ("1", "int")), ((HUGE, HUGE + 1), ("int", "int"))],
     ids=["one", "two"],
 )
 def test_r5a_two_revisions_too_long_of_an_absent_doctype(
-    numbers: tuple[int, int], told_as: str
+    numbers: tuple[int, int], told_as: tuple[str, str]
 ) -> None:
     both = two_of(Point(), Point())
     ways = tuple(
@@ -2633,8 +2660,12 @@ def test_r5a_two_revisions_too_long_of_an_absent_doctype(
         )
         for number, name in zip(numbers, ("nears", "fars"), strict=True)
     )
+    first, other = told_as
     assert refused((both,), ways, ("measure",)) == told(
-        "measure.point", f"must be described in one revision, not {told_as}"
+        "measure.point",
+        f"must be described in one revision, not {first}, "
+        f"as measure.point.sample.nears says, and {other}, "
+        "as measure.point.sample.fars says",
     )
 
 
@@ -2645,7 +2676,8 @@ def test_r5a_a_long_revision_of_a_higher_key_hides_nothing() -> None:
     long = new_tree(kept(HUGE), by=Kept().up)
     for order in permutations((stale_item, long)):
         assert refused((the_node(), the_item(), kept()), order) == told(
-            "sample.item", "must be described in revision 1, not 2"
+            "sample.item",
+            "must be described in revision 1, not 2, as sample.item.node says",
         )
 
 
@@ -3155,7 +3187,8 @@ def test_of_two_keys_that_are_alike_the_lower_is_told(lower: str, higher: str) -
             first, "must be in the registry"
         )
         assert refused((*kinds, point), stale_ones[::turn]) == told(
-            first, "must be described in revision 1, not 2"
+            first,
+            f"must be described in revision 1, not 2, as {first}.up says",
         )
     other_classes = tuple(
         new_tree(again[0], by=again[2])
@@ -3165,7 +3198,9 @@ def test_of_two_keys_that_are_alike_the_lower_is_told(lower: str, higher: str) -
     )
     for turn in (1, -1):
         assert refused((*kinds, point), other_classes[::turn]) == told(
-            first, "must be described with the class that is in the registry"
+            first,
+            "must be described with the class that is in the registry, "
+            f"unlike {first}.up",
         )
     spots = (spot_of(f"crm.{lower}"), spot_of(f"crm.{higher}"))
     for turn in (1, -1):
@@ -3418,11 +3453,16 @@ def test_of_two_keys_each_is_judged_by_its_own(wanted: str, other: str) -> None:
     # A revision, and a class: told of the key that has the fault, with its numbers.
     for key, number, told_as in ((wanted, 1, 3), (other, 2, 4)):
         stale_one = up_tree(gives(lambda: spot_in(key, told_as)[0]))  # noqa: B023  # called at once, in the loop
-        rule = f"must be described in revision {gives(lambda: number)}, not {told_as}"  # noqa: B023  # called at once, in the loop
+        rule = (
+            f"must be described in revision {gives(lambda: number)}, not {told_as}, "  # noqa: B023  # called at once, in the loop
+            f"as {key}.up says"
+        )
         right = up_tree(theirs if key == wanted else mine)
         assert refused(both, (stale_one, right)) == told(key, rule)
         wrong_class = up_tree(gives(lambda: spot_in(key, number)[0]))  # noqa: B023  # called at once, in the loop
-        rule = "must be described with the class that is in the registry"
+        rule = (
+            f"must be described with the class that is in the registry, unlike {key}.up"
+        )
         assert refused(both, (wrong_class, right)) == told(key, rule)
     stale_both = (
         up_tree(gives(lambda: spot_in(wanted, 3)[0])),
@@ -3435,10 +3475,14 @@ def test_of_two_keys_each_is_judged_by_its_own(wanted: str, other: str) -> None:
     numbers = "1, not 3" if low == wanted else "2, not 4"
     for turn in (1, -1):
         got = refused(both, gives(lambda: stale_both[::turn]))  # noqa: B023  # called at once, in the loop
-        want = told(low, f"must be described in revision {numbers}")
+        want = told(low, f"must be described in revision {numbers}, as {low}.up says")
         assert got == want
         got = refused(both, gives(lambda: classes[::turn]))  # noqa: B023  # called at once, in the loop
-        want = told(low, "must be described with the class that is in the registry")
+        want = told(
+            low,
+            "must be described with the class that is in the registry, "
+            f"unlike {low}.up",
+        )
         assert got == want
     # A field of the one is none of the other.
     seek, near, _ = seek_of("alpha.seek", wanted)
@@ -3471,7 +3515,9 @@ def test_of_two_keys_each_is_judged_by_its_own(wanted: str, other: str) -> None:
     )
     kinds = (far, farer, more)
     assert refused(kinds, (*ways, up_tree(mine)), absent) == told(
-        other, "must be described in one revision, not 1 and 5"
+        other,
+        f"must be described in one revision, not 1, as {other}.sample.ones says, "
+        f"and 5, as {other}.sample.fives says",
     )
     assert graph(kinds, ways[:1], absent)
     odd = new_way(new_define(other, 1, Other()).doctype, "ones", far, by=far_near)
@@ -3481,7 +3527,11 @@ def test_of_two_keys_each_is_judged_by_its_own(wanted: str, other: str) -> None:
     )
     # Two class faults in other words, of which the lower key's is told.
     lower = (
-        told(wanted, "must be described with the class that is in the registry")
+        told(
+            wanted,
+            "must be described with the class that is in the registry, "
+            f"unlike {wanted}.up",
+        )
         if wanted < other
         else told(other, lowest(f"{other}.sample.ones", "sample.far.near"))
     )
@@ -3960,7 +4010,9 @@ def test_a_twin_of_the_class_in_the_registry_describes_nothing() -> None:
     near, by = one_link_to_measure(mine)
     rule = "must be described with the class that is in the registry"
     about_point = new_way(twin, "nears", near, by=by)
-    assert refused((near, point), (about_point,)) == told("measure.point", rule)
+    assert refused((near, point), (about_point,)) == told(
+        "measure.point", f"{rule}, unlike measure.point.sample.nears"
+    )
     # The source of a way back, a tree and an owned row.
     first, second = (
         seek_of("sample.seek", "sample.home"),
@@ -3968,11 +4020,20 @@ def test_a_twin_of_the_class_in_the_registry_describes_nothing() -> None:
     )
     home = spot_of("sample.home")
     here = (gives(lambda: first[0]), home)
-    for given in (
-        new_way(home, "seeks", gives(lambda: second[0]), by=gives(lambda: second[1])),
-        new_tree(gives(lambda: second[0]), by=gives(lambda: second[2])),
+    for given, place in (
+        (
+            new_way(
+                home, "seeks", gives(lambda: second[0]), by=gives(lambda: second[1])
+            ),
+            "sample.home.seeks",
+        ),
+        (
+            new_tree(gives(lambda: second[0]), by=gives(lambda: second[2])),
+            "sample.seek.up",
+        ),
     ):
-        assert refused(here, (given,)) == told("sample.seek", rule)
+        want = told("sample.seek", f"{rule}, unlike {place}")
+        assert refused(here, (given,)) == want
     rows = [row_of("sample.row") for _ in range(2)]
     measure = spot_of("measure.point")
     meant = spot_of("sample.home")
@@ -4076,7 +4137,11 @@ def test_what_an_older_source_says_of_a_missing_key_is_judged_under_that_key(
             (2, "ys", gives(lambda: older[2])),
         )
     )
-    said_of = told(missing, "must be described in one revision, not 1 and 2")
+    said_of = told(
+        missing,
+        f"must be described in one revision, not 1, as {missing}.zz.xs says, "
+        f"and 2, as {missing}.zz.ys says",
+    )
     for given in (ways, ways[::-1]):
         got = refused((gives(lambda: newer[0]), other), given, ("q",))
         assert got == said_of
@@ -4551,3 +4616,116 @@ def test_a_circle_that_an_extension_adds_with_a_default() -> None:
         ("sample.a", "after", "sample.b"),
         ("sample.b", "alpha.back", "sample.a"),
     ]
+
+
+# DEC-043, 4: who says an old revision or another class is named.
+
+
+def item_in(revision: int) -> AnyDocType:
+    return new_define("sample.item", revision, Item()).doctype
+
+
+def owned_at(doctype: AnyDocType) -> Structure:
+    own = vars(doctype.record)
+    return new_owned(doctype, by=own["node"], order=own["position"])
+
+
+def back_at(doctype: AnyDocType) -> Structure:
+    return new_way(the_node(), "items", doctype, by=vars(doctype.record)["node"])
+
+
+def other_item() -> AnyDocType:
+    """``sample.item`` in the revision of the registry, with another class."""
+
+    def build() -> AnyDocType:
+        class Item(Record):
+            node: Declared[Ref[Node()]] = field(Link("sample.node", Ref[Node()]))
+            position: Declared[int] = field(IntegerField())
+
+        return new_define("sample.item", 2, Item).doctype
+
+    return gives(build)
+
+
+OLD = "must be described in revision 2, not"
+ELSE = "must be described with the class that is in the registry, unlike"
+
+
+#: Who says what is wrong, in the cases of the design.
+SAID = (
+    "owned",
+    "back",
+    "both",
+    "the lower revision",
+    "too long to show",
+    "another class",
+    "another class, said by the higher name",
+    "another class, said by both",
+    "right",
+)
+
+
+def said_case(case: str) -> tuple[tuple[Structure, ...], str]:
+    def build() -> tuple[tuple[Structure, ...], str]:
+        old, here, other = item_in(1), item_in(2), other_item()
+        cases: dict[str, tuple[tuple[Structure, ...], str]] = {
+            "owned": ((owned_at(old),), f"{OLD} 1, as sample.item.node says"),
+            "back": ((back_at(old),), f"{OLD} 1, as sample.node.items says"),
+            "both": (
+                (owned_at(old), back_at(old)),
+                f"{OLD} 1, as sample.item.node says",
+            ),
+            "the lower revision": (
+                (owned_at(item_in(3)), back_at(old)),
+                f"{OLD} 1, as sample.node.items says",
+            ),
+            "too long to show": (
+                (owned_at(item_in(HUGE)),),
+                f"{OLD} int, as sample.item.node says",
+            ),
+            "another class": ((owned_at(other),), f"{ELSE} sample.item.node"),
+            "another class, said by the higher name": (
+                (owned_at(here), back_at(other)),
+                f"{ELSE} sample.node.items",
+            ),
+            "another class, said by both": (
+                (owned_at(other), back_at(other)),
+                f"{ELSE} sample.item.node",
+            ),
+            "right": ((owned_at(here), back_at(here)), ""),
+        }
+        assert tuple(cases) == SAID
+        return cases[case]
+
+    return gives(build)
+
+
+@pytest.mark.parametrize("case", SAID)
+def test_who_says_it_is_named(case: str) -> None:
+    given, rule = said_case(case)
+    want = told("sample.item", rule) if rule else "made"
+    kinds = (the_node(), item_in(2))
+    for order in (given, gives(lambda: given[::-1])):
+        got = refused(kinds, order)
+        assert got == want
+
+
+def test_who_says_it_of_an_absent_doctype() -> None:
+    both = two_of(Point(), Point())
+    ways = tuple(
+        new_way(
+            new_define("measure.point", number, Point()).doctype,
+            name,
+            both,
+            by=vars(both.record)[link],
+        )
+        for number, name, link in ((2, "as", "near"), (1, "bs", "far"))
+    )
+    want = told(
+        "measure.point",
+        "must be described in one revision, not 1, "
+        "as measure.point.sample.bs says, and 2, as measure.point.sample.as says",
+    )
+    for order in (ways, ways[::-1]):
+        got = refused((both,), order, ("measure",))
+        assert got == want

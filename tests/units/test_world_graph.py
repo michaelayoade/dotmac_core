@@ -197,17 +197,30 @@ def of_ends(ways: list[Way], kinds: set[str], sample: str) -> str:
     return f"{target}.{whole}: must have both ends, and {lost} isn't there"
 
 
+def lowest_saying(ways: list[Way], key: str, number: int) -> str:
+    """Name the lowest way back that says this revision of this key."""
+    return min(
+        f"{way[0]}.{way[1]}" for way in ways if way[0] == key and way[4] == number
+    )
+
+
 def of_revisions(ways: list[Way], measure: str, sample: str) -> str:
     """Revisions of every key come before any class; the lowest key first."""
     numbers = {way[4] for way in ways if way[0] == "measure.point"}
+    says = {number: lowest_saying(ways, "measure.point", number) for number in numbers}
     if measure == "there" and 2 in numbers:
-        return "measure.point: must be described in revision 1, not 2"
+        rule = "must be described in revision 1, not 2"
+        return f"measure.point: {rule}, as {says[2]} says"
     if measure != "there" and len(numbers) > 1:
-        return "measure.point: must be described in one revision, not 1 and 2"
+        rule = f"must be described in one revision, not 1, as {says[1]} says"
+        return f"measure.point: {rule}, and 2, as {says[2]} says"
+    old = "must be described in revision 1, not 2"
     if sample == "two in revision 2":
-        return "sample.node: must be described in revision 1, not 2"
-    if sample in ("owned in revision 2", "kids of revision 2"):
-        return "sample.row: must be described in revision 1, not 2"
+        return f"sample.node: {old}, as sample.node.parent says"
+    if sample == "owned in revision 2":
+        return f"sample.row: {old}, as sample.row.node says"
+    if sample == "kids of revision 2":
+        return f"sample.row: {old}, as sample.node.kids says"
     return ""
 
 
@@ -215,8 +228,9 @@ def of_classes(ways: list[Way], links: list[Row_], measure: str, sample: str) ->
     """Classes, and last the names of fields."""
     registry = "must be described with the class that is in the registry"
     about = [way for way in ways if way[0] == "measure.point"]
-    if measure == "there" and any(way[5] != "Point" for way in about):
-        return f"measure.point: {registry}"
+    unlike = [f"{way[0]}.{way[1]}" for way in about if way[5] != "Point"]
+    if measure == "there" and unlike:
+        return f"measure.point: {registry}, unlike {min(unlike)}"
     if measure != "there":
         classes = {
             "right": "Point",
@@ -234,7 +248,7 @@ def of_classes(ways: list[Way], links: list[Row_], measure: str, sample: str) ->
                 rule = "must be described with one class, not those of"
                 return f"measure.point: {rule} {first} and {second}"
     if sample == "tree of another class":
-        return f"sample.node: {registry}"
+        return f"sample.node: {registry}, unlike sample.node.parent"
     if sample == "name of a field":
         return "sample.node.alpha.notes: must not be a field too"
     return ""
@@ -775,6 +789,13 @@ def reckoned_apart(
     return active, inactive
 
 
+def lowest_saying_of(ways: list[Said], key: str, number: int) -> str:
+    """The same in these worlds, where a way back is told by its parts."""
+    return min(
+        f"{way[0]}.{way[1]}" for way in ways if way[0] == key and way[4] == number
+    )
+
+
 def revisions_apart(kinds: Present, ways: list[Said]) -> str:
     for key in sorted({way[0] for way in ways}):
         said_of = {way[4] for way in ways if way[0] == key}
@@ -782,10 +803,16 @@ def revisions_apart(kinds: Present, ways: list[Said]) -> str:
             others = sorted(said_of - {kinds[key][0]})
             if others:
                 rule = f"must be described in revision {kinds[key][0]}"
-                return f"{key}: {rule}, not {others[0]}"
+                says = lowest_saying_of(ways, key, others[0])
+                return f"{key}: {rule}, not {others[0]}, as {says} says"
         elif len(said_of) > 1:
             first, other = sorted(said_of)[:2]
-            return f"{key}: must be described in one revision, not {first} and {other}"
+            said = [
+                f"{one}, as {lowest_saying_of(ways, key, one)} says"
+                for one in (first, other)
+            ]
+            rule = f"must be described in one revision, not {said[0]}"
+            return f"{key}: {rule}, and {said[1]}"
     return ""
 
 
@@ -794,9 +821,10 @@ def classes_apart(kinds: Present, links: list[Stated], ways: list[Said]) -> str:
     for key in sorted(keys):
         said_of = [(f"{way[0]}.{way[1]}", way[5]) for way in ways if way[0] == key]
         if key in kinds:
-            if any(cls != kinds[key][1] for _, cls in said_of):
+            unlike = [name for name, cls in said_of if cls != kinds[key][1]]
+            if unlike:
                 rule = "must be described with the class that is in the registry"
-                return f"{key}: {rule}"
+                return f"{key}: {rule}, unlike {min(unlike)}"
             continue
         said_of += [
             (f"{start}.{by}", written)
