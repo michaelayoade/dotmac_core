@@ -11,7 +11,7 @@ from enum import Enum, Flag
 from functools import cache
 from operator import eq, ne
 from types import SimpleNamespace
-from typing import ClassVar, final, override
+from typing import ClassVar, cast, final, override
 
 import pytest
 from fixed import (
@@ -681,14 +681,74 @@ def test_a_move_goes_between_states_of_this_choice(
         assert str(heard) == rule
 
 
-@pytest.mark.parametrize("after", [State.READY, State.DONE])
-def test_a_code_leaves_a_state_once(after: State) -> None:
+@pytest.mark.parametrize(
+    ("after", "ends"),
+    [
+        (State.READY, "not again to READY"),
+        (State.DONE, "not both to READY and to DONE"),
+    ],
+)
+def test_a_code_leaves_a_state_once(after: State, ends: str) -> None:
     moves = (
         gives(Move, "end", State.NEW, State.READY),
         gives(Move, "end", State.NEW, after),
     )
     heard = refuses(DefinitionError, unjudged, the().CORRECT, *moves)
-    assert str(heard) == "end: must leave NEW once"
+    assert str(heard) == f"end: must leave NEW once in sample.node, {ends}"
+    assert heard.setting == "end"
+
+
+def test_one_move_given_twice_leaves_its_state_twice() -> None:
+    move = gives(Move, "end", State.NEW, State.READY)
+    heard = refuses(DefinitionError, unjudged, move, move)
+    rule = "must leave NEW once in sample.node, not again to READY"
+    assert str(heard) == f"end: {rule}"
+
+
+#: The first fault in the order of the moves, each move judged whole before the next.
+FIRST_FAULTS: list[tuple[Callable[[], tuple[Move[State, State], ...]], str]] = [
+    (
+        lambda: (
+            Move("go", State.NEW, State.READY),
+            Move("on", State.READY, State.DONE),
+            Move("on", State.READY, State.NEW),
+            Move("go", State.NEW, State.DONE),
+        ),
+        "on: must leave READY once in sample.node, not both to DONE and to NEW",
+    ),
+    (
+        lambda: (
+            Move("go", State.NEW, State.READY),
+            Move("go", State.NEW, State.DONE),
+            Move("on", State.READY, cast("State", Other.NEW)),
+        ),
+        "go: must leave NEW once in sample.node, not both to READY and to DONE",
+    ),
+    (
+        lambda: (
+            Move("go", State.NEW, State.READY),
+            Move("on", State.READY, cast("State", Other.NEW)),
+            Move("go", State.NEW, State.DONE),
+        ),
+        "on: must go from a state to a state of State",
+    ),
+    (
+        lambda: (
+            Move("go", State.NEW, State.READY),
+            Move("go", State.NEW, cast("State", Other.NEW)),
+        ),
+        "go: must go from a state to a state of State",
+    ),
+]
+
+
+@pytest.mark.parametrize(("make", "words"), FIRST_FAULTS)
+def test_the_first_fault_of_the_moves_is_told(
+    make: Callable[[], tuple[Move[State, State], ...]], words: str
+) -> None:
+    moves = gives(make)
+    heard = refuses(DefinitionError, unjudged, *moves)
+    assert str(heard) == words
 
 
 NAME = "must be ASCII letters, digits and _, starting with a letter"
@@ -987,7 +1047,8 @@ def test_the_name_of_a_state_is_not_asked_of_it() -> None:
     assert "ONE -> TWO" in got_2
     again = gives(Move, "go", Shy.ONE, Shy.ONE)
     said = str(refuses(DefinitionError, unjudged_shy, kind, (go, again)))
-    assert said == "go: must leave ONE once"
+    rule = "must leave ONE once in sample.vague, not both to TWO and to ONE"
+    assert said == f"go: {rule}"
 
 
 def life_of(kind: DocType[Record], moves: tuple[Move[Shy, Shy], ...]) -> Lifecycle[Shy]:
