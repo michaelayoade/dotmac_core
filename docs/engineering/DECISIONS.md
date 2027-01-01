@@ -620,6 +620,16 @@ Apply these as mandatory pass/fail criteria in Gate 2 and at every later depende
 
 Reconsider if a real module cannot meet its contract with these boundaries or the stage evidence proves insufficient.
 
+**DEC-062 · 1 January 2027 · Close the production-composability documentation gaps without advancing implementation stages.** Authority: the owner’s direction to close the identified gaps on the master plan. Applies to the [production lifecycle contract](../../docs/product-line/LIFECYCLE.md), [thin-module framework](MODULE-DESIGN.md) and linked P4/P5 plans.
+
+- **Policy ownership is consistent:** the authorised customer administrator owns and activates live business policy and effective dates through capability operations. The host binds qualified mechanisms, providers, grants and technical configuration; it does not select live business policy. P4.2 uses immutable synthetic descriptors only; persisted, authorised policy activation starts at P4.3.
+- **P5 caller lifecycle includes mobile:** mobile and API wire contracts name supported client/server version pairs and compatibility evidence. Mobile-specific signing/distribution, updates, retirement, lost-device and local-data controls apply only when mobile is selected. Offline synchronization is not implied. CLI and other existing callers remain in scope.
+- **One lifecycle contract connects stages:** product receipt, installation/bootstrap, runtime readiness, deployment and rollback, migration, module disable/resume, cross-store recovery, operator journeys and retirement each name owner, preconditions, observed success, failure/recovery path and evidence. Product-specific RPO/RTO, drain, retention and provider decisions remain explicit inputs at their due P5 gates.
+- **Preserve effect semantics:** no remote provider I/O before commit; database changes and durable intent commit together; at-least-once publication keeps stable identity, bounded retry and reconciliation, with no exactly-once promise. Disabled modules do not silently discard committed pending work.
+- **Scope and status:** these are design and acceptance requirements, not claims of a running production system. P4/P5 remain subject to existing prerequisites. The documents create no implementation assignment, release/deployment authority or Core 0.1 reopening.
+
+Reconsider when a real product profile is selected or evidence shows a lifecycle transition is not sufficiently specified.
+
 ## Recording a material choice
 
 The coordinator adds an entry when a decision affects multiple assignments, changes a shared contract or priority, introduces significant cost or risk, or needs an authorised decision. Link an existing decision record instead of repeating it. Give new entries the next unused DEC number. Preserve earlier entries and cross-link superseding decisions. Record a pending recommendation as pending. Do not treat it as permission to proceed.

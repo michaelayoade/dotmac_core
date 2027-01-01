@@ -6,14 +6,14 @@ A capability is behaviour with a named owner. A feature is a choice visible to a
 
 ## First family · calendar decision fixture
 
-**Scope.** A headless caller requests a nominated day in a specific month. The host supplies an approved policy. The capability records the resulting decision with versioned provenance. The same module must serve callers who need a date and callers who allow omission. No scheduling, payment terms, holidays, recurrence engine, billing or real customer configuration.
+**Scope.** A headless caller requests a nominated day in a specific month. At P4.2, policy selection uses an immutable synthetic descriptor only, with no policy records or activation claim. At P4.3 and later, synthetic administrator setup activates the fixture policy through the module's authorised policy operations. The host selects supported mechanisms and supplies trusted context. At the persistent stage, the capability records the resulting decision with versioned provenance. The same module must serve callers who need a date and callers who allow omission. No scheduling, payment terms, holidays, recurrence engine, billing or real customer configuration.
 
 **Starting assets.** CAL-01 is locally qualified in `dotmac_domain/docs/evidence/CAL-01.md`. Its public contract is in `dotmac_domain/docs/specification/CAL-01.md`. The P4 module and extension are proposed fixtures. The names below are logical IDs for this design, with no corresponding release claim.
 
 | Stable ID | Family choice | Authority and delivery | Variation and proof |
 |---|---|---|---|
 | F1 · `decision` | Required in every member | `fixture.decision` owns the record and command. It calls `dotmac_month_days.place_day`. | Exact, moved and omitted results retain their meaning. Invalid input causes a typed refusal. P4 A–E. |
-| F2 · `missingDay` | Exactly one of `BACKWARD`, `OMIT`, `FORWARD` | The host selects a versioned fixture policy. CAL-01 supplies the calculation. The module owns how a successful outcome is stored. | Supply the policy explicitly. Test a short and a full month. P4 A–C and G. |
+| F2 · `missingDay` | Exactly one of `BACKWARD`, `OMIT`, `FORWARD` | P4.2 uses immutable synthetic descriptors only. At P4.3 and later, the synthetic customer administrator activates a scoped fixture-policy version through authorised module operations; the module resolves it. CAL-01 supplies the calculation. The module owns how a successful outcome is stored at the persistent stage. | Supply the immutable descriptor at P4.2; activate the fixture policy explicitly during administrator setup at P4.3 and later. Test a short and a full month. P4 A–C and G. |
 | F3 · `tag` | Optional extension, explicitly selected or excluded | `fixture.tag` owns a namespaced, optional text contribution to the decision and requires F1. It owns no decision writer. | When absent, a supplied tag is unknown. When present, authorised users may supply it at creation. It never changes the date. P4 D and F. |
 
 Shared technical prerequisites include Kernel contracts, a trusted host binding and strict checks. Persistence and effect delivery enter at the corresponding [P4 steps](../capability-plan/README.md#atomic-handoffs). They are obligations of the selected operation. A member cannot switch off isolation, checks, audit or transaction guarantees to become a smaller product.
