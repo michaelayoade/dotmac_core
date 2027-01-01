@@ -8,7 +8,7 @@ These cumulative internal qualification targets implement the [master roadmap](.
 |---|---|---|
 | Core 0.1 · typed values | K01, K02, K03, K04, K05 baseline, K05.1a, K05.1b, K05.1c | An independent package supplies a frozen Point or integer-pair field. An application constructs and validates typed records, defaults, nullable values and contributions without changing Core. |
 | Core 0.2 · declarations | K06a, K06b, K06c, K07a, K07b, K08a, K08b, K15a | A schema tool resolves immutable descriptions, identities, relationships and lifecycle rules and rejects an invalid graph. |
-| Core 0.3 · composition | K19a, K19b | An independent host composes two modules and extends one base differently in two isolated assemblies without Core edits. |
+| Core 0.3 · composition | K19a, K19b, K19.1 | An independent host composes two modules and extends one base differently in two isolated assemblies without Core edits. |
 | Core 0.4 · authority | K11.0, K11a, K11b, K12a, K13a, K13b | A headless host binds an actor to an authorised tenant and compiles row and field access, rejecting self-grants. Database enforcement begins at 0.5. |
 | Core 0.5 · internal storage | K09a, K10a, K09b, K12b, K10b, K09c, K10c, K12c, K07c, K09d | A separately installed adapter consumer migrates, upgrades and restores a synthetic composed database without web services, then verifies another internal write with tenant isolation and rollback. |
 | Core 0.6 · internal durable effects | K16a, K17a, K18a, K16b, K16c, K17b, K18b, K16d, K18c | An independent recording sink consumes committed outbox events through the worker boundary, survives a crash before acknowledgement and observes the same event ID on retry with durable acknowledgement. |
