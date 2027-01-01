@@ -4731,3 +4731,76 @@ def test_who_says_it_of_an_absent_doctype() -> None:
     for order in (ways, ways[::-1]):
         got = refused((both,), order, ("measure",))
         assert got == want
+
+
+def quoting_itself(key: str) -> AnyDocType:
+    """A record at the top level, as it says, that names itself between quotes."""
+
+    def build() -> AnyDocType:
+        class Twin(Record):
+            __qualname__ = "Twin"
+            up: Declared[Ref["Twin"] | None] = field(
+                Nullable(Link(key, Ref["Twin"])), default=None
+            )
+
+        return new_define(key, 1, Twin).doctype
+
+    return gives(build)
+
+
+def test_two_records_of_one_name_may_each_quote_itself() -> None:
+    made = graph((quoting_itself("sample.first"), quoting_itself("sample.second")))
+    got = ends(made)
+    assert got == [
+        ("sample.first", "up", "sample.first"),
+        ("sample.second", "up", "sample.second"),
+    ]
+
+
+def test_the_lowest_of_equal_revisions_is_named() -> None:
+    # Two equal numbers that are two objects, as numbers read at runtime are.
+    def build() -> tuple[Structure, ...]:
+        number = "3000000"
+        first, second = item_in(int(number)), item_in(int(number))
+        return (
+            new_way(the_node(), "others", first, by=vars(first.record)["other"]),
+            back_at(second),
+        )
+
+    ways = gives(build)
+    want = told("sample.item", f"{OLD} 3000000, as sample.node.items says")
+    kinds = (the_node(), item_in(2))
+    for order in (ways, gives(lambda: ways[::-1])):
+        got = refused(kinds, order)
+        assert got == want
+
+
+def test_the_lowest_of_equal_revisions_of_an_absent_doctype_is_named() -> None:
+    both = two_of(Point(), Point())
+    third, near = one_link_to_measure(Point())
+
+    def build() -> tuple[Structure, ...]:
+        said_of = (
+            ("zs", both, vars(both.record)["near"], "3000000"),
+            ("cs", both, vars(both.record)["far"], "3000000"),
+            ("bs", third, near, "1"),
+        )
+        return tuple(
+            new_way(
+                new_define("measure.point", int(number), Point()).doctype,
+                name,
+                source,
+                by=by,
+            )
+            for name, source, by, number in said_of
+        )
+
+    ways = gives(build)
+    want = told(
+        "measure.point",
+        "must be described in one revision, not 1, as measure.point.sample.bs says, "
+        "and 3000000, as measure.point.sample.cs says",
+    )
+    for order in (ways, gives(lambda: ways[::-1])):
+        got = refused((both, third), order, ("measure",))
+        assert got == want
