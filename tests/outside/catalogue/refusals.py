@@ -216,11 +216,17 @@ class OtherItem(Record):
     shelf: Declared[Ref[base.Shelf] | None] = field(
         Nullable(Link("base.shelf", Ref[base.Shelf])), default=None
     )
+    mended_by: Declared[Ref[restore.Workshop] | None] = field(
+        Nullable(Link("restore.workshop", Ref[restore.Workshop])), default=None
+    )
     position: Declared[int] = field(IntegerField(minimum=1))
 
 
 def refuse_other_class(earlier: Graph) -> None:
     other = define("stock.item", 1, OtherItem).doctype
+    # The fields are those of the registered class: only the class differs.
+    expect(other.schema.members, stock.ITEM.schema.members)
+    expect(id(other.record) == id(stock.ITEM.record), False)
     # A way back is named by its name,
     other_back = Reverse(base.SHELF, "items", other, by=OtherItem.shelf)
     refuses(
@@ -273,24 +279,26 @@ def refuse_conflicting_moves(earlier: Graph) -> None:
     """The DocType, the state left, and where the first two such moves lead (D-124)."""
     start, out = LoanState.REQUESTED, LoanState.OUT
     gone, lost = LoanState.CANCELLED, LoanState.LOST
-    # The states that the moves lead to; then those named in this order, and unnamed.
-    for ends, ordered, unnamed in (
-        ((out, gone), ("OUT", "CANCELLED"), ()),
-        ((gone, out), ("CANCELLED", "OUT"), ()),
-        ((out, out), ("OUT",), ()),
-        ((out, gone, lost), ("OUT", "CANCELLED"), ("LOST",)),
+    back, missing = LoanState.RETURNED, lost
+    # The state left and those led to; then those named in this order, and unnamed.
+    for left, ends, ordered, unnamed in (
+        (start, (out, gone), ("OUT", "CANCELLED"), ()),
+        (start, (gone, out), ("CANCELLED", "OUT"), ()),
+        (start, (out, out), ("OUT",), ()),
+        (start, (out, gone, lost), ("OUT", "CANCELLED"), ("LOST",)),
+        (out, (back, missing), ("RETURNED", "LOST"), ()),
+        (start, (out, out, gone), ("OUT",), ("CANCELLED",)),
     ):
-        wrong = tuple(Move("pick", start, end) for end in ends)
+        wrong = tuple(Move("pick", left, end) for end in ends)
         right = (wrong[0],) + tuple(
-            Move(f"other_{number}", start, end)
-            for number, end in enumerate(ends[1:], 1)
+            Move(f"other_{number}", left, end) for number, end in enumerate(ends[1:], 1)
         )
         refuses(
             earlier,
             "pick",
             lambda: Lifecycle(LOAN, Loan.state, start=start, moves=wrong),
             lambda: Lifecycle(LOAN, Loan.state, start=start, moves=right),
-            ("lending.loan", "REQUESTED"),
+            ("lending.loan", left.name),
             ordered,
             unnamed,
         )
