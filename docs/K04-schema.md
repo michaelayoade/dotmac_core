@@ -96,7 +96,9 @@ can leave alone what nobody mentioned, and empty what somebody emptied.
 | `basic` | the field without `Nullable`; its settings, such as `max_length`, are its constraints |
 
 What a kind says of itself (`value_type`, the written type, `basic`, null) is asked when
-the field is declared and kept: later changes don't reach a finished schema (DEC-053).
+the field is declared and kept (DEC-053): what a schema says was asked then; it can only
+differ from what is judged where the kind's own `validate` reads something that changes,
+which [K05.1a](K05.1a-outside-field.md) tells its author not to do.
 Two schemas whose kinds answered differently aren't the same.
 
 ## Fields from elsewhere

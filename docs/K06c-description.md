@@ -48,7 +48,10 @@ A `Member` (K04) is the description of a field already. Nothing of it is copied:
   alone, and one is never read for the other. It stands once in `fields` (the program's
   own) and once in `beside` (the identity), and the two may differ in kind.
 - **Nothing can be said to a description.** It takes a DocType and no more; all else
-  is read when it is asked for. So it can't differ from what is judged.
+  is read when it is asked for. So what a description says was asked when the field was
+  declared; it can only differ from what is judged where the kind's own `validate` reads
+  something that changes, which [K05.1a](K05.1a-outside-field.md) tells its author not to
+  do.
 
 | Rule | Otherwise `DefinitionError` |
 |---|---|
@@ -69,9 +72,7 @@ as given, so two ways of writing the same accent are two names, as
 from data may be a company's own. `repr` of a constraint shows the name only, since
 Python can't show every value. A `Member` shows itself as K04 made it.
 
-Making a description and reading it asks no kind and does no I/O. What a member says was
-asked when it was declared. Only `validate` asks the kind, so a null that it foretells is
-refused where the kind's own rule has changed.
+Making a description and reading it asks no kind and does no I/O.
 
 An extension only adds: among `Description(full).fields`, those without a source are exactly
 those of `Description(NODE).fields`, in the same order, and `Schema.extended` puts the added

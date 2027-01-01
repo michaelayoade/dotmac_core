@@ -52,6 +52,10 @@ START: Final[dict[str, object]] = {
 }
 
 
+TAKEN: Final = True
+NOT_TAKEN: Final = False
+
+
 def change(what: str, *answers: object) -> None:
     SAYS[what] = list(answers)
 
@@ -250,7 +254,7 @@ def test_null_that_was_not_taken_is_not_taken_later(road: str) -> None:
     made = gives(declared, kind)
     member = gives(Member, "a", kind)
     extended = gives(schema_of(made).extended, "more", schema_of(made))
-    change("null", True)
+    change("null", TAKEN)
     claim = refused_as(turned(made, None))
     assert claim
     claim = gives(member.validate, None) == Rejected((WrongType(),))
@@ -263,9 +267,9 @@ def test_null_that_was_not_taken_is_not_taken_later(road: str) -> None:
 
 
 def test_null_that_was_taken_forces_no_yes() -> None:
-    change("null", True)
+    change("null", TAKEN)
     member = gives(Member, "a", Told())
-    change("null", False)
+    change("null", NOT_TAKEN)
     claim = gives(member.validate, None) == Rejected(("no null",))
     assert claim
     claim = read(member, "takes_null") is True
@@ -460,7 +464,7 @@ def test_a_basic_that_is_no_fixed_field_is_refused(basic: object) -> None:
 
 def test_a_ready_kind_never_gives_null_when_it_was_not_asked_for() -> None:
     ready = gives(ReadyKind, "own.told", cast("FieldType[int, str]", Told()))
-    change("null", True)
+    change("null", TAKEN)
     claim = said(ready.build, {}, null=False)
     assert claim == "DefinitionError: own.told: null is chosen when the kind is used"
     gives(ready.build, {}, null=True)
