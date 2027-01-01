@@ -1,13 +1,16 @@
 """Whether two values are the same, where Python takes some for equal."""
 
 from collections.abc import Callable
-from dataclasses import Field, dataclass, fields, is_dataclass
+from dataclasses import dataclass, is_dataclass
 from decimal import Decimal
+from enum import Enum
 from itertools import zip_longest
 from types import UnionType
 from typing import Final, Literal, TypeGuard, Union
+from uuid import UUID
 
 from dotmac_core.fields import before_brackets, in_brackets, is_class
+from dotmac_core.unchangeable import Said, carried
 
 # The same function, with a result that has to be looked at before it is used.
 part_of: Final[Callable[[object, str], object]] = getattr
@@ -49,11 +52,32 @@ def _pairs(one: object, other: object) -> list[tuple[object, object]] | None:
         same = {part: part for part in other}
         inside = [(part, same.get(part, _NOTHING)) for part in one]
         return [(len(one), len(other)), *inside]
-    if is_data(one):
-        parts: tuple[Field[object], ...] = fields(one)
-        names = [part.name for part in parts if part.compare]
-        return [(part_of(one, name), part_of(other, name)) for name in names]
+    if _is_said(one):
+        return _of_kinds(one, other)
+    # ``==`` leaves out a UUID's ``is_safe``, and a data class the parts it names so.
+    if is_data(one) or issubclass(type(one), UUID):
+        return _by_name(one, other)
     return None
+
+
+def _is_said(value: object) -> TypeGuard[Said]:
+    return type(value) is Said
+
+
+def _of_kinds(one: Said, other: object) -> list[tuple[object, object]]:
+    """Pair what two kinds said of themselves; written types are compared as types."""
+    mine, theirs = carried(one), carried(other)
+    del mine["written_type"], theirs["written_type"]
+    written = _is_said(other) and is_same_type(one.written_type, other.written_type)
+    return [(True, written), *((mine[name], theirs[name]) for name in mine)]
+
+
+def _by_name(one: object, other: object) -> list[tuple[object, object]]:
+    """Pair all that two values carry; what only one carries is like nothing."""
+    mine, theirs = carried(one), carried(other)
+    return [
+        (mine.get(name, _NOTHING), theirs.get(name, _NOTHING)) for name in mine | theirs
+    ]
 
 
 def _differ(one: object, other: object) -> bool:
@@ -105,6 +129,10 @@ def is_same_type(one: object, other: object) -> bool:
     )
 
 
+def _is_one(value: object) -> bool:
+    return is_class(value) or issubclass(type(value), Enum)
+
+
 def is_same(one: object, other: object) -> bool:
     """Compare class and form of every part too, not only whether they are equal.
 
@@ -121,8 +149,8 @@ def is_same(one: object, other: object) -> bool:
         if first is second or both in seen:
             continue
         seen[both] = first, second
-        # A class is itself only, whatever its metaclass calls equal.
-        if type(first) is not type(second) or is_class(first):
+        # A class or a choice is itself only, whatever is called equal.
+        if type(first) is not type(second) or _is_one(first):
             return False
         pairs = _pairs(first, second)
         if pairs is None and _differ(first, second):

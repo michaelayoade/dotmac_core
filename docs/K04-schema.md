@@ -28,9 +28,13 @@ It knows no storage, page, right, or business.
 | a name is ASCII and doesn't start with an underscore | `_name`, `größe` |
 | a record is defined in one piece, directly on `Record` | on another record, or with a second base |
 
-The error names the field, or the record if it is about the whole. One case Python
+A class that is refused has used nothing: its declarations serve another class. A class that
+is stopped from outside while it is written, by a signal or a tracing tool, may leave that
+one body unusable, and a fork meanwhile may leave it unusable in the child (DEC-058).
+
+The error names the field, or the record if it is about the whole. Two cases Python
 refuses before this package is asked, with its own `TypeError`: a second base that
-has a metaclass of its own, such as `ABC`.
+has a metaclass of its own, such as `ABC`, and `order=True`.
 
 - **A prepared field may be reused, a declaration may not:** `field(NAME)` in ten
   records is fine. A type checker only sees whether a value is needed when
@@ -90,10 +94,18 @@ can leave alone what nobody mentioned, and empty what somebody emptied.
 |---|---|
 | `name`, `field` | as written |
 | `value_type` | `str`, `int`, `Decimal`, ..., or the enumeration |
-| `takes_null` | whether `None` is an answer |
+| `takes_null` | whether `None` was an answer when the field was declared |
 | `required` | whether leaving it out is refused |
 | `default` | the default, or `MISSING` if there is none |
 | `basic` | the field without `Nullable`; its settings, such as `max_length`, are its constraints |
+
+What a kind says of itself (`value_type`, the written type, `basic`, null) is asked when
+the field is declared and kept (DEC-053): what a schema says was asked then;
+it differs from what is judged only where the kind's own `validate` doesn't do what the
+kind says, by a mistake or because it reads something that changes
+([K05.1a](K05.1a-outside-field.md)).
+Where equal kinds answered differently, `record_from` and `part_of` tell the two schemas
+apart; Python's `==` doesn't.
 
 ## Fields from elsewhere
 
@@ -123,6 +135,7 @@ customer is; it only knows a source.
 | an added field is called by its source and its name: `hr.grade` | |
 | a source is used once | a second time |
 | a source and a name are ASCII letters, digits and `_`, not starting with a digit or `_` | anything else, a point too |
+| what is added is a `Schema` itself | a record class, or what only looks like a schema |
 | what is added has no sources of its own | an extended schema |
 | a schema has at least one member, each name once | none, a name twice |
 | a member is a field that can't change | anything else |
@@ -195,13 +208,13 @@ nothing about it, and this check refuses exactly the marked lines.
 - It doesn't follow a class through a collection, a function or a loop.
 - The second line is the program, and it knows no detours: a declaration that
   wasn't made in this very run of the class statement is refused when the class
-  is made. Only an expression around a call in the class itself, such as
-  `[field(NAME)][0]`, is left to the static check.
+  is made. What is left to the static check: an expression around a call in the class
+  itself, such as `[field(NAME)][0]`, and a `field(...)` inside `if`, a loop or `try`.
 
 ## Known limits
 
-- **Which kinds an application allows** is not asked yet: every kind that obeys
-  [the rules](K05.1a-outside-field.md) is taken. Choosing them is K05.1c.
+- **Which kinds an application allows** is not asked of code: every kind that obeys
+  [the rules](K05.1a-outside-field.md) is taken. K05.1c asks it for data.
 - Reading or setting a declaration through an object that is no record raises
   `AttributeError`.
 - A field named `date` or `field` hides that name for the lines below it in the
@@ -250,4 +263,4 @@ value took the default without asking the field again.
 Declined: a name that is declared, and written again below without a value,
 is refused by our own check only; it changes nothing. Relative imports in our own
 check: they reach this package only from inside it, where `tools/architecture.py`
-refuses every one of them. Left for K05.1: types with brackets, see "Known limits".
+refuses every one of them. Types with brackets came with K05.1b.

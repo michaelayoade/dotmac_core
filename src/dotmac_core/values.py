@@ -8,6 +8,7 @@ from uuid import UUID
 
 from dotmac_core.fields import (
     Accepted,
+    Caught,
     FieldType,
     KeepsIdentity,
     judge,
@@ -92,9 +93,13 @@ class Values:
         value = self.of(name)
         if value is None:
             return None
-        answer = judge(kind, value)
-        if isinstance(answer, Accepted) and type(answer.value) is kind.value_type:
-            return answer.value
+        # The reader's own kind, never judged: asked now, as a declaration asks it.
+        with Caught():
+            value_type = kind.value_type
+            if not needs_brackets(kind.written_type, value_type):
+                answer = judge(kind, value)
+                if isinstance(answer, Accepted) and type(answer.value) is value_type:
+                    return answer.value
         msg = f"{name} is refused by {type(kind).__name__}"
         raise TypeError(msg)
 
