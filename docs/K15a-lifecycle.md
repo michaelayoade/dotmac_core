@@ -62,7 +62,8 @@ may follow; it changes nothing itself.
 - A state's enumeration is called by its own short name, also one declared inside a class.
 - **A code that leaves one state twice:** the `setting` is the move's code. The text names
   the DocType, the state that is left, and the state that each of the first two such moves
-  leads to, in the order of the moves. A third isn't named. The wording isn't promised.
+  leads to, in the order of the moves. A third isn't named. A state is named by its
+  member's name (`NEW`), not its value. The order is promised; the wording isn't.
 
 `after` looks in this order, and gives the first fault:
 
