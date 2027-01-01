@@ -13,7 +13,7 @@ from functools import cache, partial
 from operator import eq
 from threading import Event, Thread
 from types import CodeType, FunctionType
-from typing import Final, cast
+from typing import Final, cast, override
 from weakref import finalize
 
 import pytest
@@ -515,6 +515,63 @@ def test_a_record_refuses_the_schema_of_one_declared_otherwise(which: str) -> No
         refused = said(record_from, record, {"a": 1}, given)
         claim = refused.startswith("DefinitionError")
         assert claim, refused
+
+
+@dataclass(frozen=True)
+class OfPairs(Writes):
+    """One whose values are pairs, so that a record of it can be made."""
+
+    @override
+    def validate(self, value: object) -> Accepted[object] | Rejected[str]:
+        if type(value) is tuple:
+            return Accepted(cast("object", value))
+        return Rejected(("no pair",))
+
+
+def unlike(which: str) -> tuple[type[Record], type[Record], object]:
+    """Give two classes whose kinds answered differently, and a value of the first."""
+    if which != "brackets":
+        before, after = before_and_after(which)
+        return before, after, 1
+    change("of", tuple)
+
+    def build(written: object) -> type[Record]:
+        change("written", written)
+
+        class Made(Record):
+            a: Declared[written] = field(cast("FieldType[int, str]", OfPairs()))  # type: ignore[valid-type]
+
+        return Made
+
+    return gives(build, tuple[int, int]), gives(build, tuple[int, str]), (1, 2)
+
+
+UNLIKE_KINDS: Final = ["value_type", "basic", "null", "brackets"]
+
+
+@pytest.mark.parametrize("which", UNLIKE_KINDS)
+def test_part_of_tells_apart_what_kinds_answered(which: str) -> None:
+    before, after, value = unlike(which)
+    whole = gives(schema_of(before).extended, "more", schema_of(before))
+    given = {"a": value, "more.a": value}
+    record = cast("Accepted[Record]", gives(record_from, before, given, whole)).value
+    claim = read(gives(part_of, record, "more", before), "a") == value
+    assert claim
+    claim_refused = said(part_of, record, "more", after)
+    claim = claim_refused == "DefinitionError: more: is not a part declared by Made"
+    assert claim, claim_refused
+
+
+@pytest.mark.parametrize("which", UNLIKE_KINDS)
+def test_what_python_takes_for_equal_kinds_may_have_answered_differently(
+    which: str,
+) -> None:
+    before, after, _ = unlike(which)
+    old, new = schema_of(before), schema_of(after)
+    claim = gives(eq, old, new)
+    assert claim
+    claim = gives(is_same, old, new) is False
+    assert claim
 
 
 def test_a_member_keeps_brackets_and_stays_unchangeable() -> None:
