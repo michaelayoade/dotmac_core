@@ -2640,6 +2640,17 @@ def test_a_file_of_the_other_pytest_name_is_in_a_part(
     assert faults.files() == [["tests/units/test_a.py"], ["tests/units/b_test.py"]]
 
 
+def test_a_file_is_of_the_part_with_its_longest_start(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The order of the parts is that of their runs, not of who takes a file."""
+    names = ("test_a.py", "test_a_b.py", "test_c.py")
+    _with_files(tmp_path, monkeypatch, dict.fromkeys(names, PASSES))
+    _split(monkeypatch, "", "test_a", "test_a_b")
+    held = [[f"tests/units/{one}"] for one in ("test_c.py", "test_a.py", "test_a_b.py")]
+    assert faults.files() == held
+
+
 def test_a_file_in_no_part_is_no_evidence(
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
@@ -2882,7 +2893,7 @@ def test_not_noticed_only_when_every_part_lets_it_pass(
     assert (seen.outcome, len(seen.runs)) == (expected, runs)
 
 
-def test_the_modules_own_part_goes_first_then_the_lightest(
+def test_the_modules_own_part_goes_first_then_the_others_in_their_order(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     _made_up_parts(
@@ -2912,13 +2923,38 @@ def test_the_modules_own_part_goes_first_then_the_lightest(
         )
     ]
     assert faults.outcome(target, WRONG, *bases).outcome == "not noticed"
-    # The limit of each run is four times the baseline of its own part.
+    # The others as they are given, which is the order of the parts, whatever
+    # their baselines took here; each run's limit is four times its own.
     assert asked == [
         ("test_d_thing.py", 100),
+        ("test_a.py", 80),
         ("test_b.py", 30),
         ("test_c.py", 40),
-        ("test_a.py", 80),
     ]
+
+
+#: Of the module; with the fault its tests are gone the first time, not the second.
+GONE_ONCE = """
+from pathlib import Path
+
+import thing
+
+seen = Path(__file__).with_name("seen")
+if thing.LIMIT == 1 or seen.exists():
+
+    def test_limit():
+        assert thing.LIMIT == 1
+else:
+    seen.write_text("")
+"""
+
+
+def test_a_part_whose_tests_are_gone_once_and_then_assert_says_so(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    seen = _of_parts(tmp_path, monkeypatch, GONE_ONCE, PASSES)
+    assert (seen.outcome, len(seen.runs)) == ("noticed", 2)
+    assert "| first run: no tests" in seen.said
 
 
 def test_a_part_without_a_passing_baseline_stops_the_run_and_is_named(
