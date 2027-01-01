@@ -519,6 +519,18 @@ Reconsider when the next five rows are assessed.
 - **A module with DocTypes of its own may say `stores=False`.** It then says of its own records that they are never stored, as for a request or an answer that only passes through. That is its author's to say, and it is said, not forgotten (CP07). What it adds to somebody else's records isn't: those may be stored, so there `stores=True` is asked. So 0.3 gets no rule for it, and no right module becomes wrong later: K09b has to refuse such a record where somebody tries to store it, by the names of the module and the DocType, and never to make a table for it in silence. (CP03, CP07, DP39)
 - **Still open, not decided here:** who keeps the definitions and values of a customer's own fields (D-086); the stored form (K09a).
 
+**DEC-053 · 1 January 2027 · A kind says once what it is (D-125; K05.1a, K04, K05.1c).** Authority: the coordinator, by the master roadmap (DEC-050). Evidence: an independent table of answers written before any repair: 4 questions, 15 later places, 16 roads. What a kind says of itself (`value_type`, `written_type`, `basic`, whether it takes null) was judged when declared and asked again at every later use; an honest kind whose answer comes from a table let a wrong class in once that table changed, and older records couldn't be read.
+
+- **Each is asked once, when the field is declared, and what was judged is what is kept.** Everything later reads the kept answer: a new value, an old record, the description, an extension. (CP02, CP05; TRUST.md 1 and 3)
+- **A kept no to null binds:** null is refused later, whatever the kind then says. A kept yes forces nothing: the kind's own rule may still refuse.
+- **Two schemas whose kinds answered differently aren't the same,** so one declared after the change doesn't take the place of the one before. Written types are compared as types.
+- **`basic` is judged like the rest:** a field that can't change, or `DefinitionError`. A kind that raises while it is asked about itself gets `DefinitionError` too, with the field's name. (TRUST.md 2)
+- **`ReadyKind.build(null=False)` never gives a field that takes null;** it is refused, as `KindWithSettings.build` does.
+- **`read_by` keeps asking the reader's kind,** once in each call: no declaration ever judged it, so nothing was kept. What doesn't agree, or raises, is `TypeError`.
+- **A `validate` that reads something changeable can't be found out** and stays its author's. The page says so, and says what still holds: the class, that the value can't change, and null.
+- **Changes with it.** K06c said that `takes_null` asks the kind each time "as K04 decided"; K04 doesn't say that, and the sentence is replaced. The test `a_value_of_the_class_from_before_a_reload_is_not_handed_out` demanded the fault, which no page promised: its expectation turns round, with the yes of the independent table, and what it guarded gets a case of its own. Neither row is reopened for it: a reviewer looks at the change before 0.1's next candidate.
+- **Order.** The repair is made once, for 0.1, in `work/release-0.1-repair`. K08b takes it over at its next join in place of its own `_value_type`. K07b keeps none of these answers and doesn't wait for it.
+
 ## Recording a material choice
 
 The coordinator adds an entry when a decision affects multiple assignments, changes a shared contract or priority, introduces significant cost or risk, or needs an authorised decision. Link an existing decision record instead of repeating it. Give new entries the next unused DEC number. Preserve earlier entries and cross-link superseding decisions. Record a pending recommendation as pending. Do not treat it as permission to proceed.
