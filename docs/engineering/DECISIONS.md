@@ -442,6 +442,19 @@ Review: at the designs' acceptance and at the verdict on 0.2.
 - **Tried before it is built out (DP10):** it must notice the 34 and the nine with the check of the source switched off. If it doesn't, the work stops there; no third means is started, and K11a and K11b go to the owner with the figures, as DEC-045 says.
 - **Until then** nothing is taken out (DP34), and K11a and K11b stay reopened. They belong to 0.4; 0.1 and 0.2 go first (DP08).
 
+**DEC-047, the trial · 1 January 2027: 41 of 43, so the work stops and the question is with the owner.** Tried on copies, on both versions, with the check of the source switched off; nothing of it is committed.
+
+| | The tests as they are (3.12) | Both calls halfway (3.12 and 3.13) |
+|---|---|---|
+| the 34 forms of memory | 13 | 34 and 34 |
+| the nine that the check of the source alone had noticed | 0 | 7 and 7 |
+| seconds for the four files of tests | 21 | 39 and 38 |
+
+- **The cause was right,** for what two overlapping calls share: of that kind one is left.
+- **Two still let somebody in and pass.** In one, two overlapping calls change each other's time; the tests give both callers the same time, so nothing shows. A trial with a clock for each caller shows it. In the other no calls overlap: a gate keeps something at its first refusal, and another gate of the same issuer uses it later. That cause was read in the code and not yet shown by a test.
+- **The rule for stopping was written before the trial,** and 41 isn't 43. So nothing is built on it by the coordinator's own decision (DP13, DP19).
+- **Proposed to the owner:** build it, with one test for each of the two, as the last step; the acceptance conditions of DEC-047 stay as they are, without another open search. If one of the 43 still passes after it, K11a and K11b stay reopened until 0.4 is worked on. Nothing of 0.1, 0.2 or 0.3 waits for this (DP08).
+
 **DEC-048 · 1 January 2027 · A separate check of each candidate against the master principles and current decisions.** Authority: the owner's direction of this day.
 
 - **Who and when:** an agent that neither built nor reviewed the candidate, at dispatch and at handoff, on the exact revision. It runs beside the technical review, never after it.
