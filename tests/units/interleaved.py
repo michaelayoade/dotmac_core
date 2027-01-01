@@ -1,12 +1,12 @@
-"""Two calls that are both halfway at once, in a fixed order.
+"""A second call at every place of a first one, in two orders.
 
 A thread can be stopped between any two instructions. Here each place where one could
-be stopped inside the modules is met once, one after another: the first call waits
-there, the second comes to the same place and waits too, the first ends, then the
-second. The second runs in its own thread, but only one of the two goes on at a time,
-so nothing rests on luck or on waiting. What one call puts aside and takes back, as a
-stack or by hand, is then the other one's. A second call that never comes to the place
-runs whole while the first one waits.
+be stopped inside the modules is met once, one after another, in two orders. ``between``
+runs the second call whole while the first one waits there. ``halfway`` lets the second
+come to the same place and wait too, then the first ends, then the second: what one
+call puts aside and takes back, as a stack or by hand, is then the other one's. There
+the second runs in its own thread, but only one of the two goes on at a time. Either
+way nothing rests on luck or on waiting.
 
 Two calls that stop before an instruction that only moves the frame's own values end as
 two that stop after it: a call shares nothing by it. So of such places one is met for
@@ -79,6 +79,57 @@ _OWN: Final = frozenset(
 )
 
 
+def between(
+    first: Callable[[], object],
+    second: Callable[[], object],
+    at: int,
+    *,
+    fine: bool = True,
+) -> tuple[object, list[object]]:
+    """Run ``second`` whole at step ``at`` of ``first``, if ``first`` has that step.
+
+    A step is one instruction, or with ``fine`` false one line.
+    """
+    steps = count()
+    ran: list[object] = []
+    broke: list[BaseException] = []
+    told = _EVENTS.INSTRUCTION if fine else _EVENTS.LINE
+
+    def meet() -> None:
+        try:
+            ran.append(second())
+        except BaseException as raised:  # noqa: BLE001  # raised again below
+            broke.append(raised)
+
+    def step(code: CodeType, place: int) -> object:
+        # Never told of this place again, so that it costs nothing from here on.
+        if code.co_filename not in _FILES or (fine and code.co_code[place] in _OWN):
+            return sys.monitoring.DISABLE
+        if next(steps) == at:
+            # No step is told from here on: not those of the second call, and the
+            # first one then runs to its end at full speed.
+            sys.monitoring.set_events(_TOOL, _EVENTS.NO_EVENTS)
+            meet()
+        return None
+
+    sys.monitoring.use_tool_id(_TOOL, "interleaved")
+    try:
+        sys.monitoring.register_callback(_TOOL, told, step)
+        sys.monitoring.set_events(_TOOL, told)
+        answer = first()
+        # The last place: after all that the first call does.
+        if next(steps) == at:
+            sys.monitoring.set_events(_TOOL, _EVENTS.NO_EVENTS)
+            meet()
+    finally:
+        sys.monitoring.set_events(_TOOL, _EVENTS.NO_EVENTS)
+        sys.monitoring.register_callback(_TOOL, told, None)
+        sys.monitoring.free_tool_id(_TOOL)
+    if broke:
+        raise broke[0]
+    return answer, ran
+
+
 class _Meeting:
     """Who has stopped where, and the thread of the second call."""
 
@@ -147,7 +198,7 @@ class _Meeting:
                 self.broke.append(RuntimeError("the second call never ends"))
 
 
-def between(
+def halfway(
     first: Callable[[], object],
     second: Callable[[], object],
     at: int,
@@ -181,6 +232,11 @@ def between(
     return answer, meeting.ran
 
 
+#: The two orders in which two calls are met at a place. The first runs both in one
+#: thread, so that it also meets what is kept for each thread.
+ORDERS: Final = (between, halfway)
+
+
 def every(
     first: tuple[Callable[[], object], object],
     second: tuple[Callable[[], object], object],
@@ -189,16 +245,18 @@ def every(
 ) -> int:
     """Judge both answers at each place where the first call can stop; count them.
 
-    Each call comes with what it answers when it is alone.
+    Each call comes with what it answers when it is alone. At each place both orders
+    are met.
     """
     __tracebackhide__ = True
     (one, expected), (two, other) = first, second
     at = 0
     while True:
-        answer, ran = between(one, two, at, fine=fine)
-        if not ran:
-            return at
-        got = (answer, ran[0])
-        assert got == (expected, other), at
+        for meet in ORDERS:
+            answer, ran = meet(one, two, at, fine=fine)
+            if not ran:
+                return at
+            got = (answer, ran[0])
+            assert got == (expected, other), (at, meet.__name__)
         at += 1
         assert at < LIMIT

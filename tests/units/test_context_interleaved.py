@@ -9,7 +9,7 @@ from uuid import UUID
 
 import pytest
 from fixed import gives, read, said
-from interleaved import LIMIT, between, every
+from interleaved import LIMIT, ORDERS, every
 from lets_in_access import BOB, LATER, NOW, entry, signed_in
 from test_context_texts import line_parts, stored_parts
 
@@ -261,12 +261,15 @@ def test_each_call_keeps_its_own_moment() -> None:
         first, second = partial(outcome, one), partial(outcome, two)
         at = 0
         while True:
-            moments[:] = [LATER, LATER - timedelta(microseconds=1)]
-            answer, ran = between(first, second, at)
+            for meet in ORDERS:
+                moments[:] = [LATER, LATER - timedelta(microseconds=1)]
+                answer, ran = meet(first, second, at)
+                if not ran:
+                    break
+                got = sorted([str(answer), str(ran[0])])
+                assert got == ["context", "refused"], (at, meet.__name__)
             if not ran:
                 break
-            got = sorted([str(answer), str(ran[0])])
-            assert got == ["context", "refused"], at
             at += 1
             assert at < LIMIT
         assert at > 50
