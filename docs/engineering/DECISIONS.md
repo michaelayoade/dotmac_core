@@ -656,6 +656,8 @@ Reconsider if a count finds a fault that only these two files notice and that ca
 
 *Later the same day: the hold of DEC-028 (1) and DEC-060 ends.* K11a and K11b are accepted on their branch (`work/access-closing`, code `ec6a174`, run 53206170461), and with them the nine rows are accepted again. Both decisions asked for acceptance, not for the join. `main` shows the two as Reopened until they join (DEC-057), and nobody builds on access from `main`. New assignments follow the queue again: K19a once K08b is accepted and its paper has had its last reading, from K08b's accepted branch; K19b after K19a. 0.2 goes first for people and machines, and nothing of 0.3 joins `main` before 0.2 is qualified. K17a stays paused until K12a is accepted. (DP08, DP17, DP33)
 
+*Corrected the same evening:* K15a, one of the nine, is reopened by [D-130](../kernel-plan/DEFECTS.md): a test of it had gone blind. Until it is accepted again the hold on new assignments stands, and by the owner's words nothing of 0.2 joins `main`. The two jobs of DEC-063 and this repair go on; what DEC-063 says of K15a was about D-124 alone. (DP13, DP17)
+
 ## Recording a material choice
 
 The coordinator adds an entry when a decision affects multiple assignments, changes a shared contract or priority, introduces significant cost or risk, or needs an authorised decision. Link an existing decision record instead of repeating it. Give new entries the next unused DEC number. Preserve earlier entries and cross-link superseding decisions. Record a pending recommendation as pending. Do not treat it as permission to proceed.
