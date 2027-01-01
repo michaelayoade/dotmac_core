@@ -1,0 +1,25 @@
+Core 0.2, job 2 of section 5 (DEC-040). PROVISIONAL: K08b is not yet accepted.
+Written before the cases were written or run. Papers: docs/releases/0.2.md section 2
+(9eaef5c); K08b-graph.md, K15a-lifecycle.md and releases/0.2-page.md (27cf416).
+
+not-there (Graph; K08b rule 4: "an owned row or a tree is about a DocType that is there")
+  an owned row and a tree about stock.crate, which the registry lacks
+  -> DefinitionError, setting stock.crate, names stock.crate; with stock.crate registered: accepted
+other-class (Graph; K08b rule 4: "and the same record"; 0.2.md: "what says so")
+  another class under stock.item, revision 1, said by a way back
+  -> setting stock.item, names stock.item and base.shelf.stock.items
+  said by an owned row
+  -> setting stock.item, names stock.item and stock.item.book
+  the same structure about the registered class: accepted
+  Expected on the wheel of f3ca7ab: not-there and other-class hold.
+
+conflicting-moves (D-124; setting is the code, pick; the wording is not looked at)
+  the DocType lending.loan, the state left REQUESTED, and of the first two such moves the
+  state each leads to, in the order of the moves; a third is not named
+  REQUESTED to OUT, then to CANCELLED       -> names OUT, then CANCELLED
+  the same two the other way round          -> names CANCELLED, then OUT
+  REQUESTED to OUT twice                    -> names OUT
+  OUT, CANCELLED, then LOST                 -> names OUT, CANCELLED; not LOST
+  with the later move under another code: accepted
+  A state is taken to be named by the name of its member, as in the example of K15a.
+  Expected on the wheel of f3ca7ab: FAILS, since that wheel has no D-124 repair.
