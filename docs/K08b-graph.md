@@ -249,7 +249,7 @@ fixed order, whatever order was given,** for example that of the source names. T
 | G12 | **the boundary:** `alpha.near` and `beta.near` added in the two orders: the registries aren't equal, nor are the graphs, and with both targets missing each tells its own first. With the DocTypes and structures in every order each of the two stays one graph |
 | G13 | `Outer.Point` with `Ref["Point"]` for `measure.point`: inactive while `measure` is absent, active when the top-level `Point` has that key, refused when another class has it |
 | G14 | the controls of R11: a `Link`, also in `Nullable`, is judged as ever in all three states; a kind whose values are `tuple[Ref[Record], ...]` gives a graph without that field |
-| G15 | a `Member` asks its kind for the type once, at the declaration: not again by `value_type`, `validate`, `extended` or `part`, and it stays equal with the same `hash` and `repr` |
+| G15 | a `Member` asks its kind for the type when it is declared and keeps the answer: not again by `value_type`, `validate`, `extended` or `part`, and it stays equal with the same `hash` and `repr` |
 | G16 | **required circles** (DEC-042): a required link to itself, two types that require each other, and a circle that an extension closes with a link that has a default: each is a graph |
 
 | Must refuse | |
