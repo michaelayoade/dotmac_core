@@ -212,12 +212,13 @@ def _standing_on(value: object) -> list[tuple[str, object]]:
 
 def _read_all(
     value: object, *names: object
-) -> tuple[list[tuple[str, object]], list[object]] | None:
+) -> tuple[list[tuple[str, object]], list[object]]:
     """Read what stands on a value, and what its names keep, at every depth.
 
     A name may be of a class of its own, and keep things as any object does, under
-    names that may keep things too. Each is read once. ``None`` if one of them could
-    keep what can't be seen now.
+    names that may keep things too. Each is read once. A choice, and a name that could
+    keep what can't be seen now, are given whole, to be judged with the rest: a choice
+    by what it keeps, such a name by being refused.
     """
     own = _standing_on(value)
     waiting = [*names, *(name for name, _ in own)]
@@ -229,10 +230,8 @@ def _read_all(
         if type(name) is str or id(name) in seen:  # nearly every name: one look
             continue
         seen.add(id(name))
-        if _is_choice(name):  # judged as a choice is, by whoever judges the rest
+        if _is_choice(name) or _keeps_unseen(type(name)):
             beside.append(name)
-        elif _keeps_unseen(type(name)):
-            return None
         else:
             for under, one in _standing_on(name):
                 waiting.append(under)
@@ -272,10 +271,9 @@ def _on_choice(choice: Enum) -> tuple[object, ...] | None:
     if below is None:
         return None
     given = _kept_under(choice, "_name_")
-    read = _read_all(choice, *(one for one in given if _is_a_name_of(choice, one)))
-    if read is None:
-        return None
-    own, beside = read
+    own, beside = _read_all(
+        choice, *(one for one in given if _is_a_name_of(choice, one))
+    )
     kept = (one for name, one in own if not _is_pythons(choice, name, one))
     return (*below, *beside, *kept)
 
@@ -333,10 +331,7 @@ def _parts(kind: type[object]) -> tuple[str, ...] | None:
 def _carried_by(value: object, parts: tuple[str, ...]) -> tuple[object, ...] | None:
     """Give all that is on the value; ``None`` if a part is only on its class."""
     # A part that is only on the class can be changed there.
-    read = _read_all(value)
-    if read is None:
-        return None
-    own, beside = read
+    own, beside = _read_all(value)
     if not {name for name, _ in own} >= {*parts}:
         return None
     return (*(one for _, one in own), *beside)
