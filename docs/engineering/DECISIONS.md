@@ -603,6 +603,7 @@ Apply these as mandatory pass/fail criteria in Gate 2 and at every later depende
 **DEC-060 · 1 January 2027 · Core 0.1 is qualified internally, and 0.2 is next (the review that DEC-040 asks for).** Authority: the coordinator, by the master roadmap (DEC-050). Evidence: [the page of 0.1](../releases/0.1-evidence.md) and the conformity check. It holds with the merge of the pull request that brings that page to `main`; before that it is a proposal.
 
 - **Qualified: commit `a59f791`, wheel `c79da7af854e5d06c4e8ffeca11e70042d865ff27a06b21b706826ac3f576291`.** All seven lines are met for that one commit and digest. `main` may move on; a repair of 0.1 starts from its commit. (DP13, DP17, DP32)
+- **Suspended, 2 January 2027.** K05.1a is reopened by [D-131](../kernel-plan/DEFECTS.md): a promise of 0.1 had no test that proves it. No fault in the program or in the wheel was found. Line 1 of the seven no longer holds, so 0.1 isn't qualified until the test is in, its row is accepted again and all seven lines have been looked at again on the new commit. Nothing of 0.2 joins `main` before that, by the owner's words. (DP13, DP17)
 - **Nothing is published by it.** The place, the name, the account, the question of the rights and a tried way to upload and withdraw stay the owner's. (DP36)
 - **Line 6 means private addresses.** The address of the public source repository may stand on the start page. (DP37)
 - **0.2 may join `main` once each of its rows is accepted,** as the owner said on 1 January: "Join or qualify 0.2 only after Core 0.1 is qualified and every 0.2 row is accepted." Only K08b isn't yet; it is accepted on its branch first. Then K07b joins, then K08b, each in a pull request of its own. 0.2 qualifies when its consumer demonstrates it; then its definition, consumer and wheel. (DEC-036, DEC-040, DP39)
@@ -655,6 +656,17 @@ Reconsider if a count finds a fault that only these two files notice and that ca
 - **K19.1, the check of imports, gets a paper of its own.** It is a row of its own (DEC-043, 3) and can be wrong by itself. (DP11)
 
 *Later the same day: the hold of DEC-028 (1) and DEC-060 ends.* K11a and K11b are accepted on their branch (`work/access-closing`, code `ec6a174`, run 53206170461), and with them the nine rows are accepted again. Both decisions asked for acceptance, not for the join. `main` shows the two as Reopened until they join (DEC-057), and nobody builds on access from `main`. New assignments follow the queue again: K19a once K08b is accepted and its paper has had its last reading, from K08b's accepted branch; K19b after K19a. 0.2 goes first for people and machines, and nothing of 0.3 joins `main` before 0.2 is qualified. K17a stays paused until K12a is accepted. (DP08, DP17, DP33)
+
+*Corrected the same evening:* K15a, one of the nine, is reopened by [D-130](../kernel-plan/DEFECTS.md): a test of it had gone blind. Until it is accepted again the hold on new assignments stands, and by the owner's words nothing of 0.2 joins `main`. The two jobs of DEC-063 and this repair go on; what DEC-063 says of K15a was about D-124 alone. (DP13, DP17)
+
+**DEC-066 · 2 January 2027 · Two joins after D-130 to D-132.** Authority: the coordinator, by the master roadmap (DEC-050), after the conformity checker's answer. Asked: in which order the missing tests of K05.1a, K06a, K06c, K08a, K08b and K15a reach `main`, with no proof left out and no run made twice.
+
+- **Join A:** the tests of K05.1a, K06a, K06c and K08a, whose rows are on `main` already, in one pull request. They bring nothing new of 0.2. Each row has its own review and verdict, K05.1a first. If a later row turns the run red, it leaves that pull request (0.1.md, section 4).
+- **Then 0.1 is looked at again,** all seven lines on the new commit: one build and one check; the digest has to be `c79da7af…`, otherwise all seven are made anew. The final reviewer confirms line 7. D-129 stays out of A, because the start page is in the wheel.
+- **Join B:** K07b, K08b with its test, and K15a with D-124 and D-130, on the new `main`, as one candidate with one merge commit per row and one full run. Before it: A merged, K08a accepted, 0.1 qualified. After the run: the verdict for K08b, then K15a, recorded in the pull request, and only then the merge. If it's red, all three wait. The release tooling stays out.
+- **This changes two sentences of DEC-060,** both the coordinator's: K07b and K08b no longer go in pull requests of their own; and the renewed qualification of 0.1 holds once it is recorded on the pushed `work/coordinator`, while B brings the page to `main`. The owner's order stands: 0.1 qualified and every row of 0.2 accepted before 0.2 joins.
+
+`main` runs after each merge as well, so these are four full runs. Principles: DP13, DP17, DP33. Review: when B is merged.
 
 ## Recording a material choice
 
