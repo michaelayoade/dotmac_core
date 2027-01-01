@@ -4804,3 +4804,10 @@ def test_the_lowest_of_equal_revisions_of_an_absent_doctype_is_named() -> None:
     for order in (ways, gives(lambda: ways[::-1])):
         got = refused((both, third), order, ("measure",))
         assert got == want
+
+
+def test_a_member_shows_what_it_showed() -> None:
+    one = gives(Member, "count", gives(Typed), default=1)
+    got = gives(repr, one)
+    kind = gives(repr, gives(Typed))
+    assert got == f"Member(name='count', field={kind}, default=1, source='')"
