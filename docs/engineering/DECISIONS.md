@@ -413,6 +413,12 @@ Review: at the designs' acceptance and at the verdict on 0.2.
 - **Time:** the whole unit tests are measured before and after on the same machine; the full run has to fit GitHub's limit before anything is joined. (D-113)
 - K12a gets its tests by the same kind of table.
 
+**Outcome, the same day, at `6d49229`: not accepted, with the owner.** All 525 rows of the table are noticed on both versions, the 408 that let somebody in among them, and the 19 older mistakes that pass are harmless. The closing check planted 60 new ones: 48 noticed, 12 that let somebody in passed, 7 in K11a and 5 in K11b. The program is right.
+
+- Nine of the 12 add the same thing that the program doesn't have: a memory of the module, in which one call can find what another left. They differ only in how it's used. The longest access tests, those that overlap two calls at each instruction, look for the effects of such a memory and can't list them all.
+- Three pass an altered issuer on to `ended`. The table called that impossible, wrongly.
+- Proposed to the owner: forbid the cause by a check of the source, that these two modules keep nothing between two calls, and add what each question to the host is asked with; then accept without another open search, with what isn't proven said in the evidence. Nothing of 0.1, 0.2 or 0.3 depends on these rows; they belong to 0.4.
+
 **DEC-046 · 1 January 2027 · The named limits of Core 0.1, each judged by TRUST.md.** Authority: the coordinator, by the master roadmap and the owner's page TRUST.md. Evidence: the final reviewer tried all 138 sentences of the papers of 0.1 that name a limit: 109 stay, 16 are texts, 13 were for the program.
 
 - **A limit is no licence.** A sentence that says "not looked into" doesn't take back a promise; TRUST.md decides, and a fault of its kinds 1 to 3 is repaired before acceptance. (DP13)
