@@ -83,7 +83,10 @@ class Accepted[T]:
 @final
 @dataclass(frozen=True, slots=True)
 class Rejected[F]:
-    """The value does not obey the field, and why. The value itself is not kept."""
+    """The value does not obey the field, and why.
+
+    None of our own kinds keeps the value in a fault.
+    """
 
     errors: tuple[F, ...]
 

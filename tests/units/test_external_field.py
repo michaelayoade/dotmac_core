@@ -467,9 +467,11 @@ def test_a_choice_of_an_outside_kind_may_hold_whatever_is_fixed() -> None:
 
 
 def test_an_inner_choice_is_judged_for_our_own_kind_too() -> None:
-    choice_field = ChoiceField(choices=Outer)
     with pytest.raises(DefinitionError):
-        Member("a", choice_field)
+        ChoiceField(choices=Outer)
+    typed = Typed(Outer)
+    with pytest.raises(DefinitionError):
+        Member("a", typed)
 
 
 def test_a_frozen_value_with_fixed_parts_is_accepted() -> None:
@@ -481,10 +483,12 @@ def test_what_a_program_adds_to_a_choice_later_is_its_own() -> None:
     class Place(Enum):
         A = 1
 
-    kinds = (ChoiceField(choices=Place), Typed(Place))
+    members = tuple(
+        Member("a", kind) for kind in (ChoiceField(choices=Place), Typed(Place))
+    )
     Place.A.seen = [Place.A]
-    for kind in kinds:
-        assert Member("a", kind).validate(Place.A) == Accepted(Place.A)
+    for member in members:
+        assert member.validate(Place.A) == Accepted(Place.A)
 
 
 @dataclass(frozen=True)

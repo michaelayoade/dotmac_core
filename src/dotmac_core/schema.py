@@ -34,7 +34,11 @@ from dotmac_core.fields import (
     shown,
 )
 from dotmac_core.same import is_same, is_same_type, is_union
-from dotmac_core.unchangeable import cannot_change, makes_unchangeable
+from dotmac_core.unchangeable import (
+    cannot_change,
+    is_fixed_as_declared,
+    makes_unchangeable,
+)
 from dotmac_core.values import Holder, Value, Values
 
 _NONE_WRITTEN: Final[Mapping[str, object]] = MappingProxyType({})
@@ -63,7 +67,7 @@ def check_kind(name: str, kind: object) -> type[object]:
     """Refuse what is no field, or could change; give the type of its values."""
     if not _is_field(kind):
         raise DefinitionError(name, "must be a field")
-    if not cannot_change(kind):
+    if not is_fixed_as_declared(kind):
         raise DefinitionError(name, "must be a field that can't change")
     of = kind.value_type  # asked once: what is judged is what is kept
     if not makes_unchangeable(of):
@@ -156,6 +160,7 @@ class Member(KeepsIdentity):
         if self.default is not MISSING and (
             isinstance(self.validate(self.default), Rejected)
             or not self._may_hold(self.default, self.default)
+            or not is_fixed_as_declared(self.default)
         ):
             rule = "the default must be a value that the field accepts"
             raise DefinitionError(self.name, rule)
@@ -209,7 +214,10 @@ class Member(KeepsIdentity):
 
 
 def _under(member: Member, source: str) -> Member:
-    """Give a judged member under another source; nothing is asked of its kind."""
+    """Give a judged member under another source, without judging it again.
+
+    What came to a choice since the declaration is the program's own.
+    """
     made = object.__new__(Member)
     for name, value in (
         ("name", member.name),
@@ -249,6 +257,9 @@ class Schema:
     def extended(self, source: str, more: "Schema") -> "Schema":
         """Give a new schema with the fields of another source added."""
         check_name(source)
+        # Its members are taken as judged, so it has to be one that judged them.
+        if type(more) is not Schema:
+            raise DefinitionError(source, "must be a schema")
         if self.part(source):
             raise DefinitionError(source, "is already a source")
         if any(member.source for member in more.members):
