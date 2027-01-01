@@ -4,7 +4,7 @@ from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta, timezone
 from enum import Enum
 from operator import eq
-from typing import override
+from typing import ClassVar, override
 from uuid import UUID
 
 import pytest
@@ -108,6 +108,55 @@ ZONE = timezone(timedelta(hours=1), "west")
 def test_what_each_value_carries(value: object, held: dict[object, object]) -> None:
     claim = gives(eq, gives(carried, value), held)
     assert claim
+
+
+#: How often a value may be asked, before the walk that has no end is stopped.
+PATIENCE = 100
+
+
+@dataclass(frozen=True)
+class Counted:
+    """Says how often its parts were looked at, and stops who asks for ever."""
+
+    one: object = 1
+
+    asked: ClassVar[list[str]] = []
+
+    @override
+    def __getattribute__(self, name: str) -> object:
+        Counted.asked.append(name)
+        if len(Counted.asked) > PATIENCE:
+            # ``gives`` makes an assertion of it, before a test that has no end.
+            raise RuntimeError(name)
+        return super().__getattribute__(name)
+
+
+def looks() -> int:
+    return Counted.asked.count("__dict__")
+
+
+def test_what_stands_in_many_places_is_looked_at_once(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(Counted, "asked", [])
+    shared = Counted()
+    pair = (shared, shared)
+    claim = gives(cannot_change, (pair, pair))
+    assert claim is True
+    claim = looks() == 1
+    assert claim, looks()
+
+
+def test_a_value_that_holds_itself_ends_the_walk(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(Counted, "asked", [])
+    loop = Counted()
+    object.__setattr__(loop, "one", loop)
+    claim = gives(cannot_change, loop)
+    assert claim is True
+    claim = looks() == 1
+    assert claim, looks()
 
 
 def test_only_link_makes_a_spelling() -> None:
