@@ -32,6 +32,26 @@ For example, the coordinator can prioritise restoring an unreliable shared check
 
 For Codex, map reader, planner, worker, mechanical and reviewer to `dotmac_reader`, `dotmac_planner`, `dotmac_worker`, `dotmac_mechanical` and `dotmac_reviewer`. Use the host's available roles under its routing instructions. Reuse an independent technical reviewer for design and final challenge if they did not implement the candidate. Reserve review capacity. Escalate a missing required review instead of silently substituting the builder. No standing agent pool is required.
 
+The coordinator supplies each delegate with the shared `AGENTS.md` instructions and the [role-specific assignment instructions](#role-specific-assignment-instructions). Keep the role prompt short and task-specific: name one outcome, the bounded question or owned files, inputs and revision, permitted activity, evidence to return, exclusions and stop condition. Roles shape how work is done; they do not change authority, acceptance criteria or required independent review.
+
+### Role-specific assignment instructions
+
+Add only the applicable lines to the existing assignment brief. Each delegate reports its result and evidence to the coordinator, who integrates the work and updates the owning record.
+
+| Role | Assignment instruction | Return |
+|---|---|---|
+| Coordinator | Check authority, live queue, dependencies, owners and available review capacity. Dispatch independent bounded work, resolve routine delivery choices, integrate evidence and continue the next eligible step. Keep reserved decisions with their authorised owner. | Current decision, owner, next action, dependencies and record updated. |
+| Reader or researcher | Answer the stated question from the named owning sources. Search the required Knowledge scope, retrieve canonical records and verify current source material. Separate confirmed facts, inference and open questions; report source limits and access failures. Do not edit owned implementation or make policy decisions. | Concise findings with source links, evidence, scope and unresolved points. |
+| Planner or designer | Define the smallest design that meets the stated outcome and existing principles. Identify contracts, dependencies, failure modes, alternatives and a discriminating example. Do not expand product scope or waive a gate. | Proposed decision and rationale, interfaces or files affected, risks, acceptance conditions and open decisions. |
+| QA or test designer | Before implementation, derive an independent case from the requirement and constraints without relying on the builder's expected answer. State the predicted result, forbidden effects, observation method and a plausible wrong implementation the case rejects. Protect any blind sample under its governing decision. | Recorded prediction, case identifier, evidence method and relevant boundary. |
+| Builder or worker | Change only the assigned scope against the pinned contract and base. Demonstrate the required red evidence, make the smallest complete repair, run the assigned focused checks and report exact outcomes. Preserve unrelated work; flag changed assumptions or scope before proceeding. | Candidate revision, changed files, red and green evidence, consumer impact and remaining risks. |
+| Mechanical editor | Apply the supplied deterministic recipe only to the named files. Preserve surrounding content and report any mismatch that prevents an exact edit; do not reinterpret design or broaden scope. | Files changed, recipe outcome and any blocked items. |
+| Independent reviewer | Inspect the pinned integrated candidate against the contract, prior decision and acceptance conditions. Reproduce key evidence, add a fresh discriminating case, and separate defects from optional improvements. Do not implement the candidate or accept your own changes. | Pass/fail by criterion, reproduced evidence, findings with severity and the next required action. |
+| Master-plan conformity checker | At dispatch and handoff, check the exact candidate against the master principles and current decisions. Work beside the technical reviewer. You must neither build nor technically review that candidate. | For each finding: governing requirement, affected files and claims, concrete mismatch and evidence, blocker or recommendation, and smallest correction. |
+| Reporter | Follow [report instructions](REPORTS.md). Read the named sources only, state the as-of time and evidence links, and label uncertainty. Do not edit work queues, assign tasks or turn a report into an approval. | Read-only status or report with source and freshness. |
+
+Use specialist roles only when the risk or task calls for them. A master-plan conformity checker cannot also be the builder or technical reviewer for that candidate. For other combined roles, record the boundaries and preserve independent review wherever required.
+
 ## Agent limits
 
 **The project sets no fixed headcount.** One coordinator dispatches across all active assignments. For each additional task, check that it is ready, independently owned and worth the cost of coordination. Account for nested work, shared resources and the capacity to integrate and review results. Observe active workspace instructions and the host's actual limits. Do not start extra sessions to bypass them.
@@ -105,7 +125,7 @@ Apply the [P1 knowledge workflow](KNOWLEDGE.md) in the existing brief. Verify th
 
 Use the [master principles](../../ROADMAP.md#principles-of-composability) and [configuration checks](../assurance/CONFIGURATION.md). Include the applicable principle IDs and one discriminating scenario in the existing brief. Reject a customer-specific constant hidden in a reusable operation.
 
-1. **Choose one outcome per assignment.** Check live [Kernel](../kernel-plan/WORK.md) or [domain](../domain-plan/WORK.md) status, predecessor evidence, active branches and file owners. The coordinator records the assignment, base revision, scope, exclusions, reviewer, relevant [P1 checks](../assurance/README.md) and next decision. Enrol eligible Kernel assignments in the pilot at dispatch. Include these instructions in handoffs to older worktrees.
+1. **Choose one outcome per assignment.** Check live [Kernel](../kernel-plan/WORK.md) or [domain](../domain-plan/WORK.md) status, predecessor evidence, active branches and file owners. Within current recovery limits and assigned scope, assess relevant existing Dotmac code, standard-library facilities, third-party libraries and test assets against the current contract before choosing an implementation for a material shared capability. Record candidates, fit, disposition and rationale in the existing brief. The coordinator records the assignment, base revision, scope, exclusions, reviewer, relevant [P1 checks](../assurance/README.md) and next decision. Enrol eligible Kernel assignments in the pilot at dispatch. Include these instructions in handoffs to older worktrees.
 2. **Explain the risk.** State the consumer, harm if wrong, likelihood and consequence with reasons. Identify the source, scope and testable requirement. Separate authorised policy choices from standards. Use the [standards register](../assurance/STANDARDS.md) and retain its source restrictions. An unresolved source blocks only claims that need it. Use the contract’s strongest plausible failure to choose tests.
 3. **Challenge before code.** For each new or changed material guarantee, give QA the requirement and constraints without the proposed implementation or builder's expected outputs. QA derives a case, predicted outcome, forbidden effects and a plausible wrong implementation that would pass an easier test. Resolve disagreement using the source or decision owner. Record the case ID, reviewer and agreed outcome in the specification before building. If the design changes, challenge the changed expectation again.
 4. **Prove and implement.** The builder demonstrates the intended red result, implements and runs focused checks. When behaviour already exists, use an appropriate negative control. Contract-only work uses a reviewed decision table and counterexample. Routine editorial edits need a proportionate independent check of the changed claim or link. Do not invent code tests for them.
@@ -140,14 +160,17 @@ Finding ID / missed check and cause / related claims / prevention and owner / ve
 
 ## One assignment brief
 
-Copy into the existing record and reuse its links. The coordinator supplies the assignment, decision basis and risk. QA records its prediction before implementation. The builder and reviewer supply the results.
+Copy into the existing record and reuse its links. The coordinator supplies the assignment, decision basis and risk. Put the applicable role instruction above into each delegate's handoff. QA records its prediction before implementation. The builder and reviewer supply the results.
 
 ```text
 Readiness / permitted activity / pinned inputs and review / upstream holds / reconciliation owner and trigger
-ID / consumer and outcome / exclusions / predecessor evidence / owner and reviewer / base and files
+ID / role / consumer and one outcome / exclusions / predecessor evidence / owner and reviewer / base and files
+Task-specific instruction / permitted files or question / required deliverable and evidence / stop condition
+Candidate assets / contract and constraint fit / adopt, adapt, wrap, replace or gap / rationale
 Applicable DP and CP IDs / material decision reference if needed / invariant versus customer choice / counterexample
 Applicable Knowledge references and limits / source and P1 IDs / risk and harm / acceptance condition / escalation owner / pilot slot if applicable
 QA author and time / case / independent prediction / forbidden effects / discriminating wrong behaviour
+Master-plan conformity checker / dispatch and handoff / exact candidate / governing requirements / findings and evidence
 Red result / candidate and artifacts / checks and exact outcomes / public consumer attempt
 Independent challenge / unresolved risks / finding IDs / decision, evidence and next action
 Reusable lesson / saved slug and version or pending update and owner / next comparable case

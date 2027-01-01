@@ -38,6 +38,7 @@ from dotmac_core.nullable import Nullable
 from dotmac_core.record import record_from, values_of
 from dotmac_core.schema import Member, Record, Refused, Schema, UnknownField, schema_of
 from dotmac_core.text_field import TextField, TooLong
+from dotmac_core.unchangeable import Said
 from dotmac_core.values import Holder, Value, Values
 
 
@@ -301,8 +302,10 @@ def made_of(names: str) -> None:
     assert type(schema) is Schema
     assert apart(schema.name) == apart("Made")
     text = (TextField, apart(3), apart(1))
+    #: The part of D-125: what the kind said, which the member keeps.
+    kept = (Said, apart(str), apart(str), text, (bool, "False"))
     expected = [
-        (Member, apart(name), text, apart(MISSING), apart("")) for name in names
+        (Member, apart(name), text, apart(MISSING), apart(""), kept) for name in names
     ]
     assert [apart(member) for member in schema.members] == expected
 
@@ -1504,6 +1507,62 @@ def test_a_record_takes_its_schema_extended() -> None:
     more = gives(gives(schema_of, Extendable).extended, "hr", added)
     answer = gives(record_from, Extendable, {"a": 1, "hr.b": 2}, more)
     assert type(answer) is Accepted
+
+
+@dataclass
+class Spec:
+    """Looks like a member, and nobody judged it."""
+
+    name: str
+    field: object
+    default: object = MISSING
+    source: str = ""
+
+
+@dataclass
+class Group:
+    """Looks like a schema."""
+
+    members: tuple[object, ...]
+    name: str = "Added"
+
+
+class Subschema(Schema):  # type: ignore[misc]  # final for the type checkers only
+    """A class on a schema is not one."""
+
+
+def looks_alike() -> list[object]:
+    member = gives(Member, "b", gives(IntegerField))
+    return [
+        Group((Spec("b", object()),)),
+        Group((member,)),
+        Subschema("Added", (member,)),
+        gives(extendable_class),
+        None,
+        (member,),
+    ]
+
+
+def test_only_a_schema_extends_a_schema() -> None:
+    own = gives(schema_of, gives(extendable_class))
+    for other in gives(looks_alike):
+        answer = said(own.extended, "x", cast("Schema", other))
+        claim = answer == "DefinitionError: x: must be a schema"
+        assert claim, answer
+
+
+def test_a_schema_holds_members_and_nothing_else() -> None:
+    member = gives(Member, "b", gives(IntegerField))
+
+    class Submember(Member):  # type: ignore[misc]  # final for the type checkers only
+        pass
+
+    for other in (Spec("c", object()), gives(Submember, "c", gives(IntegerField))):
+        answer = said(Schema, "Added", cast("tuple[Member, ...]", (member, other)))
+        claim = answer == "DefinitionError: Added: must have a tuple of members"
+        assert claim, answer
+    claim = said(Schema, "Added", (member,)) == "made"
+    assert claim
 
 
 def test_the_declaration_of_this_kind_is_refused_for_an_honest_one() -> None:

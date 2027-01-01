@@ -355,6 +355,307 @@ Authority: DEC-008, DEC-012. Principles: CP05, DP13, DP33, DP39. Reconsider if t
 
 Principles: CP02, DP13, DP18, DP19, DP33. Reconsider if a way in turns up in an accepted access row.
 
+**DEC-040 · 1 January 2027 · Core 0.2 is prepared while 0.1 is repaired.** Authority: the owner's direction of 1 January 2027. It widens DEC-028 and DEC-036 for preparation only.
+
+- **First:** Core 0.1, with K05.1b and K05.1c, what they need and the repairs of related behaviour.
+- **Beside it:** the reviews of K07b and K12a, and the design papers of K19a and K19b. K17a stays paused.
+- **Prepared now for 0.2:** its definition, an independent consumer written from the papers alone, and the mapping to standards. Work on types, links, registry and lifecycle goes by the reviewed contracts.
+- **Joined later:** nothing of 0.2 is joined before 0.1 is qualified. 0.2 qualifies only when each of its rows is accepted and the independent consumer demonstrates it.
+- **Shared files have one owner each.** The definition of 0.2 names them. Until then each part writes only files of its own: `docs/releases/0.2.md`, `tests/outside/catalogue`, `docs/assurance/0.2-standards.md`, and the papers of K19a and K19b.
+
+Principles: DP08, DP11, DP33, DP39. Review: when 0.1 is qualified.
+
+**DEC-041 · 1 January 2027 · Seven points of Core 0.2's definition.** Authority: the coordinator, by the master roadmap and DEC-040, on the author's recommendations.
+
+1. **Two lifecycles for one type, or one about an older revision,** are noticed by nobody yet. 0.2 says so. The papers of K19a and K19b say where the rule belongs, since two modules can only meet there; it stands before the first row that carries a move out (K14b). (CP03, DP14)
+2. **K12a adds `tenant` to `Ref.at`, `Snapshot` and `BESIDE`.** 0.2 promises them as they are and warns of it. K12a is joined after 0.2 is qualified, so 0.2's wheel never holds half of 0.4. Its review and repair go on. (CP08, DP32)
+3. **Of a refusal the type and `setting` are promised,** and the order where a paper fixes it. The English wording never is. (CP07, CP08)
+4. **Helpers in the papers' signatures stay internal** unless the definition names them. Adding one later breaks nobody. (DP03, DP07)
+5. **`Owner` and "the same DocType" keep their two meanings,** explained where a user first meets them. (DP03, CP10)
+6. **A link asks for no revision,** because an ID outlives it; a target with another record fails by its class. Structures are checked. The queue's row of K08b now says so, as its accepted paper does. (CP08)
+7. **The preparation is allowed** by DEC-040.
+
+Review: at the verdict on 0.2.
+
+**DEC-042 · 1 January 2027 · What the comparison with standards changes before 0.2.** Authority: the coordinator, by the master roadmap and DEC-040. Evidence: the mapping in `docs/assurance/0.2-standards.md` and an independent second opinion by a model of another maker.
+
+- **A circle of required links stays allowed** in the graph. The mapping proposed to refuse it, because no first record could be made. That rests on a storage rule that nobody has decided: K07a (L2) allows two types that need each other, IDs are given before storing (K06b), and K10b wants two writes to succeed or fail together. K08b says in one sentence that a right graph doesn't promise that an empty application can be filled, and gets cases for a required link to itself, two that need each other, and one that an extension adds with a default. K07c and K14b decide how the first records are made, or refuse such a graph by name. (CP04 under CP02, DP14)
+- **One sentence each:** K07b, a way back stands for any number of records; K15a, a state without a way out or that nothing reaches isn't reported; K06a, a released revision never changes. (CP07, CP08)
+- **The page of 0.2 says which choices and unions of faults may grow.** A type checker may then ask a user for the new case. (CP08, CP10)
+- The other gaps go to the later rows that the mapping names, or don't apply. No conformity is claimed. (DP05, DP07)
+
+Changes my mind on the first point: an authorised rule that a target must always be stored before.
+
+**DEC-043 · 1 January 2027 · References, lifecycles and isolation when modules are composed.** Authority: the coordinator, by the master roadmap and DEC-040, on the author's papers and an independent review.
+
+1. **A field of a DocType whose value is itself a `Ref` has to be a `Link`.** A kind from outside can hold one today, and then the graph sees no link and nobody notices a need that wasn't declared (D-117). K08b refuses it, also where null is allowed, and by what was settled at the declaration, since it asks no kind anything. A reference deeper inside a value is a named limit. Release 0.1 holds neither `Ref` nor a graph, so its promise stays whole. (CP05, CP07)
+2. **K19a owns the lifecycles:** one `Life` for each DocType of a module, `NoLifecycle` said aloud, and one that is missing is refused. K15a becomes a prerequisite of K19a. (CP03, CP07)
+3. **The check of imports is a row of its own in 0.3,** about import statements only. (CP05, DP03)
+4. **Of a refusal the names of the participants are promised too,** never the wording, as in DEC-041. Each name stands somewhere in `str(error)`, whole; where, in which order and among which words isn't promised unless a paper says so. That way a user can check it. (CP07, DP07)
+5. **Nothing that one assembly extended may reach another,** also not through the other end of a way back. K19a refuses such an end at the declaration. (CP05, CP08)
+6. **A module can't name a way back on another author's type by its key alone.** 0.2 says so. The application can already ask which links point to a type. A form for it only adds, and waits for a module that needs it. (DP07)
+
+Review: at the designs' acceptance and at the verdict on 0.2.
+
+**DEC-044 · 1 January 2027 · One rule keeps applications apart (K19a, K19b).** Authority: the coordinator after the third round on paper, by the master roadmap and DEC-040. Evidence: the author's comparison of four rules and two independent readings.
+
+- **What an application extended is no constant.** K05.1a refuses, in a setting, a default, a value or a choice, whatever can change. An `Assembly` puts a private mark on each added field that this check takes for no constant; the mark stays through `extended`, `part` and copies. That closes the nine roads that the author and the reader found, without a walk and without a guard for each. (CP04, CP05, CP08, DP07)
+- **Nobody of 0.1 or 0.2 notices:** only an `Assembly` marks, and that comes with 0.3. The price: no kind, default or choice can hold an application's DocType; who needs one gives its key.
+- **What stays open is said in the paper:** what hangs on a class of the program, a new field that somebody makes from parts, and a declaration that is used twice, each on purpose.
+- **The designs of K19a and K19b are accepted** in this form, `f4f5a3f`. Building waits for 0.2 (DEC-040). Whoever reviews the code tries to find a tenth road, since the trial so far is the author's own.
+- **K08b names who said an old revision,** also where the DocType isn't there, and asks a kind for its type once. Confirmed as written. (DEC-043, 4)
+
+**DEC-045 · 1 January 2027 · Access tests are judged by a complete table, not by the last finds (K11a, K11b; then K12a).** Authority: the coordinator, by the master roadmap and DEC-035. Evidence: the access reviewer at `2466441`.
+
+- **K11a and K11b aren't accepted.** All 50 earlier mistakes of the reviewer are noticed, but of 22 new ones 15 that let somebody in wrongly passed, 9 in K11a and 6 in K11b. Twelve of them passed the longer tests of `ff1de46` too, which the reviewer had accepted. The program is right. A missed wrongful access stops the row. (DP13, DP34, DEC-035)
+- **The cause is the method:** each round repaired the kinds that were found, and the next one found others. So somebody who knows neither the tests nor the finds derives from the program every value that a judgement reads, applies fixed rules of how it can go wrong to each, and plants each place by a script. What is complete is then decided by the program and not by the builder. (DP04, DP25)
+- **Ready when** every row of the table that lets somebody in, all earlier mistakes and the 15 are noticed on both versions, and the access reviewer finds the table complete and, in one closing check, no new wrongful access that passes. If one does, there is no further round: the rows go to the owner with the figures. (DP19)
+- **Time:** the whole unit tests are measured before and after on the same machine; the full run has to fit GitHub's limit before anything is joined. (D-113)
+- K12a gets its tests by the same kind of table.
+
+**Outcome, the same day, at `6d49229`: not accepted, with the owner.** All 525 rows of the table are noticed on both versions, the 408 that let somebody in among them, and the 19 older mistakes that pass are harmless. The closing check planted 60 new ones: 48 noticed, 12 that let somebody in passed, 7 in K11a and 5 in K11b. The program is right.
+
+- Nine of the 12 add the same thing that the program doesn't have: a memory of the module, in which one call can find what another left. They differ only in how it's used. The longest access tests, those that overlap two calls at each instruction, look for the effects of such a memory and can't list them all.
+- Three pass an altered issuer on to `ended`. The table called that impossible, wrongly.
+- Proposed to the owner: forbid the cause by a check of the source, that these two modules keep nothing between two calls, and add what each question to the host is asked with; then accept without another open search, with what isn't proven said in the evidence. Nothing of 0.1, 0.2 or 0.3 depends on these rows; they belong to 0.4.
+
+**DEC-046 · 1 January 2027 · The named limits of Core 0.1, each judged by TRUST.md.** Authority: the coordinator, by the master roadmap and the owner's page TRUST.md. Evidence: the final reviewer tried all 138 sentences of the papers of 0.1 that name a limit: 109 stay, 16 are texts, 13 were for the program.
+
+- **A limit is no licence.** A sentence that says "not looked into" doesn't take back a promise; TRUST.md decides, and a fault of its kinds 1 to 3 is repaired before acceptance. (DP13)
+- **Repaired in the program, at two causes and not at each place:** a choice is judged by one rule wherever it stands (D-119, D-120, and D-118 with them), and everything that a kind carries is compared (D-121). (CP02, CP03, CP05)
+- **Five of the 13 stay as they are: types written as text,** as with `from __future__ import annotations`. The owner's plan for K05.1 says, after TRUST.md: keep existing deferred-annotation limits explicit, and refuse a wrong type "wherever the actual annotation is available". The start page says it; both type checkers refuse such a program. Refusing every written text would shut out programs that use that import. (DP19)
+- **The texts are corrected,** the worst first: a kind of somebody else's decides what is right inside its values. Three of them are sentences of TRUST.md and are the owner's.
+- D-122, errors that can't be copied, is named on the start page and repaired after 0.1.
+
+**DEC-047 · 1 January 2027 · Access tests: the cause is forbidden at the source (K11a, K11b).** Authority: the owner asked which option follows from the master roadmap; the coordinator decides it by that (DP23, DP27). It settles the question that DEC-045 left with the owner.
+
+- **Chosen: a check that these two modules keep nothing between two calls.** Nine of the twelve mistakes that passed add such a memory. Correct the cause and search related cases (DP12), prevent before correcting (DP10), and take the smallest design that meets the need (DP03).
+- **Not chosen: searching on until a reviewer finds nothing.** It has no exit condition (DP19), and four rounds already spent are no reason for a fifth (DP21). **Nor setting the rows aside:** both are reopened rows that may go on beside 0.1 (ROADMAP, Formal acceptance first), as long as 0.1 and 0.2 come first (DP08).
+- **Accepted when:** the check refuses such a memory in each form that an independent reviewer tries, and passes the program as it is; the other three mistakes, an altered question to the host, are noticed for every question; all twelve and all earlier ones are noticed on both versions; the full run is green; the exact candidate is independently reviewed. (DP11, DP32, DP34)
+- **Corrected against the proposal to the owner:** no further open search is required, but a wrongful access that somebody shows by a concrete example still blocks, whenever it turns up. Accepting in spite of one would weaken the gate. (DP13; ROADMAP, Formal acceptance first)
+- **The slow tests stay until the check has been shown to refuse and to pass** (DP34). Only then one goes, and only if what it notices is noticed elsewhere.
+
+**DEC-047, outcome · 1 January 2027.** The check of the source was built (`609837c`) and isn't accepted. Of 34 new forms of memory the independent reviewer got 23 past it, and 11 of those past every test; it refuses 7 of 10 honest changes. What it alone noticed were nine memories, so it didn't make the other counts look better than they are. Every question to the host is noticed when altered, 178 of 178.
+
+- **A longer list of what is allowed isn't the answer.** Such a list is wrong in both directions at once, and each round would find the next form (DP12, DP19, DP21).
+- **The likely cause lies in the tests of overlapping calls.** At every step of a first call they run a whole second one. It always ends before the first goes on, so a memory that is emptied at the end of a call leaves nothing to see. In the reviewer's cases both calls are halfway at once. To be tried: the second call waits too, at the same step, while the first one ends.
+- **Tried before it is built out (DP10):** it must notice the 34 and the nine with the check of the source switched off. If it doesn't, the work stops there; no third means is started, and K11a and K11b go to the owner with the figures, as DEC-045 says.
+- **Until then** nothing is taken out (DP34), and K11a and K11b stay reopened. They belong to 0.4; 0.1 and 0.2 go first (DP08).
+
+**DEC-047, the trial · 1 January 2027: 41 of 43, so the work stops and the question is with the owner.** Tried on copies, on both versions, with the check of the source switched off; nothing of it is committed.
+
+| | The tests as they are (3.12) | Both calls halfway (3.12 and 3.13) |
+|---|---|---|
+| the 34 forms of memory | 13 | 34 and 34 |
+| the nine that the check of the source alone had noticed | 0 | 7 and 7 |
+| seconds for the four files of tests | 21 | 39 and 38 |
+
+- **The cause was right,** for what two overlapping calls share: of that kind one is left.
+- **Two still let somebody in and pass.** In one, two overlapping calls change each other's time; the tests give both callers the same time, so nothing shows. A trial with a clock for each caller shows it. In the other no calls overlap: a gate keeps something at its first refusal, and another gate of the same issuer uses it later. That cause was read in the code and not yet shown by a test.
+- **The rule for stopping was written before the trial,** and 41 isn't 43. So nothing is built on it by the coordinator's own decision (DP13, DP19).
+- **Proposed to the owner:** build it, with one test for each of the two, as the last step; the acceptance conditions of DEC-047 stay as they are, without another open search. If one of the 43 still passes after it, K11a and K11b stay reopened until 0.4 is worked on. Nothing of 0.1, 0.2 or 0.3 waits for this (DP08).
+
+**DEC-048 · 1 January 2027 · A separate check of each candidate against the master principles and current decisions.** Authority: the owner's direction of this day.
+
+- **Who and when:** an agent that neither built nor reviewed the candidate, at dispatch and at handoff, on the exact revision. It runs beside the technical review, never after it.
+- **What it reports, for each finding:** the requirement or decision that applies; the changed files and claims it affects; the concrete mismatch, with evidence; whether it blocks acceptance or is a recommendation; the smallest correction.
+- **What it doesn't do:** repeat the code review, invent criteria, or hold work over an optional improvement.
+- **After it:** the coordinator settles each finding by the decision that owns the matter. Only a genuine blocker goes back to the builder.
+- **First case:** the third candidate of Core 0.1, on the release boundary (DEC-036), the limits of recovery (DEC-028), the sampling rule (DEC-035) and the standards that apply.
+
+Principles: DP01, DP11, DP18, DP32, DP33. Reconsider if it adds waiting time, or finds nothing in five candidates in a row.
+
+**DEC-048, first case · 1 January 2027 · Core 0.1 at `797aada`.** The release boundary, the limits of recovery, the sampling rule for K05.1a and the standards conform. Five written requirements were missing from the coordinator's plan. Each was read at its source and stands; none holds the repair or its merge.
+
+| Before | Missing | Owner | Done when |
+|---|---|---|---|
+| K05.1a is accepted again | DEC-038 (2): the faults of all 19 modules of 0.1, judged by the tests of 0.1 alone, on the final revision | the reviewer of the fault tool, beside the hosted run | each is noticed, or gets a test |
+| the same | DEC-031, every known fault: the list of this row, last replayed on `73abde0`; `unchangeable.py` and `same.py` have changed since | the builder of the repair | replayed on the final revision, each noticed by an assertion, and recorded |
+| the same | [DELIVERY.md](../kernel-plan/DELIVERY.md), a reopened row: which accepted rows stand on what was repaired, and what that means for them | the builder writes, the reviewer of the whole judges | one note in K05.1a's evidence |
+| K07b and K08b are accepted | ROADMAP, readiness stages: proof on their real, accepted dependencies. Their green runs stood on K05.1a before its repair | their builders, after the merge of 0.1 | `main` merged into each, the difference reviewed, a full run green |
+| the same | DEC-035: who wrote the 50 mistakes, their digests, and why fewer count | the reviewer gives the facts, the builders write | in the evidence of both |
+
+The wheel of 0.1 doesn't wait for the last two. The three sentences for [TRUST.md](../TRUST.md) (DEC-046) are the owner's: an error from the program's own data source comes through; a call that is wrong for Python itself ends in Python's own error; what a choice holds is judged when it is declared, and what is put on it later is the program's. The final reviewer finds the promises met without them.
+
+**DEC-049 · 1 January 2027 · An enumeration with a `cached_property` is refused, as a data class with one is (D-120).** Authority: the coordinator, by the owner's page [TRUST.md](../TRUST.md). It replaces D-015 and D-017 where they let it pass.
+
+- **The case, by the rule's reviewer:** a `cached_property` that gives a list, read for the first time after the declaration, is kept on the choice. `append(9)` then changes what a finished rule takes. A frozen data class that does the same is refused.
+- **Why it isn't the program's own:** TRUST.md leaves to the program an object that a value only points to. What a choice keeps is stored in the choice, which is the value, and "the state stored in a value is protected". Letting it pass would be an exception, and that is the owner's to give, not the coordinator's. Refusing needs none. (DP13)
+- **One rule for both (CP05):** what a class remembers is asked of an enumeration as of a data class, wherever a choice is taken. It also ends what K01.8 had to warn of: that the order of imports decides whether a program starts. (CP02)
+- **The price:** an enumeration with a `cached_property` that gives something fixed is refused too, since nobody can know before it runs. The way out is a `property`. Nobody uses 0.1 yet, so it is never cheaper than now. (DP22)
+- **What stays:** a program that itself writes an attribute on a choice after the declaration. This rests on the accepted paper [K01.8](../K01.8-choice-field.md), which names it as a limit, and not on TRUST.md: that page has no sentence for it, and "stored in the choice" describes it too. The owner has been offered one.
+- **Who decides:** the coordinator and the independent reviewer together ([DELIVERY.md](../kernel-plan/DELIVERY.md)). The reviewer of the rule, who had raised the case, agreed on 1 January 2027: the choice stores the result. Each changed expectation was found right, with no other protection lost.
+- **Names too:** the same holds for the class of a name that isn't plain text, the choice's own or that of an attribute on it, at any depth: the choice keeps it, so what it remembers is stored in the choice. Both reviewers found this road open, and the reviewer of the rule accepted the code that closes it (`cc138b1`).
+
+Reconsider if a real program needs a kept result on a choice.
+
+**DEC-050 · 1 January 2027 · The master roadmap answers the questions; the access tests get their last step (K11a, K11b).** Authority: the owner, of this day: all questions are answered with the master document. That covers the question which DEC-045 and DEC-047 had sent to the owner. What the roadmap itself reserves for the owner stays reserved.
+
+- **Decided: build what the trial showed,** both calls halfway at once, and one test for each of the two mistakes that passed it: a clock for each caller, and two gates of one issuer after a refusal. It corrects the cause that was found (DP12), is the smallest step that closes what is known to be open (DP03), and was tried before it is built (DP10).
+- **Not chosen: waiting until 0.4.** It would leave tests in place of which we know that they miss 30 of the 43, while the better ones are ready. Nothing of 0.1 or 0.2 waits for this work, and those go first wherever they need the same people or machines (DP08).
+- **Accepted when,** as DEC-047 has it: all 43 and every earlier mistake noticed on both versions; every question to the host noticed when altered; the full run green within its limits; the exact candidate independently reviewed. A wrongful access that somebody shows by a concrete example still blocks (DP13).
+- **The end is fixed (DP19):** this is one step. If one of the 43 still passes after it, K11a and K11b stay reopened until 0.4 is worked on, with the figures in their evidence. Nobody begins another round before that.
+- **The check of the source** (`keeps_nothing.py`) refused 7 of 10 honest changes and isn't accepted. It is taken out in the same change, but only if the new tests notice all that it alone had noticed (DP34). The slow tests stay until that has been shown.
+- **Before the code,** somebody other than the builder writes down for the two new tests what must happen, what mustn't, and which wrong program each must catch.
+
+**DEC-051 · 1 January 2027 · What the assessment of earlier work changes for the next five rows (K19a, K19b, K09a, K10a, K09b).** Authority: the coordinator, by the roadmap's "Existing asset and evidence assessment" of this day. An independent planner compared 63 promises of these rows with the owner's earlier applications and their recorded test results, reading only.
+
+- **Outcome:** none can be taken over as it is, and no old result accepts anything here; for 23 a case can be adapted, 16 are replaced, 24 have nothing to start from. Most is saved in K09b: eight of its 14 have old cases that plant a fault and see it refused.
+- **Cases and lessons are taken, code isn't.** They are written anew, with the expected answer from today's papers. Some old cases demand the opposite of today's contract: the order of declaration decides, an absent target is refused, an unreadable stored value becomes the default, a returned refusal keeps what was written. (CP02, DP12)
+- **First negative cases of K09b,** before its code: an upgrade that finds no revisions and still ends with success; a dependency between two lineages that removes a row of the version table; and a check at start that therefore never runs. (DP10, DP12)
+- **The check of imports gets its row, K19.1,** in 0.3. DEC-043 (3) had decided it and the queue didn't have it. K19d waits for it. There are 50 rows from now on. (CP05)
+- **To be decided on paper before K19a is built:** whose migration makes the column of a field that one module adds to another's DocType. If the answer asks something of `Module`, it belongs in 0.3; found later, it would change a contract that is already released. (DP02, DP39)
+- **K09a and K09b get their papers now;** building waits for their prerequisites. The one for K09a decides first in what form a decimal and a moment are stored, since a plain column may lose what `is_same` tells apart.
+
+Reconsider when the next five rows are assessed.
+
+**DEC-052 · 1 January 2027 · A module that adds fields stores them itself (K19b now, K09b later).** Authority: the coordinator, by the master roadmap. Evidence: two answers to the question of DEC-051, by a designer and by Codex; neither saw the other's, and both came to the same table and the same rule.
+
+- **Decided for 0.3: a `Module` with a non-empty `adds` has to say `stores=True`,** and is refused with the names of the DocTypes it adds to if it doesn't. The values stand in its own namespace. Nothing else of `Module`, `Adds` or the assembly changes. It is the safe choice whatever K09b finds: taking the rule away later breaks nobody, adding it later would break modules that were right. (CP03, CP07, DP39)
+- **Direction for K09b:** the module's own migrations make a table of its own, one row for each record of the other module, under the same tenant and ID. The other module's table and migrations never change because of it. Not chosen: a column made in the other's table by the one that adds (it breaks C16, and fails when the other comes later); one open column for all (an added link would be no reference in the database, DP13). (CP03, CP05, CP10)
+- **Second choice, if the first is refuted:** a column that the runner makes, worked out from the assembly.
+- **Tried before K09b is designed (DP02, DP10),** with two hand-made tables: can any reader get a record of one version with an added value of another? And: a record is deleted while the module that added to it is removed, a new one gets the same ID, and the module comes back; the old value may never appear. If no single rule of the store closes both on every road, the second choice is taken.
+- **C16 and the step that ties the rows together:** C16 speaks of a module's migrations; this step is the runner's own, and ordinary links between modules need it too. Whether that reading holds is judged at the design review of K09b, together with its rights, since it reads the IDs of all tenants.
+- **A module with DocTypes of its own may say `stores=False`.** It then says of its own records that they are never stored, as for a request or an answer that only passes through. That is its author's to say, and it is said, not forgotten (CP07). What it adds to somebody else's records isn't: those may be stored, so there `stores=True` is asked. So 0.3 gets no rule for it, and no right module becomes wrong later: K09b has to refuse such a record where somebody tries to store it, by the names of the module and the DocType, and never to make a table for it in silence. (CP03, CP07, DP39)
+- **Still open, not decided here:** who keeps the definitions and values of a customer's own fields (D-086); the stored form (K09a).
+
+**DEC-053 · 1 January 2027 · A kind says once what it is (D-125; K05.1a, K04, K05.1c).** Authority: the coordinator, by the master roadmap (DEC-050). Evidence: an independent table of answers written before any repair: 4 questions, 15 later places, 16 roads. What a kind says of itself (`value_type`, `written_type`, `basic`, whether it takes null) was judged when declared and asked again at every later use; an honest kind whose answer comes from a table let a wrong class in once that table changed, and older records couldn't be read.
+
+- **Each is asked once, when the field is declared, and what was judged is what is kept.** Everything later reads the kept answer: a new value, an old record, the description, an extension. (CP02, CP05; TRUST.md 1 and 3)
+- **While it is declared, a kind that contradicts itself is refused.** A `written_type` that it doesn't define itself comes from `value_type`, so that one is asked a second time there; if the two don't agree, it is `DefinitionError` "must be written as its own type". Not chosen: taking the first answer for everything, which asked for one more public name and for `schema` to know `Nullable`, and which a wrapper of somebody else's would still get round. Judged on both versions by the author of the table: no other kind is refused by it. (CP02, CP04; TRUST.md 2)
+- **A kept no to null binds:** null is refused later, whatever the kind then says. A kept yes forces nothing: the kind's own rule may still refuse.
+- **Two schemas whose kinds answered differently aren't the same,** so one declared after the change doesn't take the place of the one before. Written types are compared as types. (Said more exactly in DEC-058: `record_from` and `part_of` tell them apart, Python's `==` doesn't.)
+- **`basic` is judged like the rest:** a field that can't change, or `DefinitionError`. A kind that raises while it is asked about itself gets `DefinitionError` too, with the field's name. (TRUST.md 2)
+- **`ReadyKind.build(null=False)` never gives a field that takes null;** it is refused, as `KindWithSettings.build` does.
+- **`read_by` keeps asking the reader's kind,** once in each call (since DEC-058 also its written type, and `value_type` a second time where that comes from it): no declaration ever judged it, so nothing was kept. What doesn't agree, or raises, is `TypeError`.
+- **A `validate` that reads something changeable can't be found out** and stays its author's. The page says so, and says what still holds: the class, that the value can't change, and null.
+- **Changes with it.** K06c said that `takes_null` asks the kind each time "as K04 decided"; K04 doesn't say that, and the sentence is replaced. The test `a_value_of_the_class_from_before_a_reload_is_not_handed_out` demanded the fault, which no page promised: its expectation turns round, with the yes of the independent table, and what it guarded gets a case of its own. `a_fault_of_a_kind_comes_through` turns round as well: the kit says what a kind breaks (K05.1c), so it names the kind that raises instead of letting the error through. One public name comes in, `unchangeable.Said`. Neither row is reopened for it: a reviewer looks at the change before 0.1's next candidate.
+- **Added on 1 January 2027, after the reviews: a declaration is claimed once.** (The lock, and `threading`, are replaced by DEC-058; that it is claimed once stays.) What was kept is written on the declaration, so the class that is made asks again, at the end, whether one of its declarations was used, and then writes on all of them or on none, under one small lock in `schema.py` ([D-126](../kernel-plan/DEFECTS.md)). `tools/architecture.py` lists `threading` for that module alone. A way without a lock was tried by the reviewer and works; it isn't built for 0.1, since nothing mandatory asks for it and the accepted code would be counted and reviewed again (DP03, DP19). Reconsider when `schema.py` is next opened for another reason.
+- **Order.** The repair is made once, for 0.1, in `work/release-0.1-repair`. K08b takes it over at its next join in place of its own `_value_type`. K07b keeps none of these answers, so nothing of it changes; but its first acceptance waits all the same: D-125 is a fault in behaviour, and a first acceptance follows its prerequisites (DEC-028, 2). The coordinator had written here at first that it doesn't wait, and corrected it the same day against that rule.
+
+**DEC-054 · 1 January 2027 · Library decisions use two gates: dependency policy first, candidate selection second.** Authority: the owner’s direction in this session. This applies the roadmap’s [existing asset and evidence assessment](../../ROADMAP.md#existing-asset-and-evidence-assessment).
+
+- **Gate 1 — is a dependency justified and permitted?** State the user and engineering need, current contract, options to keep the rule or use stdlib/build/adapt/adopt, the cost of deferral, and minimum evidence needed. Bounded candidate discovery, authoritative documentation research, and temporary non-integrated probes may inform this decision. Set a stopping condition: stop when evidence is sufficient to recommend keeping the rule, requesting a policy change, or recording the question unresolved; do not expand into implementation.
+- **Gate 1 outcome:** recommend keep, or recommend a specific policy change with evidence and consequences. A policy change takes effect only through its own explicit recorded authority. Until then, zero runtime dependencies remains binding for Core 0.1. An unresolved Gate 1 does not permit selection or adoption. This entry does not change Core 0.1’s rule.
+- **Gate 2 — which candidate fits?** Only after policy permits dependencies, define mandatory pass/fail constraints and compare eligible candidates against contract coverage, static typing, extension, runtime/package behavior, supported versions, security/provenance, licence, maintenance and migration cost, and test quality. Set any scoring criteria and weights before scoring. Weighted scores explain trade-offs only among candidates that pass every mandatory constraint.
+- **Evidence discipline:** cite authoritative documentation and exact candidate revisions; distinguish documented claims, experimental results and unknowns. Prototype unresolved high-impact claims using the smallest discriminating consumer and negative cases. Record versions, commands, results and independent review. A documentation-only fit screen does not establish runtime or type-checker fit.
+- **Separate decisions:** dependency-policy change, specific library selection, implementation/adaptation and release qualification each need their own evidence and authority. Do not infer one from another.
+- **Process correction:** the coordinator initially drafted roadmap and agent-guidance text directly, contrary to DEC-007. Before handoff, a delegated designer took ownership of those two files and corrected the gate wording; the coordinator retained ownership of this decision record.
+- **Next action:** complete Gate 1 for Core 0.1. Only if the recorded outcome permits dependencies may the team proceed to Gate 2. Keep `docs/releases/0.1.md`’s no-dependency criterion and do not select Pydantic, attrs or another library before those gates are resolved.
+
+Reconsider if the contract, supported Python versions, release boundary or dependency policy changes.
+
+**DEC-055 · 1 January 2027 · Third-party libraries are optional, private implementation details with pinned and owned updates.** Authority: the owner’s direction in this session. This extends DEC-054 and the roadmap’s [asset fit assessment](../../ROADMAP.md#existing-asset-and-evidence-assessment).
+
+- **Core boundary:** the Core package imports no third-party runtime package. A library may be considered only behind a separately optional integration boundary, so applications that do not use that capability do not install the library. Gate 1 and Gate 2 must reject a candidate whose design requires placing its dependency in Core. This is stricter than merely declaring an optional extra if importing Core would still load the package.
+- **Public contract:** Core and application-owned public names, annotations, return values, faults and serialized contracts never expose third-party library types. An integration translates between the library and Dotmac-owned public types. The library can later be replaced without changing those public contracts.
+- **Version and licence:** any approved integration pins the exact library version in the reproducible dependency lock, records transitive dependency resolution and verifies the applicable licence before adoption.
+- **Update ownership:** each approved library names a responsible person or role and records how updates, security advisories and compatibility changes are monitored. An unowned dependency cannot pass Gate 2.
+- **Effect on Core 0.1:** none. Its release definition still requires no dependencies. These constraints do not select a library, authorize implementation, or amend any Core 0.1 acceptance criterion.
+
+Apply these as mandatory pass/fail criteria in Gate 2 and at every later dependency change. Reconsider only through an explicit owner decision.
+
+**DEC-056 · 1 January 2027 · Outside packages are allowed through the two gates of DEC-054, beside the core and not in it.** Authority: the owner, 1 January 2027: dependencies are allowed "using a framework", and every question is resolved by the master roadmap. The coordinator applied its principles (DEC-050). This is the recorded change of policy that DEC-054 asks for. **Read it under DEC-055, the owner's, which came after it and is stricter;** the bullets below were brought into line with it the same day.
+
+- **Core 0.1 stays without runtime dependencies.** [Line 3](../releases/0.1.md#4-ready-when) is unchanged. A package put under accepted parts now would reopen their proof without a need that anybody has shown. (DP03, DP07, DP13)
+- **From 0.2 on, a package may be used once it has passed both gates,** each time for a named need. The policy no longer stands in the way; gate 1 still asks whether this need justifies a package, and gate 2 which one. (DP06, DP04)
+- **The pure wheel stays free of them.** What needs a package goes into a distribution of its own beside it, as the [architecture](../kernel-plan/ARCHITECTURE.md) has for PostgreSQL, SQLAlchemy and Alembic. Who doesn't need it doesn't install it. (CP04, CP05)
+- **No public name, annotation, return value, fault or serialized contract, of Core or of an application, shows a type of the package,** without exception, so that the package can be replaced. (DEC-055, CP03, CP10)
+- **Each package has** its exact version, and that of everything it brings, in the lock with digests, a licence that fits ours, checked provenance, and a named role that follows its security notices and versions. (DP35, DP36)
+- **What is the owner's and what is the coordinator's.** The distribution of its own, no foreign types in a public contract, exact versions, the licence and the named role are the owner's since DEC-055; only the owner changes them. What is left here as the coordinator's reading is the bullets on tests and tools and on migrations.
+- **Packages used only for tests and tools** stay outside every wheel and need no gate 1 for a runtime need. A lasting one has a reason, a fitting licence, known provenance and its place in the lock, and the coordinator's role follows its updates; a temporary probe is allowed already. (DP18, DP35)
+- **Migrations may use Alembic inside the separate PostgreSQL package, once it has passed both gates.** It isn't chosen by this. Pure module declarations stay free of it, and each module owns its own line of migrations. A public interface for migrations speaks in our own terms and not in Alembic's (DEC-055); its form is decided with the design of K09b, after its gates. (CP03, CP04)
+- **Gate 1 for Core 0.1 is completed, the same day: [keep the rule](GATE1-CORE-0.1.md).** Nobody has named a need within 0.1 that takes a package. An independent review held the conclusion and had the comparison made fairer. What would reopen it stands in the paper, and which later needs deserve a gate 1: the database (K09b) first, before its design. The narrow wrapper that the paper names as an option could, since DEC-055, only stand outside the core. Selecting a package, building with it and releasing stay separate decisions.
+
+**DEC-057 · 1 January 2027 · K11a and K11b may be accepted again now, and join `main` after 0.2.** Authority: the coordinator, by the master roadmap (DEC-050). Evidence: the conformity check of `7c85485`.
+
+- **They don't wait for K05.1a.** What they stand on, K11.0 and K06b, is accepted. `read_by` they don't use; `_write_on` runs once, when `actor.py` is imported, and lets nobody in. When the repair of D-127 and D-128 is joined, the affected checks are repeated. (DP17, [ROADMAP](../../ROADMAP.md): only affected claims are held)
+- **DEC-040 holds for 0.4 as well:** nothing of it joins `main` before 0.1 is qualified. Access joins after 0.2, in the order of the releases (DEC-036), since its tests make each run of 0.1 and 0.2 about four times as long in its unit part. (DP08, DP39)
+- **Until then `main` holds the older access modules, in no wheel,** without the repairs of D-106 and D-107: proof from before a withdrawal still counts there. Nobody is to build on them from `main`; whoever needs access takes the accepted branch. (DP09)
+- **Said openly:** a private memory that changes no answer, such as a list of evidence, is refused by no check since `keeps_nothing.py` went (DEC-050).
+
+**DEC-058 · 1 January 2027 · A declaration is claimed in one step, without a lock (D-127, D-128; K05.1a, K05.1b).** Authority: the coordinator, by the master roadmap (DEC-050). Evidence: the final review of the wheel `6ae96092`; the way without a lock, tried by D-125's reviewer. It carries out what DEC-053 left for the day that `schema.py` is opened again.
+
+- **Each declaration is claimed with one step that Python can't interrupt; the lock and the list of what is being written go.** A lock can be left held by everything that stops or copies a process: a signal was repaired, a fork is found now. Without it no such state exists. Not chosen: a new lock in the child (`os.register_at_fork`), a third patch on the same cause, which leaves what a tracing tool can still do. (CP02, DP13, DP03)
+- **The price is accepted:** of two classes that claim the same declaration at the same moment, one may be refused because of another that is refused itself a moment later. A declaration belongs to one class, so both were wrong use; never are two classes made.
+- **`threading` goes out of what `schema` may import.** (CP04)
+- **`read_by` refuses a reader's kind that contradicts itself,** as a declaration does, with `TypeError`. DEC-053 said so already.
+- **K05.1a is opened again for these two alone.** K05.1b, K05.1c, K06a to K06c, K07a, K07b, K08a and K15a stay accepted: no answer of a finished class changes but one, `read_by`, which refuses a contradicting kind of the reader's that it took before; that is the repair itself. The reviewer judges each of these rows by name before the next candidate. First acceptances that follow K05.1a, K08b's first, wait (DEC-028).
+- **Before the code, an independent table** of every event that may come between two steps of a declaration, and of every place that asks a kind which no declaration judged, so that the next candidate isn't held by a neighbour of these two.
+- **Answered from that table, before the code.** It stopped a trial before every instruction of the writing, 134 on 3.12.15 and 125 on 3.13.16: never two classes from one declaration, never a wait, each made class readable.
+  - A class that is refused has used nothing; only a class that is stopped from outside while it is written (a signal, a tracing tool) may leave that one body unusable. K04 says both. (CP02)
+  - A refused class takes back only the marks that it set. A test with three parties holds that: one stands still, one is refused, a third tries.
+  - `read_by` refuses what a declaration refuses: also a written type that raises, a bare `tuple`, and one that says another type. The rule stands once, in `fields.py`, for both. (CP05)
+  - It asks `value_type` a second time where the written type comes from it, as a declaration does; "once in each call" in DEC-053 and K05.1b is replaced by that. The expectation `["of"]` becomes `["of", "of"]`, with the yes of the table's author.
+  - Null still gives `None` without asking the kind, and `read_by` doesn't judge whether a reader's kind or what it gives can change: the record isn't touched by it. K05.1b names both. (DP13: a limit said, no promise dropped)
+  - K04 said that two schemas whose kinds answered differently "aren't the same". That was too wide: `record_from` and `part_of` tell them apart, and Python's `==` says that they are equal. K04 says both now; the program doesn't change. (DP17)
+  - Several interpreters in one process, and Python without its global lock, aren't promised; the start page and 0.1.md say so. (DP17)
+
+**DEC-059 · 1 January 2027 · The fault tool runs the unit tests in five parts (D-113; K11a, K11b).** Authority: the coordinator, by the master roadmap (DEC-050). Evidence: GitHub run 53179047166, cancelled by the coordinator, where 7 of 20 shards had no clean run within 120 seconds and 30 of 34 controls in the others ran too long; a diagnosis by somebody who built none of it.
+
+- **Cause:** with the access tests the suite is about four times as heavy, and a slow runner of GitHub is about two and a half times slower than the computer on which it was measured. Measured there alone, it seemed to fit.
+- **The tests go in five parts, each a run of its own with its own clean run.** A file belongs to exactly one part. The part with the module's own tests goes first, the others follow in a fixed order. A fault is noticed only by an intended assertion, in a part whose clean run and control are clean. A part that hangs, crashes or is missing is never a detection and leaves the run red, whatever the other parts that ran say. No part runs after the one that notices, as the tool has always stopped at the first intended assertion; so that the same fault gets the same answer everywhere, the order of the parts is fixed. It counts as not noticed when all five let it pass; a control is clean only when all five are. No test and no meeting of two calls is left out. (DP13, DP33)
+- **Said plainly:** the limit of each run stays, 120 seconds and four times its clean run. The time allowed for all tests together does rise, since there are five runs; a shard still has to end within its 25 minutes. That isn't done to get a red check green: no fault and no control is judged more mildly. (DP13, DP34)
+- **Not chosen:** a higher limit; one thread kept for all meetings, or both orders in one pass, which would lose proof; a job of its own for the heavy files, after which they would no longer judge the other modules. A quicker hand-over between the threads loses nothing and is kept for later: it gains little on GitHub.
+- **Before it is relied on:** somebody independent compares the old and the new tool on the same faults, and shows that a file in no part or in two, an empty part, a fault that only the last part notices, a part that hangs and a control that fails in one part are each seen. It joins with the access rows; Core 0.1 keeps the tool it is being qualified with. (DP08, DP29)
+- **Prevention:** a join that makes the unit tests slower is timed on GitHub's own runner before its full run, not on one computer.
+
+**DEC-060 · 1 January 2027 · Core 0.1 is qualified internally, and 0.2 is next (the review that DEC-040 asks for).** Authority: the coordinator, by the master roadmap (DEC-050). Evidence: [the page of 0.1](../releases/0.1-evidence.md) and the conformity check. It holds with the merge of the pull request that brings that page to `main`; before that it is a proposal.
+
+- **Qualified: commit `a59f791`, wheel `c79da7af854e5d06c4e8ffeca11e70042d865ff27a06b21b706826ac3f576291`.** All seven lines are met for that one commit and digest. `main` may move on; a repair of 0.1 starts from its commit. (DP13, DP17, DP32)
+- **Nothing is published by it.** The place, the name, the account, the question of the rights and a tried way to upload and withdraw stay the owner's. (DP36)
+- **Line 6 means private addresses.** The address of the public source repository may stand on the start page. (DP37)
+- **0.2 may join `main` once each of its rows is accepted,** as the owner said on 1 January: "Join or qualify 0.2 only after Core 0.1 is qualified and every 0.2 row is accepted." Only K08b isn't yet; it is accepted on its branch first. Then K07b joins, then K08b, each in a pull request of its own. 0.2 qualifies when its consumer demonstrates it; then its definition, consumer and wheel. (DEC-036, DEC-040, DP39)
+- **Access (K11a, K11b) joins after 0.2 is qualified** (DEC-057), with the fault tool in five parts (DEC-059); K12a after that (DEC-041).
+- **K19a and K19b stay papers until K11a and K11b are accepted again** (DEC-028, 1). Their papers get the independent reading meanwhile. K17a stays paused. (DP08, DP11)
+
+**DEC-061 · 1 January 2027 · SPLE composes products; Ports and Adapters keeps capability operations independent of delivery and infrastructure.** Authority: the owner’s direction to add the framework to the master roadmap. It is recorded in [ROADMAP.md](../../ROADMAP.md#module-design-and-thin-adapters) and specified in [MODULE-DESIGN.md](MODULE-DESIGN.md), alongside DEC-055 and DEC-056.
+
+- **Keep the levels distinct.** SPLE governs shared assets, variability and product assemblies. Ports and Adapters governs module/capability boundaries. Neither replaces existing Kernel, domain, capability or stage contracts.
+- **Write the capability contract first:** owner and scope; typed operations, results and faults; invariants and authorised settings; consumed public contracts; trusted context; declared effects and failure/transaction behavior; optional integrations and missing-provider behavior.
+- **Keep rules with their owner.** Module/domain operations own business decisions. Incoming web, API, CLI, worker and import adapters map input and verified context, invoke the same operation, and map typed outcomes. They do not duplicate business decisions or directly write business state. Effect adapters may perform only the declared effect under the operation’s transaction and failure contract. Ports represent genuine external or replaceable effects, not every function. The host composition root selects and binds versions, settings, modules and adapters.
+- **Keep dependencies inward and replaceable.** Core and pure domain code import no delivery adapter or vendor package. Modules use public Kernel/domain contracts. Third-party integrations stay separately optional; public contracts remain Dotmac-owned.
+- **Acceptance follows the existing stages:** public headless consumer, capability positive/negative behavior, adapter mapping and fault preservation, applicable real-provider effect proof, composed assembly/configuration and isolation, and import/dependency-direction evidence. Reuse qualified evidence only when contract, artifact, lock, configuration, interpreter and case-set identities match. Preserve integrated qualification.
+- **Scope:** apply to new module work and material boundary changes under current authority. The guide creates no new queue assignment, waiver or retroactive reopening; no ISO conformity is claimed.
+
+Reconsider if a real module cannot meet its contract with these boundaries or the stage evidence proves insufficient.
+
+**DEC-062 · 1 January 2027 · Close the production-composability documentation gaps without advancing implementation stages.** Authority: the owner’s direction to close the identified gaps on the master plan. Applies to the [production lifecycle contract](../../docs/product-line/LIFECYCLE.md), [thin-module framework](MODULE-DESIGN.md) and linked P4/P5 plans.
+
+- **Policy ownership is consistent:** the authorised customer administrator owns and activates live business policy and effective dates through capability operations. The host binds qualified mechanisms, providers, grants and technical configuration; it does not select live business policy. P4.2 uses immutable synthetic descriptors only; persisted, authorised policy activation starts at P4.3.
+- **P5 caller lifecycle includes mobile:** mobile and API wire contracts name supported client/server version pairs and compatibility evidence. Mobile-specific signing/distribution, updates, retirement, lost-device and local-data controls apply only when mobile is selected. Offline synchronization is not implied. CLI and other existing callers remain in scope.
+- **One lifecycle contract connects stages:** product receipt, installation/bootstrap, runtime readiness, deployment and rollback, migration, module disable/resume, cross-store recovery, operator journeys and retirement each name owner, preconditions, observed success, failure/recovery path and evidence. Product-specific RPO/RTO, drain, retention and provider decisions remain explicit inputs at their due P5 gates.
+- **Preserve effect semantics:** no remote provider I/O before commit; database changes and durable intent commit together; at-least-once publication keeps stable identity, bounded retry and reconciliation, with no exactly-once promise. Disabled modules do not silently discard committed pending work.
+- **Scope and status:** these are design and acceptance requirements, not claims of a running production system. P4/P5 remain subject to existing prerequisites. The documents create no implementation assignment, release/deployment authority or Core 0.1 reopening.
+
+Reconsider when a real product profile is selected or evidence shows a lifecycle transition is not sufficiently specified.
+
+**DEC-063 · 1 January 2027 · Two jobs of 0.2 may be prepared before K08b is accepted (widens DEC-028, point 1, and DEC-040 for these two only).** Authority: the owner's direction of 1 January 2027 that 0.2 is prepared in parallel; the coordinator, by the master roadmap (DEC-050). The conformity check at dispatch asked for it in writing.
+
+- **Which:** the repair of D-124 in K15a with the agreed sentences in the papers, and the release tooling of 0.2. The outside consumer was open already (DEC-040).
+- **How:** each on a branch and in a folder of its own, from K08b's `2eb9dab`, marked provisional, with an independent prediction of the tests before the code, a reviewer who built none of it, and files that no other job changes. Nothing joins or relies on them until K08b is accepted; then each is reconciled with the accepted revision. What doesn't fit is thrown away with its branch. (ROADMAP, Contract-ready; DP11, DP33)
+- **Access and K08b go first:** their builders, reviewers and computing time aren't taken. No replay of these two jobs runs beside one of theirs. (DP08)
+- **K15a stays accepted.** D-124 is wording (P4), and no accepted row stands on it. For the changed file it needs its changed expectations judged by somebody else, its known and generated faults again, a review and the hosted run, before the candidate of 0.2. (DP13, DP17)
+
+No other new assignment starts by this.
+
+**DEC-064 · 1 January 2027 · A test file that looks at every row isn't split for a release (DEC-038, point 1).** Authority: the coordinator, by the master roadmap (DEC-050), on the question of the author of 0.2's definition. Branches and messages of that day before this line call it DEC-062, the number that the owner's decision has.
+
+- **`test_rows.py` and `test_first_use.py` stay whole.** They look at all modules together, those of access too. A release's own count leaves them out, as it leaves out every file that imports something later.
+- **That is the stricter count:** the release's own files have to notice each generated fault without them. What passes still gets a test in a file of its own row or a stated reason. No promise and no test is dropped. (DP13, DP17)
+- **Why not split:** two copies of one table could come apart, and the hosted run needs the whole one. (CP05, DP08, DP33)
+
+Reconsider if a count finds a fault that only these two files notice and that can't be tested in its own row.
+
+**DEC-065 · 1 January 2027 · Four points of the papers of K19a and K19b (Core 0.3).** Authority: the coordinator, by the master roadmap (DEC-050), on the independent reading of `f2cfbed`. Its verdict: both papers hold, no redesign; corrections before the tests are written.
+
+- **The Kernel keeps one owner name from the start: `kernel`,** refused for a module in the same way as `custom`. The row of K19c brings a DocType of the Kernel's own; a module that had the name by then would become wrong without having changed. Giving a name free later breaks nobody. (CP05, DP39)
+- **A module has to need whom its own links point to, and that is checked in K19a already.** It looks at one module and needs no addition of another. What a module adds to somebody else's DocType stays in K19b. The two queue rows say so. (CP03, CP05)
+- **Different approved settings for each application aren't the Kernel's in 0.3.** The customer's administrator sets business policy through the capability's own operations, and the host binds the technical part (DEC-062). K19a and K19b prove that two assemblies don't reach each other; the proof with two sets of settings comes with the first capability (P4). (CP03, DP07)
+- **K19.1, the check of imports, gets a paper of its own.** It is a row of its own (DEC-043, 3) and can be wrong by itself. (DP11)
+
+The holds stay: no tests or code for 0.3 before DEC-060 allows them.
+
 ## Recording a material choice
 
 The coordinator adds an entry when a decision affects multiple assignments, changes a shared contract or priority, introduces significant cost or risk, or needs an authorised decision. Link an existing decision record instead of repeating it. Give new entries the next unused DEC number. Preserve earlier entries and cross-link superseding decisions. Record a pending recommendation as pending. Do not treat it as permission to proceed.
