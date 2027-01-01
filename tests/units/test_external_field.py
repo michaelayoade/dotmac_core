@@ -1,6 +1,7 @@
 """A kind of field from another package, under the same check as our own."""
 
 import re
+from collections import Counter
 from collections.abc import Callable
 from dataclasses import dataclass
 from dataclasses import field as setting
@@ -9,7 +10,7 @@ from decimal import Decimal
 from enum import Enum
 from operator import contains, eq, ne
 from pathlib import Path
-from typing import NamedTuple, cast, override
+from typing import ClassVar, NamedTuple, cast, override
 from uuid import UUID, uuid4
 
 import pytest
@@ -1037,3 +1038,105 @@ def test_what_is_no_exception_is_never_caught(how: type[BaseException]) -> None:
     kind = Raising(how)
     with pytest.raises(how):
         ask(kind, 1)
+
+
+@dataclass(frozen=True)
+class Noting(FieldType[int, object]):
+    """Notes every question: what it says of itself, and every value it is asked."""
+
+    asked: ClassVar[list[object]] = []
+
+    @property
+    @override
+    def value_type(self) -> type[int]:
+        self.asked.append("value_type")
+        return int
+
+    @property
+    @override
+    def written_type(self) -> type[object]:
+        self.asked.append("written_type")
+        return int
+
+    @property
+    @override
+    def basic(self) -> "Noting":
+        self.asked.append("basic")
+        return self
+
+    @override
+    def validate(self, value: object) -> Accepted[int] | Rejected[object]:
+        self.asked.append(value)
+        return Accepted(value) if type(value) is int else Rejected((WrongType(),))
+
+
+def declared_once(*, default: bool) -> Counter[object]:
+    """What a declaration asks: each thing once, null, and the default it has."""
+    once: list[object] = ["value_type", "written_type", "basic", None]
+    return Counter([*once, 7] if default else once)
+
+
+def test_declaring_asks_a_kind_each_thing_once_and_never_about_missing() -> None:
+    def needed() -> type[Record]:
+        class Needed(Record):
+            count: Declared[int] = field(Noting())
+
+        return Needed
+
+    def filled() -> type[Record]:
+        class Filled(Record):
+            count: Declared[int] = field(Noting(), default=7)
+
+        return Filled
+
+    Noting.asked.clear()
+    gives(Member, "count", Noting())
+    assert Counter(Noting.asked) == declared_once(default=False), Noting.asked
+    Noting.asked.clear()
+    gives(Member, "count", Noting(), default=7)
+    assert Counter(Noting.asked) == declared_once(default=True), Noting.asked
+    Noting.asked.clear()
+    gives(needed)
+    assert Counter(Noting.asked) == declared_once(default=False), Noting.asked
+    Noting.asked.clear()
+    gives(filled)
+    assert Counter(Noting.asked) == declared_once(default=True), Noting.asked
+
+
+def test_a_kind_is_never_asked_about_a_value_that_is_not_there() -> None:
+    class Needed(Record):
+        count: Declared[int] = field(Noting())
+
+    class Filled(Record):
+        count: Declared[int] = field(Noting(), default=7)
+
+    needed = gives(Member, "count", Noting())
+    filled = gives(Member, "count", Noting(), default=7)
+    lacking = gives(Schema, "Made", (needed,))
+    having = gives(Schema, "Made", (filled,))
+    bare = cast("Callable[[], object]", Needed)
+    refused = Rejected((IsMissing(),))
+    left_out = Rejected((Refused("count", (IsMissing(),)),))
+    Noting.asked.clear()
+
+    assert gives(needed.validate, MISSING) == refused
+    assert Noting.asked == []
+    assert gives(lacking.validate, {}) == left_out
+    assert Noting.asked == []
+    refuses(RecordError, bare)
+    assert Noting.asked == []
+    assert gives(record_from, Needed, {}) == left_out
+    assert Noting.asked == []
+
+    # A default that is taken is judged as a value is, and nothing else is asked.
+    assert gives(filled.validate, MISSING) == Accepted(7)
+    assert Noting.asked == [7]
+    Noting.asked.clear()
+    gives(having.validate, {})
+    assert Noting.asked == [7]
+    Noting.asked.clear()
+    gives(Filled)
+    assert Noting.asked == [7]
+    Noting.asked.clear()
+    gives(record_from, Filled, {})
+    assert Noting.asked == [7]
