@@ -93,7 +93,7 @@ class Values:
         value = self.of(name)
         if value is None:
             return None
-        # The reader's own kind, which no declaration judged: asked now, once.
+        # The reader's own kind, never judged: asked now, as a declaration asks it.
         with Caught():
             value_type = kind.value_type
             if not needs_brackets(kind.written_type, value_type):
