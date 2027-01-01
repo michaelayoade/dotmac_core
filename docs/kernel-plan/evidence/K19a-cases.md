@@ -119,15 +119,14 @@ An **answer** names, of the `Assembly`: `installed` and `enabled` by their names
 
 ## Nothing of another application comes in
 
-`alpha.mark` has a link `near` to `sample.node`, written `Ref[Node]`. `Pick(held)` is a kind of text with one setting, `held`.
+`alpha.mark` has a link `near` to `sample.node`, written `Ref[Node]`. What a kind, a default or a choice could hold: B10b to B10g of [K19b](K19b-cases.md).
 
 | | Declared | Answer |
 |---|---|---|
 | A63 | `alpha` with the way back `marks` from `OLD`; it needs `sample 1–1` | `!! sample.node: must come without the fields of custom, measure` |
 | A64 | the same, `near` null allowed, with `sample 1–1?`. `sample` is on, off or absent | the same: no application is asked |
 | A65 | `sample` with a way back from its own DocType to itself, the other end extended by `custom` | `!! sample.own: must come without the fields of custom` |
-| A66 | `hr` brings `hr.p` with a field of the kind `Pick(OLD)`; or that holds its schema, one added member, the registry or the graph of that application | `!! hr.p: must come without the fields of custom, measure`, and of the one member only its source |
-| A67 | controls: A63 and A66 with the plain `NODE` | made |
+| A67 | the control: A63 with the plain `NODE` | made |
 | A68 | `NoLifecycle`, a `Tree`, or the source of a `Reverse`, about the extended form of a DocType that is brought | `!! sample: must bring the sample.node that it describes`, with its key |
 | A69 | A63, and the source `alpha.other` isn't brought | `!! alpha: must bring the alpha.other that it describes`: told first |
 

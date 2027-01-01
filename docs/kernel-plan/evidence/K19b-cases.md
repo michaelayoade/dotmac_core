@@ -25,9 +25,13 @@
 | B9 | `alpha` adds `n` in one thread, `beta` adds `n` in another, 200 times each | each always its own |
 | B10 | the DocType of `ONE` in a `Module` for another application | `!! sample.node: must come without the fields of custom, measure` |
 | B10a | **the same DocType as the other end of a way back** of `alpha`, with `sample` there, off and absent: A63, A64 | the same |
-| B10b | an `Adds` with a field whose kind holds the registry of `ONE` in a setting; whose kind holds one of its added members; whose default holds its schema | `!! sample.node: must be given fields without a source, not custom, measure`; `not custom`; as the first |
-| B10c | `alpha` adds `Schema("Copied", …)` made of `part("custom")` of `ONE`'s schema | `name`, `alpha.shade`: a copy is his own. The paper names it as what can't be stopped |
+| B10b | a field `pick` of a kind with one setting that holds, of `ONE`: the DocType, its schema, an added member, the tuple or a frozen set of them, the registry, the graph, a `Reverse` or `NoLifecycle` about it, its `Description`, or `ONE` itself. Also a copy, a deep copy, and `replace` of the schema | `!! pick: must be a field that can't change`, when the record or the `Member` is declared, so before any module |
+| B10c | `Schema("Copied", …)` of `part("custom")` of `ONE`'s schema, in an `Adds` of `alpha` or of a customer; the same after it went through `extended("z", …)` and `part("z")` | `!! sample.node: must be given fields of its own, not those of an application: shade` |
 | B10d | `Adds` with the same fields, to `sample.node` and to `sample.tr`; the same twice | not equal; equal |
+| B10e | a kind whose values are a `Schema`, with that of `ONE` as its default | `!! pick: the default must be a value that the field accepts`; given as a value: `WrongType` |
+| B10f | an enumeration whose member has the DocType of `ONE` as its value, one whose member is that member, and a third: as the values of a kind; in a `ChoiceField`; as a setting | `!! pick: must have values that can't change`; `!! choices: must hold only what can't change`, and for the other two `!! pick: must be a field that can't change`; the last words again |
+| B10g | `alpha` links to `other.item`, written `Ref[Other]`, where `Other` has a field of B10b or B10f; `other` isn't there | refused when `Other` is declared, in those words: there is no class to link to |
+| B10h | controls: the plain `NODE` in B10b, B10e, B10f and B10g, and an extension made by hand with `define(..., schema=...)` in B10b and B10e | taken: no application made them. Only `ChoiceField` refuses a DocType as the value of a choice, as before (K01.8) |
 | B11 | one `Adds` object as that of `alpha` and as `custom`; the same `alpha` in an application without `custom` | `name`, `alpha.n`, `custom.n`; `name`, `alpha.n` |
 
 ## None, one, two, many, and in which order

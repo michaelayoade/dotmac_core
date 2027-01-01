@@ -108,7 +108,7 @@ One fault is told, as in K19a: one rule after the other over all modules, the lo
 |---|---|---|
 | 1a | **one declaration, when it is made.** `Adds`: `to` is a key | K06a's: `node: must be an owner and a name` |
 | | the fields are a `Schema` | `sample.node: must be given fields as a Schema` |
-| | none has a source, and no setting or default of one holds a field that has: `sources_in`, [K19a](K19a-assembly.md#nothing-of-one-application-reaches-another) | `sample.node: must be given fields without a source, not measure` |
+| | none has a source; then, none was taken out of an application ([below](#nothing-of-one-application-reaches-another)) | `sample.node: must be given fields without a source, not measure`; `sample.node: must be given fields of its own, not those of an application: shade` |
 | | **each may be left out:** it has a default; then, no link in it is written in quotes, which K08b never takes in an added field | `sample.node: must be given fields with a default, unlike high, near`; `sample.node: must be given links without quotes, unlike near` |
 | | `Module`, after its structures (the whole order is below): a tuple of `Adds`, each DocType once | `measure: must have a tuple of Adds`; `measure: must add to sample.node once` |
 | | none is its own: such a field belongs in the record | `sample: must not add to its own sample.node` |
@@ -131,6 +131,39 @@ One fault is told, as in K19a: one rule after the other over all modules, the lo
 - **`stores=False` with `adds` is allowed here:** `stores` speaks of a module's own migrations, and the column would stand in the table of somebody else. K09b decides whose migration makes that column. If it is that of the module that adds, then `stores=True` becomes a rule of `Module`, so that the author is told.
 - **5** looks at the keys of all that is installed, so 7 can't fail by it. For a module that is absent nobody can know whether the name is right; `waiting` shows it, as `inactive` shows a link.
 - **Off and absent stay apart** (CP07): fields of a module that is off are in no DocType, and still in `installed`, where K09a reads whose column it is. Of what is absent nothing is there.
+
+## Nothing of one application reaches another
+
+A DocType that an application extended holds the customer's fields and their defaults (DEC-043, 5; CP05, CP08). Two reviews and I found nine roads by which a module could carry it into another application. A guard for each has no end (CP04, DP07). **The cause is one:** an extension exists only after an assembly was made, and a module is a declaration from before. So the question isn't where it is hidden, but what it is.
+
+**The rule: what an application extended is no constant.** A declaration is made of constants: K05.1a already refuses a setting, a default, a value or a choice that holds, however deep, anything that can change. Which fields a DocType has in an application depends on the application, so for a declaration it isn't fixed.
+`Assembly` puts a private mark on each added field, by `of_application(schema)` in `schema.py`, and the mark is an object that K05.1a takes for no constant. It stays with the field through `extended`, `part` and copies. Nothing walks through a module, and nothing new is asked at a declaration. What a module hands over outside its kinds is looked at directly, and that list is closed, since each is a class of the core: a DocType, the other end of a `Reverse`, and the fields of an `Adds`.
+
+| Road | 1. Mark, and a walk through all that a module hands over | 2. Another class for what is extended | **3. The mark is no constant** | 4. Only the direct places |
+|---|---|---|---|---|
+| a DocType that is brought | closed | closed | closed | closed |
+| the other end of a `Reverse`, its module there or absent | closed | closed | closed | closed |
+| a field with a source in an `Adds` | closed | closed | closed | closed |
+| a setting of a kind: DocType, schema, member, registry, graph, structure, description, the application itself | closed | only if the class is no constant either | closed | open |
+| a default | closed | the same | closed | open |
+| a value of an enumeration | one more branch | the same | closed | open |
+| the same through another enumeration, also in a `ChoiceField` | one more branch | the same | closed | open |
+| a field of a linked class, whose kind holds it; that module absent | one more branch, into classes | the same | closed, when that class is declared | open |
+| a field copied by `Schema.part` | closed by the mark | another class for `Member` too | closed | open |
+| **Code** | some 45 lines, and a branch for each new thing that can hold something | `DocType`, `Member` and all that take them | some 15 lines | none |
+| **Promises of 0.1 and 0.2** | none changes | `registry[Node].doctype` is no `DocType[Node]` any more; `checked`, `Ref` and `Graph` change | none changes: only an `Assembly` marks, and that comes with 0.3. What somebody extends by hand stays a constant | none changes |
+
+**Recommended: 3.** It uses a judgement that is there already, and it is complete for a reason and not by a list: whatever a `Module` holds is a name, a number, or a class of the core made of fields, and every field was judged as a constant through and through. 1 has to follow each new container; 4 doesn't keep DEC-043, 5.
+
+`==`, `hash` and `repr` don't see the mark: two equal applications are equal, and a record of one is taken by the other (B3, B11). The author hears it in K05.1a's words, `pick: must be a field that can't change`, when he declares the field. **The price:** no kind, default or choice can hold an application's DocType. Who needs one gives its key.
+
+**What stays open,** and no test may claim it:
+
+| | Why |
+|---|---|
+| what hangs on a class or a choice and isn't its value, such as a `ClassVar` on a kind, or a variable of the program | it is the program's own ([TRUST.md](TRUST.md)). No core value holds it, and nobody reaches it through an application |
+| a new field made from parts: `Member(one.name, one.field, default=one.default)`, or `replace` of a member, which is the same | on purpose. It is a new declaration, under the name of who makes it, and its parts were constants before any application was there |
+| a declaration that is used twice, such as `custom=old.custom` or one `Adds` for two applications; a plain value read from a record | on purpose: that is how an application is made again (B11, B23), and a text says of nobody that it is his |
 
 ## What a module imports
 
@@ -209,15 +242,15 @@ Every place where a module can name, demand or claim something, with two authors
 | X32, X33 | the one road, and the table of the type checkers |
 | X34 | K05's `measure: is not a part declared by Size`. The program asks `presence` first |
 | X35 | nothing searches. To be proved by `tools/outside.py` |
-| X36 | the exact class is asked first. Of a kind only K04 asks, when an added field goes in: its types, and once about its default, in 6 and again in 7 |
+| X36 | the exact class is asked first. A kind is asked when a field is declared, and by no `Adds`, `Module` or `Assembly`: a field that goes into a schema keeps what was judged (K08b's change of `schema.py`) |
 | X37 | the order of the table: in a `Module` the list above, each with its neighbour; in an application `custom` with its links before 2, 4 before 5, 5 before 6. Within one rule the lowest, whatever the order of `adds` and `needs` |
 
 No difference in outcome with the cases.
 
 ## Depends on
 
-K19a (`Module`, `Needs`, `Assembly`, `CUSTOM`, `sources_in`), K08b (`Graph`, `check_waits`, `link_at`), K08a (`Owner`, `Registry`), K07b (`whole_name`), K07a (`link_of`), K06b (which made `check_key` public), K06a (`define`),
-K05 (`is_same`, `check_name`), K04 (`Schema`, `Member`), from the imports of the prototype.
+K19a (`Module`, `Needs`, `Assembly`, `CUSTOM`), K08b (`Graph`, `check_waits`, `link_at`), K08a (`Owner`, `Registry`), K07b (`whole_name`), K07a (`link_of`), K06b (which made `check_key` public), K06a (`define`),
+K05 (`is_same`, `check_name`), K04 (`Schema`, `Member`), K05.1a (`cannot_change`), from the imports of the prototype.
 K19a is the one immediate edge, and leads to all others. **Equal to the queue:** `After` says K19a. `Kinds` is used by who makes a customer's field, not here. No right, table or operation is in a signature.
 
 The next rows can rely on: every field in the registry has its source in its key; an added one has a default; a link of a module has a need, and one to what may be off or absent can be null. **Notes for K09a:** the revision of a DocType doesn't say
@@ -237,6 +270,7 @@ be compared, needs of a customer, a name for the way back of an added link, a ty
 **Wrong designs, to see that the cases notice them:** a compulsory field let in fails X6 and X27, a cache by DocType fails X1 to X3, added links judged by the owner of the DocType fail X20, needs left to the graph fail X17, an absent
 target refused fails X9, `custom` always last fails X1. Only own links asked, or not the default, or not `custom`, fail X23; ways back not asked, or without their DocType, fail X7; needs before owning fails X37; the shortest package fails X25.
 
+**Tried a fourth time,** after the second review, 3.12.15 and 3.13.16: rule 3 above against the nine roads, in B10 to B10g; what stays open; what a kind is asked; and again every case that the first review had changed, with the same answers. mypy, Pyright and the linter accept the changed `schema.py`. Of rule 1 an earlier form was tried, without enumerations and classes; 2 and 4 are only reasoned. The tests of the repository weren't run.
 **Tried a third time,** 1 January 2027, with K08b's own code: [how](K19a-assembly.md#tried-and-only-reasoned). Every answer in [the cases written out](kernel-plan/evidence/K19b-cases.md) comes from that run, but for what type checkers say; of B3 only `ONE` was compared with a new process. A stand-in is no longer used,
 so what X23 and X31 say of K08b is what it answers. **Only reasoned:** X24 (`pointing_to`) and X35.
 
@@ -256,7 +290,7 @@ What this one left open is [decided in the evidence](kernel-plan/evidence/K19b-t
 | `doctypes()` | can't come: a key is said, no DocType | the plain one, each revision and the other class are extended alike. An extended one: K19a, 1a |
 | `schemas()`, as `fields` | those with a source: `must be given fields without a source, not custom, hr` | – |
 | `VALUES`, `states()`, as defaults | each is a default, also null, `False`, `0`, `""` and a state that counts as false. Two `Adds` are equal only if `is_same` says so; one with a state that can't be hashed has a hash, that of `to` | taken; two applications that differ only in it aren't equal |
-| `KINDS`, `allowed_kinds()` | each kind; a customer's comes from `Kinds` as a field in a `Member` | asked for its types, and once about its default, in 6 and again in 7 |
+| `KINDS`, `allowed_kinds()` | each kind; a customer's comes from `Kinds` as a field in a `Member` | nothing is asked of it |
 | a reference that is no `Link` | refused by the `Module`, or in 1b for a customer, whatever is on, off or absent | can't come |
 | `links()` | with a class or `Record`: taken. **In quotes: `sample.node: must be given links without quotes, unlike near`** | the first two: active, or inactive |
 | `refs()`, `IDS`, as defaults of a link | with a required need only; for `custom` never | – |
@@ -289,7 +323,7 @@ The list below is tested line by line (DEC-034), and nothing of a later release 
 
 | | Never | Shown by |
 |---|---|---|
-| 1 | **a field that one application adds is seen in another,** in a schema, a record, an answer or a hash used as a key, made before, after or in between | B1, B3 to B6, B9, B11; by what a module hands over: B10 to B10c |
+| 1 | **a field that one application adds is seen in another,** in a schema, a record, an answer or a hash used as a key, made before, after or in between | B1, B3 to B6, B9, B11; by what a module hands over: B10 to B10g |
 | 2 | adding changes the record class, its schema, the declared DocType, the `Adds` or the `Module` | B2, B11 |
 | 3 | a record of one application passes for that of another with other fields | B5 |
 | 4 | **a source gives itself out as another:** by an argument, a `Member`, an extended schema or DocType, data, or a like name | B10, B15, B30 to B33 |
@@ -304,10 +338,10 @@ The list below is tested line by line (DEC-034), and nothing of a later release 
 | 13 | who installs hears what only the author can repair | B36 to B49, B56, B57: each is told by the declaration alone |
 | 14 | an import statement of an optional module stands where it runs when one's own module loads (the row of imports) | B62, B68 |
 | 15 | a default or the fields of an `Adds` stand in a `repr` | `"secret"` as a default of `alpha` and of a customer |
-| 16 | a kind is asked by a declaration or a graph, or for more than its types and its default when a field goes in | a kind that counts |
+| 16 | a kind, its hash too, is asked by an `Adds`, a `Module` or an `Assembly` | a kind that counts |
 
 **What it can't stop,** and no test may claim: a stranger who calls his module `measure` while the real one isn't there, since a module is known by its name and the host hands it over (the [production plan](product-line/PRODUCTION.md) binds names to packages);
-reading somebody's field by its key as text, `read("beta.notes", str)`, without a need; a reference that stands deeper in a value, next; a field that somebody copies out of another application and adds under his own name, B10c; and the rest of [what stays open](K19a-assembly.md#nothing-of-one-application-reaches-another).
+reading somebody's field by its key as text, `read("beta.notes", str)`, without a need; a reference that stands deeper in a value, next; and the three things that [stay open](#nothing-of-one-application-reaches-another) in the other direction.
 
 ## A reference that is no `Link`
 
@@ -334,7 +368,7 @@ Accepted at `e0516c4`. No rule or message of the accepted text changed.
 | K08b is there, with code; where each helper comes from | `work/k08b`, `work/k07b-now` |
 | no crossing; signatures, claims, the list "never"; tests of 0.3 stand on 0.1 to 0.3 | DEC-030, DEC-033, DEC-034, DEC-038 |
 | lifecycles aren't this row's | DEC-043, 2: [K19a](K19a-assembly.md#lifecycles) |
-| a reference is a `Link`; no setting or default holds a field of another source. Both are stricter | DEC-043, 1 and 5 |
+| a reference is a `Link`; what an application extended is no constant. Both are stricter | DEC-043, 1 and 5 |
 | `check_imports` is a row of its own, and promises less: import statements | DEC-043, 3 |
 | corrected: `to` counts in the equality of `Adds`; when two ranges clash, and who is named; B16's version | the review |
 
@@ -347,9 +381,10 @@ Accepted at `e0516c4`. No rule or message of the accepted text changed.
 | Changed | `module.py`, `assembly.py`, `typing_assembly.py`, K19a's tests and table | K19a's until it is accepted, then the builder of K19b. K19a's evidence is run again on the result |
 | Shared | `tools/architecture.py`, `tools/assurance.py`, `tools/check.py`, `tests/units/test_rows.py` | the coordinator joins them |
 | For 0.3 as a whole | `docs/releases/0.3.md`, `release/`, the list of modules in `tools/release.py`, the consumer | whom the coordinator names |
-| Not touched | every accepted module | – |
+| Changed | `schema.py`, some 15 lines: the mark, and `of_application` | the builder of K19b, after K08b's change of it |
+| Not touched | every other accepted module | – |
 
-**Partly.** Beside K19a can go: `extension.py` with B30 to B39, since it asks nothing of `Module`, once K19a's `sources_in` is there; the consumer's two modules; and `imports.py`, once the signatures of `Module` and `Needs` stand. `adds`, `custom`, `waiting` and rule 5 come after K19a is accepted, since they change its two files. One builder for both rows is the simplest; the row of imports can have another.
+**Partly.** Beside K19a can go: `extension.py` with B30 to B39, since it asks nothing of `Module`; the consumer's two modules; and `imports.py`, once the signatures of `Module` and `Needs` stand. `adds`, `custom`, `waiting` and rule 5 come after K19a is accepted, since they change its two files. One builder for both rows is the simplest; the row of imports can have another.
 
 ## What Core 0.3's consumer has to show
 
