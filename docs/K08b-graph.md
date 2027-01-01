@@ -50,6 +50,8 @@ is asked.
 
     def check_waits(where: str, member: Member, target: str) -> None: ...
         # where: the whole place, "sample.node.near"; target: the key, "measure.point"
+    def link_at(where: str, member: Member) -> Pointer | None: ...
+        # the link of a field, or None; refused if its values are references and it is no Link
 
 **Judged in this order,** so that every order of the same DocTypes and structures has the same first fault:
 
@@ -58,7 +60,8 @@ is asked.
 | 1 | it is made of a registry | `registry: must be a Registry` |
 | | `may_be_absent` is a frozen set of names | `may_be_absent: must be a frozen set of names` |
 | 2 | the structures go together | those of `check_structures`, in its order (K07b) |
-| 3 | **each link,** by the key of its DocType, then as the schema has them, all of one link before the next: | |
+| 3 | **each field that points,** by the key of its DocType, then as the schema has them, all of one field before the next: | |
+| | it is a `Link`, also in `Nullable` | `sample.item.home: must be a Link, since its values are references` |
 | | its target is there | `sample.item.node: must have its target sample.node` |
 | | or its owner may be absent, and the link may be null | `sample.item.node: must be optional, since measure may be absent` |
 | | and then its field has no default, or null | `sample.tag.near: must not have a reference as its default, since measure may be absent` |
@@ -115,6 +118,9 @@ What a structure names, the source of a way back too, is held against the regist
 - An owner in `may_be_absent` is absent when the registry has no `Owner` of that name; one
   without DocTypes is there.
 - Nothing is asked of a kind, and no file, database, clock or environment is read. `repr` shows keys and names, no schema.
+- **A reference is a `Link`** ([DEC-043](engineering/DECISIONS.md), 1). A kind from outside (K05.1a) may have `Ref` as the type of its values, or a class built on it. It says no target, so the graph would miss a
+  link, and nobody would notice a need that wasn't said (CP05, CP07). `link_at` refuses it, whether a module may be absent or not: without a target nothing can wait. What type a field has was asked when it was declared, and its
+  `Member` keeps the answer. **A reference deeper inside a value,** as in a tuple or a part of a data class, isn't seen: the graph promises nothing about it. Neither is one that is written as text or as a UUID.
 - `links` and `inactive` stand in the order of the keys, then of the schema.
 
 ## What is said of a DocType that isn't there
@@ -179,8 +185,8 @@ each other become one file, or one side says `Ref[Record]`.
 
 ## Depends on
 
-K08a, K07b (`check_structures`, its three classes, `Reverse.key`), K07a (`link_of`, `may_be_null`), K06b (`check_doctype`), K06a (`AnyDocType`),
-K04 (`check_name`).
+K08a, K07b (`check_structures`, its three classes, `Reverse.key`), K07a (`link_of`, `may_be_null`), K06b (`check_doctype`, `Ref`), K06a (`AnyDocType`),
+K05.1a (`derives`), K04 (`check_name`, `Member`).
 
 ## For the type checkers
 
@@ -191,7 +197,7 @@ As in K08a, a tuple made of a list needs a function with a written type.
 | Must be refused by both | mypy |
 |---|---|
 | `Graph()` | `call-arg` |
-| `()` as the registry; a list, one structure or a tuple of DocTypes as structures; a set, a text or a frozen set of numbers as `may_be_absent`; a key for `pointing_to` | `arg-type` |
+| `()` as the registry; a list, one structure or a tuple of DocTypes as structures; a set, a text or a frozen set of numbers as `may_be_absent`; a key for `pointing_to`; a text as the member of `check_waits` or `link_at` | `arg-type` |
 | `graph.structures` | `attr-defined` |
 | a change of `links` | `misc` |
 
@@ -207,6 +213,7 @@ fixed order, whatever order was given,** for example that of the source names. T
 
 - Who decides what may be absent: the needs of a module, K19a. Pointing to a module
   that isn't in one's needs: K19b.
+- Declaring such a field, and making or judging its record alone: allowed, as before (K04, K05.1a). Only a graph refuses it.
 - Using an inactive link in a new record: refused by K14b, at `Graph.inactive`.
 - **Revisions are looked at for structures only.** A link asks for none, since an ID
   outlives it. A target in another revision, with another record, fails by its class:
@@ -237,9 +244,11 @@ fixed order, whatever order was given,** for example that of the source names. T
 | G8a | a `Reverse` whose source is in revision 2, and the registry too |
 | G9 | `assert_fixed` for all three; `repr` doesn't hold the default `"secret"` |
 | G10 | made of DocTypes made apart, and all made in one call: equal graphs |
-| G11 | a kind that counts its calls: none by a graph |
+| G11 | a kind that counts its calls, the one for `value_type` too: none by a graph, also by one that refuses the kind |
 | G12 | **the boundary:** `alpha.near` and `beta.near` added in the two orders: the registries aren't equal, nor are the graphs, and with both targets missing each tells its own first. With the DocTypes and structures in every order each of the two stays one graph |
 | G13 | `Outer.Point` with `Ref["Point"]` for `measure.point`: inactive while `measure` is absent, active when the top-level `Point` has that key, refused when another class has it |
+| G14 | the controls of R11: a `Link`, also in `Nullable`, is judged as ever in all three states; a kind whose values are `tuple[Ref[Record], ...]` gives a graph without that field |
+| G15 | a `Member` asks its kind for the type once, at the declaration: not again by `value_type`, `validate`, `extended` or `part`, and it stays equal with the same `hash` and `repr` |
 
 | Must refuse | |
 |---|---|
@@ -260,6 +269,7 @@ fixed order, whatever order was given,** for example that of the source names. T
 | R8 | a list as structures, a set of numbers, text as `may_be_absent`; `pointing_to` something unknown, another revision, no DocType |
 | R9 | `replace`, with and without a change: Python's own error, on each version |
 | R10 | both type checkers: each line of their table |
+| R11 | **a reference that is no `Link`:** a strange kind alone, in `Nullable`, around a real link, and with values of a class built on `Ref`; with `measure` there, absent and it may be, absent and not said: the same words. The same for an added field. The first such field is told, before rule 4 |
 
 ## The small world
 
@@ -299,7 +309,7 @@ same file compares 18 graphs of the three worlds, each made twice, all with all;
 links that differ in one field only; and reads the fields' names, their order and what `repr` shows.
 
 **Outside it**, judged by their own cases: what is no registry, set or tuple; the other places of a record and two classes
-of one name (R4 to R4b); revisions too long to show; a way back of a module that is absent.
+of one name (R4 to R4b); revisions too long to show; a way back of a module that is absent; a reference that is no `Link` (R11).
 
 **Known limits** (DEC-023, 3: the core can't see either one from the class):
 
