@@ -11,7 +11,7 @@ migrations: **K09b**; upgrades **K09d**. Rights **K13a**, operations and handler
 from data **K05.1c**. Which entry, gate and place gate an application has: **K16d** ([DEC-019](engineering/DECISIONS.md), D-082). Finding
 packages, their versions and hashes, and choosing features: the host's [production plan](product-line/PRODUCTION.md) and **K19e**. Whether
 links, classes and ways back fit is **K08b**'s, two owners **K07b**'s, double keys **K08a**'s: they are called here and not said again. This is the
-list of the [independent cases](kernel-plan/evidence/K19a-qa.md), and I agree with it. Those cases are a part of this specification; the table below says where it differs. **One thing is added:** nobody had the rule that a module describes
+list of the [independent cases](kernel-plan/evidence/K19a-qa.md), and I agree with it, but for lifecycles: [see below](#lifecycles). Those cases are a part of this specification; the table below says where it differs. **To build from: [the cases written out](kernel-plan/evidence/K19a-cases.md).** **One thing is added:** nobody had the rule that a module describes
 only the DocTypes that it brings (CP03). Without it `measure` could make the rows of `sample` owned, and so change what deleting does there.
 
 ## Used from outside
@@ -51,6 +51,8 @@ in `graph.links` of the third, with the same declarations. That is Q22 as well: 
 ## Signatures
 
 `src/dotmac_core/module.py`, for who writes a module. All arguments are said by name.
+
+    CUSTOM: Final = "custom"                  # no module has this name: the source of a customer's fields
 
     class Needs:                              # final, frozen, slots, kw_only
         module: str
@@ -191,8 +193,9 @@ them. It covers a source that is no module, such as `custom`. Here nothing adds 
 
 ## Depends on
 
-K08b (`Graph`, `check_waits`), K08a (`Owner`, `Registry`), K07b (`Structure` and its classes), K07a (`link_of`), K06a (`AnyDocType`), K04 (`check_name`, `whole_name`, `Member`), and `DefinitionError`. Derived from the imports of the prototype. K08b is the one
-immediate edge, and leads to all others. **Equal to the queue:** `After` says K08b. No lifecycle, gate, actor or table is in a signature, so no edge to K15a, K11b, K12a or K09b.
+K08b (`Graph`, `check_waits`), K08a (`Owner`, `Registry`), K07b (`Structure` and its classes, and `whole_name`, which it puts in `schema.py`), K07a (`link_of`),
+K06a (`AnyDocType`), K05 (`check_name`, `DefinitionError`), K04 (`Member`). Derived from the imports of the prototype. K08b is the one
+immediate edge, and leads to all others. **Equal to the queue:** `After` says K08b. [Lifecycles](#lifecycles) would add K15a, which is accepted. No gate, actor or table is in a signature, so no edge to K11b, K12a or K09b.
 The next rows can rely on: both tuples in the order of the names, DocTypes without added fields, one name and so one namespace for each module, on or off, and a graph without what is off.
 
 ## Size, and what isn't there
@@ -212,14 +215,14 @@ order above: one graph for every order, also after `alpha` got a need of `beta`;
 
 On `e93e577` only what changed was tried: `stores`, `custom`, Q13, Q26, N4 in every order with all on, one off and both off, and N2 in five states. **Tried once more** after DEC-021, 12, on both versions: Q15, Q34 with an optional and a required need, an owner of rows in both, `check_waits` from both places, N1, and that own is asked before null. Wrong designs: the default not asked, or required needs asked too, fail Q34; an `Owner` without a registry fails Q15.
 
-**Limit:** K08b has no code, and no branch holds its prototype. I used a stand-in for its presence, null, default, revision and way back rules, with its words. So Q24, Q31, N1 and N2 say what K19a hands to K08b, not that K08b
-answers so. **Only reasoned:** Q32, and what K08b says about classes. Ask this paper again if its code differs in `may_be_absent` or in the order of its rules (DEC-019).
+**The limit of that first trial is gone.** It had a stand-in for K08b. K08b has code now, its `may_be_absent` and the order of its rules are as designed, so DEC-019's ground to ask this paper again isn't there.
+**Tried a third time,** 1 January 2027, 3.12 alone: K08b's `graph.py` (`41d9f73`) and K07b's `structure.py` and `schema.py` (`d133dca`) on the core of `a626601`, with a throwaway `Module`, `Adds` and `Assembly`. Every answer
+in [the cases written out](kernel-plan/evidence/K19a-cases.md) comes from that run, but for A26 (imported there, not installed), A30, the new process of A21 and what type checkers say. It is evidence for the paper, not for the row. **Only reasoned:** Q32.
 
 ## What may come in
 
-By DEC-026 (6), before the first test: the rules above against the shared list, `tests/units/lets_in.py` (`06e6751`), `lets_in_access.py` and
-`lets_in_place.py` (`f9c6425`). The tests ask every cell with every example. What the table left open is
-[decided in the evidence](kernel-plan/evidence/K19a-table.md).
+By DEC-026 (6), before the first test: the rules above against the shared list, `tests/units/lets_in.py`. The table settled open cells, and stays for that. **It is no longer crossed in the tests** (DEC-030, 1): a test asks each
+cell once, with an example that tells it from its neighbour. What the table left open is [decided in the evidence](kernel-plan/evidence/K19a-table.md).
 
 | From the list | A `Module`, a `Needs` | An `Assembly` |
 |---|---|---|
@@ -232,7 +235,7 @@ By DEC-026 (6), before the first test: the rules above against the shared list, 
 | `links()` | taken in all three forms. Their class is K08b's | 6: quotes in a function are refused also while the target is absent; at the top level once it is there and is another class |
 | `refs()`, `IDS` | as the default of a link: taken with a required need, refused with an optional one, whatever the ID. That there is such a record isn't asked | the same |
 | `VALUES`, `states()`, `KINDS` | as defaults and kinds of fields: taken, and nothing is asked of them. As an argument: `1` is a version and `True`, `1.0` aren't; `0` is no `stores` and no `optional` | as `installed` only a tuple, as `enabled` only a frozen set. The names in it are names: `""` or `"a b"` gives `enabled: must be a frozen set of names` |
-| `allowed_kinds()`, `MOVES`, actors, contexts, places, memberships | can't come: no signature takes one, and a module says none (K05.1c, K15a, K16d) | can't come: an application is the same for every person and tenant. Who may switch: K19c |
+| `allowed_kinds()`, `MOVES`, actors, contexts, places, memberships | can't come: no signature takes one, and a module says none (K05.1c, K15a, K16d). Shown by the table of signatures alone: a test of 0.3 doesn't import 0.4 (DEC-038) | can't come: an application is the same for every person and tenant. Who may switch: K19c |
 
 **What `alpha` needs of `measure`,** in every order of the modules; `measure.point` is there in revision 1 or 2:
 
@@ -247,18 +250,95 @@ By DEC-026 (6), before the first test: the rules above against the shared list, 
 
 **The list lacks, for this row:**
 
-| Example | Line here |
+| Example | Rule |
 |---|---|
-| versions of modules and ends of needs, 1, 2, 9, 10 and 999999999: numbers, not text | 109, 113, 131 |
-| a link in each form that waiting asks about: null or not; without a default, with null, with a reference | 121 |
-| structures: `Owned`, `Tree`, `Reverse`, each once, twice, and about another form | 118 to 120 |
-| modules: without DocTypes, on, off and absent; needs in a circle of two and three, with one who only leads to it | 129 to 133, 140 |
-| texts that are no names | 127 |
+| versions of modules and ends of needs, 1, 2, 9, 10 and 999999999: numbers, not text | the two numbers of a `Needs`, the version of a `Module`, 3b |
+| a link in each form that waiting asks about: null or not; without a default, with null, with a reference | the link to an optional need |
+| structures: `Owned`, `Tree`, `Reverse`, each once, twice, and about another form | the three about structures |
+| modules: without DocTypes, on, off and absent; needs in a circle of two and three, with one who only leads to it | 2a to 4, and what a circle is |
+| texts that are no names | 1b |
 
 ## Tests
 
-`tests/units/test_module.py`, `tests/units/test_assembly.py`, `tests/typing_assembly.py`, `tests/refused/assembly_wrong.py`: Q1 to Q31, Q33, Q34, N1, N3, N4 and the refused half of N2 under their own numbers, with exact messages, and each pair of neighbouring rules.
-Q32 in `tests/outside`. The two modules go in `tools/architecture.py` with the imports named above.
+`tests/units/test_module.py`, `tests/units/test_assembly.py`, `tests/typing_assembly.py`, `tests/refused/assembly_wrong.py`: [the cases written out](kernel-plan/evidence/K19a-cases.md) under their own numbers, with exact messages,
+and each pair of neighbouring rules. Q32 in `tests/outside`. Every assembly of a test is made by one helper, so that the `custom=()` of K19b changes one line.
+
+- **What the table of signatures needs** (DEC-033): `tests/units/row_k19a.py`, one table for `module` and one for `assembly`, written from this paper. A right use goes through `gives`, a refusal through `said` or `refuses`.
+- **The list below is tested line by line** (DEC-034, 2), and one blind measure comes at the end (DEC-035).
+- **The files import nothing of a later release** (DEC-038): no actor, context or place.
+- Tests hold the exact words. **A user is promised less** (DEC-041, 3): that it is a `DefinitionError`, its `setting`, and which fault comes first.
+
+## What it must never do
+
+Each line is an effect that a wrong program could have, with the case that would show it.
+
+| | Never | Shown by |
+|---|---|---|
+| 1 | something takes part that the host didn't hand over: an installed package, a module of another assembly, one that was imported | A1, A26, A30 |
+| 2 | a module is on because it is there, or what is off looks absent | A4 to A6 |
+| 3 | the graph holds a DocType or an active link of what is off | A5 |
+| 4 | the order of modules, needs, DocTypes or structures shows in a result or a message | A9, A42 |
+| 5 | a missing, unfit or disabled module that is needed passes, or is taken for "absent" | A31 to A36 |
+| 6 | a fault of a module that is off waits until somebody switches it on | A35, A46, A50 |
+| 7 | an optional need makes a circle | A7 |
+| 8 | one of two modules with one name is chosen | A39, A40 |
+| 9 | a name that is only like another stands for it | A11, A12, A38, A58 |
+| 10 | a module brings or describes a DocType of somebody else, or its fields under his name | A43, A47 to A49 |
+| 11 | a link that can't wait goes to what may be absent | A51 to A53 |
+| 12 | only some of those with a part in a fault are named | A32, A34, A41 |
+| 13 | after a refusal there is half a result, or an older application has changed | A27, A28 |
+| 14 | a part of a finished application is replaced without judging the whole | A29 |
+| 15 | a kind is asked, a file or the clock is read, or a default is shown | A25 |
+| 16 | a fault of K08a, K07b or K08b is said in other words | A43 to A46 |
+| 17 | a right, an actor or a tenant is asked, or "not allowed" answered (CP06) | the table of signatures |
+| 18 | two lifecycles for one DocType, one about an older revision, or none at all, pass in silence | L4 to L10 |
+
+## Lifecycles
+
+**Proposed for [DEC-041](engineering/DECISIONS.md), 1 (on `work/register`); the coordinator decides.** Two modules can each give a lifecycle for one DocType, or one about an older revision, and nobody notices. `Graph` can't: it knows no modules and no lifecycles. K19b can't
+own it: a lifecycle adds no field. K14b would be too late: it sees one DocType, not who said what, and the author would hear it from whoever installs. **K19a owns it,** by its own rule that a module describes only what it brings (CP03): then two modules never
+get to say it about one DocType, and no rule between modules is needed. The smallest change is one part of `Module`, judged after the structures, so told to the author:
+
+        lives: tuple[Life, ...] = ()          # kept in the order of the keys; `Life` is K15a's
+
+| Rule, in this order | Otherwise `DefinitionError` |
+|---|---|
+| a tuple of `Lifecycle` and `NoLifecycle` | `sample: must have a tuple of lifecycles` |
+| each is about a DocType that it brings, equal to it, so of the same revision | `alpha: must bring the sample.job that it describes`, the words for structures |
+| one for each | `sample.job: must have one lifecycle` |
+| none is forgotten | `sample.node: must have a lifecycle, or NoLifecycle` |
+
+The last is K15a's "said, not forgotten" (CP07): a forgotten one would leave the state an ordinary field that anybody may change. `Assembly` gets nothing: K14b and K15b read `lives` in `enabled`, and find the DocType by key, revision and record, as K08b does, since there it may have added fields.
+`After` of K19a becomes K08b, K15a. Declined: another module, or the customer, giving a lifecycle for a DocType of somebody else: no consumer (DP07), and a second owner of one fact.
+
+## What changed since the design was accepted
+
+Accepted at `e0516c4`. No rule, message or outcome changed.
+
+| Change | By |
+|---|---|
+| K08b is there, with code; the stand-in and its limit are gone | `work/k08b` |
+| `check_name` is of K05, and `whole_name` comes with K07b's change of `schema.py` | the code |
+| `CUSTOM` is made here, where it is needed first, and not in K19b | the rule of 1a |
+| the list of what may come in is no longer crossed; examples of access aren't imported; rules are named, not line numbers | DEC-030, DEC-038 |
+| the table of signatures, uses as claims, the list "never" | DEC-033, DEC-034 |
+| what a user is promised of a refusal | DEC-041, 3 |
+| proposed: `lives` | DEC-041, 1 |
+
+## Impact
+
+| | Files | Owner |
+|---|---|---|
+| New | `module.py`, `assembly.py`, the tests above, `tests/units/row_k19a.py` | the builder of K19a |
+| Shared, a line or two each | `tools/architecture.py` (`UNITS`), `tools/assurance.py` (`OWNERS`), `tools/check.py` (`TYPED`), `tests/units/test_rows.py` (`ROWS`) | the coordinator joins them |
+| Not touched | every accepted module; no expectation of an existing test changes | – |
+
+Waits for the acceptance of K07b and K08b. Side by side with K19b: [there](K19b-extension.md#impact-and-what-can-be-built-side-by-side).
+
+## To decide
+
+1. **Lifecycles:** `lives` in K19a, with the edge to K15a. Recommended (CP03, CP07).
+2. **The names in a refusal.** The queue asks that all with a part in a fault are named. `setting` holds the first only, as `sample` in 3a; the others stand in the text. Recommended: promise that the names are in the text, and nothing of the words around them. A typed list waits for a program that needs it (DP07).
 
 ## Accepted when
 
