@@ -94,6 +94,8 @@ ROWS = {
         "test_actor_crossing.py",
         "test_actor_paper.py",
         "test_world_actor.py",
+        "walk.py",
+        "test_worlds_actor.py",
     ),
     "K11b": (
         "row_k11b.py",
@@ -107,6 +109,7 @@ ROWS = {
         "test_context_crossing.py",
         "test_context_paper.py",
         "test_world_context.py",
+        "test_worlds_context.py",
     ),
     "K15a": ("test_lifecycle.py", "test_world_lifecycle.py", "row_k15a.py"),
 }
