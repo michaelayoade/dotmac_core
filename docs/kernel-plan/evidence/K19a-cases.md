@@ -1,6 +1,6 @@
 # K19a · The cases, written out
 
-1 January 2027, for the builder of [K19a](../../K19a-assembly.md). You need this page, that paper and the papers of K04 to K08b. Each case is one test, or one line of a table in a test.
+1 January 2027, for the builder of [K19a](../../K19a-assembly.md). You need this page, that paper and the papers of K04 to K08b and K15a. Each case is one test, or one line of a table in a test.
 It replaces nothing: the [independent cases](K19a-qa.md) say why, this page says with what and what exactly comes out. `!!` stands for `DefinitionError` with this whole text.
 How the answers were found: [tried](../../K19a-assembly.md#tried-and-only-reasoned).
 
@@ -37,14 +37,14 @@ An **answer** names, of the `Assembly`: `installed` and `enabled` by their names
 | A9a | the first and the last of both, `bare separate` and `bare beta` with `sample 1–1`, in all 24 orders: 96 | one value, one `hash`, one `repr`; enabled `alpha, beta, sample, separate`; keys `sample.li`, `sample.node`, `sample.tr`; links `sample.li.node → sample.node`, `OWNER`, order `place`, way back `lis`, and `sample.tr.up → sample.tr`, `PARENT` |
 | A10 | `sample` in version 2, 9 and 10; `bare measure` with `sample 2–10` | each right. In 1 and 11: `!! sample: must have a version that fits, not 1, for measure (2 to 10)`, and `not 11` |
 | A11 | `bare Alpha`, `bare alpha` | both, in this order: two modules |
-| A12 | modules called `Custom`, `CUSTOM`, `custom2`, `class`, `version` | each is made |
+| A12 | modules called `Custom`, `CUSTOM`, `custom2`, `Kernel`, `kernels`, `class`, `version` | each is made |
 | A13 | `sample` whose link `near` to `measure.point` has a reference as its default, with `measure 1–2` required | made |
 | A14 | `sample`, `alpha`, `beta` | links `alpha.mark.node → sample.node` with the way back `alpha.notes`, and `beta.mark.node → sample.node` with `beta.notes` |
 | A15 | `sample`, `bare alpha` with `sample 1–1`, `bare beta` with `sample 1–5` | all enabled: two strangers, two ranges that meet |
 | A15a | A9's `sample+rows` alone | right: who owns `li` stands in the same module, which can't need itself |
 | A15b | `bare alpha` with `sample 1–1?`, `bare beta` with `sample 2–2?`, no `sample` | both enabled: ranges that don't meet hurt nobody while it is absent |
 | A16 | `measure` alone, with `sample 1–1?` and an optional link `x` to the misspelt `sample.nod` | right; inactive `measure.point.x → sample.nod`. Nobody can know it yet; with `sample` there: A50 |
-| A17 | A5, asked for `sample`, `measure`, `separate`, `custom`, `Sample` | `ENABLED`, `INSTALLED`, `ABSENT`, `ABSENT`, `ABSENT` |
+| A17 | A5, asked for `sample`, `measure`, `separate`, `custom`, `kernel`, `Sample` | `ENABLED`, `INSTALLED`, then four times `ABSENT` |
 | A18 | A2 | `graph.registry[Node].doctype is NODE`; for both type checkers it is a `DocType[Node]` |
 | A19 | `sample+last`, `measure`, on nothing | installed both, all else `()` |
 | A20 | A6; then `Assembly(one.installed, enabled=...)` with `measure` off, and on again | the second equals A5, the third A6; A6 itself didn't change |
@@ -78,7 +78,7 @@ An **answer** names, of the `Assembly`: `installed` and `enabled` by their names
 | A38 | the same, on `sample`, `Measure` | `!! Measure: must be installed to be enabled` |
 | A39 | `sample` twice: the same object, an equal one, one in version 2; and three times | `!! sample: must be installed once` |
 | A40 | `sample` in versions 1 and 2, on nothing | the same |
-| A41 | bare modules, each needing the next: `alpha`, `beta`; then `alpha`, `beta`, `measure` | `!! alpha, beta: must not need each other`; `!! alpha, beta, measure: must not need each other` |
+| A41 | bare modules, each needing the next: `alpha`, `beta`; then `alpha`, `beta`, `measure` | `!! alpha, beta: must not need each other`; `!! alpha, beta, measure: must not need each other`. `setting` is all that stands before the rule: `"alpha, beta, measure"` |
 | | `beta` and `measure` need each other, `alpha` needs `beta` | `!! beta, measure: must not need each other` |
 | | `beta` needs `alpha` and `measure`, and both need `beta` | `!! alpha, beta, measure: must not need each other`: one circle |
 | | `sample` and `zeta`, and `beta` and `measure`, on or off | `!! beta, measure: must not need each other`: the lowest of two |
@@ -105,16 +105,16 @@ An **answer** names, of the `Assembly`: `installed` and `enabled` by their names
 | A51 | `sample` with `measure 1–2?` and a required link `near` to `measure.point` | `!! sample.node.near: must be optional, since measure may be absent` |
 | A52 | the same, null allowed, with a reference as its default | `!! sample.node.near: must not have a reference as its default, since measure may be absent` |
 | A53 | `beta` with `measure 1–2?`; its rows `beta.li` are `Owned` by the link `near` to `measure.point` | `!! beta: must need measure, not optionally, since beta.li.near says who owns each row` |
-| A54 | a need of `sample` from 0 to 1, 3 to 2, `True` to 1, `"1"` to 1, 1 to 1000000000 | `!! sample: must be needed from a lowest to a highest version, 1 to 999999999` |
+| A54 | a need of `sample` from 0 to 1, 3 to 2, `True` to 1, `"1"` to 1; 1 to 1000000000, 1 to `True`, `"1"`, `1.0` and null | `!! sample: must be needed from a lowest to a highest version, 1 to 999999999` |
 | | `optional=1` | `!! sample: must be optional or not: True or False` |
 | A55 | `sample` in version 0, `True`, `"1"`, 1000000000, a number of 5,001 digits | `!! sample: must have a version from 1 to 999999999`; 999999999 is right |
 | | `stores=0` | `!! sample: must store something or not: True or False` |
 | | `needs` a list, or a module in it | `!! sample: must have a tuple of needs` |
 | | a need of `sample` itself; `measure` with two needs of `sample`, one optional | `!! sample: must not need itself`; `!! measure: must need sample once` |
-| | `doctypes` a list; `structures` a list | `!! sample: must have a tuple of DocTypes`; `!! sample: must have a tuple of structures` |
+| | `doctypes` a list; `structures` a list, or a tuple with a DocType in it | `!! sample: must have a tuple of DocTypes`; `!! sample: must have a tuple of structures` |
 | A56 | `installed` a list, one module, a tuple with a DocType or with the class `Module` | `!! installed: must be a tuple of modules` |
 | | `enabled` a set, a tuple, a text, or a frozen set with `""` or `"a b"` | `!! enabled: must be a frozen set of names` |
-| A57 | a `Module` or a `Needs` called `custom` | `!! custom: must not be the name of a module` |
+| A57 | a `Module` or a `Needs` called `custom`; called `kernel` | `!! custom: must not be the name of a module`; `!! kernel: must not be the name of a module`. `Kernel` and `kernels` are right |
 | A58 | `"custom "`, `" sample"`, `"sampleé"`, `"a b"`, `""`, as a module, a need, or asked of `presence` | `!! custom : must be ASCII letters, digits and _, starting with a letter`, each with its own text |
 
 ## Nothing of another application comes in
@@ -136,7 +136,28 @@ An **answer** names, of the `Assembly`: `installed` and `enabled` by their names
 |---|---|---|
 | A70 | `beta` brings `beta.h`, whose field `home` has a kind with `Ref` as its values; the same in `Nullable` | `!! beta.h.home: must be a Link, since its values are references` |
 | A71 | its values are a tuple of references | made: the limit that the paper names |
-| A72 | a record in a function with a link to itself in quotes; one to `Node` in quotes, in `alpha` with `sample 1–1?`, `sample` absent | right; `!! alpha.fo.up: must be written as the class of sample.node` in 6 |
+| A72 | a record in a function with a link to itself in quotes; two of one Python file in one module, where one names the other in quotes | right, with the link in `links` |
+
+## A link to somebody else's DocType
+
+`beta.li` has a required link `near` to `measure.point`, written `Ref[Record]`. Each is refused when the module is declared, so no application is asked.
+
+| | Declared | Answer |
+|---|---|---|
+| A73 | `beta` needs nobody, or `measures`, or `alpha`, which needs `measure` | `!! beta: must need measure to point there with beta.li.near` |
+| A74 | the same, and `beta.li` is `Owned` by `near` | the same: told before the owner of rows. With `measure 1–1?`: A53 |
+| A75 | `alpha` has a link to `kernel.switch` | `!! alpha: must need kernel to point there with alpha.kl.a`; the need itself: A57 |
+| A76 | the control: `measure 1–1` needed, `near` required, `Owned` or not | made |
+| A77 | `alpha.fo` names `Point` in quotes for `measure.point`, at the top of a file or in a function; `measure` needed always, optionally or not at all | `!! alpha.fo.up: must be written without quotes, since measure.point belongs to measure` |
+| A78 | the control: the same link with the class `Point`, and with `Record` | made |
+
+## A module that stores nothing
+
+| | | Answer |
+|---|---|---|
+| A79 | `sample` with `stores=False` brings `sample.query`, one text `text` | made, and right in an application |
+| A80 | `bare alpha` with `stores=False` | made: as all bare modules |
+| A81 | **two strangers:** A79, and `alpha` that needs it, adds `n` to `sample.query` and says `stores=True` (K19b) | right: fields `text`, `alpha.n`. With `stores=False` in `alpha`: B46 |
 
 ## Two faults at once
 
@@ -149,7 +170,19 @@ An **answer** names, of the `Assembly`: `installed` and `enabled` by their names
 | | `bare alpha` and `bare beta` need each other, on `alpha` | `!! beta: must be enabled, needed by alpha` |
 | | the same two both on, and `sample` with `measure` of A50 | `!! alpha, beta: must not need each other` |
 
-In a `Module` the same for each pair of neighbours in the paper's order.
+In a `Module` the same for each pair of neighbours in the paper's order. Where two rules stand at one place: A82, `alpha.q` has `a` in quotes to `measure.point` and `b`, a reference that is no `Link`: `!! alpha.q.b: must be a Link, since its values are references`;
+A83, A77 without the need: the words of A77.
+
+**A84, two faults of one rule,** each in both orders of what is declared. The lowest is told:
+
+| Rule | `beta` has | Answer |
+|---|---|---|
+| a reference is a `Link` | `beta.b` with `z` and `b`, `beta.a` with `c` | `!! beta.a.c: must be a Link, since its values are references`; `beta.b` alone: `beta.b.b` |
+| the need to point | `beta.a` with `z` to `alpha.x` and `y` to `measure.x`, `beta.b` with `q` to `alpha.x`; no needs | `!! beta: must need alpha to point there with beta.a.z`; with `alpha 1–1`: `!! beta: must need measure to point there with beta.a.y` |
+| owners of rows | `beta.a` owned by `near` to `measure.point`, `beta.b` by `z` to `alpha.x`; both needs optional | `!! beta: must need alpha, not optionally, since beta.b.z says who owns each row` |
+| links that wait | the DocTypes of the second line, both needs optional | `!! beta.a.z: must be optional, since alpha may be absent` |
+| the other end of a `Reverse` | ways back from `OLD`, and from `measure.point` with a field of `hr` | `!! measure.point: must come without the fields of hr` |
+| quotes | A85: `beta.a` names `Node` of `sample.node` in quotes, `beta.b` `Point` of `measure.point` | `!! beta.a.up: must be written without quotes, since sample.node belongs to sample` |
 
 ## Lifecycles
 

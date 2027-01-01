@@ -2,7 +2,7 @@
 
 1 January 2027, for the builder of [K19b](../../K19b-extension.md). Words and signs are those of [the cases of K19a](K19a-cases.md): `!!`, `x 2–3?`, `bare x`, `on`, and the modules `sample`, `measure` and `alpha`, **but here each has only what the case says.**
 `sample` is version 1 with `sample.node`, one text `name`. `here` is version 1 with `measure.point`, no needs. "`alpha` adds `n`" is a module `alpha` that needs `sample 1–1` and adds to `sample.node` a text `n` that may be null and is null when left out. `SHADE` is the same by a customer, `custom.shade`.
-`Size` is a record with a number `high`, null by default. The answers were [tried](../../K19b-extension.md#tried-and-only-reasoned), but for B46 and B59, which are reasoned.
+`Size` is a record with a number `high`, null by default. The answers were [tried](../../K19b-extension.md#tried-and-only-reasoned). B60 to B72 are in the paper of [K19.1](../../K19.1-imports.md), and B44 is A73 of K19a.
 **Every module that adds says `stores=True`** (DEC-052), a `bare x` too, unless the case says otherwise.
 
 ## One base, extended differently
@@ -26,13 +26,14 @@
 | B9 | `alpha` adds `n` in one thread, `beta` adds `n` in another, 200 times each | each always its own |
 | B10 | the DocType of `ONE` in a `Module` for another application | `!! sample.node: must come without the fields of custom, measure` |
 | B10a | **the same DocType as the other end of a way back** of `alpha`, with `sample` there, off and absent: A63, A64 | the same |
-| B10b | a field `pick` of a kind with one setting that holds, of `ONE`: the DocType, its schema, an added member, the tuple or a frozen set of them, the registry, the graph, a `Reverse` or `NoLifecycle` about it, its `Description`, or `ONE` itself. Also a copy, a deep copy, and `replace` of the schema | `!! pick: must be a field that can't change`, when the record or the `Member` is declared, so before any module |
+| B10b | a field `pick` of a kind with one setting that holds, of `ONE`: the DocType, its schema, an added member, the tuple or a frozen set of them, the registry, the graph, a `Reverse` or `NoLifecycle` about it, its `Description`, a record of it, or `ONE` itself. Also a copy, a deep copy, and `replace` of the schema | `!! pick: must be a field that can't change`, when the record or the `Member` is declared, so before any module |
 | B10c | `Schema("Copied", …)` of `part("custom")` of `ONE`'s schema, in an `Adds` of `alpha` or of a customer; the same after it went through `extended("z", …)` and `part("z")` | `!! sample.node: must be given fields of its own, not those of an application: shade` |
 | B10d | `Adds` with the same fields, to `sample.node` and to `sample.tr`; the same twice | not equal; equal |
 | B10e | a kind whose values are a `Schema`, with that of `ONE` as its default | `!! pick: the default must be a value that the field accepts`; given as a value: `WrongType` |
 | B10f | an enumeration whose member has the DocType of `ONE` as its value, one whose member is that member, and a third: as the values of a kind; in a `ChoiceField`; as a setting | `!! pick: must have values that can't change`; `!! choices: must hold only what can't change`, and for the other two `!! pick: must be a field that can't change`; the last words again |
 | B10g | `alpha` links to `other.item`, written `Ref[Other]`, where `Other` has a field of B10b or B10f; `other` isn't there | refused when `Other` is declared, in those words: there is no class to link to |
 | B10h | controls: the plain `NODE` in B10b, B10e, B10f and B10g, and an extension made by hand with `define(..., schema=...)` in B10b and B10e | taken: no application made them. Only `ChoiceField` refuses a DocType as the value of a choice, as before (K01.8) |
+| B24 | **a twin made by hand:** `define("sample.node", 1, Node, schema=…)` of the plain schema extended by `custom` and `measure` with the fields of `ONE` | not equal to the DocType of `ONE`, though the hashes are; each refuses the other's record: `!! sample.node: must have a record of this DocType`. Two twins by hand are equal, as before. `part_of(…, "measure", Size)` is right for both records |
 | B11 | one `Adds` object as that of `alpha` and as `custom`; the same `alpha` in an application without `custom` | `name`, `alpha.n`, `custom.n`; `name`, `alpha.n` |
 
 ## None, one, two, many, and in which order
@@ -84,15 +85,13 @@
 | B59 | two faults, `alpha` with `stores=False`: it adds to its own `alpha.mark` and to `sample.node` | `!! alpha: must not add to its own alpha.mark`: told first |
 | | it adds to `sample.node` and needs nobody | `!! alpha: must store something, since it adds to sample.node`: told before the need |
 | | `stores=0`, and it adds to `sample.node` | `!! alpha: must store something or not: True or False`, as in A55 |
-| B42 | `adds` is a list | `!! alpha: must have a tuple of Adds` |
+| B42 | `adds` is a list, or a tuple with a DocType or a `Schema` in it | `!! alpha: must have a tuple of Adds` |
 | B43 | `alpha` adds to `sample.node`, and needs nobody, or `Sample` | `!! alpha: must need sample to add to sample.node` |
 | | it needs `sample`, and adds to `sampel.node` | `!! alpha: must need sampel to add to sampel.node` |
-| B44 | `beta` brings `beta.li` with a link `near` to `measure.point`; it needs nobody, or `measures`, or `alpha`, which needs `measure` | `!! beta: must need measure to point there with beta.li.near` |
 | B45 | `beta` adds `near`, a link to `measure.point`, without the need, also where `sample` has it | `!! beta: must need measure to point there with sample.node.beta.near` |
 | B47 | B45 with `measure 1–1?`, the link never null | `!! sample.node.beta.near: must be optional, since measure may be absent` |
 | B48 | the same, null allowed, a reference as its default | `!! sample.node.beta.near: must not have a reference as its default, since measure may be absent` |
 | B49 | `alpha` adds `notes` to `sample.node` and calls its way back there `notes` | `!! sample.node.alpha.notes: must not be a field too` |
-
 | B56 | `beta` needs `sample 1–1?` and adds `near`, a kind with `Ref` as its values, in `Nullable`, null by default | `!! sample.node.beta.near: must be a Link, since its values are references`, before any application |
 | B58 | the control: `near` as a real link to `measure.point`, `measure 1–1?` needed; neither is there | made; `waiting` is `beta`, `sample.node` |
 
@@ -100,7 +99,7 @@
 
 | | Situation | Answer |
 |---|---|---|
-| B50 | `custom` a list; two `Adds` to `sample.node` | `!! custom: must have a tuple of Adds`; `!! custom: must add to sample.node once` |
+| B50 | `custom` a list, or a tuple with a module or a `Schema` in it; two `Adds` to `sample.node` | `!! custom: must have a tuple of Adds`; `!! custom: must add to sample.node once` |
 | B51 | a customer's link `near` to `measure.point`, never null; then with a reference as its default; `here` on | `!! sample.node.custom.near: must be optional, since measure may be absent`; `!! sample.node.custom.near: must not have a reference as its default, since measure may be absent` |
 | B57 | the field of B56 from a customer; `sample` on, off, absent | `!! sample.node.custom.near: must be a Link, since its values are references`, three times |
 | B52 | `custom` left out | Python's `TypeError`; both type checkers refuse it |
@@ -121,29 +120,20 @@
 | B81 | **X7, one name three times.** `alpha` adds `notes`; `beta` brings `beta.mark`, whose link `node` to `sample.node` has the way back `notes`; both need `sample 1–2`. All 6 orders, `sample` in version 1, then in version 2 with a field `notes` of its own | one result in all orders. Fields `name`, `alpha.notes`; then `name`, `notes`, `alpha.notes`. The link has the way back `beta.notes` both times |
 | | `beta` adds `notes` as well | B49, with `beta`: only `beta` is told |
 | B82 | **X24, who points to `measure.point`.** `alpha` and `beta` each add a link `near` to it to `sample.node`; `here` on | `pointing_to(POINT)`: `sample.node` by `alpha.near`, then by `beta.near`, both without a way back |
-| | `Reverse(POINT, "nodes", <the extended `sample.node`>, by=<`near` of `beta`'s own record>)` | `!! measure.point.sample.nodes: by must be a link of sample.node to measure.point` |
+| | `Reverse(POINT, "nodes", <the extended `sample.node`>, by=<`near` of `beta`'s own record>)` | `!! measure.point.sample.nodes: by must be a link of its own from sample.node to measure.point` |
 | B83 | **X31, structures under an extension.** `sample+rows` of K19a; `alpha` adds `x` to `sample.node`, `sample.li` and `sample.tr`, `beta` adds `x` to `sample.li` | links as in A9a, the same structures, and `sample` unchanged. Fields: `sample.li` `node`, `place`, `alpha.x`, `beta.x`; `sample.node` `name`, `alpha.x`; `sample.tr` `up`, `alpha.x` |
 
-## What a module imports
+## Two faults of one rule
 
-**B60 to B72 are the cases of K19.1** (DEC-043, 3; DEC-051), not of K19b. They need a finished `Module` of K19a, without `adds`.
+Each in every order of `adds`, `custom` and structures. The lowest is told:
 
-`beta` needs `sample 1–1` and `measure 1–1?`. `packages` is `dotmac_beta`, `dotmac_sample`, `dotmac_measure` for the three, `libraries` is `shop`.
-
-| | Text | Answer |
+| | Rule, and what is given | Answer |
 |---|---|---|
-| B60 | empty; `import json`; `from dotmac_core.link import Link`; `import dotmac_beta.parts`; `import dotmac_sample.deep as x`; `import shop.web` | nothing: right |
-| B61 | `import dotmac_measure` in a function or a method | right |
-| B62 | the same at the top, in a class, in `if TYPE_CHECKING:`, in `try:` | `!! beta: must import dotmac_measure in a function, since it may be absent` |
-| B63 | `import dotmac_other`, at the top or in a function; `from dotmac_other import x` | `!! beta: must need the module of dotmac_other, or say that it is a library` |
-| B64 | near names: `dotmac_samples`, `Dotmac_sample`, `dotmac_core_postgres`, `shopping`; and `dotmac_other.deep` | the same, each named as the import says it |
-| B65 | `from . import x`, `from .parts import x` | `!! beta: must import by the whole name` |
-| B66 | `def (`; a zero byte; 3,000 open brackets; bytes; null | `!! beta: must be written in Python` |
-| B67 | `dotmac_other` in a function in line 2, `dotmac_measure` at the top in line 3 | that of line 2 |
-| B68 | `sample` is `a`, `measure` is `a.b`: `import a.b`, `import a.b.c`, `from a import b` | `!! beta: must import a.b in a function, since it may be absent` |
-| | `import a.bb`, `from a import c`, `from a import *` | right |
-| B69 | `sample` is `a.b`, `measure` is `a`: `import a.b`; `import a.c` | right; `!! beta: must import a in a function, since it may be absent` |
-| B70 | `measure` is `json`, `shop` or `shop.stock`, and that is imported at the top | the module's counts: as B62 with that name |
-| B71 | `packages` without `measure`, or with one more | `!! beta: must give the package of beta, measure, sample, and no other` |
-| | two with one package | `!! beta: must give each module a package of its own` |
-| B72 | a DocType as module; a list as `packages`; a text or a set as `libraries` | `!! module: must be a Module`; `!! packages: must be a mapping of names to packages`; `!! libraries: must be a frozen set of packages`. With all three: the first |
+| B84 | the need to add: `alpha` adds to `sample.node`, `measure.point` and `measure.a`, no needs | `!! alpha: must need measure to add to measure.a` |
+| | the need to point: it adds `b` to `measure.point` to `sample.node`, and `c` to `zeta.x` to `sample.li`; needs `sample` only | `!! alpha: must need measure to point there with sample.node.alpha.b`: the lowest module, not the lowest place |
+| | links that wait: the same, never null, both needs optional | `!! sample.node.alpha.b: must be optional, since measure may be absent` |
+| | a reference is a `Link`: `beta.b` has `c`, and `beta` adds `h` to `alpha.z` | `!! alpha.z.beta.h: must be a Link, since its values are references`: own and added together |
+| | a way back that is a field too: `ms` on `sample.node` and on `measure.point` | `!! measure.point.alpha.ms: must not be a field too` |
+| | two rules: an own link without its need, and an addition without its need | `!! beta: must need sample to add to sample.node` |
+| B85 | of a customer: `z` and `b` on `sample.node` and `c` on `sample.li`, no `Link` | `!! sample.li.custom.c: must be a Link, since its values are references` |
+| | his links `b` to `measure.point` and `c` to `zeta.x`, never null | `!! sample.node.custom.b: must be optional, since measure may be absent` |
