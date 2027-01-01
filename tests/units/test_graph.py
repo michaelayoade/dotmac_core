@@ -4038,7 +4038,9 @@ def test_a_twin_of_the_class_in_the_registry_describes_nothing() -> None:
     measure = spot_of("measure.point")
     meant = spot_of("sample.home")
     owned = new_owned(rows[1][0], by=rows[1][3], order=vars(rows[1][0].record)["at"])
-    assert refused((rows[0][0], meant, measure), (owned,)) == told("sample.row", rule)
+    assert refused((rows[0][0], meant, measure), (owned,)) == told(
+        "sample.row", f"{rule}, unlike sample.row.of"
+    )
 
 
 def test_twins_are_two_claimants_of_an_absent_key() -> None:

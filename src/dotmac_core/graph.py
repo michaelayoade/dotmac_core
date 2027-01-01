@@ -160,17 +160,33 @@ def _look_up(registry: Registry, may_be_absent: frozenset[str]) -> list[_Seen]:
     return found
 
 
-#: The two revisions that don't agree, if any, and the rule about the class.
-#: Numbers and no message: only the one that is told is made into words.
-type _Broken = tuple[tuple[int, ...], str]
+#: A DocType as a structure describes it, after the name of that structure.
+type _Said = tuple[str, AnyDocType]
+#: The revisions that don't agree, each with who says it, if any, and the rule
+#: about the class. Numbers and no message: only the one told is made into words.
+type _Broken = tuple[tuple[tuple[int, str], ...], str]
 
 
-def _check_present(one: AnyDocType, said: Sequence[AnyDocType]) -> _Broken:
+def _place(one: Structure) -> str:
+    """Name a structure: by its way back, or by the link that it is about."""
+    return f"{one.doctype.key}.{one.key if isinstance(one, Reverse) else one.by}"
+
+
+def _lowest_saying(said: Sequence[_Said], number: int) -> tuple[int, str]:
+    return number, min(place for place, one in said if one.revision == number)
+
+
+def _check_present(one: AnyDocType, said: Sequence[_Said]) -> _Broken:
     """Give what the structures' descriptions of a DocType break."""
-    others = sorted({other.revision for other in said} - {one.revision})
-    revisions = (one.revision, others[0]) if others else ()
-    same = all(other.record is one.record for other in said)
-    record = "" if same else "must be described with the class that is in the registry"
+    others = sorted({other.revision for _, other in said} - {one.revision})
+    revisions = (_lowest_saying(said, others[0]),) if others else ()
+    unlike = [place for place, other in said if other.record is not one.record]
+    record = ""
+    if unlike:
+        rule = "must be described with the class that is in the registry"
+        record = f"{rule}, unlike {min(unlike)}"
+    if others:  # the number of the registry comes first, with nobody who says it
+        revisions = ((one.revision, ""), *revisions)
     return revisions, record
 
 
@@ -179,17 +195,27 @@ def _label(claim: tuple[str, _Claim]) -> str:
 
 
 def _check_absent_kind(
-    said: Sequence[AnyDocType], claims: list[tuple[str, _Claim]]
+    said: Sequence[_Said], claims: list[tuple[str, _Claim]]
 ) -> _Broken:
     """Give what the descriptions of an absent DocType break."""
-    numbers = sorted({one.revision for one in said})
-    revisions = tuple(numbers[:2]) if len(numbers) > 1 else ()
+    numbers = sorted({one.revision for _, one in said})
+    two = numbers[:2] if len(numbers) > 1 else []
+    revisions = tuple(_lowest_saying(said, number) for number in two)
     ordered = sorted(claims, key=_label)
     for (first, one), (second, other) in combinations(ordered, 2):
         if _differ(one, other):
             record = f"must be described with one class, not those of {first}"
             return revisions, f"{record} and {second}"
     return revisions, ""
+
+
+def _revision_rule(said: tuple[tuple[int, str], ...]) -> str:
+    (first, who), (other, whom) = said
+    one, two = shown(first), shown(other)
+    if not who:  # the number of the registry, which nobody has to say
+        return f"must be described in revision {one}, not {two}, as {whom} says"
+    rule = f"must be described in one revision, not {one}, as {who} says"
+    return f"{rule}, and {two}, as {whom} says"
 
 
 def _check_there(
@@ -230,10 +256,11 @@ def _check_described(
     """Refuse descriptions of one DocType that don't agree."""
     ways = [one for one in structures if isinstance(one, Reverse)]
     gone = [one for one in seen if one.end is None]
-    named = [one.doctype for one in structures] + [way.source for way in ways]
+    named = [(_place(one), one.doctype) for one in structures]
+    named += [(_place(way), way.source) for way in ways]
     rules: dict[str, _Broken] = {}
-    for key in {one.key for one in named} | {one.target for one in gone}:
-        said = [one for one in named if one.key == key]
+    for key in {one.key for _, one in named} | {one.target for one in gone}:
+        said = [(place, one) for place, one in named if one.key == key]
         if key in kinds:
             rules[key] = _check_present(kinds[key], said)
             continue
@@ -250,13 +277,7 @@ def _check_described(
         rules[key] = _check_absent_kind(said, claims)
     for key in sorted(rules):  # every revision before any class
         if rules[key][0]:
-            first, other = (shown(number) for number in rules[key][0])
-            rule = (
-                f"must be described in revision {first}, not {other}"
-                if key in kinds
-                else f"must be described in one revision, not {first} and {other}"
-            )
-            raise DefinitionError(key, rule)
+            raise DefinitionError(key, _revision_rule(rules[key][0]))
     for key in sorted(rules):
         if rules[key][1]:
             raise DefinitionError(key, rules[key][1])
