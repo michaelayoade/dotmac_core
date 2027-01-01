@@ -220,12 +220,28 @@ descriptions only, so their exact text is new.
 ## D-130: a kind that fails was not asked about
 
 `test_nothing_is_asked_of_a_kind_to_find_the_state` relied on a kind that raises, and `judge` takes that as an answer
-since the repair of D-104. The kind now notes what it is asked. Each fault below passed the tests before and is noticed
-by that assertion since, on Python 3.12.15 and 3.13.16. Each line is inserted into `_field_of`.
+since the repair of D-104. The kind now notes what it is asked. The first repair covered only finding the state, and
+only `validate`: an independent reviewer planted 18 more questions, and 12 were not noticed.
+`test_no_kind_is_asked_anything` now notes `validate`, `value_type`, `written_type` and `basic`, and goes through a
+lifecycle that is made, the refusals of state, start and moves, the five answers of `after`, `==`, `hash`, `repr` and
+`NoLifecycle`. Each fault below is noticed by `Counting.asked == []`, on Python 3.12.15 and 3.13.16.
 
-| At | Fault | Inserted |
-|---|---|---|
-| before `own = ...` | every field's default is judged | `member.validate(member.default)` |
-| before `own = ...` | every kind is asked about null | `judge(member.field, None)`, with `judge` imported |
-| before `own = ...` | every kind is asked to accept null | `member.field.accepts(None)` |
-| after `own = ...` | only a field that is not the state is asked | `if not own: member.field.accepts(None)` |
+| At | Fault | Inserted | Noticed at `7285104` |
+|---|---|---|---|
+| `_field_of`, before `own = ...` | every field's default is judged | `member.validate(member.default)` | yes |
+| `_field_of`, before `own = ...` | every kind is asked about null | `judge(member.field, None)`, with `judge` imported | yes |
+| `_field_of`, before `own = ...` | every kind is asked to accept null | `member.field.accepts(None)` | yes |
+| `_field_of`, after `own = ...` | only a field that is not the state is asked | `if not own: member.field.accepts(None)` | yes |
+| `_field_of`, before `own = ...` | a property is read while the state is looked for (three faults) | `member.field.value_type`, `.written_type`, `.basic` | no |
+| the constructor, after `check_doctype` | each field's type is read | `value_type` of each field | no |
+| `after`, after `_check_life` | each field's type is read | `value_type` of each field | no |
+| the start is refused | the kinds are asked | `validate(None)` of each field | no |
+| the moves are no tuple | the kinds are asked | `validate(None)` of each field | no |
+| `after`, at each refusal (four faults) | the kinds are asked | `validate(None)` of each field | no |
+| `NoLifecycle` | the kinds are asked | `validate(None)` of each field | no |
+
+## The text of a code that leaves twice
+
+The reviewer's two faults from the outside test of the repair of D-124, both noticed by the row's own tests:
+`_named(start)` for `_named(move.before)` in the message, and "both to" naming the first two different targets of all
+such moves instead of the targets of the first two moves.
