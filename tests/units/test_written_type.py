@@ -108,6 +108,15 @@ def test_f07_a_pair_goes_in_and_comes_out() -> None:
     assert claim_2 == [True, False, False]
 
 
+def test_f07_a_value_with_brackets_is_read_from_its_record() -> None:
+    # Read through the test's own helper: a record that can't be read fails a claim.
+    one = gives(sample(), size=(1, 2), most=(3, 4))
+    claim = read(one, "size") == (1, 2)
+    assert claim
+    claim = read(one, "most") == (3, 4)
+    assert claim
+
+
 WRONG = [
     ([1, 2], lambda: gives(WrongType)),
     ((1,), lambda: gives(WrongType)),
