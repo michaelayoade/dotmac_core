@@ -498,6 +498,17 @@ Reconsider if a real program needs a kept result on a choice.
 - **The check of the source** (`keeps_nothing.py`) refused 7 of 10 honest changes and isn't accepted. It is taken out in the same change, but only if the new tests notice all that it alone had noticed (DP34). The slow tests stay until that has been shown.
 - **Before the code,** somebody other than the builder writes down for the two new tests what must happen, what mustn't, and which wrong program each must catch.
 
+**DEC-051 · 1 January 2027 · What the assessment of earlier work changes for the next five rows (K19a, K19b, K09a, K10a, K09b).** Authority: the coordinator, by the roadmap's "Existing asset and evidence assessment" of this day. An independent planner compared 63 promises of these rows with the owner's earlier applications and their recorded test results, reading only.
+
+- **Outcome:** none can be taken over as it is, and no old result accepts anything here; for 23 a case can be adapted, 16 are replaced, 24 have nothing to start from. Most is saved in K09b: eight of its 14 have old cases that plant a fault and see it refused.
+- **Cases and lessons are taken, code isn't.** They are written anew, with the expected answer from today's papers. Some old cases demand the opposite of today's contract: the order of declaration decides, an absent target is refused, an unreadable stored value becomes the default, a returned refusal keeps what was written. (CP02, DP12)
+- **First negative cases of K09b,** before its code: an upgrade that finds no revisions and still ends with success; a dependency between two lineages that removes a row of the version table; and a check at start that therefore never runs. (DP10, DP12)
+- **The check of imports gets its row, K19.1,** in 0.3. DEC-043 (3) had decided it and the queue didn't have it. K19d waits for it. There are 50 rows from now on. (CP05)
+- **To be decided on paper before K19a is built:** whose migration makes the column of a field that one module adds to another's DocType. If the answer asks something of `Module`, it belongs in 0.3; found later, it would change a contract that is already released. (DP02, DP39)
+- **K09a and K09b get their papers now;** building waits for their prerequisites. The one for K09a decides first in what form a decimal and a moment are stored, since a plain column may lose what `is_same` tells apart.
+
+Reconsider when the next five rows are assessed.
+
 ## Recording a material choice
 
 The coordinator adds an entry when a decision affects multiple assignments, changes a shared contract or priority, introduces significant cost or risk, or needs an authorised decision. Link an existing decision record instead of repeating it. Give new entries the next unused DEC number. Preserve earlier entries and cross-link superseding decisions. Record a pending recommendation as pending. Do not treat it as permission to proceed.
