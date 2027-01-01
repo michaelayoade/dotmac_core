@@ -405,6 +405,14 @@ Review: at the designs' acceptance and at the verdict on 0.2.
 - **The designs of K19a and K19b are accepted** in this form, `f4f5a3f`. Building waits for 0.2 (DEC-040). Whoever reviews the code tries to find a tenth road, since the trial so far is the author's own.
 - **K08b names who said an old revision,** also where the DocType isn't there, and asks a kind for its type once. Confirmed as written. (DEC-043, 4)
 
+**DEC-045 · 1 January 2027 · Access tests are judged by a complete table, not by the last finds (K11a, K11b; then K12a).** Authority: the coordinator, by the master roadmap and DEC-035. Evidence: the access reviewer at `2466441`.
+
+- **K11a and K11b aren't accepted.** All 50 earlier mistakes of the reviewer are noticed, but of 22 new ones 15 that let somebody in wrongly passed, 9 in K11a and 6 in K11b. Twelve of them passed the longer tests of `ff1de46` too, which the reviewer had accepted. The program is right. A missed wrongful access stops the row. (DP13, DP34, DEC-035)
+- **The cause is the method:** each round repaired the kinds that were found, and the next one found others. So somebody who knows neither the tests nor the finds derives from the program every value that a judgement reads, applies fixed rules of how it can go wrong to each, and plants each place by a script. What is complete is then decided by the program and not by the builder. (DP04, DP25)
+- **Ready when** every row of the table that lets somebody in, all earlier mistakes and the 15 are noticed on both versions, and the access reviewer finds the table complete and, in one closing check, no new wrongful access that passes. If one does, there is no further round: the rows go to the owner with the figures. (DP19)
+- **Time:** the whole unit tests are measured before and after on the same machine; the full run has to fit GitHub's limit before anything is joined. (D-113)
+- K12a gets its tests by the same kind of table.
+
 ## Recording a material choice
 
 The coordinator adds an entry when a decision affects multiple assignments, changes a shared contract or priority, introduces significant cost or risk, or needs an authorised decision. Link an existing decision record instead of repeating it. Give new entries the next unused DEC number. Preserve earlier entries and cross-link superseding decisions. Record a pending recommendation as pending. Do not treat it as permission to proceed.
