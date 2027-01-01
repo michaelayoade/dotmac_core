@@ -355,6 +355,16 @@ Authority: DEC-008, DEC-012. Principles: CP05, DP13, DP33, DP39. Reconsider if t
 
 Principles: CP02, DP13, DP18, DP19, DP33. Reconsider if a way in turns up in an accepted access row.
 
+**DEC-040 · 1 January 2027 · Core 0.2 is prepared while 0.1 is repaired.** Authority: the owner's direction of 1 January 2027. It widens DEC-028 and DEC-036 for preparation only.
+
+- **First:** Core 0.1, with K05.1b and K05.1c, what they need and the repairs of related behaviour.
+- **Beside it:** the reviews of K07b and K12a, and the design papers of K19a and K19b. K17a stays paused.
+- **Prepared now for 0.2:** its definition, an independent consumer written from the papers alone, and the mapping to standards. Work on types, links, registry and lifecycle goes by the reviewed contracts.
+- **Joined later:** nothing of 0.2 is joined before 0.1 is qualified. 0.2 qualifies only when each of its rows is accepted and the independent consumer demonstrates it.
+- **Shared files have one owner each.** The definition of 0.2 names them. Until then each part writes only files of its own: `docs/releases/0.2.md`, `tests/outside/catalogue`, `docs/assurance/0.2-standards.md`, and the papers of K19a and K19b.
+
+Principles: DP08, DP11, DP33, DP39. Review: when 0.1 is qualified.
+
 ## Recording a material choice
 
 The coordinator adds an entry when a decision affects multiple assignments, changes a shared contract or priority, introduces significant cost or risk, or needs an authorised decision. Link an existing decision record instead of repeating it. Give new entries the next unused DEC number. Preserve earlier entries and cross-link superseding decisions. Record a pending recommendation as pending. Do not treat it as permission to proceed.
