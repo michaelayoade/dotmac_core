@@ -12,7 +12,9 @@ from decimal import Decimal
 from enum import Enum, EnumType, Flag, IntEnum, IntFlag, StrEnum, auto
 from functools import cached_property, partial
 from itertools import product
+from operator import eq
 from pickle import dumps, loads
+from time import monotonic
 from types import MemberDescriptorType
 from typing import ClassVar, Self, cast, override
 from uuid import UUID
@@ -23,6 +25,15 @@ from apart import authored, gives, namesake, said
 from fixed import again
 
 from dotmac_core.choice_field import ChoiceField
+from dotmac_core.fields import (
+    MISSING,
+    Absence,
+    Accepted,
+    FieldType,
+    Rejected,
+    absence,
+)
+from dotmac_core.schema import Member
 from dotmac_core.unchangeable import (
     Spelling,
     cannot_change,
@@ -768,6 +779,209 @@ def test_a_data_class_keeps_nothing_from_view_under_the_same_name() -> None:
     held = gives(carried, Beside())
     claim = list(cast("dict[object, object]", held).values()) == [[], 1, 2]
     assert claim, held
+
+
+def keeps_in_its_value() -> tuple[type[Enum], Callable[[], None]]:
+    held: list[int] = []
+    return Enum("Made", {"ONE": (1, held)}), lambda: held.append(1)
+
+
+def keeps_as_an_attribute() -> tuple[type[Enum], Callable[[], None]]:
+    class Made(Enum):
+        ONE = 1
+
+        def __init__(self, _: int) -> None:
+            self.tags: list[int] = []
+
+    return Made, lambda: None
+
+
+def keeps_in_a_slot() -> tuple[type[Enum], Callable[[], None]]:
+    return filled((slotted("tags"),), "tags", []), lambda: None
+
+
+def keeps_under_a_cached_name() -> tuple[type[Enum], Callable[[], None]]:
+    class Made(Enum):
+        ONE = 1
+
+        def __init__(self, _: int) -> None:
+            self.tags = []
+
+        @cached_property
+        def tags(self) -> list[int]:
+            return []
+
+    return Made, lambda: None
+
+
+def has_read_its_result() -> tuple[type[Enum], Callable[[], None]]:
+    class Made(Enum):
+        ONE = 1
+
+        @cached_property
+        def tags(self) -> list[int]:
+            return []
+
+    one = next(iter(Made))
+    return Made, lambda: cast("list[int]", gives(getattr, one, "tags")).append(1)
+
+
+#: Each way in which a choice keeps a list.
+KEEPS = {
+    "value": keeps_in_its_value,
+    "attribute": keeps_as_an_attribute,
+    "slot": keeps_in_a_slot,
+    "cached name set": keeps_under_a_cached_name,
+    "cached result read": has_read_its_result,
+}
+
+
+def holding(peer: object, *, as_value: bool) -> type[Enum]:
+    """Make an enumeration whose choice holds another thing."""
+    if as_value:
+        return Enum("Holding", {"ONE": peer})
+
+    class Holding(Enum):
+        ONE = 1
+
+        def __init__(self, _: int) -> None:
+            self.peer = peer
+
+    return Holding
+
+
+@dataclass(frozen=True)
+class AnyKind(FieldType[object, Absence]):
+    """A kind of somebody else's: any value of its type, and one setting."""
+
+    kind: type[object]
+    setting: object = None
+
+    @override
+    @property
+    def value_type(self) -> type[object]:
+        return self.kind
+
+    @override
+    def validate(self, value: object) -> Accepted[object] | Rejected[Absence]:
+        return Accepted(value) if type(value) is self.kind else absence(value)
+
+
+def member(kind: AnyKind, default: object = MISSING) -> str:
+    return said(Member, "a", kind, default=default)
+
+
+#: Each place in which a choice is judged when something is declared.
+WHERE: dict[str, Callable[[type[Enum]], str]] = {
+    "choice field": lambda made: said(ChoiceField, choices=made),
+    "ready kind": lambda made: member(AnyKind(made)),
+    "setting": lambda made: member(AnyKind(int, next(iter(made)))),
+    "setting in a tuple": lambda made: member(AnyKind(int, (1, (next(iter(made)),)))),
+    "default": lambda made: member(AnyKind(made), next(iter(made))),
+    "default in a data class": lambda made: member(
+        AnyKind(Frozen), Frozen(1, (next(iter(made)),), 3)
+    ),
+    "value of another": lambda made: said(
+        ChoiceField, choices=holding(next(iter(made)), as_value=True)
+    ),
+    "attribute of another": lambda made: said(
+        ChoiceField, choices=holding(next(iter(made)), as_value=False)
+    ),
+    "in a tuple in another": lambda made: said(
+        ChoiceField, choices=holding((1, (next(iter(made)),)), as_value=True)
+    ),
+}
+
+
+@pytest.mark.parametrize("keeps", KEEPS)
+@pytest.mark.parametrize("where", WHERE)
+def test_a_list_on_a_choice_is_refused_wherever_it_stands(
+    where: str, keeps: str
+) -> None:
+    made, ready = KEEPS[keeps]()
+    ready()
+    answer = WHERE[where](made)
+    claim = answer.startswith("DefinitionError")
+    assert claim, answer
+
+
+@pytest.mark.parametrize("where", WHERE)
+def test_a_choice_that_holds_only_the_fixed_is_taken_wherever_it_stands(
+    where: str,
+) -> None:
+    class Made(StrEnum):
+        ONE = "one"
+
+        def __init__(self, _: str) -> None:
+            self.limits = (1, frozenset({"a"}))
+            self.me = self
+
+    answer = WHERE[where](Made)
+    claim = answer.startswith("DefinitionError")
+    assert not claim, answer
+
+
+@pytest.mark.parametrize("where", ["ready kind", "setting", "default"])
+def test_a_kind_of_somebody_else_may_keep_a_data_class_on_a_choice(
+    where: str,
+) -> None:
+    class Made(Enum):
+        ONE = Frozen(1, 2, 3)
+
+    answer = WHERE[where](Made)
+    claim = answer.startswith("DefinitionError")
+    assert not claim, answer
+    answer = WHERE["choice field"](Made)
+    claim = answer == REFUSED
+    assert claim, answer
+
+
+def test_what_is_put_on_a_choice_after_the_declaration_stays_the_programs() -> None:
+    class Made(Enum):
+        ONE = 1
+
+        @cached_property
+        def tags(self) -> list[int]:
+            return []
+
+    one = Made.ONE
+    declared = (
+        gives(Member, "a", gives(ChoiceField, choices=Made)),
+        gives(Member, "a", AnyKind(Made), default=one),
+    )
+    cast("list[int]", gives(getattr, one, "tags")).append(1)
+    gives(setattr, one, "label", [])
+    for made in declared:
+        claim = said(made.validate, one) == "made"
+        assert claim
+        claim = gives(eq, gives(made.validate, one), gives(Accepted, one))
+        assert claim
+
+
+def test_choices_that_hold_each_other_are_judged_once() -> None:
+    class Two(Enum):
+        ONE = 1
+        TWO = 2
+
+    Two.ONE.__dict__["peer"] = Two.TWO
+    Two.TWO.__dict__["peer"] = (Two.ONE, Two.TWO)
+    claim = gives(holds_only_fixed, Two.ONE) is True
+    assert claim
+    Two.TWO.__dict__["far"] = []
+    claim = gives(holds_only_fixed, Two.ONE) is False
+    assert claim
+
+
+def test_a_value_shared_many_times_is_looked_at_once() -> None:
+    value: object = (1,)
+    for _ in range(20):
+        value = (value, value)
+    made = Enum("Deep", {"ONE": (value,)})
+    began = monotonic()
+    holds = gives(holds_only_fixed, next(iter(made)))
+    took = monotonic() - began
+    claim = holds is True and took < 1.0
+    assert claim, (holds, took)
 
 
 def test_classes_that_only_have_the_name() -> None:
