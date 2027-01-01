@@ -589,7 +589,7 @@ Apply these as mandatory pass/fail criteria in Gate 2 and at every later depende
   - It asks `value_type` a second time where the written type comes from it, as a declaration does; "once in each call" in DEC-053 and K05.1b is replaced by that. The expectation `["of"]` becomes `["of", "of"]`, with the yes of the table's author.
   - Null still gives `None` without asking the kind, and `read_by` doesn't judge whether a reader's kind or what it gives can change: the record isn't touched by it. K05.1b names both. (DP13: a limit said, no promise dropped)
   - K04 said that two schemas whose kinds answered differently "aren't the same". That was too wide: `record_from` and `part_of` tell them apart, and Python's `==` says that they are equal. K04 says both now; the program doesn't change. (DP17)
-  - Several interpreters in one process, and Python without its global lock, were never tried and aren't promised; the start page and 0.1.md say so. (DP17)
+  - Several interpreters in one process, and Python without its global lock, aren't promised; the start page and 0.1.md say so. (DP17)
 
 ## Recording a material choice
 
