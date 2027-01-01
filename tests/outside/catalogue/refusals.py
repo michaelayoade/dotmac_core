@@ -1,8 +1,8 @@
 """What is refused when it runs, each with the corrected declaration accepted.
 
 Of a refusal its type, its `setting` and who it names are looked at, never the wording.
-Those with a star in the definition are refused by `check_structures` alone too. Right after each refusal an
-earlier graph holds what it held before it.
+Those with a star in the definition are refused by `check_structures` alone too. Right
+after each refusal an earlier graph holds what it held before it.
 """
 
 from dataclasses import dataclass
