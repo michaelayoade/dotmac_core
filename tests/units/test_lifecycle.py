@@ -709,33 +709,33 @@ def test_one_move_given_twice_leaves_its_state_twice() -> None:
 FIRST_FAULTS: list[tuple[Callable[[], tuple[Move[State, State], ...]], str]] = [
     (
         lambda: (
-            Move("go", State.NEW, State.READY),
-            Move("on", State.READY, State.DONE),
-            Move("on", State.READY, State.NEW),
-            Move("go", State.NEW, State.DONE),
+            gives(Move, "go", State.NEW, State.READY),
+            gives(Move, "on", State.READY, State.DONE),
+            gives(Move, "on", State.READY, State.NEW),
+            gives(Move, "go", State.NEW, State.DONE),
         ),
         "on: must leave READY once in sample.node, not both to DONE and to NEW",
     ),
     (
         lambda: (
-            Move("go", State.NEW, State.READY),
-            Move("go", State.NEW, State.DONE),
-            Move("on", State.READY, cast("State", Other.NEW)),
+            gives(Move, "go", State.NEW, State.READY),
+            gives(Move, "go", State.NEW, State.DONE),
+            gives(Move, "on", State.READY, cast("State", Other.NEW)),
         ),
         "go: must leave NEW once in sample.node, not both to READY and to DONE",
     ),
     (
         lambda: (
-            Move("go", State.NEW, State.READY),
-            Move("on", State.READY, cast("State", Other.NEW)),
-            Move("go", State.NEW, State.DONE),
+            gives(Move, "go", State.NEW, State.READY),
+            gives(Move, "on", State.READY, cast("State", Other.NEW)),
+            gives(Move, "go", State.NEW, State.DONE),
         ),
         "on: must go from a state to a state of State",
     ),
     (
         lambda: (
-            Move("go", State.NEW, State.READY),
-            Move("go", State.NEW, cast("State", Other.NEW)),
+            gives(Move, "go", State.NEW, State.READY),
+            gives(Move, "go", State.NEW, cast("State", Other.NEW)),
         ),
         "go: must go from a state to a state of State",
     ),
