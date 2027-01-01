@@ -239,6 +239,15 @@ lifecycle that is made, the refusals of state, start and moves, the five answers
 | the moves are no tuple | the kinds are asked | `validate(None)` of each field | no |
 | `after`, at each refusal (four faults) | the kinds are asked | `validate(None)` of each field | no |
 | `NoLifecycle` | the kinds are asked | `validate(None)` of each field | no |
+| the constructor, after `moves` is set | every default is judged once the lifecycle is made | `validate(one.default)` of each field of `doctype` | yes |
+| `_field_of`, when no state is found | every default is judged | `validate(one.default)` of each field of `doctype` | yes |
+| `after`, after `_check_life` | every default is judged at each question | `validate(one.default)` of each field of `self.doctype` | yes |
+| `Lifecycle.__eq__` | every default is judged when two are compared | `validate(one.default)` of each field of `self.doctype` | yes |
+| `Lifecycle.__hash__` | every default is judged for the hash | `validate(one.default)` of each field of `self.doctype` | yes |
+| `Lifecycle.__repr__` | every default is judged for the text | `validate(one.default)` of each field of `self.doctype` | yes |
+
+The last six are the reviewer's. At `7285104` the one at "no state is found" was noticed by `Unasked.noted == []`, the
+other five by `Counting.asked == []`.
 
 ## The text of a code that leaves twice
 
