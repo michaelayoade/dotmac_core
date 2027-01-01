@@ -545,7 +545,7 @@ Reconsider when the next five rows are assessed.
 
 Reconsider if the contract, supported Python versions, release boundary or dependency policy changes.
 
-**DEC-055 · 1 January 2027 · A declaration is claimed in one step, without a lock (D-127, D-128; K05.1a, K05.1b).** Authority: the coordinator, by the master roadmap (DEC-050). Evidence: the final review of the wheel `6ae96092`; the way without a lock, tried by D-125's reviewer. It carries out what DEC-053 left for the day that `schema.py` is opened again.
+**DEC-058 · 1 January 2027 · A declaration is claimed in one step, without a lock (D-127, D-128; K05.1a, K05.1b).** Authority: the coordinator, by the master roadmap (DEC-050). Evidence: the final review of the wheel `6ae96092`; the way without a lock, tried by D-125's reviewer. It carries out what DEC-053 left for the day that `schema.py` is opened again.
 
 - **Each declaration is claimed with one step that Python can't interrupt; the lock and the list of what is being written go.** A lock can be left held by everything that stops or copies a process: a signal was repaired, a fork is found now. Without it no such state exists. Not chosen: a new lock in the child (`os.register_at_fork`), a third patch on the same cause, which leaves what a tracing tool can still do. (CP02, DP13, DP03)
 - **The price is accepted:** of two classes that claim the same declaration at the same moment, one may be refused because of another that is refused itself a moment later. A declaration belongs to one class, so both were wrong use; never are two classes made.
