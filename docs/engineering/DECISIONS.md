@@ -377,6 +377,15 @@ Principles: DP08, DP11, DP33, DP39. Review: when 0.1 is qualified.
 
 Review: at the verdict on 0.2.
 
+**DEC-042 · 1 January 2027 · What the comparison with standards changes before 0.2.** Authority: the coordinator, by the master roadmap and DEC-040. Evidence: the mapping in `docs/assurance/0.2-standards.md` and an independent second opinion by a model of another maker.
+
+- **A circle of required links stays allowed** in the graph. The mapping proposed to refuse it, because no first record could be made. That rests on a storage rule that nobody has decided: K07a (L2) allows two types that need each other, IDs are given before storing (K06b), and K10b wants two writes to succeed or fail together. K08b says in one sentence that a right graph doesn't promise that an empty application can be filled, and gets cases for a required link to itself, two that need each other, and one that an extension adds with a default. K07c and K14b decide how the first records are made, or refuse such a graph by name. (CP04 under CP02, DP14)
+- **One sentence each:** K07b, a way back stands for any number of records; K15a, a state without a way out or that nothing reaches isn't reported; K06a, a released revision never changes. (CP07, CP08)
+- **The page of 0.2 says which choices and unions of faults may grow.** A type checker may then ask a user for the new case. (CP08, CP10)
+- The other gaps go to the later rows that the mapping names, or don't apply. No conformity is claimed. (DP05, DP07)
+
+Changes my mind on the first point: an authorised rule that a target must always be stored before.
+
 ## Recording a material choice
 
 The coordinator adds an entry when a decision affects multiple assignments, changes a shared contract or priority, introduces significant cost or risk, or needs an authorised decision. Link an existing decision record instead of repeating it. Give new entries the next unused DEC number. Preserve earlier entries and cross-link superseding decisions. Record a pending recommendation as pending. Do not treat it as permission to proceed.
