@@ -529,13 +529,18 @@ def test_neither_is_stored_and_nothing_is_built_on_them() -> None:
             assert got == f"DefinitionError: {got_2}: must not be built on"
 
 
-def test_the_core_keeps_no_current_context() -> None:
+def held_by_the_module() -> list[str]:
+    """Name what the module holds that could be a current context."""
     current = (ContextVar, threading.local, Context)
-    assert not [
+    return [
         name
         for name, value in vars(context_module).items()
         if isinstance(value, current)
     ]
+
+
+def test_the_core_keeps_no_current_context() -> None:
+    assert held_by_the_module() == []
     desk = Desk()
     made = gives(desk.own)
     held = (desk.gate, desk.entry)
@@ -547,3 +552,5 @@ def test_the_core_keeps_no_current_context() -> None:
         assert [a is b for a, b in zip(parts, after, strict=True)] == [True] * len(
             parts
         )
+    # Looked at again: a module may take one only when a context is made.
+    assert held_by_the_module() == []

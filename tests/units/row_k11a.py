@@ -103,6 +103,23 @@ def shaped(call: Callable[..., object], view: Callable[[object], object]) -> obj
     return seen
 
 
+def unanswered(call: Callable[..., object]) -> object:
+    """Give a call of a base with no answer to give, with its own signature.
+
+    The paper says nothing of what the base does when it is called itself: a body
+    that answers nothing and one that raises ``NotImplementedError`` both hold.
+    """
+
+    @wraps(call)
+    def seen(*args: object, **kwargs: object) -> object:
+        try:
+            return call(*args, **kwargs)
+        except NotImplementedError:
+            return None
+
+    return seen
+
+
 def refusing(call: Callable[..., object]) -> object:
     """Give the call with its own signature; its answer is the words of its refusal."""
 
@@ -163,7 +180,7 @@ def right(w: SimpleNamespace) -> dict[str, tuple[object, dict[str, object]]]:
             {"self": Stored(), "issuer": "badges", "outside_id": "ada"},
         ),
         "Directory.ended": (
-            shaped(Directory.ended, as_it_is),
+            unanswered(Directory.ended),
             {"self": Stored(), "issuer": "badges", "evidence_id": "session"},
         ),
     }

@@ -1,11 +1,12 @@
-"""K11a and K11b: an interrupt at a question to the host comes through, at once.
+"""K11a and K11b: what is no ``Exception`` comes through a question to the host.
 
 A part of the host that fails with an ``Exception`` is told as its failure. What is
-no ``Exception``, such as ``KeyboardInterrupt``, is not the program's to answer: it
-comes through at the first asking, and nothing is asked again. Else one interrupt
-would end in a sign-in or a context.
+no ``Exception``, such as ``KeyboardInterrupt`` or a cancellation, is not the program's
+to answer: the very one raised comes through at the first asking, and nothing is asked
+again. Else one interrupt would end in a sign-in or a context.
 """
 
+from asyncio import CancelledError
 from collections.abc import Callable
 from datetime import datetime
 from functools import partial
@@ -40,10 +41,19 @@ CALLS: Final = {
 }
 
 
-class Host(Verifier[str], Directory, Delegations):
-    """All right about a program; interrupts once, at one question."""
+class Stopped(BaseException):
+    """One of the host's own, which is no ``Exception`` either."""
 
-    def __init__(self) -> None:
+
+#: What is no ``Exception``: those that Python knows, and one that it doesn't.
+THROWN: Final = (KeyboardInterrupt, SystemExit, GeneratorExit, CancelledError, Stopped)
+
+
+class Host(Verifier[str], Directory, Delegations):
+    """All right about a program; raises once, at one question."""
+
+    def __init__(self, thrown: BaseException) -> None:
+        self.thrown = thrown
         self.at = ""
         self.asked: list[str] = []
 
@@ -51,7 +61,7 @@ class Host(Verifier[str], Directory, Delegations):
         self.asked.append(question)
         if question == self.at:
             self.at = ""
-            raise KeyboardInterrupt
+            raise self.thrown
 
     @property
     @override
@@ -107,24 +117,25 @@ class Host(Verifier[str], Directory, Delegations):
         return ((identity, Subject(id=ROBOT, kind=ActorKind.SERVICE, active=True)),)
 
 
-def came(call: Callable[[], object]) -> str:
+def came(call: Callable[[], object], thrown: BaseException) -> str:
     try:
         call()
-    except KeyboardInterrupt:
-        return "the interrupt"
-    except Exception as raised:  # noqa: BLE001  # compared below
+    except BaseException as raised:  # noqa: BLE001  # compared below
+        if raised is thrown:
+            return "what the host raised"
         return f"{type(raised).__name__}: {raised}"
     return "an answer"
 
 
+@pytest.mark.parametrize("raised", THROWN)
 @pytest.mark.parametrize(
     ("call", "question"),
     [(call, question) for call, asked in CALLS.items() for question in asked],
 )
-def test_one_interrupt_comes_through_and_nothing_is_asked_again(
-    call: str, question: str
+def test_it_comes_through_and_nothing_is_asked_again(
+    call: str, question: str, raised: type[BaseException]
 ) -> None:
-    host = Host()
+    host = Host(raised())
     desk = gives(Entry, host, host, host.clock)
     actor = read(gives(desk.actor, "badge"), "value")
     gate = gives(Gate, (desk,), host, host.clock)
@@ -136,8 +147,8 @@ def test_one_interrupt_comes_through_and_nothing_is_asked_again(
     }
     host.asked.clear()
     host.at = question
-    assert came(calls[call]) == "the interrupt"
+    assert came(calls[call], host.thrown) == "what the host raised"
     assert tuple(host.asked) == CALLS[call][: CALLS[call].index(question) + 1]
     host.asked.clear()
-    assert came(calls[call]) == "an answer"
+    assert came(calls[call], host.thrown) == "an answer"
     assert tuple(host.asked) == CALLS[call]
