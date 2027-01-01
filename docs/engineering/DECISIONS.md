@@ -355,6 +355,48 @@ Authority: DEC-008, DEC-012. Principles: CP05, DP13, DP33, DP39. Reconsider if t
 
 Principles: CP02, DP13, DP18, DP19, DP33. Reconsider if a way in turns up in an accepted access row.
 
+**DEC-040 · 1 January 2027 · Core 0.2 is prepared while 0.1 is repaired.** Authority: the owner's direction of 1 January 2027. It widens DEC-028 and DEC-036 for preparation only.
+
+- **First:** Core 0.1, with K05.1b and K05.1c, what they need and the repairs of related behaviour.
+- **Beside it:** the reviews of K07b and K12a, and the design papers of K19a and K19b. K17a stays paused.
+- **Prepared now for 0.2:** its definition, an independent consumer written from the papers alone, and the mapping to standards. Work on types, links, registry and lifecycle goes by the reviewed contracts.
+- **Joined later:** nothing of 0.2 is joined before 0.1 is qualified. 0.2 qualifies only when each of its rows is accepted and the independent consumer demonstrates it.
+- **Shared files have one owner each.** The definition of 0.2 names them. Until then each part writes only files of its own: `docs/releases/0.2.md`, `tests/outside/catalogue`, `docs/assurance/0.2-standards.md`, and the papers of K19a and K19b.
+
+Principles: DP08, DP11, DP33, DP39. Review: when 0.1 is qualified.
+
+**DEC-041 · 1 January 2027 · Seven points of Core 0.2's definition.** Authority: the coordinator, by the master roadmap and DEC-040, on the author's recommendations.
+
+1. **Two lifecycles for one type, or one about an older revision,** are noticed by nobody yet. 0.2 says so. The papers of K19a and K19b say where the rule belongs, since two modules can only meet there; it stands before the first row that carries a move out (K14b). (CP03, DP14)
+2. **K12a adds `tenant` to `Ref.at`, `Snapshot` and `BESIDE`.** 0.2 promises them as they are and warns of it. K12a is joined after 0.2 is qualified, so 0.2's wheel never holds half of 0.4. Its review and repair go on. (CP08, DP32)
+3. **Of a refusal the type and `setting` are promised,** and the order where a paper fixes it. The English wording never is. (CP07, CP08)
+4. **Helpers in the papers' signatures stay internal** unless the definition names them. Adding one later breaks nobody. (DP03, DP07)
+5. **`Owner` and "the same DocType" keep their two meanings,** explained where a user first meets them. (DP03, CP10)
+6. **A link asks for no revision,** because an ID outlives it; a target with another record fails by its class. Structures are checked. The queue's row of K08b now says so, as its accepted paper does. (CP08)
+7. **The preparation is allowed** by DEC-040.
+
+Review: at the verdict on 0.2.
+
+**DEC-042 · 1 January 2027 · What the comparison with standards changes before 0.2.** Authority: the coordinator, by the master roadmap and DEC-040. Evidence: the mapping in `docs/assurance/0.2-standards.md` and an independent second opinion by a model of another maker.
+
+- **A circle of required links stays allowed** in the graph. The mapping proposed to refuse it, because no first record could be made. That rests on a storage rule that nobody has decided: K07a (L2) allows two types that need each other, IDs are given before storing (K06b), and K10b wants two writes to succeed or fail together. K08b says in one sentence that a right graph doesn't promise that an empty application can be filled, and gets cases for a required link to itself, two that need each other, and one that an extension adds with a default. K07c and K14b decide how the first records are made, or refuse such a graph by name. (CP04 under CP02, DP14)
+- **One sentence each:** K07b, a way back stands for any number of records; K15a, a state without a way out or that nothing reaches isn't reported; K06a, a released revision never changes. (CP07, CP08)
+- **The page of 0.2 says which choices and unions of faults may grow.** A type checker may then ask a user for the new case. (CP08, CP10)
+- The other gaps go to the later rows that the mapping names, or don't apply. No conformity is claimed. (DP05, DP07)
+
+Changes my mind on the first point: an authorised rule that a target must always be stored before.
+
+**DEC-043 · 1 January 2027 · References, lifecycles and isolation when modules are composed.** Authority: the coordinator, by the master roadmap and DEC-040, on the author's papers and an independent review.
+
+1. **A field of a DocType whose value is itself a `Ref` has to be a `Link`.** A kind from outside can hold one today, and then the graph sees no link and nobody notices a need that wasn't declared (D-117). K08b refuses it, also where null is allowed, and by what was settled at the declaration, since it asks no kind anything. A reference deeper inside a value is a named limit. Release 0.1 holds neither `Ref` nor a graph, so its promise stays whole. (CP05, CP07)
+2. **K19a owns the lifecycles:** one `Life` for each DocType of a module, `NoLifecycle` said aloud, and one that is missing is refused. K15a becomes a prerequisite of K19a. (CP03, CP07)
+3. **The check of imports is a row of its own in 0.3,** about import statements only. (CP05, DP03)
+4. **Of a refusal the names of the participants are promised too,** never the wording, as in DEC-041. Each name stands somewhere in `str(error)`, whole; where, in which order and among which words isn't promised unless a paper says so. That way a user can check it. (CP07, DP07)
+5. **Nothing that one assembly extended may reach another,** also not through the other end of a way back. K19a refuses such an end at the declaration. (CP05, CP08)
+6. **A module can't name a way back on another author's type by its key alone.** 0.2 says so. The application can already ask which links point to a type. A form for it only adds, and waits for a module that needs it. (DP07)
+
+Review: at the designs' acceptance and at the verdict on 0.2.
+
 ## Recording a material choice
 
 The coordinator adds an entry when a decision affects multiple assignments, changes a shared contract or priority, introduces significant cost or risk, or needs an authorised decision. Link an existing decision record instead of repeating it. Give new entries the next unused DEC number. Preserve earlier entries and cross-link superseding decisions. Record a pending recommendation as pending. Do not treat it as permission to proceed.
