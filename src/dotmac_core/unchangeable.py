@@ -194,7 +194,9 @@ def _in_bases(choice: Enum) -> tuple[object, ...] | None:
             return tuple(_walker(base, "__iter__")(choice))
     timed = datetime if issubclass(kind, datetime) else time
     zone = _reader(_held_by(timed)["tzinfo"], "__get__")(choice)
-    return () if zone is None or type(zone) is timezone else None
+    # The zone is judged as on any value: its name may be of a class of its own.
+    fixed = zone is None or (type(zone) is timezone and cannot_change(zone))
+    return () if fixed else None
 
 
 def _on_choice(choice: Enum) -> tuple[object, ...] | None:
@@ -247,11 +249,15 @@ def _is_made_frozen(kind: type[object]) -> TypeGuard[type[_Data]]:
 
 
 def _parts(kind: type[object]) -> tuple[str, ...] | None:
-    """Name the parts of a frozen data class; ``None`` if it is something else."""
+    """Name the parts of a frozen data class; ``None`` if it is something else.
+
+    One on a class that keeps something out of sight, as a decoder of Python does,
+    changes as that class does.
+    """
     # On a list, for instance, it is made by the list, and can change as one.
     if not _is_made_frozen(kind) or kind.__new__ is not object.__new__:
         return None
-    if _remembers(kind):
+    if _has_hidden_room(kind) or _remembers(kind):
         return None
     parts: tuple[Field[object], ...] = fields(kind)
     if all(part.compare or part.name.startswith("_") for part in parts):

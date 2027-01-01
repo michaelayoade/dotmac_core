@@ -4,6 +4,7 @@ A value is built from a description of labels. It can't change exactly if no
 label of its description is one that the paper calls changeable.
 """
 
+from abc import ABC
 from array import array
 from collections import OrderedDict, deque
 from collections.abc import Callable
@@ -1281,6 +1282,145 @@ def test_every_choice_of_an_enumeration_is_judged_not_the_first_alone() -> None:
         answer = WHERE[where](made)
         claim = answer.startswith("DefinitionError")
         assert claim, (where, answer)
+
+
+#: Classes of Python that keep something out of sight and let a data class on them.
+HIDING: tuple[type[object], ...] = (
+    IncrementalNewlineDecoder,
+    Profile,
+    type(Pickler(BytesIO()).memo),
+)
+
+
+def frozen_on(*bases: type[object], **how: bool) -> type[object]:
+    """A frozen data class with one part, on these classes."""
+    body = {"__annotations__": {"x": int}, "x": 1}
+    made = type("Kept", bases, body)
+    return cast("type[object]", dataclass(frozen=True, **how)(made))
+
+
+def taken(answer: str) -> bool:
+    return not answer.startswith("DefinitionError")
+
+
+#: Each road on which a data class, or its value, is taken as fixed.
+DATA_PLACES: dict[str, Callable[[type[object]], bool]] = {
+    "value": lambda kind: gives(cannot_change, kind()),
+    "in a tuple": lambda kind: gives(cannot_change, (1, (kind(),))),
+    "part of a data class": lambda kind: gives(cannot_change, Frozen(1, (kind(),), 3)),
+    "type of values": lambda kind: gives(makes_unchangeable, kind),
+    "ready kind": lambda kind: taken(member(AnyKind(kind))),
+    "setting": lambda kind: taken(member(AnyKind(int, kind()))),
+    "default": lambda kind: taken(member(AnyKind(kind), kind())),
+    "on a choice of a ready kind": lambda kind: taken(
+        member(AnyKind(holding(kind(), as_value=False)))
+    ),
+}
+
+
+@pytest.mark.parametrize("slots", [False, True], ids=["", "with slots"])
+@pytest.mark.parametrize("base", HIDING, ids=lambda base: base.__name__)
+@pytest.mark.parametrize("place", DATA_PLACES)
+def test_a_data_class_on_a_class_with_room_out_of_sight_is_refused(
+    place: str, base: type[object], *, slots: bool
+) -> None:
+    answer = DATA_PLACES[place](frozen_on(base, slots=slots))
+    assert answer is False
+
+
+#: Frozen data classes that keep nothing from view.
+SEEN: dict[str, Callable[[], type[object]]] = {
+    "plain": frozen_on,
+    "with slots": lambda: frozen_on(slots=True),
+    "with slots and a weak reference": lambda: frozen_on(slots=True, weakref_slot=True),
+    "on a class with slots": lambda: frozen_on(slotted("tags"), slots=True),
+    "on a class with no room": lambda: frozen_on(ABC),
+}
+
+
+@pytest.mark.parametrize("made", SEEN)
+@pytest.mark.parametrize("place", DATA_PLACES)
+def test_a_data_class_that_keeps_all_in_sight_is_taken(place: str, made: str) -> None:
+    answer = DATA_PLACES[place](SEEN[made]())
+    assert answer is True
+
+
+def shy(base: type[object], held: object) -> type[Enum]:
+    """An enumeration on a class that shows nothing of what it holds."""
+    body = {"__slots__": (), "__iter__": lambda _: iter(())}
+    return standing_on(type("Shy", (base,), body), (held,))
+
+
+@pytest.mark.parametrize("base", [tuple, frozenset])
+@pytest.mark.parametrize("where", WHERE)
+def test_what_a_group_holds_is_asked_of_python_not_of_the_class(
+    where: str, base: type[object]
+) -> None:
+    answer = WHERE[where](shy(base, Tagged()))
+    assert not taken(answer), answer
+    answer = WHERE[where](shy(base, 1))
+    assert taken(answer), answer
+
+
+class Tagged:
+    """A value that keeps a list, and has a hash."""
+
+    def __init__(self) -> None:
+        self.tags: list[int] = []
+
+
+def at_a_zone(base: type[object], name: str) -> type[Enum]:
+    """An enumeration on a date or time with a zone of this name."""
+    zone = timezone(timedelta(0), name)
+    day = (2027, 1, 1) if base is datetime else ()
+    return standing_on(base, *day, 1, 0, 0, 0, zone)
+
+
+class Labelled(str):
+    """A name of a class of its own, with room for more."""
+
+    __slots__ = ("__dict__",)
+
+
+def with_a_list() -> str:
+    name = Labelled("x")
+    name.tags = []  # type: ignore[attr-defined]  # it has room
+    return name
+
+
+@pytest.mark.parametrize("base", [datetime, time])
+@pytest.mark.parametrize("where", WHERE)
+def test_the_name_of_a_zone_under_a_choice_is_judged(
+    where: str, base: type[object]
+) -> None:
+    answer = WHERE[where](at_a_zone(base, with_a_list()))
+    assert not taken(answer), answer
+    answer = WHERE[where](at_a_zone(base, "x"))
+    assert taken(answer), answer
+
+
+#: Values of Python's own classes that were given something changeable to keep.
+GIVEN: dict[str, Callable[[], object]] = {
+    "a zone's name": lambda: timezone(timedelta(0), with_a_list()),
+    "a time's zone name": lambda: time(1, tzinfo=timezone(timedelta(0), with_a_list())),
+    "a key's word on its safety": lambda: UUID(int=1, is_safe=[]),  # type: ignore[arg-type]
+}
+
+#: The roads on which such a value is taken as fixed.
+VALUE_PLACES: dict[str, Callable[[object], bool]] = {
+    "value": lambda value: gives(cannot_change, value),
+    "in a tuple": lambda value: gives(cannot_change, (1, (value,))),
+    "part of a data class": lambda value: gives(cannot_change, Frozen(1, value, 3)),
+    "setting": lambda value: taken(member(AnyKind(int, value))),
+    "default": lambda value: taken(member(AnyKind(type(value)), value)),
+}
+
+
+@pytest.mark.parametrize("given", GIVEN)
+@pytest.mark.parametrize("place", VALUE_PLACES)
+def test_what_a_value_of_python_was_given_is_asked(place: str, given: str) -> None:
+    answer = VALUE_PLACES[place](GIVEN[given]())
+    assert answer is False
 
 
 def test_classes_that_only_have_the_name() -> None:
