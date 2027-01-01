@@ -366,7 +366,7 @@ Accepted at `e0516c4`. No rule or message of the accepted text went away or got 
 | Shared, a line or two each | `tools/architecture.py` (`UNITS`), `tools/assurance.py` (`OWNERS`), `tools/check.py` (`TYPED`), `tests/units/test_rows.py` (`ROWS`) | the coordinator joins them |
 | Not touched | every accepted module; no expectation of an existing test changes | – |
 
-**Waits** for Core 0.2 to be qualified, and for K11a and K11b to be accepted again ([DEC-060](engineering/DECISIONS.md)). Until then no code and no tests. Side by side with K19b: [there](K19b-extension.md#impact-and-what-can-be-built-side-by-side).
+**Waits** for K08b to be accepted and for the last reading of this paper; then it starts from K08b's accepted branch ([DEC-065](engineering/DECISIONS.md), last paragraph; K11a and K11b, for which it waited too, are accepted). Nothing of 0.3 joins `main` before 0.2 is qualified. Side by side with K19b: [there](K19b-extension.md#impact-and-what-can-be-built-side-by-side).
 
 ## Nothing left to decide
 

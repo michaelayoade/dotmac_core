@@ -372,7 +372,7 @@ Accepted at `e0516c4`, and again at `f4f5a3f`. **Two statements were turned roun
 - **Run again:** all tests, and the known and the generated faults of `schema.py` and `record.py`, each to be noticed by the tests that noticed it before. No expectation changes; one that has to is a fault of this design.
 - **What 0.1 promises stays,** for only `Assembly` marks: no name, message, fault or order changes; what is extended by hand stays a constant, equal to its twin, and `part_of` gives it back; no kind is asked once more. The consumer of 0.1 runs against the wheel of 0.3, unchanged.
 
-**Waits** for what [K19a](K19a-assembly.md#impact) waits for, and for K19a.
+**Waits** for K19a to be accepted, and joins `main` as [K19a](K19a-assembly.md#impact) does.
 
 **Partly side by side.** Beside K19a can go: `extension.py` with B30 to B39, since it asks nothing of `Module`; and the consumer's two modules. K19.1 comes after K19a, and can go beside K19b. `adds`, `custom`, `waiting` and rule 5 come after K19a is accepted, since they change its two files. One builder for both rows is the simplest; K19.1 can have another.
 
