@@ -464,6 +464,16 @@ Principles: DP01, DP11, DP18, DP32, DP33. Reconsider if it adds waiting time, or
 
 The wheel of 0.1 doesn't wait for the last two. The three sentences for [TRUST.md](../TRUST.md) (DEC-046) are the owner's: an error from the program's own data source comes through; a call that is wrong for Python itself ends in Python's own error; what a choice holds is judged when it is declared, and what is put on it later is the program's. The final reviewer finds the promises met without them.
 
+**DEC-049 · 1 January 2027 · An enumeration with a `cached_property` is refused, as a data class with one is (D-120).** Authority: the coordinator, by the owner's page [TRUST.md](../TRUST.md). It replaces D-015 and D-017 where they let it pass.
+
+- **The case, by the rule's reviewer:** a `cached_property` that gives a list, read for the first time after the declaration, is kept on the choice. `append(9)` then changes what a finished rule takes. A frozen data class that does the same is refused.
+- **Why it isn't the program's own:** TRUST.md leaves to the program an object that a value only points to. What a choice keeps is stored in the choice, which is the value, and "the state stored in a value is protected". Letting it pass would be an exception, and that is the owner's to give, not the coordinator's. Refusing needs none. (DP13)
+- **One rule for both (CP05):** what a class remembers is asked of an enumeration as of a data class, wherever a choice is taken. It also ends what K01.8 had to warn of: that the order of imports decides whether a program starts. (CP02)
+- **The price:** an enumeration with a `cached_property` that gives something fixed is refused too, since nobody can know before it runs. The way out is a `property`. Nobody uses 0.1 yet, so it is never cheaper than now. (DP22)
+- **What stays:** a program that itself writes an attribute on a choice after the declaration. Python allows it and at the declaration there is nothing to refuse; K01.8 names it. The owner has been offered a sentence for TRUST.md.
+
+Reconsider if a real program needs a kept result on a choice.
+
 ## Recording a material choice
 
 The coordinator adds an entry when a decision affects multiple assignments, changes a shared contract or priority, introduces significant cost or risk, or needs an authorised decision. Link an existing decision record instead of repeating it. Give new entries the next unused DEC number. Preserve earlier entries and cross-link superseding decisions. Record a pending recommendation as pending. Do not treat it as permission to proceed.
