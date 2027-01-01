@@ -123,6 +123,7 @@ customer is; it only knows a source.
 | an added field is called by its source and its name: `hr.grade` | |
 | a source is used once | a second time |
 | a source and a name are ASCII letters, digits and `_`, not starting with a digit or `_` | anything else, a point too |
+| what is added is a `Schema` itself | a record class, or what only looks like a schema |
 | what is added has no sources of its own | an extended schema |
 | a schema has at least one member, each name once | none, a name twice |
 | a member is a field that can't change | anything else |

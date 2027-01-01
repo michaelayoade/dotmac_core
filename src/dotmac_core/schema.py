@@ -249,6 +249,9 @@ class Schema:
     def extended(self, source: str, more: "Schema") -> "Schema":
         """Give a new schema with the fields of another source added."""
         check_name(source)
+        # Its members are taken as judged, so it has to be one that judged them.
+        if type(more) is not Schema:
+            raise DefinitionError(source, "must be a schema")
         if self.part(source):
             raise DefinitionError(source, "is already a source")
         if any(member.source for member in more.members):

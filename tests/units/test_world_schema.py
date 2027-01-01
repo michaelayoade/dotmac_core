@@ -1528,16 +1528,16 @@ class Subschema(Schema):  # type: ignore[misc]  # final for the type checkers on
     """A class on a schema is not one."""
 
 
-def looks_alike() -> tuple[object, ...]:
+def looks_alike() -> list[object]:
     member = gives(Member, "b", gives(IntegerField))
-    return (
+    return [
         Group((Spec("b", object()),)),
         Group((member,)),
         Subschema("Added", (member,)),
         gives(extendable_class),
         None,
         (member,),
-    )
+    ]
 
 
 def test_only_a_schema_extends_a_schema() -> None:
