@@ -30,7 +30,7 @@ It knows no storage, page, right, or business.
 
 A class that is refused has used nothing: its declarations serve another class. A class that
 is stopped from outside while it is written, by a signal or a tracing tool, may leave that
-one body unusable (DEC-058).
+one body unusable, and a fork meanwhile may leave it unusable in the child (DEC-058).
 
 The error names the field, or the record if it is about the whole. Two cases Python
 refuses before this package is asked, with its own `TypeError`: a second base that
@@ -104,8 +104,8 @@ the field is declared and kept (DEC-053): what a schema says was asked then;
 it differs from what is judged only where the kind's own `validate` doesn't do what the
 kind says, by a mistake or because it reads something that changes
 ([K05.1a](K05.1a-outside-field.md)).
-`record_from` and `part_of` tell two schemas whose kinds answered differently apart;
-Python's `==` says that they are equal.
+Where equal kinds answered differently, `record_from` and `part_of` tell the two schemas
+apart; Python's `==` doesn't.
 
 ## Fields from elsewhere
 
