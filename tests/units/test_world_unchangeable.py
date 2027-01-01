@@ -439,13 +439,27 @@ def test_every_ordinary_enumeration_is_still_taken(form: str) -> None:
         assert claim, one
 
 
-def test_what_a_cached_property_keeps_is_the_programs_own() -> None:
-    _ = Lazy.A.word, Lazy.A._kept  # noqa: SLF001  # so that it keeps them
-    claim = gives(holds_only_fixed, Lazy.A)
-    assert claim
-    answer = said(ChoiceField, choices=Lazy)
-    claim = answer.startswith("DefinitionError")
-    assert not claim, answer
+@pytest.mark.parametrize("name", ["word", "_kept"])
+def test_what_a_cached_property_has_kept_is_judged(name: str) -> None:
+    class Read(Enum):
+        ONE = 1
+
+        @cached_property
+        def word(self) -> list[int]:
+            return [1]
+
+        @cached_property
+        def _kept(self) -> list[int]:
+            return [2]
+
+    claim = gives(holds_only_fixed, Read.ONE)
+    assert claim is True
+    gives(getattr, Read.ONE, name)
+    claim = gives(holds_only_fixed, Read.ONE)
+    assert claim is False
+    answer = said(ChoiceField, choices=Read)
+    claim = answer == REFUSED
+    assert claim, answer
 
 
 class OwnName(str):
@@ -552,13 +566,13 @@ def test_a_cached_property_of_a_base_is_one_too() -> None:
 
     _ = Marked.ONE.word
     claim = gives(holds_only_fixed, Marked.ONE)
-    assert claim is True
+    assert claim is False
     answer = said(ChoiceField, choices=Marked)
-    claim = answer.startswith("DefinitionError")
-    assert not claim, answer
+    claim = answer == REFUSED
+    assert claim, answer
 
 
-def test_only_a_cached_property_makes_a_name_the_programs_own() -> None:
+def test_what_a_program_puts_over_a_name_of_its_class_is_judged() -> None:
     class Plain(Enum):
         ONE = 1
 
@@ -1211,7 +1225,7 @@ def test_a_part_that_was_never_filled_in() -> None:
     assert claim is False
 
 
-def test_a_result_that_a_choice_kept_is_its_own() -> None:
+def test_a_result_that_a_choice_kept_is_judged_when_declared() -> None:
     class Reckoning(Enum):
         ONE = 1
 
@@ -1219,9 +1233,17 @@ def test_a_result_that_a_choice_kept_is_its_own() -> None:
         def listed(self) -> list[int]:
             return [self.value]
 
-    assert Reckoning.ONE.listed == [1]
-    claim = said(ChoiceField, choices=Reckoning)
-    assert claim == "made"
+    before = gives(ChoiceField, choices=Reckoning)
+    claim = Reckoning.ONE.listed == [1]
+    assert claim
+    # The field made before goes on; a new one judges what is kept by now.
+    claim = gives(
+        eq, gives(before.validate, Reckoning.ONE), gives(Accepted, Reckoning.ONE)
+    )
+    assert claim
+    answer = said(ChoiceField, choices=Reckoning)
+    claim = answer == REFUSED
+    assert claim, answer
 
 
 def test_a_part_with_an_underscore_need_not_be_compared() -> None:

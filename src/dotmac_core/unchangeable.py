@@ -104,18 +104,6 @@ def _in_time(value: object) -> tuple[object, ...] | None:
     return None
 
 
-def _is_fixed(value: object) -> bool:
-    """Judge what a choice holds; another choice in it is not looked into."""
-    waiting = [value]
-    while waiting:
-        one = waiting.pop()
-        inside = () if _is_choice(one) else _in_python(one)
-        if inside is None:
-            return False
-        waiting += inside
-    return True
-
-
 def _remembers(kind: type[object]) -> bool:
     """Say whether a value of this class keeps a result on itself later."""
     held = (one for base in kind.__mro__ for one in _held_by(base).values())
@@ -155,29 +143,38 @@ def _is_pythons(choice: Enum, name: str, value: object) -> bool:
     return name == "_name_" and any(value is one for one in known)
 
 
-def _is_kept_later(kind: type[object], name: str) -> bool:
-    # A result that was kept meanwhile is the program's own. Looked up in what each
-    # class holds itself: asking the class would run the program's code.
-    for base in kind.__mro__:
-        held = _held_by(base)
-        if name in held:
-            return issubclass(type(held[name]), _LATER)
-    return False
+def _on_choice(choice: Enum) -> tuple[object, ...]:
+    """Give all that a choice keeps at this moment: value, attributes and slots.
+
+    A result that a ``cached_property`` has kept by now is an attribute like any
+    other.
+    """
+    kept = (*_held_by(choice).items(), *_in_slots(choice))
+    return tuple(one for name, one in kept if not _is_pythons(choice, name, one))
+
+
+def _walk(value: object, inside: Callable[[object], tuple[object, ...] | None]) -> bool:
+    """Look at a value and all that ``inside`` finds in it, each thing once."""
+    waiting = [value]
+    # Kept with the values themselves: a number is used again once one is gone.
+    seen: dict[int, object] = {}
+    while waiting:
+        one = waiting.pop()
+        parts = () if id(one) in seen else inside(one)
+        if parts is None:
+            return False
+        seen[id(one)] = one
+        waiting += parts
+    return True
+
+
+def _in_chosen(value: object) -> tuple[object, ...] | None:
+    return _on_choice(value) if _is_choice(value) else _in_python(value)
 
 
 def holds_only_fixed(choice: Enum) -> bool:
-    """Look at the value of a choice, and at what was put on it: all it keeps."""
-    attributes = (
-        (name, value, _is_kept_later(type(choice), name))
-        for name, value in _held_by(choice).items()
-    )
-    # A kept result is never in a slot.
-    slots = ((name, value, False) for name, value in _in_slots(choice))
-    return all(
-        _is_fixed(value)
-        or (name != "_value_" and (later or _is_pythons(choice, name, value)))
-        for name, value, later in (*attributes, *slots)
-    )
+    """Judge a choice of a ``ChoiceField``: Python's fixed values and choices only."""
+    return _walk(choice, _in_chosen)
 
 
 def _is_made_frozen(kind: type[object]) -> TypeGuard[type[_Data]]:
@@ -253,18 +250,21 @@ def _inside(value: object) -> tuple[object, ...] | None:
 
 
 def cannot_change(value: object) -> bool:
-    """Say whether a value, and everything inside it, stays as it is."""
-    waiting = [value]
-    # Kept with the values themselves: a number is used again once one is gone.
-    seen: dict[int, object] = {}
-    while waiting:
-        one = waiting.pop()
-        inside = () if id(one) in seen else _inside(one)
-        if inside is None:
-            return False
-        seen[id(one)] = one
-        waiting += inside
-    return True
+    """Say whether a value, and everything inside it, stays as it is.
+
+    For a value that is given while the program runs: its enumeration was judged
+    when it was declared, and what was put on a choice since is the program's own.
+    """
+    return _walk(value, _inside)
+
+
+def _declared_inside(value: object) -> tuple[object, ...] | None:
+    return _on_choice(value) if _is_choice(value) else _inside(value)
+
+
+def is_fixed_as_declared(value: object) -> bool:
+    """Judge what stands in a declaration: every choice by all it keeps now."""
+    return _walk(value, _declared_inside)
 
 
 def makes_unchangeable(kind: object) -> bool:
@@ -272,6 +272,6 @@ def makes_unchangeable(kind: object) -> bool:
     if not is_class(kind):
         return False
     if issubclass(kind, Enum):
-        return all(map(cannot_change, kind.__members__.values()))
+        return all(map(is_fixed_as_declared, kind.__members__.values()))
     python = _FIXED + _FIXED_TOO + (datetime, time, timezone, UUID, tuple, frozenset)
     return _is_one_of(kind, python) or _parts(kind) is not None

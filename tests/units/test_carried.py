@@ -3,13 +3,13 @@
 from dataclasses import dataclass, field
 from enum import Enum
 from functools import cached_property
-from operator import eq, getitem
+from operator import eq
 from typing import ClassVar, override
 from uuid import UUID
 from weakref import proxy
 
 import pytest
-from fixed import gives, refuses
+from fixed import gives, refuses, said
 
 from dotmac_core.choice_field import ChoiceField
 from dotmac_core.fields import (
@@ -199,17 +199,18 @@ def test_a_kind_that_remembers_is_refused() -> None:
 
 
 def test_what_a_choice_remembers_is_its_own() -> None:
-    kinds = (gives(ChoiceField, choices=Late), Of(Late))
+    members = (
+        gives(Member, "a", gives(ChoiceField, choices=Late)),
+        gives(Member, "a", Of(Late)),
+    )
     Late.A.seen.append(1)
-    for kind in kinds:
-        claim_1_8 = gives(
-            eq,
-            gives(gives(Member, "a", kind).validate, Late.A),
-            gives(Accepted, Late.A),
-        )
-        assert claim_1_8
-    claim = gives(eq, gives(ChoiceField, choices=Late), gives(getitem, kinds, 0))
-    assert claim
+    for member in members:
+        claim = gives(eq, gives(member.validate, Late.A), gives(Accepted, Late.A))
+        assert claim
+    # A declaration made from now on judges what has been kept by then.
+    refused = said(ChoiceField, choices=Late)
+    claim = refused.startswith("DefinitionError")
+    assert claim, refused
 
 
 class Owner:

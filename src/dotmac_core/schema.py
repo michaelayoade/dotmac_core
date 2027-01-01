@@ -33,7 +33,11 @@ from dotmac_core.fields import (
     shown,
 )
 from dotmac_core.same import is_same, is_same_type, is_union
-from dotmac_core.unchangeable import cannot_change, makes_unchangeable
+from dotmac_core.unchangeable import (
+    cannot_change,
+    is_fixed_as_declared,
+    makes_unchangeable,
+)
 from dotmac_core.values import Holder, Value, Values
 
 _NONE_WRITTEN: Final[Mapping[str, object]] = MappingProxyType({})
@@ -62,7 +66,7 @@ def check_kind(name: str, kind: object) -> None:
     """Refuse what is no field, or could change afterwards; for every kind alike."""
     if not _is_field(kind):
         raise DefinitionError(name, "must be a field")
-    if not cannot_change(kind):
+    if not is_fixed_as_declared(kind):
         raise DefinitionError(name, "must be a field that can't change")
     if not makes_unchangeable(kind.value_type):
         raise DefinitionError(name, "must have values that can't change")
@@ -149,6 +153,7 @@ class Member(KeepsIdentity):
         if self.default is not MISSING and (
             isinstance(self.validate(self.default), Rejected)
             or not self._may_hold(self.default, self.default)
+            or not is_fixed_as_declared(self.default)
         ):
             rule = "the default must be a value that the field accepts"
             raise DefinitionError(self.name, rule)
