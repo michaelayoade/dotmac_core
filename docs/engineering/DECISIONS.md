@@ -571,7 +571,7 @@ Reconsider if the contract, supported Python versions, release boundary or depen
 - **What is the owner's and what is the coordinator's.** The owner's words allow dependencies through the framework. That 0.1 is left out, the distribution of its own, and no foreign types in a public contract are the coordinator's reading of the principles named above. A later entry may change them with a reason, in a single case too.
 - **Packages used only for tests and tools** stay outside every wheel and need no gate 1 for a runtime need. A lasting one has a reason, a fitting licence, known provenance and its place in the lock; a temporary probe is allowed already. (DP18, DP35)
 - **Migrations may use Alembic inside the separate PostgreSQL package.** Pure module declarations stay free of it, and each module owns its own line of migrations. Whether a public interface for migrations speaks in Alembic's terms is decided with the design of K09b, after its gates. (CP03, CP04)
-- **Gate 1 for Core 0.1 is still completed,** as DEC-054 asks. If it finds a need that this entry missed, the entry is looked at again. Selecting a package, building with it and releasing stay separate decisions.
+- **Gate 1 for Core 0.1 is completed, the same day: [keep the rule](GATE1-CORE-0.1.md).** Nobody has named a need within 0.1 that takes a package. An independent review held the conclusion and had the comparison made fairer. What would reopen it stands in the paper, and which later needs deserve a gate 1: the database (K09b) first, before its design. Selecting a package, building with it and releasing stay separate decisions.
 
 ## Recording a material choice
 
