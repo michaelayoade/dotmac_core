@@ -654,7 +654,7 @@ Reconsider if a count finds a fault that only these two files notice and that ca
 - **Different approved settings for each application aren't the Kernel's in 0.3.** The customer's administrator sets business policy through the capability's own operations, and the host binds the technical part (DEC-062). K19a and K19b prove that two assemblies don't reach each other; the proof with two sets of settings comes with the first capability (P4). (CP03, DP07)
 - **K19.1, the check of imports, gets a paper of its own.** It is a row of its own (DEC-043, 3) and can be wrong by itself. (DP11)
 
-The holds stay: no tests or code for 0.3 before DEC-060 allows them.
+*Later the same day: the hold of DEC-028 (1) and DEC-060 ends.* K11a and K11b are accepted on their branch (`work/access-closing`, code `ec6a174`, run 53206170461), and with them the nine rows are accepted again. Both decisions asked for acceptance, not for the join. `main` shows the two as Reopened until they join (DEC-057), and nobody builds on access from `main`. New assignments follow the queue again: K19a once K08b is accepted and its paper has had its last reading, from K08b's accepted branch; K19b after K19a. 0.2 goes first for people and machines, and nothing of 0.3 joins `main` before 0.2 is qualified. K17a stays paused until K12a is accepted. (DP08, DP17, DP33)
 
 ## Recording a material choice
 
