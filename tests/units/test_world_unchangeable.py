@@ -10,6 +10,17 @@ from collections import OrderedDict, deque
 from collections.abc import Callable
 from copy import copy, deepcopy
 from cProfile import Profile
+from ctypes import (
+    POINTER,
+    Structure,
+    byref,
+    c_char_p,
+    c_int,
+    c_uint,
+    c_void_p,
+    py_object,
+    pythonapi,
+)
 from dataclasses import dataclass, field
 from datetime import UTC, date, datetime, time, timedelta, timezone, tzinfo
 from decimal import Decimal
@@ -1752,6 +1763,62 @@ def test_the_names_on_a_data_class_are_read_by_the_same_step(held: object) -> No
     object.__setattr__(value, marker(held), 1)
     claim = gives(cannot_change, value) is (held == 5)
     assert claim
+
+
+@pytest.mark.parametrize("held", [[5], 5], ids=["a list", "a number"])
+@pytest.mark.parametrize("road", DECLARED)
+def test_the_given_name_is_read_beside_the_name_of_an_attribute(
+    road: str, held: object
+) -> None:
+    made = with_the_name(marker(held))
+    setattr(next(iter(made)), marker(1), 1)
+    answer = ask(road, made)
+    claim = answer is (held == 5)
+    assert claim
+
+
+class Slot(Structure):
+    """One entry of the table from which Python makes a class in C."""
+
+    _fields_: ClassVar = [("slot", c_int), ("pfunc", c_void_p)]
+
+
+class Spec(Structure):
+    _fields_: ClassVar = [
+        ("name", c_char_p),
+        ("basicsize", c_int),
+        ("itemsize", c_int),
+        ("flags", c_uint),
+        ("slots", POINTER(Slot)),
+    ]
+
+
+def text_with_room() -> type[str]:
+    """Make a class of text in C with room of its own, as ``numpy.str_`` has."""
+    make = pythonapi.PyType_FromSpecWithBases
+    make.restype = py_object
+    make.argtypes = [POINTER(Spec), py_object]
+    size = str.__basicsize__ + tuple.__itemsize__
+    may_be_a_base = 1 << 10
+    spec = Spec(b"tests.Roomy", size, 0, may_be_a_base, (Slot * 1)())
+    return cast("type[str]", make(byref(spec), (str,)))
+
+
+ROOMY = text_with_room()
+
+
+@pytest.mark.parametrize("road", [*WHERE, *GIVEN_LATER])
+def test_a_name_with_room_out_of_sight_is_refused(road: str) -> None:
+    for name, fixed in ((ROOMY("S"), False), ("S", True)):
+        answer = ask(road, with_the_name(name))
+        claim = answer is fixed
+        assert claim, type(name).__name__
+
+
+@pytest.mark.parametrize("road", DECLARED)
+def test_an_attribute_name_with_room_out_of_sight_is_refused(road: str) -> None:
+    answer = ask(road, with_an_attribute_named(ROOMY("S")))
+    assert answer is False
 
 
 def test_classes_that_only_have_the_name() -> None:
