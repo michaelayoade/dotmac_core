@@ -49,9 +49,9 @@ A `Member` (K04) is the description of a field already. Nothing of it is copied:
   own) and once in `beside` (the identity), and the two may differ in kind.
 - **Nothing can be said to a description.** It takes a DocType and no more; all else
   is read when it is asked for. So what a description says was asked when the field was
-  declared; it can only differ from what is judged where the kind's own `validate` reads
-  something that changes, which [K05.1a](K05.1a-outside-field.md) tells its author not to
-  do.
+  declared; it differs from what is judged only where the kind's own `validate` doesn't
+  do what the kind says, by a mistake or because it reads something that changes
+  ([K05.1a](K05.1a-outside-field.md)).
 
 | Rule | Otherwise `DefinitionError` |
 |---|---|
