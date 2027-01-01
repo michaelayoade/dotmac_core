@@ -442,6 +442,38 @@ Review: at the designs' acceptance and at the verdict on 0.2.
 - **Tried before it is built out (DP10):** it must notice the 34 and the nine with the check of the source switched off. If it doesn't, the work stops there and comes back to the coordinator; no third means is started on the builder's own account.
 - **Until then** nothing is taken out (DP34), and K11a and K11b stay reopened. They belong to 0.4; 0.1 and 0.2 go first (DP08).
 
+**DEC-048 · 1 January 2027 · A separate check of each candidate against the master principles and current decisions.** Authority: the owner's direction of this day.
+
+- **Who and when:** an agent that neither built nor reviewed the candidate, at dispatch and at handoff, on the exact revision. It runs beside the technical review, never after it.
+- **What it reports, for each finding:** the requirement or decision that applies; the changed files and claims it affects; the concrete mismatch, with evidence; whether it blocks acceptance or is a recommendation; the smallest correction.
+- **What it doesn't do:** repeat the code review, invent criteria, or hold work over an optional improvement.
+- **After it:** the coordinator settles each finding by the decision that owns the matter. Only a genuine blocker goes back to the builder.
+- **First case:** the third candidate of Core 0.1, on the release boundary (DEC-036), the limits of recovery (DEC-028), the sampling rule (DEC-035) and the standards that apply.
+
+Principles: DP01, DP11, DP18, DP32, DP33. Reconsider if it adds waiting time, or finds nothing in five candidates in a row.
+
+**DEC-048, first case · 1 January 2027 · Core 0.1 at `797aada`.** The release boundary, the limits of recovery, the sampling rule for K05.1a and the standards conform. Five written requirements were missing from the coordinator's plan. Each was read at its source and stands; none holds the repair or its merge.
+
+| Before | Missing | Owner | Done when |
+|---|---|---|---|
+| K05.1a is accepted again | DEC-038 (2): the faults of all 19 modules of 0.1, judged by the tests of 0.1 alone, on the final revision | the reviewer of the fault tool, beside the hosted run | each is noticed, or gets a test |
+| the same | DEC-031, every known fault: the list of this row, last replayed on `73abde0`; `unchangeable.py` and `same.py` have changed since | the builder of the repair | replayed on the final revision and recorded |
+| the same | [DELIVERY.md](../kernel-plan/DELIVERY.md), a reopened row: which accepted rows stand on what was repaired, and what that means for them | the builder writes, the reviewer of the whole judges | one note in K05.1a's evidence |
+| K07b and K08b are accepted | ROADMAP, readiness stages: proof on their real, accepted dependencies. Their green runs stood on K05.1a before its repair | their builders, after the merge of 0.1 | `main` merged into each, the difference reviewed, a full run green |
+| the same | DEC-035: who wrote the 50 mistakes, their digests, and why fewer count | the reviewer gives the facts, the builders write | in the evidence of both |
+
+The wheel of 0.1 doesn't wait for the last two. The three sentences for [TRUST.md](../TRUST.md) (DEC-046) are the owner's: an error from the program's own data source comes through; a call that is wrong for Python itself ends in Python's own error; what a choice holds is judged when it is declared, and what is put on it later is the program's. The final reviewer finds the promises met without them.
+
+**DEC-049 · 1 January 2027 · An enumeration with a `cached_property` is refused, as a data class with one is (D-120).** Authority: the coordinator, by the owner's page [TRUST.md](../TRUST.md). It replaces D-015 and D-017 where they let it pass.
+
+- **The case, by the rule's reviewer:** a `cached_property` that gives a list, read for the first time after the declaration, is kept on the choice. `append(9)` then changes what a finished rule takes. A frozen data class that does the same is refused.
+- **Why it isn't the program's own:** TRUST.md leaves to the program an object that a value only points to. What a choice keeps is stored in the choice, which is the value, and "the state stored in a value is protected". Letting it pass would be an exception, and that is the owner's to give, not the coordinator's. Refusing needs none. (DP13)
+- **One rule for both (CP05):** what a class remembers is asked of an enumeration as of a data class, wherever a choice is taken. It also ends what K01.8 had to warn of: that the order of imports decides whether a program starts. (CP02)
+- **The price:** an enumeration with a `cached_property` that gives something fixed is refused too, since nobody can know before it runs. The way out is a `property`. Nobody uses 0.1 yet, so it is never cheaper than now. (DP22)
+- **What stays:** a program that itself writes an attribute on a choice after the declaration. Python allows it and at the declaration there is nothing to refuse; K01.8 names it. The owner has been offered a sentence for TRUST.md.
+
+Reconsider if a real program needs a kept result on a choice.
+
 ## Recording a material choice
 
 The coordinator adds an entry when a decision affects multiple assignments, changes a shared contract or priority, introduces significant cost or risk, or needs an authorised decision. Link an existing decision record instead of repeating it. Give new entries the next unused DEC number. Preserve earlier entries and cross-link superseding decisions. Record a pending recommendation as pending. Do not treat it as permission to proceed.
