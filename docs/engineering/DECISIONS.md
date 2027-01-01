@@ -555,6 +555,25 @@ Reconsider if the contract, supported Python versions, release boundary or depen
 
 Apply these as mandatory pass/fail criteria in Gate 2 and at every later dependency change. Reconsider only through an explicit owner decision.
 
+**DEC-056 · 1 January 2027 · Outside packages are allowed through the two gates of DEC-054, beside the core and not in it.** Authority: the owner, 1 January 2027: dependencies are allowed "using a framework", and every question is resolved by the master roadmap. The coordinator applied its principles (DEC-050). This is the recorded change of policy that DEC-054 asks for. **Read it under DEC-055, the owner's, which came after it and is stricter;** the bullets below were brought into line with it the same day.
+
+- **Core 0.1 stays without runtime dependencies.** [Line 3](../releases/0.1.md#4-ready-when) is unchanged. A package put under accepted parts now would reopen their proof without a need that anybody has shown. (DP03, DP07, DP13)
+- **From 0.2 on, a package may be used once it has passed both gates,** each time for a named need. The policy no longer stands in the way; gate 1 still asks whether this need justifies a package, and gate 2 which one. (DP06, DP04)
+- **The pure wheel stays free of them.** What needs a package goes into a distribution of its own beside it, as the [architecture](../kernel-plan/ARCHITECTURE.md) has for PostgreSQL, SQLAlchemy and Alembic. Who doesn't need it doesn't install it. (CP04, CP05)
+- **A public contract of ours names no type or error of the package,** without exception, so that the package can be replaced. (DEC-055, CP03, CP10)
+- **Each package has** its exact version, and that of everything it brings, in the lock with digests, a licence that fits ours, checked provenance, and a named role that follows its security notices and versions. (DP35, DP36)
+- **What is the owner's and what is the coordinator's.** The distribution of its own, no foreign types in a public contract, exact versions, the licence and the named role are the owner's since DEC-055; only the owner changes them. What is left here as the coordinator's reading is the bullets on tests and tools and on migrations.
+- **Packages used only for tests and tools** stay outside every wheel and need no gate 1 for a runtime need. A lasting one has a reason, a fitting licence, known provenance and its place in the lock; a temporary probe is allowed already. (DP18, DP35)
+- **Migrations may use Alembic inside the separate PostgreSQL package.** Pure module declarations stay free of it, and each module owns its own line of migrations. A public interface for migrations speaks in our own terms and not in Alembic's (DEC-055); its form is decided with the design of K09b, after its gates. (CP03, CP04)
+- **Gate 1 for Core 0.1 is completed, the same day: [keep the rule](GATE1-CORE-0.1.md).** Nobody has named a need within 0.1 that takes a package. An independent review held the conclusion and had the comparison made fairer. What would reopen it stands in the paper, and which later needs deserve a gate 1: the database (K09b) first, before its design. The narrow wrapper that the paper names as an option could, since DEC-055, only stand outside the core. Selecting a package, building with it and releasing stay separate decisions.
+
+**DEC-057 · 1 January 2027 · K11a and K11b may be accepted again now, and join `main` after 0.2.** Authority: the coordinator, by the master roadmap (DEC-050). Evidence: the conformity check of `7c85485`.
+
+- **They don't wait for K05.1a.** What they stand on, K11.0 and K06b, is accepted. `read_by` they don't use; `_write_on` runs once, when `actor.py` is imported, and lets nobody in. When the repair of D-127 and D-128 is joined, the affected checks are repeated. (DP17, [ROADMAP](../../ROADMAP.md): only affected claims are held)
+- **DEC-040 holds for 0.4 as well:** nothing of it joins `main` before 0.1 is qualified. Access joins after 0.2, in the order of the releases (DEC-036), since its tests make each run of 0.1 and 0.2 about four times as long in its unit part. (DP08, DP39)
+- **Until then `main` holds the older access modules, in no wheel,** without the repairs of D-106 and D-107: proof from before a withdrawal still counts there. Nobody is to build on them from `main`; whoever needs access takes the accepted branch. (DP09)
+- **Said openly:** a private memory that changes no answer, such as a list of evidence, is refused by no check since `keeps_nothing.py` went (DEC-050).
+
 **DEC-058 · 1 January 2027 · A declaration is claimed in one step, without a lock (D-127, D-128; K05.1a, K05.1b).** Authority: the coordinator, by the master roadmap (DEC-050). Evidence: the final review of the wheel `6ae96092`; the way without a lock, tried by D-125's reviewer. It carries out what DEC-053 left for the day that `schema.py` is opened again.
 
 - **Each declaration is claimed with one step that Python can't interrupt; the lock and the list of what is being written go.** A lock can be left held by everything that stops or copies a process: a signal was repaired, a fork is found now. Without it no such state exists. Not chosen: a new lock in the child (`os.register_at_fork`), a third patch on the same cause, which leaves what a tracing tool can still do. (CP02, DP13, DP03)
@@ -570,25 +589,6 @@ Apply these as mandatory pass/fail criteria in Gate 2 and at every later depende
   - It asks `value_type` a second time where the written type comes from it, as a declaration does; "once in each call" in DEC-053 and K05.1b is replaced by that. The expectation `["of"]` becomes `["of", "of"]`, with the yes of the table's author.
   - Null still gives `None` without asking the kind, and `read_by` doesn't judge whether a reader's kind or what it gives can change: the record isn't touched by it. K05.1b names both. (DP13: a limit said, no promise dropped)
   - Several interpreters in one process, and Python without its global lock, were never tried and aren't promised; the start page and 0.1.md say so. (DP17)
-
-**DEC-056 · 1 January 2027 · Outside packages are allowed through the two gates of DEC-054, beside the core and not in it.** Authority: the owner, 1 January 2027: dependencies are allowed "using a framework", and every question is resolved by the master roadmap. The coordinator applied its principles (DEC-050). This is the recorded change of policy that DEC-054 asks for.
-
-- **Core 0.1 stays without runtime dependencies.** [Line 3](../releases/0.1.md#4-ready-when) is unchanged. A package put under accepted parts now would reopen their proof without a need that anybody has shown. (DP03, DP07, DP13)
-- **From 0.2 on, a package may be used once it has passed both gates,** each time for a named need. The policy no longer stands in the way; gate 1 still asks whether this need justifies a package, and gate 2 which one. (DP06, DP04)
-- **The pure wheel stays free of them.** What needs a package goes into a distribution of its own beside it, as the [architecture](../kernel-plan/ARCHITECTURE.md) has for PostgreSQL, SQLAlchemy and Alembic. Who doesn't need it doesn't install it. (CP04, CP05)
-- **A public contract of ours names no type of the package,** unless giving that type is its declared purpose, so that the package can be replaced. (CP03, CP10)
-- **Each package has** a version range and a lock with digests, a licence that fits ours, checked provenance, and a named role that follows its security notices and versions. (DP35, DP36)
-- **What is the owner's and what is the coordinator's.** The owner's words allow dependencies through the framework. That 0.1 is left out, the distribution of its own, and no foreign types in a public contract are the coordinator's reading of the principles named above. A later entry may change them with a reason, in a single case too.
-- **Packages used only for tests and tools** stay outside every wheel and need no gate 1 for a runtime need. A lasting one has a reason, a fitting licence, known provenance and its place in the lock; a temporary probe is allowed already. (DP18, DP35)
-- **Migrations may use Alembic inside the separate PostgreSQL package.** Pure module declarations stay free of it, and each module owns its own line of migrations. Whether a public interface for migrations speaks in Alembic's terms is decided with the design of K09b, after its gates. (CP03, CP04)
-- **Gate 1 for Core 0.1 is completed, the same day: [keep the rule](GATE1-CORE-0.1.md).** Nobody has named a need within 0.1 that takes a package. An independent review held the conclusion and had the comparison made fairer. What would reopen it stands in the paper, and which later needs deserve a gate 1: the database (K09b) first, before its design. Selecting a package, building with it and releasing stay separate decisions.
-
-**DEC-057 · 1 January 2027 · K11a and K11b may be accepted again now, and join `main` after 0.2.** Authority: the coordinator, by the master roadmap (DEC-050). Evidence: the conformity check of `7c85485`.
-
-- **They don't wait for K05.1a.** What they stand on, K11.0 and K06b, is accepted. `read_by` they don't use; `_write_on` runs once, when `actor.py` is imported, and lets nobody in. When the repair of D-127 and D-128 is joined, the affected checks are repeated. (DP17, [ROADMAP](../../ROADMAP.md): only affected claims are held)
-- **DEC-040 holds for 0.4 as well:** nothing of it joins `main` before 0.1 is qualified. Access joins after 0.2, in the order of the releases (DEC-036), since its tests make each run of 0.1 and 0.2 about four times as long in its unit part. (DP08, DP39)
-- **Until then `main` holds the older access modules, in no wheel,** without the repairs of D-106 and D-107: proof from before a withdrawal still counts there. Nobody is to build on them from `main`; whoever needs access takes the accepted branch. (DP09)
-- **Said openly:** a private memory that changes no answer, such as a list of evidence, is refused by no check since `keeps_nothing.py` went (DEC-050).
 
 ## Recording a material choice
 
