@@ -1,6 +1,6 @@
 # Dotmac master roadmap
 
-**31 December 2026 · Start here for programme decisions.** The goal is to assemble a working application from independently qualified parts. A new capability must be able to use the public Kernel and domain contracts without changing either foundation. A second assembly must be able to use that same capability with different approved settings without affecting the first.
+**1 January 2027 · Start here for programme decisions.** The goal is to assemble a working application from independently qualified parts. A new capability must be able to use the public Kernel and domain contracts without changing either foundation. A second assembly must be able to use that same capability with different approved settings without affecting the first.
 
 **Current direction.** Target the smallest complete independently usable set under [Deliver usable sets](#deliver-usable-sets), with internal Core 0.1 first under DEC-036. Prioritise K05.1b and K05.1c when capacity competes, subject to prerequisite and behaviour holds across the set, including K05.1a. Continue other reopened rows alongside them. DEC-028 permits new assignments only for the 0.1 definition and independent consumer. Complete D-094 proof and resolve behaviour holds before relying on affected claims. Existing P4 authority remains subject to the recovery priority. P5 awaits the owner's choice of product, users and journey. Reserved decisions and dedicated test arrangements remain in force.
 
@@ -249,6 +249,25 @@ Use [configuration and evidence control](docs/assurance/CONFIGURATION.md) before
 
 Apply the [quality and security checks](docs/assurance/README.md) at assignment, review and handoff. Use the [standards register](docs/assurance/STANDARDS.md) for applicable obligations and guidance.
 
+### Existing asset and evidence assessment
+
+Before rebuilding or re-proving a Kernel unit, assess the generic implementations and tests already produced in Starter and earlier applications as candidate assets. This is an engineering inventory only: current Kernel contracts set the requirements. Do not inherit old business rules, product requirements, expected answers, migration chains or assignments. Use the product-line asset mining guidance from SEI: [MAP](https://www.sei.cmu.edu/library/map-and-oar-methods-techniques-for-developing-core-assets-for-software-product-lines-from-existing-assets/) to assess architecture suitability and [OAR](https://www.sei.cmu.edu/library/options-analysis-for-reengineering-oar-a-method-for-mining-legacy-assets/) to compare reuse and rehabilitation options. This assessment applies to code, test cases, test tools and prior results.
+
+For each relevant contract, link its requirement and acceptance claim to the old implementation, exact revision, dependencies, tests and recorded results. Derive expected behaviour from the current Kernel contract; prior tests and product behaviour are candidate material, not authority for an expected answer. Assess whether a prior case can be adapted to distinguish the current contract, whether its negative controls are effective, and whether its configuration and environment match. Classify the candidate as **reuse as-is**, **adapt**, **replace**, or **gap**, with a short rationale and the smallest additional proof required. A test file without trustworthy results is a test candidate, not acceptance evidence.
+
+Use the evidence at distinct boundaries:
+
+| Boundary | Evidence required | When to run new checks |
+|---|---|---|
+| Component contract | Typed behaviour, constraints, refusals and declared invariants for the exact component | When prior evidence does not cover the current contract, candidate or relevant configuration |
+| Installed public consumer | A fresh consumer can use the published contract, misuse it and recover from diagnostics | For a changed public boundary or when no matching installed-consumer result exists |
+| Composition seam | The participating components interoperate and preserve their guarantees together | At each new or changed seam; retain unchanged component evidence |
+| Product journey | The selected configured application completes its end-to-end outcome | At the authorised P5 journey and affected product configurations, not once per K unit |
+
+Avoid automatically repeating unchanged lower-level suites for each K unit. Reuse an execution result only for the exact candidate and matching contract, dependencies, environment, configuration, test cases and current-contract oracle, as allowed by configuration control. If prior implementation is adopted or adapted into a different candidate, its old results inform the assessment but do not accept the new candidate; carry over suitable test assets and execute them against the candidate. A change or defect invalidates only the affected evidence; identify and rerun that delta. This efficiency rule does not waive an owning acceptance gate: run every check required by that row, including any mandated full-package qualification, and retain the full integrated qualification at its defined milestone. This assessment does not reopen an accepted row unless its evidence is invalidated or its contract changes.
+
+Use [ISO/IEC/IEEE 29119-2](https://www.iso.org/standard/79428.html) to guide test planning and execution, and [ISO/IEC 25010:2023](https://www.iso.org/standard/25010) to state relevant product-quality and acceptance criteria. Tailor the process to the project; these references do not replace the Kernel's owning acceptance gates.
+
 **Current proof recovery.** D-073 is closed in the [defect register](docs/kernel-plan/DEFECTS.md). Retain its original 1,730 test failures and 89 loading failures among 1,819 variants, replacement evidence and [discriminating controls](docs/assurance/REVIEW.md#d-073-closure-cases). The nine reopened G4 claims require D-094 proof under the [current proof rules](#formal-acceptance-first). D-096 separately holds K11a for a behaviour fault. Preserve independent verification and matching unaffected evidence. Only an intended failing assertion earns detection credit.
 
 **Learn during delivery.** Follow [learning from implementation gaps](docs/engineering/README.md#learning-from-implementation-gaps) when an assumption fails or a check misses a defect. Review [defect measures](docs/kernel-plan/DEFECTS.md#three-measures) and the [five-assignment pilot](docs/engineering/PILOT.md) weekly. Compare time to verified acceptance, first-review acceptance, escaped and repair-induced defects, review wait and attributable cost per accepted component. Use comparable cohorts and observation windows, show missing data as unknown and check prevention against the next comparable case.
@@ -260,7 +279,7 @@ Apply the [quality and security checks](docs/assurance/README.md) at assignment,
 
 ## P2 · Critical dependencies
 
-The first internal qualification target is [Core 0.1](docs/kernel-plan/RELEASES.md), an installed usable set of typed records, field extensions and conformance. Apply [DP39](#deliver-usable-sets) within accepted prerequisites and current recovery limits. Later integrated Kernel qualification retains its own boundary and proof.
+The first internal qualification target is [Core 0.1](docs/kernel-plan/RELEASES.md), an installed usable set of typed records, field extensions and conformance. Apply [DP39](#deliver-usable-sets) within accepted prerequisites and current recovery limits. Assess earlier implementations and test assets before starting or repeating a K-unit proof. Within each owning row, reuse only matching executions permitted by configuration control, run carried-over cases against a changed candidate, and satisfy every existing acceptance gate. Later integrated Kernel qualification retains its own boundary and proof.
 
 The arrows below summarise the main joins. The queue's **After** column lists every prerequisite. A ready branch may proceed while another waits.
 

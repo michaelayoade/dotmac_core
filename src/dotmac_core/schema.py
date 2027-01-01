@@ -1,9 +1,10 @@
 """Several fields together: the description of a record."""
 
-from collections.abc import Iterator, Mapping, MutableMapping
+from collections.abc import Callable, Iterator, Mapping, MutableMapping
 from contextlib import suppress
 from dataclasses import KW_ONLY, dataclass
-from dataclasses import field as _part
+from dataclasses import field as part
+from threading import RLock
 from types import MappingProxyType
 from typing import (
     Final,
@@ -17,6 +18,7 @@ from dotmac_core.declared import Body, Declared, check_name, field, is_declared
 from dotmac_core.fields import (
     MISSING,
     Accepted,
+    Caught,
     DefinitionError,
     Field,
     FieldType,
@@ -33,8 +35,9 @@ from dotmac_core.fields import (
     needs_brackets,
     shown,
 )
-from dotmac_core.same import is_same, is_same_type, is_union
+from dotmac_core.same import is_same, is_same_type, is_union, part_of
 from dotmac_core.unchangeable import (
+    Said,
     cannot_change,
     is_fixed_as_declared,
     makes_unchangeable,
@@ -42,6 +45,12 @@ from dotmac_core.unchangeable import (
 from dotmac_core.values import Holder, Value, Values
 
 _NONE_WRITTEN: Final[Mapping[str, object]] = MappingProxyType({})
+#: Held while a class that was judged writes on its declarations. No kind, default,
+#: comparison or ``repr`` is called under it; a finalizer can run there at any
+#: instruction, and it may take the lock again.
+_WRITING: Final = RLock()
+#: The declarations of the classes that are being written, the outermost first.
+_BEING_WRITTEN: Final[list[tuple[tuple[object, "Member"], ...]]] = []
 
 #: Python puts this on ``Record`` after making it, for the type checkers only.
 _TOLD_TO_CHECKERS: Final = "__dataclass_transform__"
@@ -63,19 +72,44 @@ def _is_field(kind: object) -> TypeGuard[Field[object, object]]:
     return derives(type(kind), FieldType)
 
 
-def check_kind(name: str, kind: object) -> type[object]:
-    """Refuse what is no field, or could change; give the type of its values."""
+def _asked[T](name: str, question: Callable[[], T]) -> T:
+    """Ask a kind about itself; what it raises is a refusal, without its text."""
+    with Caught():
+        return question()
+    raise DefinitionError(name, "must say what it is without raising")
+
+
+def check_kind(name: str, kind: object) -> Said:
+    """Refuse what is no field, or could change; give what it says of itself.
+
+    Each is asked here and never again: what is judged and compared is what is kept.
+    A kind without a ``written_type`` of its own says ``value_type`` again there; one
+    that then says something else is refused by the comparison.
+    """
     if not _is_field(kind):
         raise DefinitionError(name, "must be a field")
     if not is_fixed_as_declared(kind):
         raise DefinitionError(name, "must be a field that can't change")
-    of = kind.value_type  # asked once: what is judged is what is kept
-    if not makes_unchangeable(of):
+    value_type = _asked(name, lambda: kind.value_type)
+    if not makes_unchangeable(value_type):
         raise DefinitionError(name, "must have values that can't change")
-    written = kind.written_type
-    if needs_brackets(written) or not (written is of or before_brackets(written) is of):
+    written = _asked(name, lambda: kind.written_type)
+    if needs_brackets(written) or not (
+        written is value_type or before_brackets(written) is value_type
+    ):
         raise DefinitionError(name, "must be written as its own type")
-    return of
+    basic = _asked(name, lambda: kind.basic)
+    if basic is not kind and not (_is_field(basic) and is_fixed_as_declared(basic)):
+        raise DefinitionError(name, "must have a basic field that can't change")
+    said = object.__new__(Said)
+    for part_name, one in (
+        ("value_type", value_type),
+        ("written_type", written),
+        ("basic", basic),
+        ("takes_null", isinstance(judge(kind, None), Accepted)),
+    ):
+        object.__setattr__(said, part_name, one)
+    return said
 
 
 @final
@@ -149,14 +183,14 @@ class Member(KeepsIdentity):
     _: KW_ONLY
     default: object | Missing = MISSING
     source: str = ""
-    _value_type: type[object] = _part(init=False, repr=False, compare=False)
+    _said: Said = part(init=False, repr=False, compare=False)
 
     def __post_init__(self) -> None:
         """Refuse a definition that makes no sense, also one made from data."""
         check_name(self.name)
         if type(self.source) is not str or self.source != "":
             check_name(self.source)
-        object.__setattr__(self, "_value_type", check_kind(self.name, self.field))
+        object.__setattr__(self, "_said", check_kind(self.name, self.field))
         if self.default is not MISSING and (
             isinstance(self.validate(self.default), Rejected)
             or not self._may_hold(self.default, self.default)
@@ -173,22 +207,22 @@ class Member(KeepsIdentity):
     @property
     def value_type(self) -> type[object]:
         """The type of a value that is there."""
-        return self._value_type
+        return self._said.value_type
 
     @property
     def written_type(self) -> type[object]:
         """The type as a declaration says it, before ``| None``."""
-        return self.field.written_type
+        return self._said.written_type
 
     @property
     def basic(self) -> Field[object, object]:
         """The field without the parts around it; its settings are the constraints."""
-        return self.field.basic
+        return self._said.basic
 
     @property
     def takes_null(self) -> bool:
         """Whether ``None`` is an answer."""
-        return isinstance(judge(self.field, None), Accepted)
+        return self._said.takes_null
 
     @property
     def required(self) -> bool:
@@ -207,7 +241,9 @@ class Member(KeepsIdentity):
 
     def _may_hold(self, judged: object, value: object) -> bool:
         # A mistake in a kind must not put a wrong value in a record; null is an
-        # answer to null only.
+        # answer to null only, and only where it was taken when declared.
+        if judged is None and not self.takes_null:
+            return False
         if value is None:
             return judged is None
         return type(value) is self.value_type and cannot_change(value)
@@ -224,7 +260,7 @@ def _under(member: Member, source: str) -> Member:
         ("field", member.field),
         ("default", member.default),
         ("source", source),
-        ("_value_type", member.value_type),
+        ("_said", part_of(member, "_said")),
     ):
         object.__setattr__(made, name, value)
     return made
@@ -335,10 +371,10 @@ def _name(member: Member) -> str:
         return written.__name__
     with suppress(Exception):  # it shows what the program put there, which may fail
         return str(written)
-    return f"{member.field.value_type.__name__}[...]"
+    return f"{member.value_type.__name__}[...]"
 
 
-def _members(body: dict[str, object]) -> Iterator[Member]:
+def _members(body: dict[str, object]) -> Iterator[tuple[object, Member]]:
     types = body.get("__annotations__")
     written = types if _are_types(types) else _NONE_WRITTEN
     place = body.place if isinstance(body, Body) else object()
@@ -355,7 +391,8 @@ def _members(body: dict[str, object]) -> Iterator[Member]:
         if one.place is not place:
             rule = "must be made by field(...) in this class itself"
             raise DefinitionError(name, rule)
-        if any(one is other for other in used):
+        # A class that was made has written on it: its body isn't declared again.
+        if any(one is other for other in used) or part_of(one, "_of") is not None:
             raise DefinitionError(name, "must not be used a second time")
         used.append(one)
         member = Member(name, one.field, default=one.default)
@@ -363,7 +400,48 @@ def _members(body: dict[str, object]) -> Iterator[Member]:
             null = " | None" if member.takes_null else ""
             type_ = f"Declared[{_name(member)}{null}]"
             raise DefinitionError(name, f"must have its type written as {type_}")
-        yield member
+        yield one, member
+
+
+def _used(
+    declared: tuple[tuple[object, Member], ...],
+    outer: list[tuple[tuple[object, Member], ...]],
+) -> list[Member]:
+    """Give the members whose declaration is used: written on, or being written."""
+    held = [found for one in outer for found, _ in one]
+    return [
+        member
+        for found, member in declared
+        if part_of(found, "_of") is not None or any(found is other for other in held)
+    ]
+
+
+def _write_on(declared: tuple[tuple[object, Member], ...]) -> None:
+    """Write on the declarations of a class, on all of them or on none.
+
+    A declaration may have been used since it was looked at: by a class made while
+    its kind was asked, or in another thread.
+    """
+    with _WRITING:
+        try:
+            # Listed before it is asked: a class made from here on is refused, and one
+            # made before has written. So it is right wherever a finalizer comes in.
+            _BEING_WRITTEN.append(declared)
+            # A function of its own, so don't fold it back: a comprehension inside
+            # a ``try`` can let a signal handler's exception skip ``with`` on 3.13.
+            used = _used(declared, _BEING_WRITTEN[:-1])
+            if not used:
+                # All are used before a name is dropped, which may run a finalizer.
+                for declaration, member in declared:
+                    object.__setattr__(declaration, "_of", member.value_type)
+                for declaration, member in declared:
+                    object.__setattr__(declaration, "name", member.name)
+                return
+        finally:
+            # No call in here, so that nothing can come between.
+            if _BEING_WRITTEN and _BEING_WRITTEN[-1] is declared:
+                del _BEING_WRITTEN[-1]
+    raise DefinitionError(used[0].name, "must not be used a second time")
 
 
 class _Definition(type):
@@ -396,7 +474,11 @@ class _Definition(type):
     ) -> None:
         (base,) = bases
         if base is not Holder:
-            super().__setattr__("__schema__", Schema(name, tuple(_members(body))))
+            declared = tuple(_members(body))
+            schema = Schema(name, tuple(member for _, member in declared))
+            # Last, when all is judged: what a record reads later.
+            _write_on(declared)
+            super().__setattr__("__schema__", schema)
 
     @override
     def __setattr__(cls, name: str, value: object) -> None:

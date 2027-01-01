@@ -13,7 +13,9 @@ from dotmac_core.structure import Structure
 
 #: The structures of these tests take under 500 lines.
 STEPS = 2_000
-TOOL = 4  # no debugger, coverage, profiler or optimiser has this one
+#: No debugger, coverage, profiler or optimiser has it; it is never freed, and
+#: ``test_kind_asked_once`` takes 4.
+TOOL = 3
 _left = [sys.maxsize]
 
 

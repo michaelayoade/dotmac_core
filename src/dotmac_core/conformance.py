@@ -281,7 +281,7 @@ def problems[T, F](
     their parts. What can go wrong inside such a value, the author shows in ``wrong``.
     """
     try:
-        check_kind("value", kind)
+        value_type = check_kind("value", kind).value_type
     except DefinitionError as refused:
         return (str(refused),)
     found = [
@@ -293,7 +293,7 @@ def problems[T, F](
     owed += [
         (type(value).__name__, value, WrongType())
         for value in _FOREIGN
-        if type(value) is not kind.value_type
+        if type(value) is not value_type
     ]
     for name, value, fault in owed:
         answer = ask(kind, value)

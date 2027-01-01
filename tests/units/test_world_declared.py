@@ -307,7 +307,7 @@ def test_a_value_without_a_truth_is_read_on_every_way() -> None:
             assert claim_1_12
 
 
-def test_a_value_of_the_class_from_before_a_reload_is_not_handed_out() -> None:
+def test_a_value_of_the_class_from_before_a_reload_is_still_read() -> None:
     def declared_spanned() -> type:
         class Spanned(Record):
             given: Declared[Span] = field(Spans())
@@ -317,20 +317,58 @@ def test_a_value_of_the_class_from_before_a_reload_is_not_handed_out() -> None:
     Spanned = gives(declared_spanned)  # noqa: N806
 
     record = gives(Spanned, given=Span(1))
-    # The type of the declaration holds: what the kind says later takes nothing in.
-    Spans.loaded = Wider
-    got = said(Spanned, given=Wider(1))
-    assert got == "RecordError: Spanned: given WrongType"
-    # A value of a subclass of what is loaded now is not of that class either.
-    Spans.loaded = object
+    # What is loaded later is another class to the field that was declared.
+    for later in (Wider, namesake(Span)):
+        Spans.loaded = later
+        try:
+            answer = said(Spanned, given=later(1))
+            assert answer == "RecordError: Spanned: given WrongType"
+            value = gives(getattr, record, "given")
+            claim = (type(value), value.wide) == (Span, 1)
+            assert claim
+        finally:
+            Spans.loaded = Span
+
+
+@final
+@dataclass(frozen=True, slots=True)
+class Widens(FieldType[Wider, WrongType]):
+    """Takes a span of the subclass."""
+
+    @property
+    @override
+    def value_type(self) -> type[Wider]:
+        return Wider
+
+    @override
+    def validate(self, value: object) -> Accepted[Wider] | Rejected[WrongType]:
+        if type(value) is Wider:
+            return Accepted(value)
+        return Rejected((WrongType(),))
+
+
+def test_a_declaration_asked_about_another_record_hands_out_no_other_class() -> None:
+    def declared_spanned() -> type:
+        class Spanned(Record):
+            given: Declared[Span] = field(Spans())
+
+        return Spanned
+
+    def declared_widened() -> type:
+        class Widened(Record):
+            given: Declared[Wider] = field(Widens())
+
+        return Widened
+
+    # A value of a subclass is not of the class either.
+    own, other = gives(declared_spanned), gives(declared_widened)
+    declaration = own.__dict__["given"]
     words = "AttributeError: only a record holds values"
-    again(words, partial(getattr, record, "given"), partial(values_of, record))
-    Spans.loaded = namesake(Span)
-    try:
-        words = "AttributeError: only a record holds values"
-        again(words, partial(getattr, record, "given"), partial(values_of, record))
-    finally:
-        Spans.loaded = Span
+    again(
+        words,
+        partial(declaration.__get__, gives(other, given=Wider(1)), own),
+        partial(declaration.__get__, gives(own, given=Span(1)), own),
+    )
 
 
 def test_a_list_that_is_empty_is_still_no_record() -> None:
