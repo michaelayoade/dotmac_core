@@ -11,13 +11,14 @@ dependencies = ["dotmac-core"]
 [tool.hatch.build.targets.wheel]
 packages = ["src/outside_catalogue"]
 
-# The files for K07b and K08b are left out of both checks until their modules exist.
+# app.py and the _k07b files need modules that aren't joined yet: left out of both checks
+# until they are, with the wrong examples, which check.py holds to their marks.
 [tool.mypy]
 strict = true
 mypy_path = "src"
-exclude = ['_k07b\.py$', '_k08b\.py$', 'refused/']
+exclude = ['_k07b\.py$', '^app\.py$', '^wrong', '^build/']
 
 [tool.pyright]
 typeCheckingMode = "strict"
 extraPaths = ["src"]
-exclude = ["**/*_k07b.py", "**/*_k08b.py", "refused", "**/.*"]
+exclude = ["**/*_k07b.py", "app.py", "wrong*.py", "build", "**/.*"]
