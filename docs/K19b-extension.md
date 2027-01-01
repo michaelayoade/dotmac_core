@@ -257,7 +257,7 @@ All of it in throwaway prototypes, 3.12.15 and 3.13.16; the tests of the reposit
 - **Before that,** with K08b's own code: every other answer in [the cases written out](kernel-plan/evidence/K19b-cases.md), but for what type checkers say.
 - **The first prototype** (`e93e577`): X1 to X23, X25 to X34, X36, X37, with faults in every order of modules, of `adds`, `needs` and `custom`; X6 in 162 applications, X19 in its 24, two threads for X1, 52 wrong objects for X36; and 6,079 states of on and off of four modules with random needs, links and customer's fields: what 6 took, 7 never refused.
 - **Wrong designs, to see that the cases notice them:** a compulsory field let in fails X6 and X27, a cache by DocType fails X1 to X3, added links judged by the owner of the DocType fail X20, needs left to the graph fail X17, an absent target refused fails X9, `custom` always last fails X1. Only own links asked, or not the default, or not `custom`, fail X23; ways back not asked, or without their DocType, fail X7; needs before owning fails X37; the mark without `part_of`'s two lines fails B7.
-- **Only reasoned:** X35 and B34. Of the four rules compared above, 1 was tried in an earlier form, 2 and 4 weren't.
+- **Only reasoned:** X35, B34, and the second line of B24, whose first line was tried. Of the four rules compared above, 1 was tried in an earlier form, 2 and 4 weren't.
 
 ## What may come in
 

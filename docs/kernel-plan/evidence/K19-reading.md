@@ -31,4 +31,4 @@ As the coordinator passed it on. **All twelve are closed. K19a and K19.1 are rea
 - **The rule more:** nobody adds to a DocType of `kernel`. Now in K19b, B34.
 - Three sentences: "never null" in A84, both answers in A75 and no promise in A17, and the reason in B24.
 
-These last corrections came after the second reading. B34 and its message are reasoned and weren't tried.
+These last corrections came after the second reading. B34 with its message, and the second line of B24 as it stands there, are reasoned and weren't tried by the author.
