@@ -4,6 +4,7 @@ The names are those of ``docs/K08b-graph.md``: G must succeed, R must refuse, an
 ``qa`` is a case of ``docs/kernel-plan/evidence/K08b-qa.md``.
 """
 
+import inspect
 import sys
 import weakref
 from collections.abc import Callable, Iterable
@@ -20,7 +21,14 @@ from graph_other import Tag as OtherTag
 
 from dotmac_core.declared import Declared, field
 from dotmac_core.doctype import AnyDocType, define
-from dotmac_core.fields import Absence, Accepted, FieldType, Rejected, absence
+from dotmac_core.fields import (
+    Absence,
+    Accepted,
+    Field,
+    FieldType,
+    Rejected,
+    absence,
+)
 from dotmac_core.graph import (
     Bond,
     Connection,
@@ -1022,6 +1030,18 @@ def Counting() -> type:  # noqa: N802  # the name it has
             def value_type(self) -> type[str]:
                 self.asked.append("value_type")
                 return str
+
+            @property
+            @override
+            def written_type(self) -> type[object]:
+                self.asked.append("written_type")
+                return str
+
+            @property
+            @override
+            def basic(self) -> Field[object, object]:
+                self.asked.append("basic")
+                return self
 
             @override
             def validate(self, value: object) -> Accepted[str] | Rejected[Absence]:
@@ -4331,6 +4351,12 @@ class Hidden(Pointing):
         self.asked.append("written_type")
         return Ref[Record]
 
+    @property
+    @override
+    def basic(self) -> Field[object, object]:
+        self.asked.append("basic")
+        return self
+
     @override
     def validate(self, value: object) -> Accepted[Ref[Record]] | Rejected[Absence]:
         self.asked.append("validate")
@@ -5037,3 +5063,153 @@ def test_r12_the_registrys_revision_too_long_to_show() -> None:
     got = refused((the_node(), item_in(HUGE)), (back_at(item_in(1)),))
     rule = "must be described in revision int, not 1, as sample.node.items says"
     assert got == told("sample.item", rule)
+
+
+def counted_class() -> type[Record]:
+    """A record with an outside kind, a link that waits and a link to itself."""
+
+    def build() -> type[Record]:
+        class Counted(Record):
+            kind: Declared[str] = field(Counting()(), default="x")
+            far: Declared[Ref[Record] | None] = field(
+                Nullable(Link("far.thing", Ref[Record])), default=None
+            )
+            up: Declared[Ref[Record] | None] = field(
+                Nullable(Link("sample.counted", Ref[Record])), default=None
+            )
+
+        return Counted
+
+    return gives(build)
+
+
+def count_the_links(monkeypatch: pytest.MonkeyPatch) -> list[str]:
+    """Note each of the four questions to a ``Link`` and to a ``Nullable``.
+
+    The field of a link that is found is one of these, so no outside kind can
+    count what is asked there.
+    """
+    asked: list[str] = []
+
+    def noted(name: str, was: property) -> property:
+        def read(kind: object) -> object:
+            asked.append(name)
+            return was.__get__(kind)
+
+        return property(read)
+
+    def judged(was: Callable[[object, object], object]) -> Callable[..., object]:
+        def validate(kind: object, value: object) -> object:
+            asked.append("validate")
+            return was(kind, value)
+
+        return validate
+
+    for one in (Link, Nullable):
+        for name in ("value_type", "written_type", "basic"):
+            was = inspect.getattr_static(one, name)
+            monkeypatch.setattr(one, name, noted(name, was))
+        was = inspect.getattr_static(one, "validate")
+        monkeypatch.setattr(one, "validate", judged(was))
+    return asked
+
+
+def test_g11_no_kind_is_asked_on_any_way(monkeypatch: pytest.MonkeyPatch) -> None:
+    first, second = counted_class(), counted_class()
+    counted = new_define("sample.counted", 1, first).doctype
+    later = new_define("sample.counted", 2, first).doctype
+    twin = new_define("sample.counted", 1, second).doctype
+
+    def build() -> tuple[type[Record], type[Record], type[Record], Member]:
+        class Pointing(Record):
+            to: Declared[Ref[Record]] = field(Link("sample.counted", Ref[Record]))
+            at: Declared[int] = field(IntegerField())
+            kind: Declared[str] = field(Counting()(), default="x")
+
+        class Lost(Record):
+            near: Declared[Ref[Record]] = field(Link("sample.gone", Ref[Record]))
+            kind: Declared[str] = field(Counting()(), default="x")
+
+        class Needs(Record):
+            near: Declared[Ref[Record]] = field(Link("far.thing", Ref[Record]))
+            kind: Declared[str] = field(Counting()(), default="x")
+
+        return Pointing, Lost, Needs, Member("near", Hidden())
+
+    Pointing, Lost, Needs, strange = gives(build)  # noqa: N806
+    pointing = new_define("sample.pointing", 1, Pointing).doctype
+    lost = new_define("sample.lost", 1, Lost).doctype
+    needs = new_define("sample.needs", 1, Needs).doctype
+    own = vars(pointing.record)
+    back = new_way(counted, "ways", pointing, by=own["to"])
+    structures = (
+        new_tree(counted, by=vars(first)["up"]),
+        new_owned(pointing, by=own["to"], order=own["at"]),
+        back,
+    )
+    stale_tree = (new_tree(later, by=vars(first)["up"]),)
+    twin_tree = (new_tree(twin, by=vars(second)["up"]),)
+    here, alone = registry(counted, pointing), registry(counted)
+    unknown, waiting = registry(counted, lost), registry(counted, needs)
+    members = gives(lambda: counted.schema.members)
+    absent = frozenset({"far"})
+    Counting().asked.clear()
+    Hidden().asked.clear()
+    of_links = count_the_links(monkeypatch)
+
+    made = gives(Graph, here, structures, absent)
+
+    refusals = [
+        said(Graph, unknown, (), absent),
+        said(Graph, waiting, (), absent),
+        said(Graph, alone, stale_tree, absent),
+        said(Graph, alone, twin_tree, absent),
+        said(Graph, alone, (back,), absent),
+    ]
+    assert refusals == [
+        told("sample.lost.near", "must have its target sample.gone"),
+        told("sample.needs.near", "must be optional, since far may be absent"),
+        told(
+            "sample.counted",
+            "must be described in revision 1, not 2, as sample.counted.up says",
+        ),
+        told(
+            "sample.counted",
+            "must be described with the class that is in the registry, "
+            "unlike sample.counted.up",
+        ),
+        told(
+            "sample.counted.ways",
+            "must have both ends, and sample.pointing isn't there",
+        ),
+    ]
+
+    found = [gives(link_at, "sample.counted.x", one) is not None for one in members]
+    assert found == [False, True, True]
+    refused_link = said(link_at, "sample.counted.x", strange)
+    assert refused_link == told("sample.counted.x", NOT_A_LINK)
+
+    there = gives(made.pointing_to, counted)
+    nothing = gives(made.pointing_to, pointing)
+    none = len(nothing)
+    assert len(there) == 2
+    assert none == 0
+    refusals = [
+        said(made.pointing_to, later),
+        said(made.pointing_to, "sample.counted"),
+    ]
+    assert refusals == [
+        told("sample.counted", "must be in the registry"),
+        told("doctype", "must be a DocType"),
+    ]
+
+    again = gives(Graph, here, structures, absent)
+    plain = gives(Graph, here, (), absent)
+    same = gives(lambda: (made == again, made == plain, hash(made) == hash(again)))
+    assert same == (True, False, True)
+    shown = gives(lambda: (made, made.links[0], made.inactive[0]))
+    for one in shown:
+        gives(repr, one)
+    assert Counting().asked == []
+    assert Hidden().asked == []
+    assert of_links == []
