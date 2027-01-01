@@ -1,6 +1,6 @@
 # Gate 1 for Core 0.1: is a runtime dependency justified?
 
-1 January 2027, for [DEC-054](DECISIONS.md), read beside DEC-056. It selects no package and changes no rule. Corrected after an independent review, which asked for fairer configurations of the packages. They narrowed the comparison and didn't change the conclusion.
+1 January 2027, for [DEC-054](DECISIONS.md), read beside DEC-055 and DEC-056. It selects no package and changes no rule. Corrected after an independent review, which asked for fairer configurations of the packages. They narrowed the comparison and didn't change the conclusion.
 
 ## Conclusion: keep the rule
 
@@ -18,7 +18,7 @@ Somebody describes a record; strangers add fields and kinds; wrong data gets a t
 
 - **Keep the rule, standard library and own code: recommended.** 0.1 does this.
 - **Standard library alone:** too little. A frozen data class accepts a wrong type (T).
-- **A narrow wrapper,** pydantic's `TypeAdapter` or pydantic-core under our own contract. It would take over the basic judging of text, numbers, dates, UUIDs and choices. Ours would stay: records and their written types, sources and equality, missing, null and default, the typed refusals, what can't change, the guard around foreign kinds, `Kinds` with its stored settings, `problems`, and our stricter rules. **Its benefit is unknown; nothing was built.** Two things count against it: reading pydantic's errors breaks our stricter mypy settings (T), and [version 3 is expected to end pydantic-core as a separate package](https://github.com/pydantic/pydantic/blob/v2.14.4/docs/version-policy.md) (D).
+- **A narrow wrapper,** pydantic's `TypeAdapter` or pydantic-core under our own contract. It would take over the basic judging of text, numbers, dates, UUIDs and choices. Ours would stay: records and their written types, sources and equality, missing, null and default, the typed refusals, what can't change, the guard around foreign kinds, `Kinds` with its stored settings, `problems`, and our stricter rules. **Since the owner's DEC-055 it is no longer open for Core:** it would do Core's own judging, and a design that needs its package inside Core is refused. **Its benefit is unknown; nothing was built.** Two things count against it: reading pydantic's errors breaks our stricter mypy settings (T), and [version 3 is expected to end pydantic-core as a separate package](https://github.com/pydantic/pydantic/blob/v2.14.4/docs/version-policy.md) (D).
 - **Adopt a package's own contract:** another product, without the promises of point 2.
 
 ## Evidence
@@ -67,7 +67,7 @@ Read from the [queue](../kernel-plan/WORK.md), not tried. For 0.2 and 0.3 I foun
 | Need | Gate 1? | Ask |
 |---|---|---|
 | 0.5, database and migrations (K09b) | **yes, the first** | before its design. SQLAlchemy and Alembic are named in the [architecture](../kernel-plan/ARCHITECTURE.md) but still need both gates, and so does a driver: [psycopg](https://pypi.org/project/psycopg/3.3.11/) is LGPL-3.0-only, which needs a judgement |
-| 0.5, stored values to typed values and back (K09a) | **yes**, against `json` | with its design, before the first code |
+| 0.5, stored values to typed values and back (K09a) | **yes**, against `json` | with its design, before the first code; a package could only stand in a separate adapter |
 | 0.4, real sign-in tokens | **yes**: we shouldn't write signature checks | before a host's first real adapter; K11a needs none |
 | 0.6, events to a real broker (K18c) | yes, per broker | with the first real receiver |
 | 0.6, one fixed form of a request (K16c) | only if other programs must compute it | with its design |
@@ -75,6 +75,8 @@ Read from the [queue](../kernel-plan/WORK.md), not tried. For 0.2 and 0.3 I foun
 | After 1.0, input from web and files | **yes**: conversion is pydantic's strength | when that adapter is opened |
 
 ## What would reopen this for 0.1
+
+Only an explicit decision of the owner changes the rule (DEC-055). What would be a reason to ask for one:
 
 Any one, shown and not supposed: a named user's need that a package meets and 0.1 can't; a required speed that ours misses; repeated faults in our built-in kinds that a package doesn't have; a candidate that keeps every promise of point 2 through its public interface.
 
