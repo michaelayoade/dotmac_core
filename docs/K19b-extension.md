@@ -1,0 +1,280 @@
+# K19b Source ownership and assembly isolation
+
+A module, or the customer by way of data, adds fields to a DocType of somebody else. Each such field carries the name of who added it, and nobody can add one in
+the name of another. Only the application that has it sees it: the declaration, its class and every other application stay what they were. A module that adds
+to, points to or imports what it doesn't say it needs is refused.
+
+**What this row leaves out, and who owns it.** Storing added values, their columns, and rows written before: **K09a**, **K09b**, **K09d**. Who may see or write an added field:
+**K13a**, **K13b**. Taking it in a request: **K14b**, **K14c**. Switching a module, and its stored values afterwards: **K19c**, proved in **K19d**. Which kinds data may choose: **K05.1c**.
+Whether links fit: **K08b**. A name for a way back: **K07b**. Versions, circles, and what is on: **K19a**. Entry, gate, place gate and other bindings of the host: **K16d**. Finding packages: the host's
+[production plan](product-line/PRODUCTION.md). Keeping and changing a customer's field definitions: nobody yet (D-086). This is the list of the
+[independent cases](kernel-plan/evidence/K19b-qa.md), and I agree with it. Those cases are a part of this specification. [DEC-021](engineering/DECISIONS.md) settled the choices.
+
+## Used from outside
+
+```python
+class Node(Record):  # in the package of sample
+    name: Declared[str] = field(TextField(max_length=20))
+
+NODE = define("sample.node", 1, Node).doctype
+SAMPLE = Module(name="sample", version=1, stores=True, doctypes=(NODE,))
+
+class Size(Record):  # in the package of measure, which needn't import that of sample
+    high: Declared[int | None] = field(Nullable(IntegerField()), default=None)
+    near: Declared[Ref[Record] | None] = field(
+        Nullable(Link("sample.node", Ref[Record])), default=None
+    )
+
+MEASURE = Module(
+    name="measure", version=1, stores=True,
+    needs=(Needs(module="sample", lowest=1, highest=1, optional=True),),
+    adds=(Adds(to="sample.node", fields=schema_of(Size)),),
+)
+
+TEXT = Nullable(TextField(max_length=8))  # a customer's field; its kind comes from Kinds
+SHADE = Schema("Shade", (Member("shade", TEXT, default=None),))
+
+ONE = Assembly(  # in the program
+    (SAMPLE, MEASURE), enabled=frozenset({"sample", "measure"}),
+    custom=(Adds(to="sample.node", fields=SHADE),),
+)
+TWO = Assembly((SAMPLE,), enabled=frozenset({"sample"}), custom=())
+
+NODES = ONE.graph.registry[Node].doctype  # DocType[Node]
+ANSWER = record_from(Node, {"name": "a", "custom.shade": "red"}, NODES.schema)
+if isinstance(ANSWER, Accepted):
+    HIGH = part_of(ANSWER.value, "measure", Size).high  # int | None
+    COLOUR = values_of(ANSWER.value).read("custom.shade", str)  # str | None
+```
+
+In `ONE` the fields are `name`, `custom.shade`, `measure.high`, `measure.near`; in `TWO` only `name`, and `custom.shade` is an `UnknownField`.
+**That is the one road:** the DocType of the application, and `record_from` with its schema. `sample`'s own code takes it too, so it works with and without
+extensions. `NODE.checked` and `Node(name="a")` know the plain schema, and the application's DocType refuses such a record.
+
+## Signatures
+
+Added to `src/dotmac_core/module.py`. **`Module` gets one more part, and nothing in K19a's other parts changes.**
+
+    CUSTOM: Final = "custom"                  # the source of a customer's fields (K19a, 1a)
+
+    class Adds:                               # final, frozen, slots, kw_only
+        to: str                               # the key of the DocType, so nothing has to be imported (CP05)
+        fields: Schema                        # not in repr, as it would show defaults
+
+    class Module: ...
+        adds: tuple[Adds, ...] = ()           # kept in the order of `to`
+
+Added to `src/dotmac_core/assembly.py`. **The call of `Assembly` changes: `custom` has to be said.**
+
+    class Waiting:                            # final, frozen, slots
+        source: str
+        to: str
+
+    class Assembly: ...
+        custom: tuple[Adds, ...]              # what the customer adds, in the order of `to`
+        waiting: tuple[Waiting, ...]          # who is on, and adds to what is off or absent; by source, then `to`
+        def __init__(self, installed: tuple[Module, ...], *, enabled: frozenset[str],
+                     custom: tuple[Adds, ...]) -> None: ...
+
+`src/dotmac_core/imports.py`, for the tests of a module.
+
+    def check_imports(module: Module, text: str, *, packages: Mapping[str, str],
+                      libraries: frozenset[str]) -> None: ...
+
+- **One class for both.** An `Adds` has no place for a source. In a `Module` it is the name of that module, in `custom` it is `custom`. So nobody can say that a field is somebody else's (CP03).
+- **Why `custom` has no default:** whoever switches a module makes a new `Assembly` of the old one. If he forgets `custom=old.custom`, all fields of the customer would be gone without a word (CP07).
+- `==` of `Adds` is `is_same` of the fields, since `1` isn't `True` (D-010), and its `hash` is that of `to`. `replace` of an `Adds` or a `Module` judges again.
+- The fields of a module are those of a record, by `schema_of`, so `part_of` gives them back typed. Those of a customer are a `Schema` made of `Member`s.
+- **A new DocType** with the same key, revision and record and the extended schema goes in the registry. Nothing is kept outside a value: no cache, and no list by key.
+- **The order** is that of K19a: the DocType's own fields, then by the name of the source; inside one source as its author wrote them.
+
+**What the type checkers see.** Both, strict, for 3.12 and 3.13: `NODES` is a `DocType[Node]`, and the last two lines of the example have the types beside them, without a cast or `Any`. Both refuse:
+
+| Refused by both | mypy | Pyright |
+|---|---|---|
+| `fields` or `custom` left out; `Adds` by position; `Adds(..., source="measure")`; `Node(high=1)` | `call-arg` | `reportCallIssue` |
+| a DocType as `to`; a record or a declaration as `fields`; a `Schema`, a list or a dictionary where a tuple of `Adds` belongs | `arg-type` | `reportArgumentType` |
+| a change of `custom` or `waiting`; reading `Node(name="a").high` | `misc`; `attr-defined` | `reportAttributeAccessIssue` |
+
+They don't see a wrong key, nor that a value given by its key is of the wrong kind: that is judged when it runs.
+
+## The rules, in their order
+
+One fault is told, as in K19a: one rule after the other over all modules, the lowest first, whatever order was given. The numbers go on in K19a's table; 5 was free.
+
+| | Rule | Otherwise `DefinitionError` |
+|---|---|---|
+| 1a | **one declaration, when it is made.** `Adds`: `to` is a key | K06a's: `node: must be an owner and a name` |
+| | the fields are a `Schema` | `sample.node: must be given fields as a Schema` |
+| | none has a source | `sample.node: must be given fields without a source, not measure` |
+| | **each may be left out:** it has a default; then, no link in it is written in quotes, which K08b never takes in an added field | `sample.node: must be given fields with a default, unlike high, near`; `sample.node: must be given links without quotes, unlike near` |
+| | `Module`, after its structures (the whole order is below): a tuple of `Adds`, each DocType once | `measure: must have a tuple of Adds`; `measure: must add to sample.node once` |
+| | none is its own: such a field belongs in the record | `sample: must not add to its own sample.node` |
+| | **it needs whom it adds to** | `alpha: must need sample to add to sample.node` |
+| | **it needs whom it points to,** in its DocTypes and in what it adds; the lowest module first, then the lowest link | `beta: must need measure to point there with sample.node.beta.near` |
+| | **a link to an optional need,** own (K19a) or added, can be null and has no reference as its default, by K08b's `check_waits`; same order | `sample.node.beta.near: must be optional, since measure may be absent`; `sample.node.beta.near: must not have a reference as its default, since measure may be absent` |
+| | **a way back of its own isn't also a field that it adds** to that DocType, by `Reverse.key` | `sample.node.alpha.notes: must not be a field too` |
+| 1b | `custom` is a tuple of `Adds`, each DocType once | `custom: must have a tuple of Adds`; `custom: must add to sample.node once` |
+| | **each link in it** can be null and has no reference as its default, whatever is on, off or absent | `sample.node.custom.near: must be optional, since measure may be absent`, and as above |
+| 5 | what is added to is there, if its module is installed, on or off | `sample.nod: must be there, since fields are added by alpha, beta, custom` |
+| 6, 7 | all that is installed, and then what is enabled, fits together **with its fields added** | those of K08a, K07b and K08b |
+
+- **The order in a `Module`:** name, version, `stores`, needs, DocTypes, structures (a tuple, about its own), `adds` (a tuple, each DocType once, not its own), the need to add, the need to point, the owner of rows (K19a), the link to an optional need, the way back. DocTypes are a tuple; then K08a judges **key by key,** the lowest first, each for its own, there once, and its class once; then none is extended. So `measure.a` given twice is told before `sample.x`. So `measure` that brings `sample.extra` with a link to itself hears `measure: must not own sample.extra` and nothing about a need.
+- **All of these are told to the author,** in his own tests, and not to whoever installs the module ([DEC-021](engineering/DECISIONS.md), 10 as corrected; the reason of DEC-020). Nothing but the module is asked: not whose DocType a link stands in, not the needs
+  of its needs, and not whether the other is on, off or absent. To point to itself needs no need. So such a module never reaches an application, and the common `may_be_absent` can no longer hide a fault (K19a, N2).
+- **`custom` has no needs to say.** Each link in its fields counts as an optional need, in 1b, 6 and 7. So no customer field can stop a module from being switched off.
+- **7 finds no fault of modules any more:** what is off or absent is only pointed to by links that can wait. It makes the graph that is kept. K08b keeps all its rules for a graph that is made without modules, and `Module` and `custom` call the same `check_waits`.
+- **`stores=False` with `adds` is allowed here:** `stores` speaks of a module's own migrations, and the column would stand in the table of somebody else. K09b decides whose migration makes that column. If it is that of the module that adds, then `stores=True` becomes a rule of `Module`, so that the author is told.
+- **5** looks at the keys of all that is installed, so 7 can't fail by it. For a module that is absent nobody can know whether the name is right; `waiting` shows it, as `inactive` shows a link.
+- **Off and absent stay apart** (CP07): fields of a module that is off are in no DocType, and still in `installed`, where K09a reads whose column it is. Of what is absent nothing is there.
+
+## What a module imports
+
+An application is made of values, and an import leaves no trace in them. So `Module` judges what is declared, and a module judges its own text, in its own tests, one file at a time.
+`packages` says the Python package of itself and of each module it needs, `libraries` which others it uses. **What isn't said is refused:** the check can't know what is a module, so each new import is a decision, as in `tools/architecture.py`. Ahead of the table the arguments are judged: `module: must be a Module`, `packages: must be a mapping of names to packages`, `libraries: must be a frozen set of packages`.
+
+| Rule, in this order | Otherwise `DefinitionError` |
+|---|---|
+| `packages` names exactly itself and its needs | `beta: must give the package of beta, measure, sample, and no other` |
+| no two of them have the same | `beta: must give each module a package of its own` |
+| the text is Python | `beta: must be written in Python` |
+| each import, from the top, also in a function: by its whole name, not `from . import` | `beta: must import by the whole name` |
+| from Python, `dotmac_core`, itself, a module that it needs, or a library | `beta: must need the module of dotmac_other, or say that it is a library` |
+| that of an **optional** need stands in a function | `beta: must import dotmac_measure in a function, since it may be absent` |
+
+**A dotted package** is a name like any other, and holds itself and all below it, by whole parts: `a.b` holds `a.b.c`, not `a.bb`. **The longest one that holds an import decides.** With `sample` in `a` and the optional `measure` in `a.b`, `import a.b` and `from a import b` are asked of `measure`, `import a.c` of `sample`; the other way round just so. `libraries` count too: with the library `shop` and the module `stock` in `shop.stock`, `import shop.web` is the library's and `import shop.stock` asks for the need of `stock`. Of two alike the module's decides, ahead of a library and of Python's own. That Python runs `a` too when it loads `a.b` isn't judged.
+
+**Why it stands in the core and not in `tools/`:** who uses it is a module in a package of its own, which has the installed wheel and nothing else (CP10), as with `conformance` (K05.1c). `tools/` isn't in the wheel, so each author would write
+the rule again. An application never calls it. It takes a text and reads no file: who calls it does. **Limits:** a name that is put together while running isn't seen, and neither is a module that its author calls a library. The proof for both is `beta` installed with only what it says (K19d; X25, X35).
+
+## Two strangers
+
+Every place where a module can name, demand or claim something, with two authors who don't know each other, each right by himself:
+
+| Place | What happens |
+|---|---|
+| the name of an added field | whole names: `alpha.notes`, `beta.notes`, and `notes` when `sample` gets one later |
+| the same record for the fields | two parts; `part_of` asks by source |
+| adding to the same DocType, or the same one that is absent | both, or both wait. A key is all they say, so no revision and no class can differ |
+| their own copies of an absent DocType, to describe it, that differ in revision or class | **can't stand together,** the known limit of DEC-010, decided in [DEC-020](engineering/DECISIONS.md). Who imports the DocType from its owner never meets it, and `Adds` needs no copy |
+| **a demand on whoever makes the record** | none is possible: every added field has a default |
+| a field, and a way back of somebody else | don't meet. Only `beta` could meet itself, and is told in 1a |
+| a need, or a link | each asked by itself |
+| the place of a field | `aaa` stands before `alpha`, which moves by one. No name changes, and values are found by key: note for K09a |
+| the name `custom` | no module can have it, told to its author |
+| two needs of one module in ranges that don't meet | **can't stand together** (K19a, 3b). True, and the message names both; one of them has to follow |
+| two modules with one name | **can't stand together** (DEC-021), as with packages. `Alpha` and `alpha` are two, and K09b keeps their namespaces apart (K19a) |
+| one record class under two keys | **can't stand together** (DEC-010) |
+| a link that stops the deleting of what it points to | so for every link, added or not: K14d |
+
+## The cases
+
+| Case | Answer |
+|---|---|
+| X1, X2, X3 | a new DocType for each application, and no cache; `checked` compares the schema (K06a) |
+| X4 | K19a, 1a: `sample.node: must come without the fields of alpha` |
+| X5 | an `Assembly` gets its parts after rule 7; what is handed in is never changed |
+| **X6** | 1a, a default for every added field, a customer's too. So `record_from(Node, {"name": "a"}, schema)` is accepted in every application that has `sample`, and what others added is there with `given` false. For what a customer wants filled in there is a rule of an operation (CP01) |
+| X7 | whole names; 1a for `beta` alone |
+| X8 | `part_of` by source |
+| **X9** | right while `measure` is absent or off: both are in `waiting`. Once it is on, both are in, in the order of their names, whatever its revision. An `Adds` says a key, so what K08b leaves open about an absent DocType isn't touched |
+| X10 | K19a, 1a, also in a `Needs` |
+| X11, X12 | the order; a need moves nothing, another source may move a place |
+| X13 | an `Adds` has no source, a `Member` with one is refused in 1a, an extended DocType by K19a |
+| **X14** | data has nowhere to say `measure`: its fields come in by `custom`. A `Member` that says it is refused when the `Adds` is made, so before anybody asks whether `measure` is on, off or absent, and in the same words. `measure.point` can never hold a customer's value |
+| X15, X16 | 1a and 1b |
+| **X17** | `sample.node` without a need of `sample`: 1a, `alpha: must need sample to add to sample.node`, so whatever the state of `sample`. `sampel.node`: 1a, `alpha: must need sampel to add to sampel.node`. `sample.nod`: 5, `sample.nod: must be there, since fields are added by alpha`, with all who add to it. A customer's `sampel.node` is in `waiting`, since he has no needs to compare with |
+| X18 | `Kinds.build` answers `UnknownKind`, and without a kind there is no `Member` to hand over |
+| **X19** | 1a: `beta: must need measure to point there with beta.li.near`. `beta` can't be made, so there is no application to ask about in any of the 24, one message in all, and K08b isn't asked. The message names all three |
+| **X20** | 1a asks the module that adds, not the owner of the DocType. (a) `beta: must need measure to point there with sample.node.beta.near`, whatever `sample` needs; (b) right |
+| X21 | 1a, by `beta`'s own needs only: `beta: must need measure to point there with beta.li.near` |
+| X22 | right: itself, and `sample`, which it needs already to add to it |
+| **X23** | the extension happens before both judgements, so an added link is judged like an own one: in `links`; in `inactive`; in `inactive`. With a reference as its default, or never null, **it is answered earlier** (DEC-021, 12): 1a when `beta` is declared, or 1b for a customer, in all three states alike. With a required need both are right |
+| X24 | K07b takes own links only; `pointing_to(POINT)` shows `beta.near`. If a name ever comes, its module is the source of the link (DEC-021) |
+| X25 | `check_imports`, above |
+| **X26** | the graph has what is on; `installed` has the `adds` of what is off, and nothing of what is absent. What is on and adds to something off or absent is in `waiting`. So three states can be read side by side, and none looks like another |
+| **X27** | 1a. Two of the four declarations of T01 are refused, those without a default, also with null allowed. The message names the DocType and every such field |
+| X28 | a missing need is refused in 1a, before there is a state. The rest is judged for all that is installed: 5, `sample.nod: must be there, since fields are added by alpha`; 6, `sample.node.alpha.near: must have its target measure.pont` |
+| X29 | `point` beside `measure.point`; 5; K19a, 3b |
+| X30 | not equal, though revision and hash are; `installed` has the version of each module |
+| **X31** | the structures are handed on as `sample` wrote them, about the plain `NODE`. K08b compares key, revision and record, and they are the same in the extended one. `sample` needn't know who extends it |
+| X32, X33 | the one road, and the table of the type checkers |
+| X34 | K05's `measure: is not a part declared by Size`. The program asks `presence` first |
+| X35 | nothing searches. To be proved by `tools/outside.py` |
+| X36 | the exact class is asked first. Of a kind only K04 asks, and only about its default: once in 6 and once in 7 |
+| X37 | the order of the table: in a `Module` the list above, each with its neighbour; in an application `custom` with its links before 2, 4 before 5, 5 before 6. Within one rule the lowest, whatever the order of `adds` and `needs` |
+
+No difference in outcome with the cases.
+
+## Depends on
+
+K19a (`Module`, `Needs`, `Assembly`), K08b (`Graph`, `check_waits`), K08a (`Owner`, `Registry`), K07a (`link_of`), K06a (`define`, `check_key`), K05 (`is_same`), K04 (`Schema`, `Member`, `whole_name`), from the imports of the prototype.
+K19a is the one immediate edge, and leads to all others. **Equal to the queue:** `After` says K19a. `Kinds` is used by who makes a customer's field, not here. No right, table or operation is in a signature.
+
+The next rows can rely on: every field in the registry has its source in its key; an added one has a default; a link of a module has a need, and one to what may be off or absent can be null. **Notes for K09a:** the revision of a DocType doesn't say
+which added fields it has (X30), and the place of a field can move (X12). So a codec goes by the whole name and the version of the module that adds. `custom` has no version: there the fields themselves are compared, by `is_same`.
+
+## Size, and what isn't there
+
+557 lines in three files in the prototype, 431 of them code, against 325 and 247 for K19a alone: some 230 more. Left out as not needed (DP07): a revision of an addition, a class of its own for a customer's fields, a source to
+be compared, needs of a customer, a name for the way back of an added link, a typed call for records with added fields, the Python package in `Module`, relative imports, and a list of all faults.
+
+## Tried, and only reasoned
+
+**Tried** in a throwaway prototype on K07b (`e93e577`) with K19a as written, 3.12.15 and 3.13.16, with the example: X1 to X23, X25 to X34, X36 and X37, faults in every order of modules and of `custom`. X6 in 162 applications, X19 in its 24, two threads for X1,
+52 wrong objects for X36. Both type checkers and the linter, without exceptions. The two needs stood in the assembly then. **Tried again in `Module`,** on both versions: X17, X19 in its 24, X20 to X22, X28, and X37 with each pair of neighbours that changed, in every order of `adds` and `needs`.
+**Tried after DEC-021, 12 and 13,** on both versions and with both type checkers: X7 for one module, X23 in its three states and for `custom`, K19a's Q15 and Q34, each pair of neighbours from the DocTypes on, dotted packages, and
+6,079 states of on and off of four modules with random needs, links and customer's fields: what 6 took, 7 never refused.
+**Wrong designs, to see that the cases notice them:** a compulsory field let in fails X6 and X27, a cache by DocType fails X1 to X3, added links judged by the owner of the DocType fail X20, needs left to the graph fail X17, an absent
+target refused fails X9, `custom` always last fails X1. Only own links asked, or not the default, or not `custom`, fail X23; ways back not asked, or without their DocType, fail X7; needs before owning fails X37; the shortest package fails X25.
+
+**Limit:** K08b has no code. A stand-in had its rules for presence, null, default, revision and way back, with its words. So what X23 and X31 say of K08b is what K19b hands to it. **Only reasoned:** X24 (`pointing_to`), X35, and what
+K08b says about classes. Ask this paper again if its code differs in `may_be_absent` or in the order of its rules.
+
+## What may come in
+
+By DEC-026 (6), before the first test: the rules above against the shared list, `tests/units/lets_in.py` (`06e6751`), `lets_in_access.py` and
+`lets_in_place.py` (`f9c6425`). The tests ask every cell with every example. K19a's table holds for
+what `Module` had before. What this one left open is [decided in the evidence](kernel-plan/evidence/K19b-table.md).
+
+| From the list | `Adds`, in a `Module` or as `custom` | An `Assembly` |
+|---|---|---|
+| two sources, one name: `name` of its own, from `hr`, from `custom` | the very same `Adds` may stand in both: whose it is, is said by where it stands | three fields, `name`, `custom.name`, `hr.name`, in every order of modules. The order "`hr` then `custom`" of `schemas()` never comes out |
+| one extension in two assemblies | one `Adds`, one `Module`, used twice and never changed | two DocTypes, equal, not the same object: a record of one is taken by the other. With another `custom`, or none: not equal, and each refuses the other's record. The one made first, and the declaration, stay as they were |
+| `HOW_MANY` | `Adds`: none to three; two or three to one DocType: `hr: must add to sample.node once`. Fields: one to three; a `Schema` of none doesn't exist (K04) | sources of one DocType: none to three, and the customer; DocTypes of one source alike |
+| `FIELD_NAMES`, `ADDED_ONLY`, `LIKE_NAMES` | each, `tenant` and `version` too: with their source they are no part of what stands beside a record | side by side, each under its key |
+| `LIKE_SOURCES` | – | `HR`, `custom`, `hr`, `hrplus`, `xhr`, in this order; `part_of` for `hr` gives those of `hr` only |
+| `KEYS`, `LIKE_KEYS`, as `to` | each. `Crm.point` needs `Crm`, and `crm` doesn't do | `crm.points` where only `crm.point` is there: 5 |
+| `doctypes()` | can't come: a key is said, no DocType | the plain one, each revision and the other class are extended alike. An extended one: K19a, 1a |
+| `schemas()`, as `fields` | those with a source: `must be given fields without a source, not custom, hr` | – |
+| `VALUES`, `states()`, as defaults | each is a default, also null, `False`, `0`, `""` and a state that counts as false. Two `Adds` are equal only if `is_same` says so; one with a state that can't be hashed has a hash, that of `to` | taken; two applications that differ only in it aren't equal |
+| `KINDS`, `allowed_kinds()` | each kind; a customer's comes from `Kinds` as a field in a `Member` | asked about its default only, once in 6 and once in 7 |
+| `links()` | with a class or `Record`: taken. **In quotes: `sample.node: must be given links without quotes, unlike near`** | the first two: active, or inactive |
+| `refs()`, `IDS`, as defaults of a link | with a required need only; for `custom` never | – |
+| a module on, off, absent | the same answer in all three | pointed to by an added link: in `links`, in `inactive`, in `inactive`. Added to: the fields are there, then twice in `waiting`, which stands by source, then by `to` |
+| `MOVES`, actors, contexts, places, memberships | can't come: who may see or write a field is K13a's | can't come: `custom` is for the whole application, never for one tenant |
+
+| From the list | `check_imports` |
+|---|---|
+| `HOW_MANY` | imports none to three; needs and libraries none to three. An empty text is right; the first wrong import from the top is told |
+| `LIKE_NAMES`, as packages | `ab`, `ba` and `A` aren't `a` |
+| `VALUES`, as an argument | `module: must be a Module`, `packages: must be a mapping of names to packages`, `libraries: must be a frozen set of packages`, in this order and first of all. A text that is no `str`: `beta: must be written in Python` |
+| one package as a module's and as a library, or as Python's | the module's: an optional one still has to wait |
+| all others | can't come |
+
+**The list lacks, for this row:**
+
+| Example | Line here |
+|---|---|
+| an `Adds` made twice, equal; one with a link that is null or not, without a default, with null, with a reference | 86, 115 |
+| texts of a module: empty, no Python, an import in a function, in a class, in `if`, from the package itself | 140 to 143 |
+| dotted packages, one in another, as a module's and as a library | 145 |
+
+## Tests
+
+`tests/units/test_extension.py`, `tests/units/test_imports.py`, additions to `tests/typing_assembly.py`, `tests/refused/extension_wrong.py`: X1 to X34, X36 and X37 under their own numbers, with exact messages, and each pair of neighbouring rules. X35 in `tests/outside`.
+K19a's tests say `custom=()` from then on, and the refused half of its N2 is refused in 1a, with X19's words; its Q31 takes a fault of 6. `imports.py` goes in `tools/architecture.py` with `ast` and `sys`.
+
+## Accepted when
+
+The row K19b of [the queue](kernel-plan/WORK.md) holds, the tests failed first, Gate B of [DELIVERY.md](kernel-plan/DELIVERY.md) passes, and an independent review agrees.
