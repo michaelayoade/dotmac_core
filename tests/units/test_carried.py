@@ -198,19 +198,10 @@ def test_a_kind_that_remembers_is_refused() -> None:
     assert str(refused) == "a: must be a field that can't change"
 
 
-def test_what_a_choice_remembers_is_its_own() -> None:
-    members = (
-        gives(Member, "a", gives(ChoiceField, choices=Late)),
-        gives(Member, "a", Of(Late)),
-    )
-    Late.A.seen.append(1)
-    for member in members:
-        claim = gives(eq, gives(member.validate, Late.A), gives(Accepted, Late.A))
-        assert claim
-    # A declaration made from now on judges what has been kept by then.
-    refused = said(ChoiceField, choices=Late)
-    claim = refused.startswith("DefinitionError")
-    assert claim, refused
+def test_a_choice_that_could_remember_is_declared_nowhere() -> None:
+    for refused in (said(ChoiceField, choices=Late), said(Member, "a", Of(Late))):
+        claim = refused.startswith("DefinitionError")
+        assert claim, refused
 
 
 class Owner:

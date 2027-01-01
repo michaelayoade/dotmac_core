@@ -3,7 +3,7 @@
 from copy import copy, deepcopy
 from dataclasses import dataclass
 from enum import Enum
-from functools import cache, cached_property, partial
+from functools import cache, partial
 from itertools import permutations, product
 from operator import eq, ne
 from typing import cast, final, override
@@ -520,7 +520,8 @@ def test_zero_is_no_schema() -> None:
     gives(fits)
 
 
-def keeps_a_result(one: Enum) -> None:
+def gets_a_list(one: Enum) -> None:
+    gives(setattr, one, "moves", [])
     cast("list[int]", gives(getattr, one, "moves")).append(1)
 
 
@@ -529,16 +530,12 @@ def gets_a_label(one: Enum) -> None:
 
 
 #: What comes to a choice after its record was declared.
-LATER = {"a kept result": keeps_a_result, "a label": gets_a_label}
+LATER = {"a list": gets_a_list, "a label": gets_a_label}
 
 
 def two_records() -> tuple[type[Enum], type[Record], type[Record]]:
     class State(Enum):
         A = 1
-
-        @cached_property
-        def moves(self) -> list[int]:
-            return []
 
     class Add(Record):
         state: Declared[State] = field(ChoiceField(choices=State), default=State.A)

@@ -14,7 +14,7 @@ from dataclasses import dataclass, field
 from datetime import UTC, date, datetime, time, timedelta, timezone, tzinfo
 from decimal import Decimal
 from enum import Enum, EnumType, Flag, IntEnum, IntFlag, StrEnum, auto
-from functools import cached_property, partial
+from functools import cache, cached_property, partial
 from io import BytesIO, IncrementalNewlineDecoder
 from itertools import product
 from operator import eq
@@ -458,7 +458,10 @@ def test_what_a_cached_property_has_kept_is_judged(name: str) -> None:
             return [2]
 
     claim = gives(holds_only_fixed, Read.ONE)
-    assert claim is True
+    assert claim is False
+    answer = said(ChoiceField, choices=Read)
+    claim = answer == REFUSED
+    assert claim, answer
     gives(getattr, Read.ONE, name)
     claim = gives(holds_only_fixed, Read.ONE)
     assert claim is False
@@ -496,9 +499,7 @@ def test_what_a_program_puts_in_the_place_of_the_name_is_judged(
 
 def test_the_value_is_judged_whatever_a_class_calls_it() -> None:
     class Keeps:
-        @cached_property
-        def _value_(self) -> int:
-            return 0
+        _value_ = 0
 
     class Marked(Keeps, Enum):
         ONE = 1
@@ -666,10 +667,12 @@ def test_what_a_slot_of_a_choice_holds_is_judged(place: str) -> None:
             wrong.append((held, holds, answer))
     assert not wrong, wrong
     holds, fixed, answer = judged(filled(bases(), name, ("a", 1, frozenset({2}))))
-    claim = holds is True and fixed is True
+    # A class with a ``cached_property`` is refused, whatever it holds.
+    stays = place != "under a cached property"
+    claim = holds is stays and fixed is stays
     assert claim, (holds, fixed, answer)
     claim = answer.startswith("DefinitionError")
-    assert not claim, answer
+    assert claim is not stays, answer
 
 
 def test_a_slot_under_a_slot_or_an_attribute_of_the_name_is_judged() -> None:
@@ -1011,17 +1014,13 @@ def test_what_is_put_on_a_choice_after_the_declaration_stays_the_programs() -> N
     class Made(Enum):
         ONE = 1
 
-        @cached_property
-        def tags(self) -> list[int]:
-            return []
-
     one = Made.ONE
     declared = (
         gives(Member, "a", gives(ChoiceField, choices=Made)),
         gives(Member, "a", AnyKind(Made), default=one),
     )
-    cast("list[int]", gives(getattr, one, "tags")).append(1)
     gives(setattr, one, "label", [])
+    cast("list[int]", gives(getattr, one, "label")).append(1)
     for made in declared:
         claim = said(made.validate, one) == "made"
         assert claim
@@ -1423,6 +1422,199 @@ def test_what_a_value_of_python_was_given_is_asked(place: str, given: str) -> No
     assert answer is False
 
 
+class Marker(str):
+    """A name of its own, with room in a slot and for attributes."""
+
+    __slots__ = ("__dict__", "first")
+
+
+def marker(held: object, *, in_slot: bool = False, text: str = "S") -> Marker:
+    name = Marker(text)
+    setattr(name, "first" if in_slot else "allowed", held)
+    return name
+
+
+def with_the_name(name: str) -> type[Enum]:
+    return cast("type[Enum]", Enum("Size", [(name, 1)]))
+
+
+def with_an_attribute_named(name: str) -> type[Enum]:
+    """An enumeration whose choice has an attribute under this name."""
+
+    class Made(Enum):
+        ONE = 1
+
+        def __init__(self, _: int) -> None:
+            setattr(self, name, 1)
+
+    return Made
+
+
+def named_by_a_choice(held: object) -> type[Enum]:
+    """An enumeration whose choice takes another choice as its name."""
+    other = cast("type[Enum]", StrEnum("Other", [("q", "q")]))
+    if held is not None:
+        next(iter(other)).__dict__["allowed"] = held
+    return with_the_name(cast("str", next(iter(other))))
+
+
+#: Names on a choice that keep something changeable.
+NAMES_THAT_CHANGE: dict[str, Callable[[], type[Enum]]] = {
+    "on the name": lambda: with_the_name(marker([5])),
+    "in a slot of the name": lambda: with_the_name(marker([5], in_slot=True)),
+    "deep under the name": lambda: with_the_name(marker((1, ([5],)))),
+    "on the name of an attribute": lambda: with_an_attribute_named(marker([5])),
+    "on a choice that is the name": lambda: named_by_a_choice([5]),
+}
+
+
+@pytest.mark.parametrize("name", NAMES_THAT_CHANGE)
+@pytest.mark.parametrize("where", WHERE)
+def test_what_a_name_on_a_choice_keeps_is_judged(where: str, name: str) -> None:
+    answer = WHERE[where](NAMES_THAT_CHANGE[name]())
+    assert not taken(answer), answer
+
+
+def second_name() -> type[Enum]:
+    """Two names for one choice: the second is kept by the class alone."""
+    return cast("type[Enum]", Enum("Size", [("S", 1), (marker([5], text="T"), 1)]))
+
+
+#: Names on a choice that keep nothing changeable.
+NAMES_THAT_STAY: dict[str, Callable[[], type[Enum]]] = {
+    "a plain name": lambda: with_the_name("S"),
+    "a name of its own": lambda: with_the_name(Marker("S")),
+    "with a fixed attribute": lambda: with_the_name(marker((1, "a"))),
+    "with a fixed slot": lambda: with_the_name(marker(1, in_slot=True)),
+    "of an attribute": lambda: with_an_attribute_named(marker(1)),
+    "a choice as the name": lambda: named_by_a_choice(None),
+    "a second name for a choice": second_name,
+}
+
+
+@pytest.mark.parametrize("name", NAMES_THAT_STAY)
+@pytest.mark.parametrize("where", WHERE)
+def test_a_name_that_keeps_nothing_changeable_is_taken(where: str, name: str) -> None:
+    answer = WHERE[where](NAMES_THAT_STAY[name]())
+    assert taken(answer), answer
+
+
+@pytest.mark.parametrize("where", ["choice field", "ready kind"])
+@pytest.mark.parametrize("held", [[5], 5], ids=["a list", "a number"])
+def test_the_name_of_a_named_combination_is_judged(where: str, held: object) -> None:
+    names = [("A", 1), ("B", 2), (marker(held, text="BOTH"), 3)]
+    answer = WHERE[where](cast("type[Enum]", Flag("Both", names)))
+    assert taken(answer) is (held == 5), answer
+
+
+def test_every_name_on_a_name_is_looked_at_and_the_value_too() -> None:
+    second = Marker("S")
+    second.first = 1
+    second.more = [5]  # type: ignore[attr-defined]  # it has room
+    attribute = marker(1)
+
+    class Holding(Enum):
+        ONE = 1
+
+        def __init__(self, _: int) -> None:
+            setattr(self, attribute, [])
+
+    for made in (with_the_name(second), Holding):
+        for where, ask in WHERE.items():
+            answer = ask(made)
+            claim = not taken(answer)
+            assert claim, (where, answer)
+
+
+class Remembered(cached_property):  # type: ignore[type-arg]  # another of the sort
+    pass
+
+
+def enumeration_keeping(*bases: type[object], **body: object) -> type[Enum]:
+    """Make an enumeration on these bases, with these names beside its one choice."""
+    body = {"ONE": "one", **body}
+    names = cast("dict[str, object]", EnumType.__prepare__("Kept", (*bases, Enum)))
+    for name, one in body.items():
+        names[name] = one
+    return cast("type[Enum]", EnumType("Kept", (*bases, Enum), names))
+
+
+def worked_out() -> object:
+    return cached_property(lambda _: (1,))
+
+
+#: Enumerations that keep a result on a choice once it is read; read or not.
+KEEPING: dict[str, Callable[[], type[Enum]]] = {
+    "its own": lambda: enumeration_keeping(later=worked_out()),
+    "of text": lambda: enumeration_keeping(str, later=worked_out()),
+    "of another sort": lambda: enumeration_keeping(later=Remembered(lambda _: (1,))),
+    "from a mixin": lambda: enumeration_keeping(
+        type("Mixin", (), {"later": worked_out()}), str
+    ),
+    "from the base of a mixin": lambda: enumeration_keeping(
+        type("Mixin", (type("Base", (), {"later": worked_out()}),), {})
+    ),
+}
+
+#: The roads of a value that is given while the program runs, and of a type.
+GIVEN_LATER: dict[str, Callable[[type[Enum]], bool]] = {
+    "value": lambda made: gives(cannot_change, next(iter(made))),
+    "in a tuple": lambda made: gives(cannot_change, (1, (next(iter(made)),))),
+    "part of a data class": lambda made: gives(
+        cannot_change, Frozen(1, next(iter(made)), 3)
+    ),
+    "type of values": lambda made: gives(makes_unchangeable, made),
+}
+
+
+@pytest.mark.parametrize("kept", KEEPING)
+@pytest.mark.parametrize("where", [*WHERE, *GIVEN_LATER])
+def test_an_enumeration_that_keeps_a_result_is_refused_wherever_it_stands(
+    where: str, kept: str
+) -> None:
+    made = KEEPING[kept]()
+    answer = (
+        GIVEN_LATER[where](made) if where in GIVEN_LATER else taken(WHERE[where](made))
+    )
+    assert answer is False
+
+
+class Looked(Enum):
+    """What an enumeration may compute and keeps nothing on its choices."""
+
+    ONE = 1
+
+    @property
+    def listed(self) -> list[int]:
+        return [self.value]
+
+    @cache  # a table of the program's own, beside the value
+    def counted(self) -> list[int]:
+        return [self.value]
+
+
+@dataclass(frozen=True)
+class LookedToo:
+    one: int = 1
+
+    @cache  # noqa: B019  # the same table beside a data class
+    def counted(self) -> list[int]:
+        return [self.one]
+
+
+@pytest.mark.parametrize("where", [*WHERE, *GIVEN_LATER])
+def test_what_keeps_nothing_on_a_choice_is_taken(where: str) -> None:
+    gives(Looked.ONE.counted)
+    answer = (
+        GIVEN_LATER[where](Looked)
+        if where in GIVEN_LATER
+        else taken(WHERE[where](Looked))
+    )
+    assert answer is True
+    claim = gives(makes_unchangeable, LookedToo)
+    assert claim is True
+
+
 def test_classes_that_only_have_the_name() -> None:
     wrong = []
     for value in (
@@ -1658,13 +1850,10 @@ def test_a_result_that_a_choice_kept_is_judged_when_declared() -> None:
         def listed(self) -> list[int]:
             return [self.value]
 
-    before = gives(ChoiceField, choices=Reckoning)
+    answer = said(ChoiceField, choices=Reckoning)
+    claim = answer == REFUSED
+    assert claim, answer
     claim = Reckoning.ONE.listed == [1]
-    assert claim
-    # The field made before goes on; a new one judges what is kept by now.
-    claim = gives(
-        eq, gives(before.validate, Reckoning.ONE), gives(Accepted, Reckoning.ONE)
-    )
     assert claim
     answer = said(ChoiceField, choices=Reckoning)
     claim = answer == REFUSED
