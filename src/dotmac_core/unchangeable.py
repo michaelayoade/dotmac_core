@@ -10,6 +10,7 @@ from types import MemberDescriptorType
 from typing import Final, Protocol, TypeGuard, final, runtime_checkable
 from uuid import UUID
 
+from dotmac_core.fields import Field as KindOfField
 from dotmac_core.fields import is_class
 
 #: Python's types whose values never change, and hold nothing else.
@@ -74,6 +75,25 @@ class Spelling:
     def __init__(self) -> None:
         """Refuse: what is in it is not judged here."""
         msg = "only Link makes a spelling"
+        raise TypeError(msg)
+
+
+@final
+@dataclass(frozen=True, slots=True)
+class Said:
+    """What a kind said of itself when it was declared, after it was judged.
+
+    Nothing is looked into here, so only ``check_kind`` makes one.
+    """
+
+    value_type: type[object]
+    written_type: type[object]
+    basic: KindOfField[object, object]
+    takes_null: bool
+
+    def __init__(self) -> None:
+        """Refuse: what is in it is not judged here."""
+        msg = "only check_kind makes it"
         raise TypeError(msg)
 
 
@@ -369,7 +389,7 @@ def _inside(value: object) -> tuple[object, ...] | None:
         # stands on is not something put there.
         below = _in_bases(value)
         return None if below is None else (*below, *_kept_under(value, "_value_"))
-    if type(value) is Spelling:
+    if type(value) is Spelling or type(value) is Said:
         return ()
     if _is_one_of(type(value), _FIXED_TOO) or is_class(value):
         return ()

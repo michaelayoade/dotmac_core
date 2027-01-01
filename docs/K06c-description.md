@@ -69,9 +69,9 @@ as given, so two ways of writing the same accent are two names, as
 from data may be a company's own. `repr` of a constraint shows the name only, since
 Python can't show every value. A `Member` shows itself as K04 made it.
 
-Making a description and reading it asks no kind to judge and does no I/O. One
-answer of a member is not the description's own: `takes_null` asks the kind about
-`None` each time, as K04 decided.
+Making a description and reading it asks no kind and does no I/O. What a member says was
+asked when it was declared. Only `validate` asks the kind, so a null that it foretells is
+refused where the kind's own rule has changed.
 
 An extension only adds: among `Description(full).fields`, those without a source are exactly
 those of `Description(NODE).fields`, in the same order, and `Schema.extended` puts the added

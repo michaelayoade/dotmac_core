@@ -86,10 +86,13 @@ _OURS: Final[tuple[type[object], ...]] = (
 )
 
 
+#: What is said of a kind that takes null of itself.
+_CHOSEN: Final = "null is chosen when the kind is used"
+
+
 def _check_made(code: str, made: Field[object, object]) -> None:
-    check_kind(code, made)
-    if isinstance(judge(made, None), Accepted):
-        raise DefinitionError(code, "null is chosen when the kind is used")
+    if check_kind(code, made).takes_null:
+        raise DefinitionError(code, _CHOSEN)
 
 
 def _is_dictionary(settings: object) -> TypeGuard[dict[object, object]]:
@@ -188,6 +191,9 @@ class ReadyKind[T, F](KeepsIdentity):
         said, takes_null = asked
         if said:
             return Rejected(tuple(UnknownField(name) for name in said))
+        # It was judged when this was made; null may not have come in since.
+        if not takes_null and isinstance(judge(self.ready, None), Accepted):
+            raise DefinitionError(self.code, _CHOSEN)
         return _wrapped(self.ready, null=takes_null)
 
 
