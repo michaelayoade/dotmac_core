@@ -31,8 +31,8 @@ from test_kind_asked_once import USED, kept_body, make, pair_body, watched
 
 from dotmac_core import declared as declared_module
 from dotmac_core import schema as schema_module
-from dotmac_core.declared import Declared, field
-from dotmac_core.fields import Accepted, FieldType, Rejected
+from dotmac_core.declared import Declaration, Declared, field
+from dotmac_core.fields import MISSING, Accepted, FieldType, Rejected
 from dotmac_core.nullable import Nullable
 from dotmac_core.record import values_of
 from dotmac_core.schema import Record, schema_of
@@ -532,3 +532,37 @@ def test_read_by_lets_out_the_very_exception_that_is_none(where: str) -> None:
         out.append(raised)
     claim = out == [stop]
     assert claim, out
+
+
+# Written by the rule reviewer of DEC-058, and adapted here to the linters only.
+def with_only(body: dict[str, object], name: str) -> dict[str, object]:
+    one = copy.copy(body)
+    for other in ("a", "b", "c"):
+        if other != name:
+            del one[other]
+    written = cast("dict[str, object]", body["__annotations__"])
+    one["__annotations__"] = {name: written[name]}
+    return one
+
+
+def test_a_class_refused_at_its_third_declaration_has_used_neither_other() -> None:
+    body = kept_body()
+    used = body.pop("a")
+    kind = cast("FieldType[int, str]", TextField(max_length=3))
+    place = used.place  # type: ignore[attr-defined]
+    for name in ("b", "c"):
+        body[name] = gives(Declaration, kind, MISSING, place, "")
+    body["a"] = used
+    body["__annotations__"] = {
+        "b": Declared[str],
+        "c": Declared[str],
+        "a": Declared[int],
+    }
+    last = with_only(body, "a")
+    # ``a`` is used while its own kind is asked, so the claim finds it, as the third.
+    MEANWHILE.append(lambda: make(last))
+    claim = said(make, body)
+    assert claim == USED
+    for name in ("b", "c"):
+        claim = said(make, with_only(body, name))
+        assert claim == "made", (name, claim)
