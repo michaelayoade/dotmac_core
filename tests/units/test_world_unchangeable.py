@@ -2167,6 +2167,7 @@ LOOKED_UP: dict[str, dict[str, object]] = {
     "time": {"tzinfo": None},
     "Spelling": {},
     "Said": {"basic": 1},
+    "Enum": {},
 }
 
 
@@ -2216,6 +2217,8 @@ def carried_by_one_named_frozenset() -> None:
 
 def type_named_str() -> None:
     claim = gives(makes_unchangeable, by_name("str")) is False
+    assert claim
+    claim = gives(makes_unchangeable, by_name("Enum")) is False
     assert claim
 
 
@@ -2296,6 +2299,32 @@ def a_choice_named_by_a_class_named_str() -> None:
     assert claim
 
 
+def beside_a_mark_of_its_own_cached_property() -> None:
+    mark = cast("Callable[[object], object]", own_cached_property())(lambda _: 1)
+    data = make_dataclass("Data", [], namespace={"label": mark}, frozen=True)
+    claim = gives(cannot_change, data()) is True
+    assert claim
+
+
+def a_choice_stays(base: type[object], *built: object) -> None:
+    """Judge a choice on classes that are only named like Python's: it stays."""
+    made = standing_on(base, *built, made_by=EnumByName)
+    claim = gives(cannot_change, next(iter(made))) is True
+    assert claim
+
+
+def on_a_class_named_tuple() -> None:
+    a_choice_stays(by_name("tuple"))
+
+
+def a_day_on_a_class_named_tuple() -> None:
+    a_choice_stays(ByName("Under", (by_name("tuple"), datetime), {}), 2026, 1, 1)
+
+
+def an_hour_on_a_class_named_datetime() -> None:
+    a_choice_stays(ByName("Under", (by_name("datetime"), time), {}), 1)
+
+
 #: Each further place where a class is looked up, with one that compares by name.
 NAMESAKES = (
     beside_its_own_cached_property,
@@ -2310,6 +2339,10 @@ NAMESAKES = (
     a_namesake_as_the_class_of_a_choice,
     under_a_name_of_a_class_named_str,
     a_choice_named_by_a_class_named_str,
+    beside_a_mark_of_its_own_cached_property,
+    on_a_class_named_tuple,
+    a_day_on_a_class_named_tuple,
+    an_hour_on_a_class_named_datetime,
 )
 
 
