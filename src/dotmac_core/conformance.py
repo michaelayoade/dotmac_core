@@ -273,7 +273,9 @@ def problems[T, F](
     wrong: tuple[object, ...],
     not_made_again: tuple[type[object], ...] = (),
 ) -> tuple[str, ...]:
-    """Name every rule that the kind breaks; an honest one gives nothing.
+    """Name every broken rule that can be tried; an honest kind gives nothing.
+
+    Inside ``Nullable``, the field that it holds is the one to give.
 
     ``not_made_again`` names the data classes whose values can't be made again from
     their parts. What can go wrong inside such a value, the author shows in ``wrong``.

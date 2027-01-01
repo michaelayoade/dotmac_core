@@ -1299,6 +1299,7 @@ def test_a_number_that_is_none_is_the_same_when_put_back() -> None:
     assert said_ == MORE
 
 
+@pytest.mark.usefixtures("time_limit")
 def test_a_value_that_holds_itself_is_the_same_when_made_again() -> None:
     good = Numbered(1, Loop())
     kind = Judging(Numbered, "number only")
