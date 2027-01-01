@@ -74,6 +74,7 @@ from dotmac_core.unchangeable import (
     cannot_change,
     carried,
     holds_only_fixed,
+    is_fixed_as_declared,
     makes_unchangeable,
 )
 from dotmac_core.uuid_field import UuidField
@@ -198,6 +199,7 @@ def unchangeable(w: SimpleNamespace) -> Right:
         "cannot_change": plain(cannot_change, value=1),
         "makes_unchangeable": plain(makes_unchangeable, kind=type(w.number)),
         "carried": plain(carried, value=(1,)),
+        "is_fixed_as_declared": plain(is_fixed_as_declared, value=(1,)),
     }
 
 
@@ -396,16 +398,19 @@ ROWS = (
         "unchangeable",
         {
             "Spelling": {"alias"},
+            "Said": {"value_type", "written_type", "basic", "takes_null"},
             "holds_only_fixed": set(),
             "cannot_change": set(),
             "makes_unchangeable": set(),
             "carried": set(),
+            "is_fixed_as_declared": set(),
         },
         {
             "holds_only_fixed": "choice",
             "cannot_change": "value",
             "makes_unchangeable": "kind",
             "carried": "value",
+            "is_fixed_as_declared": "value",
         },
         unchangeable,
     ),
