@@ -43,9 +43,21 @@ assert record_from(Plant, None) == Rejected((WrongType(),))
 assert record_from(Plant, {1: "Fern"}) == Rejected((WrongType(),))
 ```
 
-The answer is `Accepted(value)` or `Rejected(errors)`, with everything wrong at once. A schema that doesn't extend the record's own raises `DefinitionError`. An error is a `SchemaFault`: `Refused`, `UnknownField`, or `WrongType` for no mapping or a key that is no text.
+The answer is `Accepted(value)` or `Rejected(errors)`, with everything wrong at once. A schema that doesn't extend the record's own raises `DefinitionError`. A mapping is read by `[name]`, once; what it raises is its own. An error is a `SchemaFault`: `Refused`, `UnknownField`, or `WrongType` for no mapping or a key that is no text.
 
-The kinds, their settings and faults (named settings; `minimum` and `maximum` may be left out; each also has `Absence`: `IsMissing`, `IsNull`, `WrongType`). `text_field`: `TextField(max_length, min_length=1)`, `str` of one line, `TextFault` (`IsEmpty`, `ForbiddenCharacter`, `TooShort`, `TooLong`). `integer_field`: `IntegerField(minimum, maximum)`, 64-bit `int`, `IntegerFault`. `decimal_field`: `DecimalField(max_digits, decimal_places, minimum, maximum)`, `DecimalFault`, whose `DigitFault` is `NotFinite`, `TooManyWholeDigits` or `TooManyPlaces`. `date_field`: `DateField(minimum, maximum)`, `DateFault`. `datetime_field`: `DateTimeField(minimum, maximum)` of `datetime.UTC` itself, `DateTimeFault` with `NotUtc`. The limits of these faults are `TooSmall` and `TooLarge`. `boolean_field`: `BooleanField()`, `BooleanFault`. `uuid_field`: `UuidField()`, `UuidFault`. `choice_field`: `ChoiceField(choices)` of an `Enum`, `ChoiceFault`. `nullable`: `Nullable(kind)`. A declaration refuses an enumeration or data class with a `cached_property`, and an enumeration with a name of a class that has one: write a `property`.
+The kinds, with settings, type of the value and faults. Settings are named; `minimum` and `maximum` may be left out, and break as `TooSmall` and `TooLarge`. Each also has `Absence`: `IsMissing`, `IsNull`, `WrongType`.
+
+- `text_field`: `TextField(max_length, min_length=1)`, `str` of one line; `TextFault`: `IsEmpty`, `ForbiddenCharacter`, `TooShort`, `TooLong`.
+- `integer_field`: `IntegerField(minimum, maximum)`, `int` of 64 bits; `IntegerFault`.
+- `decimal_field`: `DecimalField(max_digits, decimal_places, minimum, maximum)`, `Decimal`; `DecimalFault`, whose `DigitFault` is `NotFinite`, `TooManyWholeDigits` or `TooManyPlaces`.
+- `date_field`: `DateField(minimum, maximum)`, `date`; `DateFault`.
+- `datetime_field`: `DateTimeField(minimum, maximum)`, `datetime` in `datetime.UTC` itself; `DateTimeFault`, with `NotUtc`.
+- `boolean_field`: `BooleanField()`, `bool`; `BooleanFault`.
+- `uuid_field`: `UuidField()`, `UUID`; `UuidFault`.
+- `choice_field`: `ChoiceField(choices)`, a member of that `Enum`; `ChoiceFault`.
+- `nullable`: `Nullable(kind)`, the kind's type or `None`.
+
+A declaration refuses an enumeration or data class with a `cached_property`, and an enumeration with a name of a class that has one: write a `property`.
 
 ## Fields that others add
 
@@ -70,7 +82,7 @@ assert part_of(answer.value, "water", Watering).days == 3
 ## Fields made from data
 
 ```python
-from dotmac_core.kinds import BUILT_IN, Kinds
+from dotmac_core.kinds import BUILT_IN, Kinds, ReadyKind
 
 built = Kinds(BUILT_IN).build("text", {"max_length": 9}, null=True)
 assert isinstance(built, Accepted)
@@ -114,15 +126,16 @@ class EvenField(FieldType[int, Absence | NotEven]):
 
 
 assert problems(EvenField(), good=(0, 4), wrong=(3,)) == ()
+mine = Kinds((*BUILT_IN, ReadyKind("garden.even", EvenField())))
 ```
 
 Use it as `field(EvenField())`. A setting is one more line, such as `most: int = 100`; refuse a wrong one in `__post_init__` with `DefinitionError(setting, rule)`. `validate` takes any object. What a kind says of itself (`value_type`, written type, `basic`, null) is asked at the declaration and kept (K05.1a): let `validate` answer from the settings alone. `problems` returns a text for each fault, but misses one that holds the refused value.
 
-To let data choose it, add `ReadyKind` or `KindWithSettings` to `Kinds` (K05.1c). `values_of(record).read_by("own.count", EvenField())` asks the kind again about a value that isn't null, and raises `TypeError` if it refuses.
+To let data choose it, put it into `Kinds` as above, or as a `KindWithSettings` (K05.1c). `values_of(record).read_by("own.count", EvenField())` asks the kind again about a value that isn't null, and raises `TypeError` if it refuses.
 
 ## Wrong kinds
 
-A mistake in a kind is a typed answer too: another type, null where it wasn't taken, no proper answer or an `Exception` is `WrongType`. A kind that raises while it says what it is, or contradicts itself, is a `DefinitionError` when declared and a `TypeError` in `read_by`. A `DefinitionError(setting, rule)` from a `make` is that `WrongSetting`; any other `Exception` is one of `settings`.
+A mistake in a kind is a typed answer too: another type, null where it wasn't taken, no proper answer or an `Exception` is `WrongType`. A kind that raises while it says what it is, or contradicts itself, is a `DefinitionError` when declared and a `TypeError` in `read_by`. A `DefinitionError(setting, rule)` from a `make` is that `WrongSetting`; any other `Exception` is a `WrongSetting` whose `setting` is `"settings"`.
 
 ```python
 @dataclass(frozen=True)
@@ -149,6 +162,14 @@ assert record_from(Counted, {"count": 1}) == Rejected((wrong,))
 
 ## What is promised
 
-These names and those in the list of kinds, as the papers K01.1 to K05.1c describe them (`docs` in the source, `github.com/michaelayoade/dotmac_core`). Others are internal. `schema`: `Record`, `Schema`, `Member`, `schema_of`, `Refused`, `UnknownField`, `SchemaFault`, `RecordError`. `conformance`: `problems`. `fields`: `FieldType`, `Field`, `Accepted`, `Rejected`, `DefinitionError`, `MISSING`, `Missing`, `Absence`, `IsMissing`, `IsNull`, `WrongType`, `TooSmall`, `TooLarge`, `absence`. `declared`: `Declared`, `field`, `is_declared`. `record`: `record_from`, `values_of`, `part_of`. `values`: `Values`, `Value`. `kinds`: `Kinds`, `Kind`, `ReadyKind`, `KindWithSettings`, `BUILT_IN`, `Built`, `KindFault`, `UnknownKind`, `WrongSetting`.
+These names and those in the list of kinds, as the papers K01.1 to K05.1c describe them (`docs` in the source, `github.com/michaelayoade/dotmac_core`). Others are internal.
+
+- `schema`: `Record`, `Schema`, `Member`, `schema_of`, `Refused`, `UnknownField`, `SchemaFault`, `RecordError`
+- `conformance`: `problems`
+- `fields`: `FieldType`, `Field`, `Accepted`, `Rejected`, `DefinitionError`, `MISSING`, `Missing`, `Absence`, `IsMissing`, `IsNull`, `WrongType`, `TooSmall`, `TooLarge`, `absence`
+- `declared`: `Declared`, `field`, `is_declared`
+- `record`: `record_from`, `values_of`, `part_of`
+- `values`: `Values`, `Value`
+- `kinds`: `Kinds`, `Kind`, `ReadyKind`, `KindWithSettings`, `BUILT_IN`, `Built`, `KindFault`, `UnknownKind`, `WrongSetting`
 
 0.1.x only repairs: no promise gets narrower, and no fault type, `FieldType` or `BUILT_IN` gets anything new. From 0.2 on, the changes say what breaks and how to move. The built-in kinds keep their codes and settings. **Changes:** 0.1.0, the first version.
