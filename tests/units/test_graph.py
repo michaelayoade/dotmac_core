@@ -4692,6 +4692,7 @@ SAID = (
     "both",
     "the lower revision",
     "too long to show",
+    "too long to show, by a way back",
     "another class",
     "another class, said by the higher name",
     "another class, said by both",
@@ -4716,6 +4717,10 @@ def said_case(case: str) -> tuple[tuple[Structure, ...], str]:
             "too long to show": (
                 (owned_at(item_in(HUGE)),),
                 f"{OLD} int, as sample.item.node says",
+            ),
+            "too long to show, by a way back": (
+                (back_at(item_in(HUGE)),),
+                f"{OLD} int, as sample.node.items says",
             ),
             "another class": ((owned_at(other),), f"{ELSE} sample.item.node"),
             "another class, said by the higher name": (
@@ -4880,3 +4885,78 @@ def test_an_extension_of_an_absent_target_is_judged_once_it_is_there() -> None:
 def test_a_graph_matches_by_no_place() -> None:
     got = gives(getattr, Graph, "__match_args__")
     assert got == ()
+
+
+def test_the_targets_revision_too_long_to_show_is_told_of_a_way_back() -> None:
+    node = stale(Node(), "sample.node", HUGE)
+    back = new_way(node, "items", the_item(), by=Item().node)
+    assert refused((the_node(), the_item()), (back,)) == told(
+        "sample.node",
+        "must be described in revision 1, not int, as sample.node.items says",
+    )
+
+
+def test_g12_each_order_of_extensions_is_one_graph_whatever_is_given() -> None:
+    plain = gives(schema_of, Plain())
+    alpha, beta = added("alpha"), added("beta")
+    extended = (
+        gives(lambda: plain.extended("alpha", alpha).extended("beta", beta)),
+        gives(lambda: plain.extended("beta", beta).extended("alpha", alpha)),
+    )
+    structures = (node_tree(), owned_item(), items_back())
+    absent = frozenset({"alpha", "beta"})
+    for schema in extended:
+        one = new_define("sample.plain", 1, Plain(), schema=schema).doctype
+        want = graph((one, the_item(), the_node()), structures, absent)
+        for kinds in permutations((one, the_item(), the_node())):
+            here = new_registry((new_owner("sample", kinds),))
+            for order in permutations(structures):
+                made = gives(Graph, here, order, absent)
+                same = gives(lambda: made == want)  # noqa: B023  # called at once, in the loop
+                assert same
+
+
+def test_r4a_either_of_two_records_of_one_name_is_written_as_its_class() -> None:
+    def classes() -> type:
+        def build() -> type:
+            class Both(Record):
+                one: Declared[Ref[Tag()]] = field(Link("sample.tag", Ref[Tag()]))
+                two: Declared[Ref[Doubled()]] = field(
+                    Link("sample.second", Ref[Doubled()])
+                )
+
+            return Both
+
+        return gives(build)
+
+    both = new_define("sample.both", 1, classes()).doctype
+    second = new_define("sample.second", 1, Doubled()).doctype
+    made = graph((the_node(), the_item(), the_tag(), second, both))
+    got = [one for one in ends(made) if one[0] == "sample.both"]
+    assert got == [
+        ("sample.both", "one", "sample.tag"),
+        ("sample.both", "two", "sample.second"),
+    ]
+
+
+@pytest.mark.parametrize("make", [Hostile, huge], ids=["cannot be shown", "huge"])
+def test_r7a_a_name_that_cannot_be_shown(make: Callable[[], object]) -> None:
+    names = frozenset({make()})
+    answer = said(Graph, registry(the_node(), the_item()), (), names)
+    assert answer == told("may_be_absent", "must be a frozen set of names")
+
+
+@pytest.mark.parametrize("state", list(THREE))
+@pytest.mark.parametrize("case", NOT_LINKS)
+def test_r11_an_added_reference_that_is_no_link(case: str, state: str) -> None:
+    there, absent = THREE[state]
+    carrier = not_a_link(case)
+
+    def build() -> AnyDocType:
+        extra = schema_of(carrier.record)
+        schema = schema_of(Node()).extended("alpha", extra)
+        return new_define("sample.node", 1, Node(), schema=schema).doctype
+
+    kinds = (gives(build), the_item())
+    kinds = (*kinds, measure_point()) if there else kinds
+    assert refused(kinds, absent=absent) == told("sample.node.alpha.home", NOT_A_LINK)
