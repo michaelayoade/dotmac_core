@@ -1,12 +1,12 @@
 """What can't change once it was made: the settings of a field, and values."""
 
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Iterator, Mapping
 from dataclasses import Field, dataclass, fields
 from datetime import date, datetime, time, timedelta, timezone
 from decimal import Decimal
 from enum import Enum
 from functools import cached_property
-from types import MemberDescriptorType
+from types import BuiltinFunctionType, MemberDescriptorType
 from typing import Final, Protocol, TypeGuard, final, runtime_checkable
 from uuid import UUID
 
@@ -34,6 +34,18 @@ _LATER: Final[type[object]] = cached_property
 _read: Final[Callable[[MemberDescriptorType, object, type[object]], object]] = (
     MemberDescriptorType.__get__
 )
+#: Classes of Python, written in C, that keep nothing or what can be asked for.
+_STAYS: Final[tuple[type[object], ...]] = (
+    *_FIXED,
+    *_FIXED_TOO,
+    datetime,
+    time,
+    tuple,
+    frozenset,
+)
+#: What a base of Python's own keeps is asked of that base, past the program.
+_walker: Final[Callable[[object, str], Callable[[object], Iterator[object]]]] = getattr
+_reader: Final[Callable[[object, str], Callable[[object], object]]] = getattr
 _names_in: Final[Callable[[object, str, dict[str, object]], dict[str, object]]] = (
     getattr
 )
@@ -143,14 +155,43 @@ def _is_pythons(choice: Enum, name: str, value: object) -> bool:
     return name == "_name_" and any(value is one for one in known)
 
 
-def _on_choice(choice: Enum) -> tuple[object, ...]:
-    """Give all that a choice keeps at this moment: value, attributes and slots.
+def _in_bases(choice: Enum) -> tuple[object, ...] | None:
+    """Give what the classes under a choice keep for it; ``None`` if it can change.
+
+    A class written in C makes its values itself and keeps them out of sight. So
+    one that isn't known to keep nothing, or what can be asked for, may change:
+    a list, a dictionary, a set and whatever stands on them.
+    """
+    kind: type[object] = type(choice)
+    for base in kind.__mro__:
+        made_in_c = type(_held_by(base).get("__new__")) is BuiltinFunctionType
+        if made_in_c and not _is_one_of(base, _STAYS):
+            return None
+    for base in (tuple, frozenset):
+        if issubclass(kind, base):
+            return tuple(_walker(base, "__iter__")(choice))
+    for base in (datetime, time):
+        if issubclass(kind, base):
+            zone = _reader(_held_by(base)["tzinfo"], "__get__")(choice)
+            if zone is not None and type(zone) is not timezone:
+                return None
+    return ()
+
+
+def _on_choice(choice: Enum) -> tuple[object, ...] | None:
+    """Give all that a choice keeps at this moment: bases, value, attributes, slots.
 
     A result that a ``cached_property`` has kept by now is an attribute like any
     other.
     """
+    below = _in_bases(choice)
+    if below is None:
+        return None
     kept = (*_held_by(choice).items(), *_in_slots(choice))
-    return tuple(one for name, one in kept if not _is_pythons(choice, name, one))
+    return (
+        *below,
+        *(one for name, one in kept if not _is_pythons(choice, name, one)),
+    )
 
 
 def _walk(value: object, inside: Callable[[object], tuple[object, ...] | None]) -> bool:
@@ -234,9 +275,13 @@ def carried(value: object) -> dict[object, object]:
 def _inside(value: object) -> tuple[object, ...] | None:
     """Give what a value holds; ``None`` if it can change itself."""
     if _is_choice(value):
-        # What the program puts on a choice afterwards is its own.
+        # What the program puts on a choice afterwards is its own; what its class
+        # stands on is not something put there.
+        below = _in_bases(value)
+        if below is None:
+            return None
         kept = (*_held_by(value).items(), *_in_slots(value))
-        return tuple(one for name, one in kept if name == "_value_")
+        return (*below, *(one for name, one in kept if name == "_value_"))
     if type(value) is Spelling:
         return ()
     if _is_one_of(type(value), _FIXED_TOO) or is_class(value):
