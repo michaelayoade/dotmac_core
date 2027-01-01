@@ -213,8 +213,11 @@ def _in_chosen(value: object) -> tuple[object, ...] | None:
     return _on_choice(value) if _is_choice(value) else _in_python(value)
 
 
-def holds_only_fixed(choice: Enum) -> bool:
-    """Judge a choice of a ``ChoiceField``: Python's fixed values and choices only."""
+def holds_only_fixed(choice: object) -> bool:
+    """Judge what a ``ChoiceField`` takes: Python's fixed values and choices only.
+
+    Its choices are given together, so each thing is looked at once.
+    """
     return _walk(choice, _in_chosen)
 
 
@@ -317,6 +320,6 @@ def makes_unchangeable(kind: object) -> bool:
     if not is_class(kind):
         return False
     if issubclass(kind, Enum):
-        return all(map(is_fixed_as_declared, kind.__members__.values()))
+        return is_fixed_as_declared(tuple(kind.__members__.values()))
     python = _FIXED + _FIXED_TOO + (datetime, time, timezone, UUID, tuple, frozenset)
     return _is_one_of(kind, python) or _parts(kind) is not None

@@ -2,7 +2,7 @@
 
 from collections.abc import Iterator, Mapping, MutableMapping
 from contextlib import suppress
-from dataclasses import KW_ONLY, dataclass, replace
+from dataclasses import KW_ONLY, dataclass
 from types import MappingProxyType
 from typing import (
     Final,
@@ -206,6 +206,22 @@ class Member(KeepsIdentity):
         return type(value) is self.value_type and cannot_change(value)
 
 
+def _under(member: Member, source: str) -> Member:
+    """Give a judged member under another source, without judging it again.
+
+    What came to a choice since the declaration is the program's own.
+    """
+    made = object.__new__(Member)
+    for name, value in (
+        ("name", member.name),
+        ("field", member.field),
+        ("default", member.default),
+        ("source", source),
+    ):
+        object.__setattr__(made, name, value)
+    return made
+
+
 @final
 @dataclass(frozen=True, slots=True)
 class Schema:
@@ -237,14 +253,12 @@ class Schema:
             raise DefinitionError(source, "is already a source")
         if any(member.source for member in more.members):
             raise DefinitionError(source, "must not have sources itself")
-        added = tuple(replace(one, source=source) for one in more.members)
+        added = tuple(_under(one, source) for one in more.members)
         return Schema(self.name, self.members + added)
 
     def part(self, source: str) -> tuple[Member, ...]:
         """Give the members of one source as they were declared there."""
-        return tuple(
-            replace(one, source="") for one in self.members if one.source == source
-        )
+        return tuple(_under(one, "") for one in self.members if one.source == source)
 
     def validate(self, given: object) -> Accepted[Values] | Rejected[SchemaFault]:
         """Say whether the values may be used, and if not, everything wrong."""
