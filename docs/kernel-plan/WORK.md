@@ -10,7 +10,7 @@ A builder delivers the contract in the third column. The next two columns are mi
 
 | ID | After | Deliverable | Must succeed | Must refuse or contain | State |
 |---|---|---|---|---|---|
-| K05.1a | K05 | [Field declaration contract](K05.1.md) | An external frozen Point field creates a typed record and returns its own typed fault | Unknown or mutable field, including inside Nullable, fails at declaration | Reopened, narrowly: [D-119](DEFECTS.md), one rule of `unchangeable.py`; before: [accepted](evidence/K05.1a.md) |
+| K05.1a | K05 | [Field declaration contract](K05.1.md) | An external frozen Point field creates a typed record and returns its own typed fault | Unknown or mutable field, including inside Nullable, fails at declaration | Reopened, narrowly: [D-119](DEFECTS.md), [D-120](DEFECTS.md) and [D-121](DEFECTS.md), what a choice holds and what is compared; before: [accepted](evidence/K05.1a.md) |
 | K05.1b | K05.1a | Written and runtime types | A typed pair of integers round-trips with the exact declared type in both checkers | Wrong element, arity, wider type, bool as integer at runtime and bad default | [Accepted](evidence/K05.1b.md) |
 | K05.1c | K05.1b | Consumer conformance kit and installed-package proof | Build a separate provider after freezing the wheel. Validate native, contributed and data-defined uses identically | Duplicate code, unapproved provider, unknown data kind and leakage across two assemblies | [Accepted](evidence/K05.1c.md) |
 | K06a | K05.1c | Immutable DocType descriptor | Resolve a stable qualified key and revision to the exact Record and schema with no I/O | Bad key, non-record, zero revision or mismatched schema | [Accepted](evidence/K06a.md) |
