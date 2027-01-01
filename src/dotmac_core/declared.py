@@ -2,6 +2,7 @@
 
 from abc import abstractmethod
 from dataclasses import dataclass
+from dataclasses import field as part
 from inspect import currentframe
 from typing import Final, Protocol, Self, TypeGuard, final, overload, override
 
@@ -33,9 +34,12 @@ class Declaration[Given, Taken](KeepsIdentity):
     place: object
     #: Python fills this in when the class is made.
     name: str = ""
+    #: The class of its values as its member keeps it: written once, by the class
+    #: that was made of this declaration.
+    _of: type[object] | None = part(init=False, repr=False, compare=False, default=None)
 
     def __set_name__(self, owner: type[object], name: str) -> None:
-        """Learn the name, once: a second use is refused by the class itself."""
+        """Learn the first name; the class that is made writes the one it uses."""
         if not self.name:
             object.__setattr__(self, "name", name)
 
@@ -60,7 +64,7 @@ class Declaration[Given, Taken](KeepsIdentity):
 
     def _is_mine(self, value: object) -> TypeGuard[Given]:
         # Its field accepted it before; this proves the type to the type checkers.
-        return value is None or type(value) is self.field.value_type
+        return value is None or type(value) is self._of
 
     def __set__(self, record: object, value: Taken) -> None:
         """Refuse: a record is never changed."""
