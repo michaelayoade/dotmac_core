@@ -1,0 +1,37 @@
+Outside catalogue consumer on the repaired trial wheel of 7285104 (a trial, not a release).
+PROVISIONAL: K08b is not yet accepted. Synthetic data only.
+Wheel SHA-256 4db38768595fa3237ad3ad95b62d79d3c6780d3d54b1e9fe0e403e2b0f55f8d2, same before and after.
+Consumer: commit 4147e9b, unchanged; no case, mark or expectation was edited.
+
+Each run printed the installed package: dotmac-core 0.0.1, under the environment's
+site-packages, installed from that digest (pip's own record of the file), 32/32 files equal
+to the wheel's, and no loaded module of dotmac_core from elsewhere.
+
+Job 2 (expected = seen on 3.12.15 and on 3.13.16)
+  not-there          refused, setting stock.crate, names it; crate registered: accepted
+  other-class        refused, setting stock.item; way back and owned row named; twins accepted
+  conflicting-moves  refused, setting pick; names lending.loan, REQUESTED and the targets in
+                     the order of the moves, no third; renamed move accepted.
+                     (failed on f3ca7ab; holds now)
+
+                                          3.12.15    3.13.16    earlier
+rows shown                                10/10      10/10      10/10
+refusals with corrected twins             15/15      15/15      13/13 (two new since)
+the same with src on the path             10, 15     10, 15     10, 13
+wrong uses refused, mypy and pyright      24/24      24/24      24/24
+graphs recovered after a refusal          13/13      13/13      11/11 (two new since)
+recovery mutant fails                     yes        yes        yes
+planted faults, first list                14/14      14/14      14/14
+planted faults, second list               5/5        5/5        5/5
+planted faults of job 2                   13/13      13/13      8/8, plus 5 new for conflicting-moves
+stand-in texts for conflicting-moves      12/12      12/12      12/12 (2 hold, 10 fail)
+two checker controls (marked lines)       fail       fail       fail
+page examples run and type-check          yes        yes        yes
+
+What a reader of the public pages alone does not find
+  - How a state is named in a refusal. The wheel says the member's name (REQUESTED); the
+    0.2 page says "the state" and shows no such refusal.
+  - The wheel carries no page: its metadata has a summary only. The pages read here are
+    release/README.md and docs/releases/0.2-page.md of the repository at 7285104.
+Pages and the four answers on states, order, not-there and a target said twice: no
+contradiction.
