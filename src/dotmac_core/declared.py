@@ -39,7 +39,7 @@ class Declaration[Given, Taken](KeepsIdentity):
     _of: type[object] | None = part(init=False, repr=False, compare=False, default=None)
 
     def __set_name__(self, owner: type[object], name: str) -> None:
-        """Learn the name, once: a second use is refused by the class itself."""
+        """Learn the first name; the class that is made writes the one it uses."""
         if not self.name:
             object.__setattr__(self, "name", name)
 

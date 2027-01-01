@@ -4,6 +4,7 @@ from collections.abc import Callable, Iterator, Mapping, MutableMapping
 from contextlib import suppress
 from dataclasses import KW_ONLY, dataclass
 from dataclasses import field as part
+from threading import RLock
 from types import MappingProxyType
 from typing import (
     Final,
@@ -44,6 +45,10 @@ from dotmac_core.unchangeable import (
 from dotmac_core.values import Holder, Value, Values
 
 _NONE_WRITTEN: Final[Mapping[str, object]] = MappingProxyType({})
+#: Held only while a class that was judged writes on its declarations. Nothing of a
+#: program runs under it (no kind, default, comparison or ``repr``), so it can't
+#: deadlock; a finalizer that happens to run there may take it again.
+_WRITING: Final = RLock()
 
 #: Python puts this on ``Record`` after making it, for the type checkers only.
 _TOLD_TO_CHECKERS: Final = "__dataclass_transform__"
@@ -391,6 +396,22 @@ def _members(body: dict[str, object]) -> Iterator[tuple[object, Member]]:
         yield one, member
 
 
+def _write_on(declared: tuple[tuple[object, Member], ...]) -> None:
+    """Write on the declarations of a class, on all of them or on none.
+
+    A declaration may have been used since it was looked at: by a class made while
+    its kind was asked, or in another thread.
+    """
+    with _WRITING:
+        used = [one for found, one in declared if part_of(found, "_of") is not None]
+        if not used:
+            for declaration, member in declared:
+                object.__setattr__(declaration, "name", member.name)
+                object.__setattr__(declaration, "_of", member.value_type)
+            return
+    raise DefinitionError(used[0].name, "must not be used a second time")
+
+
 class _Definition(type):
     """Makes the schema when a record is defined, and keeps both as they are."""
 
@@ -423,9 +444,8 @@ class _Definition(type):
         if base is not Holder:
             declared = tuple(_members(body))
             schema = Schema(name, tuple(member for _, member in declared))
-            # Written once, when all is judged: what a record reads later.
-            for declaration, member in declared:
-                object.__setattr__(declaration, "_of", member.value_type)
+            # Last, when all is judged: what a record reads later.
+            _write_on(declared)
             super().__setattr__("__schema__", schema)
 
     @override

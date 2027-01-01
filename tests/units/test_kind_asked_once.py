@@ -8,6 +8,7 @@ from collections.abc import Callable, Iterator
 from dataclasses import dataclass
 from enum import Enum
 from operator import eq
+from threading import Event, Thread
 from typing import Final, cast, final, override
 
 import pytest
@@ -44,6 +45,8 @@ from dotmac_core.unchangeable import Said, cannot_change, carried
 #: What the author's table answers; the last answer of a list stays.
 SAYS: Final[dict[str, list[object]]] = {}
 ASKED: Final[list[str]] = []
+#: What a program does while its kind is asked about null; each once.
+MEANWHILE: Final[list[Callable[[], object]]] = []
 #: The entry is gone, and the property raises; or somebody presses Ctrl-C.
 GONE: Final = object()
 STOP: Final = object()
@@ -71,6 +74,7 @@ def table() -> Iterator[None]:
     ASKED.clear()
     yield
     SAYS.clear()
+    MEANWHILE.clear()
 
 
 def told(what: str) -> object:
@@ -103,6 +107,8 @@ class Told(FieldType[object, str]):
     @override
     def validate(self, value: object) -> Accepted[object] | Rejected[str]:
         if value is None:
+            if MEANWHILE:
+                MEANWHILE.pop()()
             null = told("null")
             if type(null) is int:  # it has come to turn null into a value
                 return Accepted(null)
@@ -603,3 +609,107 @@ def test_only_what_a_check_made_is_compared_as_what_a_kind_said() -> None:
     one, other = made(tuple[int | str]), made(tuple[str | int])
     claim = gives(is_same, one, other) is False
     assert claim
+
+
+def kept_body() -> dict[str, object]:
+    """Give the body of a class that was refused, mended."""
+    kept: list[dict[str, object]] = []
+
+    def refused() -> None:
+        class Sale(Record):
+            a: Declared[int] = field(cast("FieldType[int, str]", Told()))
+            wrong = 1
+            kept.append(locals())
+
+    claim = said(refused)
+    assert claim == "DefinitionError: wrong: must be declared with field(...)"
+    body = kept[0]
+    del body["wrong"]
+    return body
+
+
+def make(body: dict[str, object]) -> type[Record]:
+    return cast("type[Record]", type(Record)("Sale", (Record,), body))
+
+
+USED: Final = "DefinitionError: a: must not be used a second time"
+
+
+def test_a_class_made_while_the_kind_is_asked_has_used_the_declaration() -> None:
+    body = kept_body()
+    made: list[type[Record]] = []
+    MEANWHILE.append(lambda: made.append(gives(make, body)))
+    claim = said(make, body)
+    assert claim == USED
+    claim_read = read(gives(made[0], a=1), "a") == 1
+    assert claim_read
+
+
+def test_a_class_made_by_another_thread_has_used_the_declaration() -> None:
+    body = kept_body()
+    waits, may_go_on = Event(), Event()
+    answers: list[str] = []
+
+    def pause() -> None:
+        waits.set()
+        may_go_on.wait(30)
+
+    other = Thread(target=lambda: answers.append(said(make, body)))
+    MEANWHILE.append(pause)
+    other.start()
+    claim = waits.wait(30)
+    assert claim
+    first = gives(make, body)
+    may_go_on.set()
+    other.join(30)
+    claim_said = answers == [USED]
+    assert claim_said, answers
+    claim_read = read(gives(first, a=1), "a") == 1
+    assert claim_read
+
+
+def test_a_used_declaration_is_refused_before_its_kind_is_asked() -> None:
+    body = kept_body()
+    gives(make, body)
+    ASKED.clear()
+    claim = said(make, body)
+    assert claim == USED
+    claim_asked = ASKED == []
+    assert claim_asked
+
+
+def test_a_declaration_takes_the_name_of_the_class_that_was_made() -> None:
+    body = kept_body()
+    body["c"] = body.pop("a")
+    written = cast("dict[str, object]", body["__annotations__"])
+    written["c"] = written.pop("a")
+    record = gives(gives(make, body), c=1)
+    claim = read(record, "c") == 1
+    assert claim
+
+
+def test_a_class_that_is_refused_writes_on_none_of_its_declarations() -> None:
+    body = kept_body()
+    kind = cast("FieldType[int, str]", TextField(max_length=3))
+    later = body.pop("a")
+    body["b"] = gives(Declaration, kind, MISSING, later.place, "")  # type: ignore[attr-defined]
+    body["a"] = later  # ``b`` is judged first, and used while ``a`` is judged
+    written = cast("dict[str, object]", body["__annotations__"])
+    written["b"] = Declared[str]
+    made: list[type[Record]] = []
+
+    def use_the_other() -> None:
+        first, typed = body.pop("a"), written.pop("a")
+        made.append(gives(make, body))
+        body["a"], written["a"] = first, typed
+
+    # While the kind of ``a`` is asked, a class is made that uses ``b`` alone.
+    MEANWHILE.append(use_the_other)
+    claim = said(make, body)
+    assert claim == "DefinitionError: b: must not be used a second time"
+    claim_made = len(made) == 1
+    assert claim_made
+    del body["b"], written["b"]
+    record = gives(gives(make, body), a=1)
+    claim_read = read(record, "a") == 1
+    assert claim_read
