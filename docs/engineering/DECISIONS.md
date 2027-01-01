@@ -568,6 +568,9 @@ Reconsider if the contract, supported Python versions, release boundary or depen
 - **The pure wheel stays free of them.** What needs a package goes into a distribution of its own beside it, as the [architecture](../kernel-plan/ARCHITECTURE.md) has for PostgreSQL, SQLAlchemy and Alembic. Who doesn't need it doesn't install it. (CP04, CP05)
 - **A public contract of ours names no type of the package,** unless giving that type is its declared purpose, so that the package can be replaced. (CP03, CP10)
 - **Each package has** a version range and a lock with digests, a licence that fits ours, checked provenance, and a named role that follows its security notices and versions. (DP35, DP36)
+- **What is the owner's and what is the coordinator's.** The owner's words allow dependencies through the framework. That 0.1 is left out, the distribution of its own, and no foreign types in a public contract are the coordinator's reading of the principles named above. A later entry may change them with a reason, in a single case too.
+- **Packages used only for tests and tools** stay outside every wheel and need no gate 1 for a runtime need. A lasting one has a reason, a fitting licence, known provenance and its place in the lock; a temporary probe is allowed already. (DP18, DP35)
+- **Migrations may use Alembic inside the separate PostgreSQL package.** Pure module declarations stay free of it, and each module owns its own line of migrations. Whether a public interface for migrations speaks in Alembic's terms is decided with the design of K09b, after its gates. (CP03, CP04)
 - **Gate 1 for Core 0.1 is still completed,** as DEC-054 asks. If it finds a need that this entry missed, the entry is looked at again. Selecting a package, building with it and releasing stay separate decisions.
 
 ## Recording a material choice
