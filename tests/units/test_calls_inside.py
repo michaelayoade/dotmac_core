@@ -72,6 +72,12 @@ ROWS = {
         "test_world_unchangeable_k07a.py",
         "row_k07a.py",
     ),
+    "K07b": (
+        "test_structure.py",
+        "test_structure_first_use.py",
+        "test_world_structure.py",
+        "row_k07b.py",
+    ),
     "K08a": ("test_registry.py", "test_world_registry.py", "row_k08a.py"),
     "K11a": (
         "row_k11a.py",

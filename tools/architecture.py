@@ -226,6 +226,20 @@ UNITS: Final[dict[str, frozenset[str]]] = {
             "dotmac_core.fields",
         }
     ),
+    "dotmac_core.structure": frozenset(
+        {
+            "collections.abc",
+            "dataclasses",
+            "typing",
+            "dotmac_core.declared",
+            "dotmac_core.doctype",
+            "dotmac_core.fields",
+            "dotmac_core.integer_field",
+            "dotmac_core.link",
+            "dotmac_core.schema",
+            "dotmac_core.snapshot",
+        }
+    ),
     "dotmac_core.same": frozenset(
         {
             "collections.abc",
