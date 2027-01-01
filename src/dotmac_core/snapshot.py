@@ -34,8 +34,8 @@ _held: Final[_Reader] = getattr
 
 def _called(holder: object, name: str, *given: object) -> object:
     """Call what is held: the class of ``list[int]``, and ``ForwardRef``."""
-    call = _held(holder, name)
-    return call(*given) if _is_call(call) else None
+    (call,) = filter(_is_call, (_held(holder, name),))  # both can be called
+    return call(*given)
 
 
 def _forward(name: str) -> object:
@@ -46,14 +46,21 @@ def _is_several(item: object) -> TypeGuard[tuple[object, ...]]:
     return type(item) is tuple
 
 
+def _is_text(part: object) -> TypeGuard[str]:
+    # By its class: a stand-in may claim to be a text.
+    return issubclass(type(part), str)
+
+
 def _as_written(part: object) -> object:
     """Give one part as ``typing`` would, but no text of a class of its own."""
-    if issubclass(type(part), str) and type(part) is not str:
-        setting, rule = "Ref", "must be written with a record class or its name"
-        raise DefinitionError(setting, rule)
     if part is None:
         return type(None)
-    return _forward(part) if type(part) is str else part
+    if not _is_text(part):
+        return part
+    if type(part) is not str:
+        setting, rule = "Ref", "must be written with a record class or its name"
+        raise DefinitionError(setting, rule)
+    return _forward(part)
 
 
 ID: Final[Member] = Member("id", UuidField())

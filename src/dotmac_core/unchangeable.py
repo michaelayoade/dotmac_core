@@ -121,18 +121,28 @@ def _remembers(kind: type[object]) -> bool:
     return any(issubclass(type(one), _LATER) for one in held)
 
 
-def _is_later(kind: type[object], name: str) -> bool:
-    # A result that was kept meanwhile is the program's own.
-    return issubclass(type(_part_of(kind, name, None)), _LATER)
+def _is_passed_over(choice: Enum, name: str, value: object) -> bool:
+    """Say whether what stands under a name on a choice is not judged."""
+    # What Python puts on a choice and may not be fixed: the class of the choice,
+    # and the name it was given, which may be of a class of its own.
+    if name == "__objclass__":
+        return value is type(choice)
+    if name == "_name_":
+        return any(value is known for known in type(choice).__members__)
+    # A result that was kept meanwhile is the program's own. Looked up in what each
+    # class holds itself: asking the class would run the program's code.
+    for base in type(choice).__mro__:
+        held = _held_by(base)
+        if name in held:
+            return issubclass(type(held[name]), _LATER)
+    return False
 
 
 def holds_only_fixed(choice: Enum) -> bool:
     """Look at the value of a choice, and at what ``__init__`` put on it."""
     return all(
-        _is_fixed(value)
+        _is_fixed(value) or (name != "_value_" and _is_passed_over(choice, name, value))
         for name, value in _held_by(choice).items()
-        if name == "_value_"
-        or not (name.startswith("_") or _is_later(type(choice), name))
     )
 
 

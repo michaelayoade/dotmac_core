@@ -9,7 +9,7 @@ from decimal import Decimal
 from enum import Enum
 from operator import contains, eq, ne
 from pathlib import Path
-from typing import cast, override
+from typing import NamedTuple, cast, override
 from uuid import UUID, uuid4
 
 import pytest
@@ -645,11 +645,48 @@ class Posing(list[object]):
         return tuple
 
 
+class SaysItHolds(tuple[object, ...]):
+    """An empty tuple that says it holds a fault."""
+
+    __slots__ = ()
+
+    @override
+    def __len__(self) -> int:
+        return 1
+
+    def __bool__(self) -> bool:
+        return True
+
+    @override
+    def __ne__(self, other: object) -> bool:
+        return True
+
+
+class WontSay(tuple[object, ...]):
+    """An empty tuple that raises where it is asked how much it holds."""
+
+    __slots__ = ()
+
+    @override
+    def __len__(self) -> int:
+        raise RuntimeError
+
+    def __bool__(self) -> bool:
+        raise RuntimeError
+
+    @override
+    def __ne__(self, other: object) -> bool:
+        raise RuntimeError
+
+
 #: What a kind with a mistake does for text, instead of answering.
 MISTAKES: dict[str, Callable[[object], object]] = {
     "nothing": lambda _: None,
     "a pair": lambda value: (value, value),
     "the value": lambda value: value,
+    "a refusal without a fault": lambda _: Rejected(()),
+    "no fault, though it says so": lambda _: Rejected(SaysItHolds()),
+    "no fault, and it won't say": lambda _: Rejected(WontSay()),
     "a number as faults": lambda _: Rejected(cast("tuple[object]", 5)),
     "a list as faults": lambda _: Rejected(cast("tuple[object]", [WrongType()])),
     "text as faults": lambda _: Rejected(cast("tuple[object]", "no")),
@@ -691,9 +728,13 @@ class Mistaken(FieldType[int, object]):
 def test_a_mistake_in_a_kind_is_a_wrong_type_on_every_way(mistake: str) -> None:
     kind = Mistaken(mistake)
 
-    class Sample(Record):
-        count: Declared[int] = field(Mistaken(mistake), default=1)
+    def declare() -> type[Record]:
+        class Sample(Record):
+            count: Declared[int] = field(Mistaken(mistake), default=1)
 
+        return Sample
+
+    Sample = gives(declare)  # noqa: N806  # it is a record class
     schema = gives(schema_of, Sample)
     refused = refuses(RecordError, Sample, count="x")
     assert refused.errors == REFUSED
@@ -716,6 +757,150 @@ def test_a_mistake_in_a_kind_is_a_wrong_type_on_every_way(mistake: str) -> None:
     raised = refuses(DefinitionError, Member, "count", kind, default="x")
     claim = gives(contains, gives(str, raised), MADE_UP)
     assert claim
+    held = gives(Values, (gives(Value, "count", "x", given=True),))
+    refuses(TypeError, held.read_by, "count", kind)
+
+
+def test_a_refusal_has_a_fault_inside_nullable_and_in_an_added_source() -> None:
+    kind = Mistaken("a refusal without a fault")
+
+    class Sample(Record):
+        count: Declared[int | None] = field(gives(Nullable, kind), default=None)
+
+    class Own(Record):
+        name: Declared[str] = field(TextField(max_length=9), default="a")
+
+    added = Schema("Custom", (Member("count", kind, default=1),))
+    full = gives(gives(schema_of, Own).extended, "custom", added)
+    refused = refuses(RecordError, Sample, count="x")
+    assert refused.errors == REFUSED
+    wrong = Rejected((Refused("custom.count", (WrongType(),)),))
+    answer = gives(record_from, Own, {"custom.count": "x"}, full)
+    claim = gives(eq, answer, wrong)
+    assert claim, answer
+
+
+def _raises(*_: object) -> int:
+    raise RuntimeError
+
+
+def _of_its_own(**answers: object) -> Callable[[], object]:
+    """Give one fault in a tuple class that answers for itself as it is told."""
+    of = type("Faults", (tuple,), {"__slots__": (), **answers})
+    return lambda: of(("no",))
+
+
+class NamedFaults(NamedTuple):
+    first: object
+
+
+#: One proper fault, in what is a tuple but not exactly one.
+OWN: dict[str, Callable[[], object]] = {
+    "plain": _of_its_own(),
+    "named": lambda: NamedFaults("no"),
+    "iter raises": _of_its_own(__iter__=_raises),
+    "iter lies": _of_its_own(__iter__=lambda _: iter(())),
+    "eq raises": _of_its_own(__eq__=_raises, __hash__=tuple.__hash__),
+    "eq lies": _of_its_own(__eq__=lambda *_: True, __hash__=tuple.__hash__),
+    "len raises": _of_its_own(__len__=_raises),
+    "len lies": _of_its_own(__len__=lambda _: 0),
+    "bool raises": _of_its_own(__bool__=_raises),
+    "bool lies": _of_its_own(__bool__=lambda _: False),
+    "ne raises": _of_its_own(__ne__=_raises),
+    "ne lies": _of_its_own(__ne__=lambda *_: False),
+    "hash raises": _of_its_own(__hash__=_raises),
+    "hash lies": _of_its_own(__hash__=lambda _: 0),
+    "repr raises": _of_its_own(__repr__=_raises),
+    "repr lies": _of_its_own(__repr__=lambda _: "()"),
+    "class raises": _of_its_own(__class__=property(_raises)),
+    "class lies": _of_its_own(__class__=property(lambda _: tuple)),
+}
+
+
+@dataclass(frozen=True)
+class Owning(FieldType[int, object]):
+    """Takes numbers; refuses the rest with faults in a class of their own."""
+
+    own: str
+
+    @property
+    @override
+    def value_type(self) -> type[int]:
+        return int
+
+    @override
+    def validate(self, value: object) -> Accepted[int] | Rejected[object]:
+        if type(value) is int:
+            return Accepted(value)
+        return Rejected(cast("tuple[object]", OWN[self.own]()))
+
+
+def _just_wrong_type(faults: object) -> bool:
+    if type(faults) is not tuple:
+        return False
+    held = cast("tuple[object, ...]", faults)
+    return len(held) == 1 and type(held[0]) is WrongType
+
+
+def _refuses_the_member(faults: object, key: str) -> bool:
+    if type(faults) is not tuple:
+        return False
+    held = cast("tuple[object, ...]", faults)
+    one = held[0]
+    if len(held) != 1 or type(one) is not Refused:
+        return False
+    return one.name == key and _just_wrong_type(one.errors)
+
+
+@pytest.mark.parametrize("own", OWN)
+def test_a_tuple_of_a_class_of_its_own_is_no_proper_answer(own: str) -> None:
+    kind = Owning(own)
+
+    def declare() -> type[Record]:
+        class Sample(Record):
+            count: Declared[int] = field(Owning(own), default=1)
+
+        return Sample
+
+    def declare_nullable() -> type[Record]:
+        class Sample(Record):
+            count: Declared[int | None] = field(gives(Nullable, kind), default=None)
+
+        return Sample
+
+    sample, nullable = gives(declare), gives(declare_nullable)
+    for record in (sample, nullable):
+        refused = refuses(RecordError, record, count="x")
+        claim = _refuses_the_member(refused.errors, "count")
+        assert claim
+        answer = gives(record_from, record, {"count": "x"})
+        claim = isinstance(answer, Rejected)
+        assert claim
+        claim = _refuses_the_member(cast("Rejected[object]", answer).errors, "count")
+        assert claim
+    added = Schema("Custom", (Member("count", kind, default=1),))
+    full = gives(gives(schema_of, sample).extended, "custom", added)
+    answer = gives(record_from, sample, {"custom.count": "x"}, full)
+    claim = isinstance(answer, Rejected)
+    assert claim
+    errors = cast("Rejected[object]", answer).errors
+    claim = _refuses_the_member(errors, "custom.count")
+    assert claim
+    built = gives(Kinds, (gives(ReadyKind, "x.own", kind),))
+    for null in (False, True):
+        made = gives(built.build, "x.own", {}, null=null)
+        claim = isinstance(made, Accepted)
+        assert claim
+        field_made = cast("Accepted[Owning]", made).value
+        member = gives(Member, "count", field_made)
+        judged = gives(member.validate, "x")
+        claim = isinstance(judged, Rejected)
+        assert claim
+        claim = _just_wrong_type(cast("Rejected[object]", judged).errors)
+        assert claim
+    claim = gives(kind.accepts, cast("int", "x"))
+    assert claim is False
+    refuses(DefinitionError, Member, "count", kind, default="x")
     held = gives(Values, (gives(Value, "count", "x", given=True),))
     refuses(TypeError, held.read_by, "count", kind)
 

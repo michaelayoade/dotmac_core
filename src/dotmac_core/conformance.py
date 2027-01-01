@@ -16,6 +16,7 @@ from dotmac_core.fields import (
     Rejected,
     WrongType,
     ask,
+    is_tuple_of_faults,
 )
 from dotmac_core.same import Data, is_data, is_same, is_set, is_tuple, part_of
 from dotmac_core.schema import check_kind
@@ -192,6 +193,24 @@ def _told(none: NoAnswer) -> str:
     return f"raised {none.raised}" if none.raised else "gave no answer"
 
 
+def _unfit(errors: object) -> str:
+    """Say why what a refusal holds is no tuple of faults; empty if it is one."""
+    if is_tuple_of_faults(errors):
+        return ""
+    if is_tuple(errors):
+        return "refused without a fault"
+    if issubclass(type(errors), tuple):
+        return "faults in a tuple class of their own: give a plain tuple"
+    return "a fault that can change"
+
+
+def _unheard[T, F](answer: Accepted[T] | Rejected[F] | NoAnswer) -> str:
+    """Say how an answer about something broken is none; empty if it is one."""
+    if isinstance(answer, NoAnswer):
+        return _told(answer)
+    return _unfit(answer.errors) if isinstance(answer, Rejected) else ""
+
+
 def _good_problems[T, F](
     kind: FieldType[T, F], value: T, named: tuple[type[object], ...]
 ) -> Iterator[str]:
@@ -214,8 +233,8 @@ def _good_problems[T, F](
     if any(isinstance(one, Accepted) for one in answers):
         yield "accepted with something else inside"
     for one in answers:
-        if isinstance(one, NoAnswer):
-            yield f"{_told(one)} with something else inside"
+        if said := _unheard(one):
+            yield f"{said} with something else inside"
 
 
 def _needless(
@@ -242,8 +261,8 @@ def _wrong_problem[T, F](kind: FieldType[T, F], value: object) -> str:
         return _told(answer)
     if isinstance(answer, Accepted):
         return "accepted"
-    if not answer.errors:
-        return "refused without a fault"
+    if said := _unfit(answer.errors):
+        return said
     return "" if cannot_change(answer.errors) else "a fault that can change"
 
 
@@ -278,6 +297,9 @@ def problems[T, F](
         answer = ask(kind, value)
         if isinstance(answer, NoAnswer):
             found.append(f"{name}: {_told(answer)}")
+        # Said first: comparing would ask a class of its own.
+        elif isinstance(answer, Rejected) and (said := _unfit(answer.errors)):
+            found.append(f"{name}: {said}")
         elif answer != Rejected((fault,)):
             found.append(f"{name}: {type(fault).__name__} is expected")
     for number, one in enumerate(good, 1):
