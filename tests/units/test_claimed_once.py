@@ -19,6 +19,7 @@ from fixed import gives, read, said
 from kind_table import (
     ASKED,
     GONE,
+    MEANWHILE,
     STOP,
     Told,
     Writes,
@@ -327,6 +328,21 @@ def test_two_fields_that_are_alike_are_two() -> None:
     record = gives(Made, a="x", b="y")
     claim = read(record, "a") == "x" and read(record, "b") == "y"
     assert claim
+
+
+def test_a_class_that_is_refused_renames_nothing_of_the_one_that_was_made() -> None:
+    body = kept_body()
+    renamed = copy.copy(body)
+    renamed["c"] = renamed.pop("a")
+    renamed["__annotations__"] = {"c": Declared[int]}
+    made: Made = []
+    # While the kind is asked, the declaration is used under another name.
+    MEANWHILE.append(lambda: made.append((renamed, make(renamed))))
+    claim = said(make, body)
+    assert claim == USED
+    record = gives(made[0][1], c=1)
+    claim_read = read(record, "c") == 1
+    assert claim_read
 
 
 def test_a_copy_made_by_replace_is_claimed_by_nobody() -> None:
