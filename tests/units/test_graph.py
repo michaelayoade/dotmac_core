@@ -1680,7 +1680,7 @@ def test_qa_6_r5_a_way_back_over_a_field_that_is_gone() -> None:
 
     renamed = new_define("sample.item", 1, Renamed).doctype
     got = said(Reverse, the_node(), "items", renamed, by=Item().node)
-    want = told("sample.node.items", "by must be a link of sample.item to sample.node")
+    want = told("sample.node.items", "by must be a link of its own from sample.item to sample.node")
     assert got == want
     assert refused((the_node(), renamed), (items_back(),)) == told(
         "sample.item", "must be described with the class that is in the registry"
@@ -1984,12 +1984,13 @@ def test_r6_two_owners_and_a_circle() -> None:
     first = gives(Owned, row, by=Row().node, order=Row().at)
     second = gives(Owned, row, by=Row().node, order=Row().at)
     assert refused((the_node(), the_item(), row), (first, second)) == told(
-        "sample.row", "must be owned once"
+        "sample.row", "must be owned once, not again by sample.row.node to sample.node"
     )
     other = new_define("sample.row", 2, Row()).doctype
     third = gives(Owned, other, by=Row().node, order=Row().at)
     assert refused((the_node(), the_item(), row), (first, third)) == told(
-        "sample.row", "must be owned once"
+        "sample.row",
+        "must be owned once, not by sample.row.node to sample.node in revisions 1 and 2",
     )
 
     def classes() -> tuple[type, ...]:
@@ -2209,7 +2210,10 @@ def test_r5a_structures_before_links_before_ends() -> None:
     loose = new_define("sample.loose", 1, Loose()).doctype
     assert refused(
         (the_node(), the_item(), loose), (owned_item(), owned_item())
-    ) == told("sample.item", "must be owned once")
+    ) == told(
+        "sample.item",
+        "must be owned once, not again by sample.item.node to sample.node",
+    )
     assert refused((the_node(), the_item(), loose), (tags_back(),)) == told(
         "sample.loose.near", "must have its target sample.gone"
     )

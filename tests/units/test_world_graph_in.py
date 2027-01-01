@@ -568,7 +568,8 @@ def test_none_to_three_of_each_thing_that_is_given(count: int) -> None:
     bonds = {link.by: link.bond for link in graph(owners, trees).links}
     assert bonds["up"] is (Bond.PARENT if count else Bond.LINK)
     rows = tuple(gives(lambda: structures_at("owned", node)[0]) for _ in names)
-    want = told(HERE, "must be owned once") if count > 1 else "made"
+    rule = f"must be owned once, not again by {HERE}.home to {HOME}"
+    want = told(HERE, rule) if count > 1 else "made"
     got = said(Graph, gives(Registry, owners), rows)
     assert got == want
 

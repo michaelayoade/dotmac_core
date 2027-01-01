@@ -112,7 +112,10 @@ def reckoned(case: Case) -> "str | Shown":
 
     # What goes together comes before everything else.
     if sample == "owned twice":
-        return "sample.row: must be owned once"
+        return (
+            "sample.row: must be owned once, "
+            "not again by sample.row.node to sample.node"
+        )
     # A name between quotes says what the class of that name says.
     beta = (beta[0], {"quoted": "right", "misquoted": "wrong"}.get(beta[1], beta[1]))
     every: list[Row_] = [
@@ -744,7 +747,12 @@ def reckoned_apart(
     names = Counter(f"{way[0]}.{way[1]}" for way in ways)
     twice = sorted(name for name, number in names.items() if number > 1)
     if twice:
-        return f"{twice[0]}: must be there once"
+        claim = sorted(
+            {f"{way[2]}.{way[3]}" for way in ways if f"{way[0]}.{way[1]}" == twice[0]}
+        )
+        again = "" if len(claim) > 1 else "again "
+        said = " and ".join(claim)  # never more than two in these worlds
+        return f"{twice[0]}: must be there once, not {again}for {said}"
     for start, by, target, written in links:
         owner = target.partition(".")[0]
         if target not in kinds:
