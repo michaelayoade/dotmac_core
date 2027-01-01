@@ -13,9 +13,11 @@ How the answers were found: [tried](../../K19a-assembly.md#tried-and-only-reason
 | `measure` | version 2, brings `measure.point`: one field `node`, a required link to `sample.node`, written `Ref[Record]`. Needs `sample` 1–1 |
 | `separate` | version 1, brings `separate.thing` with `name`; no needs |
 | `alpha`, `beta` | strangers, version 1. Each needs `sample` 1–1 and brings `alpha.mark` or `beta.mark`: a required link `node` to `sample.node`, written `Ref[Node]`, and a way back `notes` |
+| `sample+rows` | `sample` that also brings `sample.li` (a required link `node` to `sample.node`, a whole number `place`) and `sample.tr` (a link `up` to itself, `Ref["Tr"]`, null allowed). Structures: `li` is `Owned` by `node` in the order `place`; `tr` is a `Tree` by `up`; the way back of `li.node` is `lis` |
+| `OLD` | `sample.node` as an application extended it: with a field of `custom` and one of `measure` |
 | `bare x` | a module `x`, version 1, `stores=False`, no DocTypes, with only the needs that are named |
 
-`x 2–3` is a required need of `x` from 2 to 3, `x 2–3?` an optional one. `on` is what stands in `enabled`. Where it isn't said, all are on. Each module that brings a DocType also gives its `NoLifecycle`, [if that is decided](../../K19a-assembly.md#lifecycles).
+`x 2–3` is a required need of `x` from 2 to 3, `x 2–3?` an optional one. `on` is what stands in `enabled`. Where it isn't said, all are on. Each module that brings a DocType also gives its `NoLifecycle`.
 
 An **answer** names, of the `Assembly`: `installed` and `enabled` by their names; the keys in `graph.registry`; `links` as start, field → end; `inactive` the same. A part that isn't named is the empty tuple.
 
@@ -31,13 +33,16 @@ An **answer** names, of the `Assembly`: `installed` and `enabled` by their names
 | A6 | the same, both on | enabled `measure, sample`; keys `measure.point`, `sample.node`; links `measure.point.node → sample.node`, `sample.node.last → measure.point`; `measure` is `ENABLED` |
 | A7 | `bare alpha` with `beta 1–1?`, `bare beta` with `alpha 1–1` | both enabled: an optional need makes no circle |
 | A8 | `bare measure` in version 2, `bare alpha` with `measure 2–2` | both enabled, `graph` empty. What brings nothing is there, and can be needed |
-| A9 | `sample`, `separate`, `alpha`, `beta` in all 24 orders, and each module made with its tuples in every order | one value, one `hash`, one `repr`; enabled `alpha, beta, sample, separate` |
+| A9 | `sample+rows` made with its DocTypes and its structures in every order, 6 × 6; `bare alpha` with `sample 1–1`, `separate 1–1`, `hr 1–1?` in all 6 | one value, one `hash`, one `repr` of each module |
+| A9a | the first and the last of both, `bare separate` and `bare beta` with `sample 1–1`, in all 24 orders: 96 | one value, one `hash`, one `repr`; enabled `alpha, beta, sample, separate`; keys `sample.li`, `sample.node`, `sample.tr`; links `sample.li.node → sample.node`, `OWNER`, order `place`, way back `lis`, and `sample.tr.up → sample.tr`, `PARENT` |
 | A10 | `sample` in version 2, 9 and 10; `bare measure` with `sample 2–10` | each right. In 1 and 11: `!! sample: must have a version that fits, not 1, for measure (2 to 10)`, and `not 11` |
 | A11 | `bare Alpha`, `bare alpha` | both, in this order: two modules |
 | A12 | modules called `Custom`, `CUSTOM`, `custom2`, `class`, `version` | each is made |
 | A13 | `sample` whose link `near` to `measure.point` has a reference as its default, with `measure 1–2` required | made |
 | A14 | `sample`, `alpha`, `beta` | links `alpha.mark.node → sample.node` with the way back `alpha.notes`, and `beta.mark.node → sample.node` with `beta.notes` |
 | A15 | `sample`, `bare alpha` with `sample 1–1`, `bare beta` with `sample 1–5` | all enabled: two strangers, two ranges that meet |
+| A15a | A9's `sample+rows` alone | right: who owns `li` stands in the same module, which can't need itself |
+| A15b | `bare alpha` with `sample 1–1?`, `bare beta` with `sample 2–2?`, no `sample` | both enabled: ranges that don't meet hurt nobody while it is absent |
 | A16 | `measure` alone, with `sample 1–1?` and an optional link `x` to the misspelt `sample.nod` | right; inactive `measure.point.x → sample.nod`. Nobody can know it yet; with `sample` there: A50 |
 | A17 | A5, asked for `sample`, `measure`, `separate`, `custom`, `Sample` | `ENABLED`, `INSTALLED`, `ABSENT`, `ABSENT`, `ABSENT` |
 | A18 | A2 | `graph.registry[Node].doctype is NODE`; for both type checkers it is a `DocType[Node]` |
@@ -81,7 +86,10 @@ An **answer** names, of the `Assembly`: `installed` and `enabled` by their names
 | A46 | `sample`, and `alpha` that brings the class `Node` as `alpha.x`, on nothing | `!! Node: must have one key, not alpha.x and sample.node` |
 | A50 | `sample`, and `measure` of A16, on `sample` or both | `!! measure.point.x: must have its target sample.nod` |
 | A59 | `sample+last`, `bare measure` | `!! sample.node.last: must have its target measure.point`; never inactive |
-| A60 | `sample`, `bare alpha` with `sample 1–1`, `bare beta` with `sample 2–2` | `!! sample: must have a version that fits, not 1, for beta (2 to 2)`: these strangers can't stand together |
+| A60 | `sample`, `bare alpha` with `sample 1–1`, `bare beta` with `sample 2–2` | `!! sample: must have a version that fits, not 1, for beta (2 to 2)`: only the one it doesn't suit is named |
+| A60a | the same with `sample` in version 3 | `!! sample: must have a version that fits, not 3, for alpha (1 to 1), beta (2 to 2)`: no version suits both, and both are named |
+| A60b | A60a, `alpha`'s need optional | the same words |
+| A60c | `bare alpha` with `sample 1–1?`, `bare beta` with `sample 2–2`, no `sample` | `!! sample: must be installed, needed by beta` |
 | A61 | `bare sample`, `bare alpha` with `measure 1–1?`, `bare beta` with `measure 1–1` | `!! measure: must be installed, needed by beta` |
 
 ## Refused when it is declared
@@ -109,6 +117,28 @@ An **answer** names, of the `Assembly`: `installed` and `enabled` by their names
 | A57 | a `Module` or a `Needs` called `custom` | `!! custom: must not be the name of a module` |
 | A58 | `"custom "`, `" sample"`, `"sampleé"`, `"a b"`, `""`, as a module, a need, or asked of `presence` | `!! custom : must be ASCII letters, digits and _, starting with a letter`, each with its own text |
 
+## Nothing of another application comes in
+
+`alpha.mark` has a link `near` to `sample.node`, written `Ref[Node]`. `Pick(held)` is a kind of text with one setting, `held`.
+
+| | Declared | Answer |
+|---|---|---|
+| A63 | `alpha` with the way back `marks` from `OLD`; it needs `sample 1–1` | `!! sample.node: must come without the fields of custom, measure` |
+| A64 | the same, `near` null allowed, with `sample 1–1?`. `sample` is on, off or absent | the same: no application is asked |
+| A65 | `sample` with a way back from its own DocType to itself, the other end extended by `custom` | `!! sample.own: must come without the fields of custom` |
+| A66 | `hr` brings `hr.p` with a field of the kind `Pick(OLD)`; or that holds its schema, one added member, the registry or the graph of that application | `!! hr.p: must come without the fields of custom, measure`, and of the one member only its source |
+| A67 | controls: A63 and A66 with the plain `NODE` | made |
+| A68 | `NoLifecycle`, a `Tree`, or the source of a `Reverse`, about the extended form of a DocType that is brought | `!! sample: must bring the sample.node that it describes`, with its key |
+| A69 | A63, and the source `alpha.other` isn't brought | `!! alpha: must bring the alpha.other that it describes`: told first |
+
+## A reference that is no `Link`
+
+| | Declared | Answer |
+|---|---|---|
+| A70 | `beta` brings `beta.h`, whose field `home` has a kind with `Ref` as its values; the same in `Nullable` | `!! beta.h.home: must be a Link, since its values are references` |
+| A71 | its values are a tuple of references | made: the limit that the paper names |
+| A72 | a record in a function with a link to itself in quotes; one to `Node` in quotes, in `alpha` with `sample 1–1?`, `sample` absent | right; `!! alpha.fo.up: must be written as the class of sample.node` in 6 |
+
 ## Two faults at once
 
 | | Given | Told first |
@@ -122,7 +152,7 @@ An **answer** names, of the `Assembly`: `installed` and `enabled` by their names
 
 In a `Module` the same for each pair of neighbours in the paper's order.
 
-## Lifecycles, if they are decided
+## Lifecycles
 
 `sample` brings `sample.job`, whose field `state` is `NEW` or `READY` with the default `NEW`, and `sample.node`. `LIFE` is its lifecycle: one move `ready`, from `NEW` to `READY`.
 
