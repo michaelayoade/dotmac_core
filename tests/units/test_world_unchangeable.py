@@ -755,6 +755,23 @@ def test_the_value_of_a_choice_is_judged_where_a_slot_keeps_it() -> None:
         assert claim, (holds, fixed, answer)
 
 
+@pytest.mark.parametrize("held", [[1], 5], ids=["a list", "a number"])
+def test_a_value_kept_under_an_equal_name_is_found(held: object) -> None:
+    # A name built while the program runs: equal to Python's, and another object.
+    name = b"_value_".decode()
+    base = type("Base", (), {"__slots__": ("other",), name: 0})
+    base._value_ = base.__dict__["other"]  # type: ignore[attr-defined]
+
+    class Made(base, Enum):  # type: ignore[misc,valid-type]  # made above
+        ONE = 1
+
+        def __init__(self, _: int) -> None:
+            self._value_ = held
+
+    claim = gives(cannot_change, Made.ONE) is (held == 5)
+    assert claim
+
+
 def test_what_python_puts_into_a_slot_is_passed_over_as_elsewhere() -> None:
     made = slotted("_name_", "__objclass__", "_sort_order_")
 
