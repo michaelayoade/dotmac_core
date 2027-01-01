@@ -74,8 +74,9 @@ Behind `.doctype` that can't happen (D-041). The registry (K08a) gives the same 
   `made: Defined[Record] = define("sample.tag", 1, Tag)`, is accepted by both checkers;
   what is then done with `made.doctype` is judged by the core when it runs.
 - The key and the revision are the program's own. They are never made from the name of a
-  class or a module. A released revision never changes. Changing the record's own
-  definition requires a new revision. Extensions may differ at the same revision.
+  class or a module. A released revision never changes (the author's rule, unchecked).
+  Changing the record's own definition requires a new revision. Extensions may differ at
+  the same revision.
 
 ## Small world (DEC-023, D-094)
 

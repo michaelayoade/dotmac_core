@@ -390,6 +390,20 @@ def test_states_are_told_apart_by_which_they_are() -> None:
     assert str(heard) == "sample.odd: must have its start as the default of state"
 
 
+def test_the_earlier_end_is_named_by_which_it_is() -> None:
+    kind = gives(define, "sample.odd", 1, the().Odd).doctype
+    # The first leaves another state, which says that it is this one.
+    moves = (
+        gives(Move, "go", Alike.B, Alike.A),
+        gives(Move, "go", Alike.A, Alike.B),
+        gives(Move, "go", Alike.A, Alike.A),
+    )
+    heard = refuses(
+        DefinitionError, Lifecycle, kind, the().Odd.state, start=Alike.A, moves=moves
+    )
+    assert str(heard) == "go: must leave A once in sample.odd, not both to B and to A"
+
+
 class Bits(Flag):
     ONE = 1
     TWO = 2
@@ -695,6 +709,7 @@ def test_a_code_leaves_a_state_once(after: State, ends: str) -> None:
     )
     heard = refuses(DefinitionError, unjudged, the().CORRECT, *moves)
     assert str(heard) == f"end: must leave NEW once in sample.node, {ends}"
+    assert isinstance(heard, DefinitionError)
     assert heard.setting == "end"
 
 
@@ -703,6 +718,13 @@ def test_one_move_given_twice_leaves_its_state_twice() -> None:
     heard = refuses(DefinitionError, unjudged, move, move)
     rule = "must leave NEW once in sample.node, not again to READY"
     assert str(heard) == f"end: {rule}"
+
+
+def test_the_same_end_with_other_needs_is_the_same_end() -> None:
+    one = gives(Move, "end", State.NEW, State.READY)
+    other = gives(Move, "end", State.NEW, State.READY, needs=("has_items",))
+    heard = refuses(DefinitionError, unjudged, one, other)
+    assert str(heard) == "end: must leave NEW once in sample.node, not again to READY"
 
 
 #: The first fault in the order of the moves, each move judged whole before the next.
