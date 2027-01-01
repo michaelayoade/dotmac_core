@@ -3,7 +3,7 @@
 from collections.abc import Callable
 from datetime import datetime, timedelta
 from functools import partial
-from itertools import product
+from itertools import permutations, product
 from typing import Any, Final, override
 from uuid import UUID
 
@@ -153,20 +153,28 @@ def cases(desk: Desk, at: int) -> dict[str, Case]:
 
 
 RIGHT: Final = ("one tenant", "another tenant", "own of ada", "own of robot")
-GOOD: Final = ("one tenant", "own of ada")
 
 
-#: Two right calls, and the gate of the second: 0 the first one's, 1 the other. A
-#: pair that differs from one of these only in which of two tenants comes first, or
-#: in which of the two gates, is left out.
+#: Two right calls, and the gate of the second: 0 the first one's, 1 the other.
 FINE: Final = (
-    ("one tenant", "another tenant", 0),
-    ("one tenant", "another tenant", 1),
-    ("one tenant", "one tenant", 0),
-    ("one tenant", "own of ada", 1),
-    ("own of ada", "one tenant", 0),
-    ("own of robot", "own of ada", 0),
+    *(
+        (first, second, side)
+        for first, second in (
+            ("one tenant", "another tenant"),
+            ("another tenant", "one tenant"),
+            ("one tenant", "one tenant"),
+            ("one tenant", "own of ada"),
+            ("own of ada", "one tenant"),
+            ("own of robot", "own of ada"),
+        )
+        for side in (0, 1)
+    ),
+    # One actor twice, at two gates; and the program's own beside its delegated.
+    ("own of ada", "own of ada", 1),
+    ("own of robot", "one tenant", 0),
 )
+#: The right calls met between any two instructions of each wrong one.
+INSIDE: Final = ("one tenant", "own of ada")
 
 
 @pytest.mark.parametrize(("first", "second", "side"), FINE)
@@ -178,22 +186,59 @@ def test_a_right_call_between_any_two_instructions(
     assert every(one[first], two[second]) > 50
 
 
-@pytest.mark.parametrize("good", GOOD)
-def test_a_right_call_between_any_two_lines_of_each_wrong_one(good: str) -> None:
-    """Right ones are met above between any two instructions; here the wrong ones.
+@pytest.mark.parametrize("inside", INSIDE)
+def test_a_right_call_between_any_two_instructions_of_each_wrong_one(
+    inside: str,
+) -> None:
+    """What only a check reads from a shared place, stored and read in one line."""
+    one = cases(Desk(lambda: NOW), 0)
+    wrong = [name for name in one if name not in RIGHT]
+    for name in wrong:
+        assert every(one[name], one[inside]) > 2, name
+    assert len(wrong) == len(one) - len(RIGHT)
 
-    "another tenant" is "one tenant" with other values, and "own of robot" is the
-    program's own context, which "own of ada" is for a person: one of each.
+
+def met_between_instructions(
+    first: str, second: str, side: int, *, turned: bool
+) -> bool:
+    """Say whether these two places of the lines are met above already.
+
+    ``turned``: the call at gate ``side`` is the one that the other comes between.
+    """
+    if not turned:
+        return (first, second, side) in FINE
+    if side:
+        return False
+    wrong_first = first not in RIGHT and second in INSIDE
+    return wrong_first or (first, second, side) in FINE
+
+
+@pytest.mark.parametrize("side", [0, 1])
+@pytest.mark.parametrize("good", RIGHT)
+def test_a_right_call_between_any_two_lines_of_each_other_one(
+    good: str, side: int
+) -> None:
+    """Each call beside each right one, and the other way round.
+
+    A place between two lines is one between two instructions, so what is met above
+    is left out.
     """
     desk = Desk(lambda: NOW)
-    one, two = cases(desk, 0), cases(desk, 1)
+    one, beside = cases(desk, 0), cases(desk, side)
+    for name in one:
+        if not met_between_instructions(good, name, side, turned=False):
+            assert every(one[good], beside[name], fine=False) > 0, name
+        if not met_between_instructions(name, good, side, turned=True):
+            assert every(beside[name], one[good], fine=False) > 0, name
+
+
+def test_a_wrong_call_between_any_two_lines_of_another() -> None:
+    """Two that are refused: neither is given the answer of the other."""
+    desk = Desk(lambda: NOW)
+    one = cases(desk, 0)
     wrong = [name for name in one if name not in RIGHT]
-    count = 0
-    for name, beside in product(wrong, (one, two)):
-        for first, second in ((one[good], beside[name]), (beside[name], one[good])):
-            assert every(first, second, fine=False) > 0, name
-            count += 1
-    assert count == (len(one) - len(RIGHT)) * 4
+    for first, second in permutations(wrong, 2):
+        assert every(one[first], one[second], fine=False) > 0, (first, second)
 
 
 def test_each_call_keeps_its_own_moment() -> None:

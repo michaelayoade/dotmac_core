@@ -3,6 +3,7 @@
 from collections.abc import Callable
 from datetime import timedelta
 from functools import partial
+from itertools import permutations, product
 from typing import Any, Final, override
 from uuid import UUID
 
@@ -43,11 +44,23 @@ WHO: Final = {
     "broken": (UUID(int=20), ActorKind.USER, 60),
     "early": (UUID(int=21), ActorKind.USER, 60),
     "over": (UUID(int=22), ActorKind.USER, 60),
+    # A second person and a second program, so that two of a kind are not one.
+    "eve": (UUID(int=23), ActorKind.USER, 45),
+    "bat": (UUID(int=24), ActorKind.SERVICE, 15),
 }
+RIGHT: Final = ("ada", "eve", "bot", "bat")
 
 
 class World(Verifier[str], Directory):
-    """Each evidence names somebody of its own, whose case the name says."""
+    """Each evidence names somebody of its own, whose case the name says.
+
+    What it finds is built once and handed out again, so that a call costs what the
+    program does and little else.
+    """
+
+    def __init__(self) -> None:
+        self.verified: dict[str, object] = {}
+        self.found: dict[str, object] = {}
 
     @property
     @override
@@ -58,8 +71,10 @@ class World(Verifier[str], Directory):
     def verify(self, evidence: str, now: object) -> Any:
         if evidence == "forged":
             return Rejected((ValueError(),))
+        if evidence in self.verified:
+            return self.verified[evidence]
         _, kind, minutes = WHO[evidence]
-        return record_from(
+        made = self.verified[evidence] = record_from(
             Verified,
             whole_claims(
                 issuer="elsewhere" if evidence == "other" else "badges",
@@ -71,6 +86,7 @@ class World(Verifier[str], Directory):
                 valid_until=NOW + timedelta(minutes=minutes),
             ),
         )
+        return made
 
     @override
     def ended(self, issuer: str, evidence_id: str) -> bool:
@@ -82,6 +98,8 @@ class World(Verifier[str], Directory):
             raise RuntimeError
         if outside_id == "stranger":
             return ()
+        if outside_id in self.found:
+            return self.found[outside_id]
         subject, kind, _ = WHO[outside_id]
         if outside_id == "changed":
             kind = ActorKind.SERVICE
@@ -97,7 +115,9 @@ class World(Verifier[str], Directory):
                 withdrawn=outside_id == "gone",
             )
         )
-        return ((identity, Subject(id=subject, kind=kind, active=outside_id != "off")),)
+        known = Subject(id=subject, kind=kind, active=outside_id != "off")
+        made = self.found[outside_id] = ((identity, known),)
+        return made
 
 
 def signed(desk: Entry[str], evidence: str | None) -> tuple[object, ...]:
@@ -142,7 +162,7 @@ def cases(desk: Entry[str]) -> dict[str, tuple[Callable[[], object], object]]:
         "forged": "REFUSED",
     }
     made: dict[str, tuple[Callable[[], object], object]] = {
-        name: (partial(signed, desk, name), right(name)) for name in ("ada", "bot")
+        name: (partial(signed, desk, name), right(name)) for name in RIGHT
     }
     for name, reason in refusals.items():
         made[name] = (partial(signed, desk, name), ("refused", reason))
@@ -152,10 +172,14 @@ def cases(desk: Entry[str]) -> dict[str, tuple[Callable[[], object], object]]:
     return made
 
 
-#: Two right calls, and whether the second is at the same entry. A pair that differs
-#: from one of these only in which of two right calls comes first, or in which of
-#: two entries, is left out.
-FINE: Final = (("ada", "bot", "one"), ("bot", "ada", "two"), ("ada", "ada", "one"))
+#: Two right calls, and the entry of the second: "one" is the first one's. Every pair
+#: of a person and a program, in each order, at one entry and at two; and two persons,
+#: two programs and one person twice.
+FINE: Final = (
+    *product(("ada", "bot"), ("ada", "bot"), ("one", "two")),
+    ("ada", "eve", "one"),
+    ("bot", "bat", "one"),
+)
 
 
 @pytest.mark.parametrize(("first", "second", "entry_of_the_second"), FINE)
@@ -171,23 +195,65 @@ def test_a_right_sign_in_between_any_two_instructions(
     assert every(at_first[first], at_second[second]) > 200
 
 
-@pytest.mark.parametrize("inside", ["the wrong one", "the right one"])
-def test_a_right_sign_in_between_any_two_lines_of_each_other_one(inside: str) -> None:
-    """A wrong one between the lines of a right one, and the other way round.
+def test_a_right_person_between_any_two_instructions_of_each_wrong_one() -> None:
+    """What only a check reads from a shared place, stored and read in one line."""
+    world = World()
+    at_one = cases(gives(Entry, world, world, lambda: NOW))
+    wrong = [name for name in at_one if name not in RIGHT]
+    for name in wrong:
+        assert every(at_one[name], at_one["ada"]) > 2, name
+    assert len(wrong) == len(at_one) - len(RIGHT)
 
-    Two right ones are met above between any two instructions, so here the right
-    one is the program's: it differs from every wrong one in kind, subject and end.
+
+@pytest.mark.parametrize("entry_of_the_second", ["one", "two"])
+def test_right_sign_ins_between_any_two_lines(entry_of_the_second: str) -> None:
+    """Each right one beside each, but for the pairs met between any two instructions.
+
+    A place between two lines is one between two instructions, so those are done.
     """
     world = World()
     desk = gives(Entry, world, world, lambda: NOW)
-    at_one = cases(desk)
-    wrong = [name for name in at_one if name not in ("ada", "bot")]
+    beside = gives(Entry, world, world, lambda: NOW)
+    at_first = cases(desk)
+    at_second = cases(beside if entry_of_the_second == "two" else desk)
+    for first, second in product(RIGHT, repeat=2):
+        if (first, second, entry_of_the_second) not in FINE:
+            count = every(at_first[first], at_second[second], fine=False)
+            assert count > 2, (first, second)
+
+
+@pytest.mark.parametrize(
+    ("good", "inside"),
+    [
+        ("ada", "the wrong one"),
+        ("bot", "the wrong one"),
+        # With ``ada`` inside, every instruction of the wrong one is met above.
+        ("bot", "the right one"),
+    ],
+)
+def test_a_right_sign_in_between_any_two_lines_of_each_other_one(
+    good: str, inside: str
+) -> None:
+    """A wrong one between the lines of a right one, and the other way round."""
+    world = World()
+    at_one = cases(gives(Entry, world, world, lambda: NOW))
+    wrong = [name for name in at_one if name not in RIGHT]
     for name in wrong:
-        first, second = at_one["bot"], at_one[name]
+        first, second = at_one[good], at_one[name]
         if inside == "the right one":
             first, second = second, first
         assert every(first, second, fine=False) > 2, name
-    assert len(wrong) == len(at_one) - 2
+    assert len(wrong) == len(at_one) - len(RIGHT)
+
+
+def test_a_wrong_sign_in_between_any_two_lines_of_another() -> None:
+    """Two that are refused: neither is given the reason of the other."""
+    world = World()
+    at_one = cases(gives(Entry, world, world, lambda: NOW))
+    wrong = [name for name in at_one if name not in RIGHT]
+    for first, second in permutations(wrong, 2):
+        count = every(at_one[first], at_one[second], fine=False)
+        assert count > 2, (first, second)
 
 
 def test_whose_actor_while_another_is_asked_about() -> None:

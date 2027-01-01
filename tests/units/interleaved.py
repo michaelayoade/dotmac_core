@@ -7,6 +7,12 @@ time, so that nothing rests on luck or on waiting.
 A second call before an instruction that only moves the frame's own values ends as one
 after it: the first call shares nothing by it. So of such places one is met for all,
 the one before the next instruction that does more.
+
+Which pairs of calls are met: a pair may be left out only if another has the same
+things in common and the same things different, or if each of its places is one of
+another run of the same two calls. That two differ in more is no reason: what a
+wrong program keeps by the kind, the person, the evidence or the entry shows only
+when two calls agree in that and differ in the rest.
 """
 
 import dis
@@ -47,10 +53,21 @@ _OWN: Final = frozenset(
         "NOP",
         "RESUME",
         "JUMP_FORWARD",
+        "JUMP_BACKWARD",
+        "IS_OP",
+        "POP_JUMP_IF_NONE",
+        "POP_JUMP_IF_NOT_NONE",
+        "PUSH_EXC_INFO",
+        "COPY_FREE_VARS",
+        "MAKE_CELL",
         "BUILD_TUPLE",
         "BUILD_LIST",
     )
     if name in dis.opmap
+) | frozenset(
+    dis.opmap[name]
+    for name in ("POP_JUMP_IF_TRUE", "POP_JUMP_IF_FALSE")
+    if "TO_BOOL" in dis.opmap
 )
 
 
