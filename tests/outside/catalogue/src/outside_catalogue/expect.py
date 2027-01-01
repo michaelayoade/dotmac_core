@@ -37,9 +37,11 @@ def shown(what: str) -> None:
     print(f"shown {what}")
 
 
-def wrongly(function: Callable[..., object], *given: object) -> Callable[[], object]:
+def wrongly(
+    function: Callable[..., object], *given: object, **named: object
+) -> Callable[[], object]:
     """A call that no type checker would let through, made to see it refused when it runs.
 
     This is the only place where the program steps around the types.
     """
-    return lambda: function(*given)
+    return lambda: function(*given, **named)
