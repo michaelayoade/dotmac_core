@@ -42,8 +42,9 @@ LIMIT: Final = 2000
 #: Only a hang is ever waited for this long; the order rests on no time.
 _PATIENCE: Final = 60
 _EVENTS: Final = sys.monitoring.events
-#: One of the numbers that no debugger, profiler or coverage tool takes.
-_TOOL: Final = 4
+#: The optimiser's number, which nothing else takes: ``test_kind_asked_once`` takes 4,
+#: a step counter of the tests of structures keeps 3, and there are no others free.
+_TOOL: Final = sys.monitoring.OPTIMIZER_ID
 #: The instructions that only move values of their own frame. What isn't listed is
 #: taken to do more, such as to read or to write what two calls share.
 _OWN: Final = frozenset(
