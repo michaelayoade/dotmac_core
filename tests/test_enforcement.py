@@ -638,7 +638,7 @@ def test_a_run_may_take_what_the_same_tests_took_without_a_fault(
         for row in _report("t", ended=1)
     ]
 
-    def run(*asked: object) -> tuple[list[dict[str, object]], int]:
+    def run(*asked: object, **_: object) -> tuple[list[dict[str, object]], int]:
         given.append(asked[-1])
         return raised, 1
 
@@ -1131,9 +1131,15 @@ def test_a_file_that_does_not_load_still_leads_to_the_second_run(
     asked: list[tuple[str, ...]] = []
     real = faults._run  # noqa: SLF001
 
-    def run(where: Path, faulty: str, options: tuple[str, ...], seconds: int) -> object:
+    def run(
+        where: Path,
+        faulty: str,
+        options: tuple[str, ...],
+        seconds: int,
+        **more: frozenset[str],
+    ) -> object:
         asked.append(options)
-        return real(where, faulty, options, seconds)
+        return real(where, faulty, options, seconds, **more)
 
     monkeypatch.setattr(faults, "_run", run)
     seen = faults.outcome(path, WRONG, base)
@@ -1277,9 +1283,114 @@ def test_a_second_run_does_not_hide_a_first_without_a_report(
             ([*ran, step, {**end, "ended": int(failed)}], int(failed)),
         ]
     )
-    monkeypatch.setattr(faults, "_run", lambda *_: next(runs))
+    monkeypatch.setattr(faults, "_run", lambda *_, **__: next(runs))
     seen = faults.outcome(Path("thing.py"), WRONG, PROVED)
     assert (seen.outcome, seen.said) == (outcome, said)
+
+
+#: Every way to fail that doesn't count, then one that does, then one more test.
+IN_SETUP = """
+import pytest
+
+@pytest.fixture
+def one():
+    import thing
+
+    assert thing.limit() == 1
+
+def test_setup(one):
+    pass
+"""
+IN_TEARDOWN = """
+import pytest
+
+@pytest.fixture
+def one():
+    yield
+    import thing
+
+    assert thing.limit() == 1
+
+def test_teardown(one):
+    pass
+"""
+AT_LOADING = "import thing\n\nassert thing.limit() == 1\n"
+EXPECTED_TO_FAIL = """
+import pytest
+
+def test_expected():
+    import thing
+
+    if thing.limit() != 1:
+        pytest.xfail("known")
+"""
+#: The baseline below doesn't name it: its assertion proves nothing.
+UNPROVED = "def test_unproved():\n    import thing\n\n    assert thing.limit() == 1\n"
+ANOTHER_ERROR = """
+def test_error():
+    import thing
+
+    if thing.limit() != 1:
+        raise ValueError
+"""
+UNCOUNTED = {
+    "test_a.py": IN_SETUP,
+    "test_b.py": IN_TEARDOWN,
+    "test_c.py": AT_LOADING,
+    "test_d.py": EXPECTED_TO_FAIL,
+    "test_e.py": UNPROVED,
+    "test_f.py": ANOTHER_ERROR,
+}
+#: What the baseline passed: everything but the unproved one.
+COUNTED = frozenset(
+    f"tests/units/{name}"
+    for name in (
+        "test_a.py::test_setup",
+        "test_b.py::test_teardown",
+        "test_d.py::test_expected",
+        "test_f.py::test_error",
+        "test_g.py::test_limit",
+        "test_h.py::test_nothing",
+    )
+)
+
+
+def _full(
+    path: Path, faulty: str, counts: frozenset[str] = frozenset()
+) -> tuple[list[str], faults.Seen]:
+    options = faults.RUNS[-1][0]
+    ran = faults._run(path, faulty, options, 30, counts=counts)  # noqa: SLF001
+    assert ran is not None
+    started = [
+        str(one["test"]).removeprefix("tests/units/").partition(".py")[0]
+        for one in ran[0]
+        if one["phase"] == "started"
+    ]
+    return started, faults.judged(*ran, faults.Baseline("", COUNTED))
+
+
+def test_only_a_counted_assertion_stops_a_run(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    files = {**UNCOUNTED, "test_g.py": FAILS, "test_h.py": PASSES}
+    path = _with_files(tmp_path, monkeypatch, files)
+    every, said = _full(path, WRONG)
+    assert every == [f"test_{letter}" for letter in "abdefgh"]
+    stopped, same = _full(path, WRONG, COUNTED)
+    assert stopped == every[:-1]
+    assert (same.outcome, same.test) == ("noticed", "tests/units/test_g.py::test_limit")
+    assert same == said
+    # A control, and a run without a counted failure, go to their end.
+    assert _full(path, ast.unparse(ast.parse(MODULE)), COUNTED)[0] == [*every]
+
+
+def test_a_failure_that_does_not_count_never_stops_a_run(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    path = _with_files(tmp_path, monkeypatch, {**UNCOUNTED, "test_h.py": PASSES})
+    started, seen = _full(path, WRONG, COUNTED)
+    assert started == [f"test_{letter}" for letter in "abdefh"]
+    assert seen.outcome == "raised"
 
 
 def test_a_run_writes_no_tracebacks(
@@ -1296,6 +1407,22 @@ def test_a_run_writes_no_tracebacks(
     for options, _ in faults.RUNS:
         faults._run(path, WRONG, options, 30)  # noqa: SLF001
     assert ["--tb=no" in command for command in given] == [True, True]
+
+
+def test_a_result_says_the_seconds_and_the_limit_of_each_run(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    clock = iter([100.0, 100.44, 200.0, 202.0, 300.0, 420.04])
+    monkeypatch.setattr(faults, "monotonic", lambda: next(clock))
+    end = {"phase": "end", "ended": 1, "collected": 1, "stopped": False}
+    ran = [{"phase": "started", "test": "t"}, FAILED, {"phase": "done", "test": "t"}]
+    runs = iter([(ran[:1], 1), ([*ran, end], 1), None])
+    monkeypatch.setattr(faults, "_run", lambda *_, **__: next(runs))
+    seen = faults.outcome(Path("thing.py"), WRONG, PROVED)
+    assert seen.outcome == "noticed"
+    assert seen.runs == (faults.Took(0.4, 30), faults.Took(2.0, 120))
+    late = faults.outcome(Path("thing.py"), WRONG, PROVED)
+    assert (late.outcome, late.runs) == ("ran too long", (faults.Took(120.0, 30),))
 
 
 #: A made-up module with several faults, and a test that notices each.
@@ -1386,7 +1513,7 @@ def test_without_the_option_the_record_is_as_before(
     assert faults.run([str(record)]) == 0
     held, rows = _rows(record)[:2], _rows(record)[2:]
     assert len(rows) == len(faults.every())
-    seen = ("outcome", "test", "phase", "said", "at")
+    seen = ("outcome", "test", "phase", "said", "at", "runs")
     assert [set(row) for row in held] == [{"file", "control", *seen}] * 2
     assert set(rows[0]) == {"file", "fault", *seen}
 
