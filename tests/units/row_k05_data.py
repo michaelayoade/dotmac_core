@@ -402,6 +402,7 @@ ROWS = (
         "unchangeable",
         {
             "Spelling": {"alias"},
+            "Said": {"value_type", "written_type", "basic", "takes_null"},
             "holds_only_fixed": set(),
             "cannot_change": set(),
             "makes_unchangeable": set(),

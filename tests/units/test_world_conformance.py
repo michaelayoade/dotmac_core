@@ -703,12 +703,9 @@ class Unreadable(FieldType[int, WrongType]):
         return Rejected((WrongType(),))
 
 
-def test_a_fault_of_a_kind_comes_through() -> None:
-    again(
-        "RuntimeError: no type",
-        partial(problems, Unreadable(), good=(), wrong=()),
-        partial(problems, Whole(Aside), good=(), wrong=()),
-    )
+def test_a_kind_that_raises_while_it_is_asked_is_told_of() -> None:
+    answer = gives(problems, Unreadable(), good=(), wrong=())
+    assert apart(answer) == several(apart("value: must say what it is without raising"))
 
 
 class TooLongError(Exception):
