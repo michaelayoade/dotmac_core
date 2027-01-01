@@ -6,13 +6,14 @@ descriptions are equal. The descriptions are plain tuples of labels.
 
 import signal
 from collections.abc import Callable, Iterator
-from dataclasses import dataclass, field
+from dataclasses import InitVar, dataclass, field
 from datetime import timedelta, timezone
 from decimal import Decimal
-from enum import StrEnum
+from enum import Enum, StrEnum
 from itertools import permutations, product
 from types import FrameType
 from typing import Annotated, Any, Literal, Union, override
+from uuid import UUID, SafeUUID
 
 import pytest
 from apart import authored, gives, namesake
@@ -47,6 +48,7 @@ class Three:
     one: object
     two: object
     three: object
+    #: Carried like the others, so it counts although the class doesn't compare it.
     unseen: object = field(default=None, compare=False)
 
 
@@ -94,7 +96,7 @@ def value(spec: tuple[str, ...]) -> object:
         inner = {one: (ATOMS[one](),) for one in parts}
         return tuple(inner[one] for one in parts)
     if form == "data":
-        return Three(*made, unseen=object())
+        return Three(*made, unseen=int("7"))
     return (Three(frozenset(made[:2]), made[2], None),)
 
 
@@ -320,13 +322,84 @@ def test_data_of_an_author_named_like_a_group_or_a_number() -> None:
     assert not wrong, wrong
 
 
-def test_a_part_that_is_not_compared_may_be_all_there_is() -> None:
-    @dataclass(frozen=True)
-    class Unseen:
-        unseen: int = field(default=0, compare=False)
+@dataclass(frozen=True)
+class Carrier:
+    """Carries in every way: parts, an underscore part, and what is put beside them."""
 
-    claim = gives(is_same, Unseen(1), Unseen(2))
-    assert claim is True
+    one: object = 1
+    _part: object = field(default=1, compare=False)
+    beside: InitVar[object] = None
+
+    def __post_init__(self, beside: object) -> None:
+        if beside is not None:
+            object.__setattr__(self, "extra", beside)
+
+
+class Holds:
+    __slots__ = ("held",)
+
+
+@dataclass(frozen=True)
+class Slotted(Holds):
+    one: object = 1
+    beside: InitVar[object] = None
+
+    def __post_init__(self, beside: object) -> None:
+        if beside is not None:
+            object.__setattr__(self, "held", beside)
+
+
+class Mixed:
+    pass
+
+
+def uuid(safe: SafeUUID) -> UUID:
+    return UUID(int=1, is_safe=safe)
+
+
+#: Two values that differ in exactly one thing that they carry.
+UNLIKE: dict[str, Callable[[], tuple[object, object]]] = {
+    "part": lambda: (Carrier(1), Carrier(2)),
+    "underscore part": lambda: (Carrier(_part=1), Carrier(_part=2)),
+    "form of a part": lambda: (Carrier(_part=1), Carrier(_part=True)),
+    "only one has more": lambda: (Carrier(), Carrier(beside=1)),
+    "what is beside": lambda: (Carrier(beside=1), Carrier(beside=2)),
+    "what a slot holds": lambda: (Slotted(beside=1), Slotted(beside=2)),
+    "only one slot filled": lambda: (Slotted(), Slotted(beside=1)),
+    "is_safe": lambda: (uuid(SafeUUID.safe), uuid(SafeUUID.unknown)),
+    "is_safe inside": lambda: (
+        Carrier((uuid(SafeUUID.safe),)),
+        Carrier((uuid(SafeUUID.unsafe),)),
+    ),
+}
+
+
+@pytest.mark.parametrize("case", UNLIKE)
+def test_two_values_that_differ_in_one_carried_thing_are_not_the_same(
+    case: str,
+) -> None:
+    one, other = UNLIKE[case]()
+    for first, second in ((one, other), (other, one)):
+        claim = gives(is_same, first, second)
+        assert claim is False, (first, second)
+    for place in (0, 1):
+        claim = gives(is_same, UNLIKE[case]()[place], UNLIKE[case]()[place])
+        assert claim is True, place
+
+
+@dataclass
+class Pair:
+    one: int = 1
+
+
+class Marked(Pair, Enum):
+    ONE = 1
+    TWO = 2
+
+
+def test_two_choices_of_a_data_class_stay_apart() -> None:
+    claim = gives(is_same, Marked.ONE, Marked.TWO)
+    assert claim is False
 
 
 def test_written_types_of_classes_that_only_have_the_name() -> None:
