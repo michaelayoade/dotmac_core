@@ -102,6 +102,8 @@ UNVERIFIED: Final = "unverified"
 UNNOTICED: Final = "not noticed"
 #: A run that didn't go through: its row says how it ended.
 BROKEN: Final = ("no report", "cut short")
+#: A part that ends so is lost: no assertion of another part makes up for it.
+LOST: Final = (*BROKEN, "no tests")
 #: How much of the end of stderr such a row keeps, in lines and in characters.
 LINES: Final = 8
 TAIL: Final = 600
@@ -671,8 +673,6 @@ def _in_order(path: Path, parts: tuple[Baseline, ...]) -> list[Baseline]:
 
 def _strength(seen: Seen) -> int:
     """Rank what two parts showed as one run of both would: the lowest counts."""
-    if seen.outcome in BROKEN:
-        return -1
     return next(
         (
             at
@@ -683,6 +683,30 @@ def _strength(seen: Seen) -> int:
     )
 
 
+def _unloaded(report: list[dict[str, object]], returned: int) -> bool:
+    """Whether the quick run ended at a file that didn't load, before any test.
+
+    pytest then says that it was interrupted, as it does of a real interrupt.
+    """
+    end = next((one for one in report if one["phase"] == "end"), None)
+    return (
+        end is not None
+        and returned == end["ended"]
+        and any(
+            one["phase"] == "collect" and one.get("kind") == "error" for one in report
+        )
+        and not any(one["phase"] == "started" for one in report)
+    )
+
+
+def _noticed(seen: Seen, earlier: Seen | None) -> Seen:
+    """Keep beside an assertion that the first run didn't go through."""
+    if not earlier or earlier.outcome not in BROKEN:
+        return seen
+    first = f"{earlier.outcome}, {earlier.test}, {earlier.said}"
+    return replace(seen, said=f"{seen.said} | first run: {first}")
+
+
 def outcome(path: Path, faulty: str, base: Baseline, *more: Baseline) -> Seen:
     """Run the unit tests against a copy that holds one fault.
 
@@ -691,12 +715,16 @@ def outcome(path: Path, faulty: str, base: Baseline, *more: Baseline) -> Seen:
     setup or teardown, another exception or one from the program itself, a skip
     or an expected failure, a timeout or a run without a report.
 
-    Each baseline is of one part of the tests, run one after another. It is
-    noticed as soon as one part notices it, and not noticed only if every part
-    lets it pass; a part that runs too long ends it.
+    Each baseline is of one part of the tests, run one after another. It is not
+    noticed only if every part lets it pass. A part that runs too long ends it,
+    and so does a part that is lost: only an assertion of that part itself, in
+    the second run, counts then (DEC-059). A part that didn't load or raised
+    doesn't keep an assertion of another from counting. No part runs after the
+    one that notices it.
     """
     parts = _in_order(path, (base, *more))
-    seen, earlier = Seen("no report"), None
+    earlier: Seen | None = None
+    seen = Seen("no report")
     took: list[Took] = []
     for options, least in RUNS:
         other: list[Seen] = []
@@ -709,16 +737,18 @@ def outcome(path: Path, faulty: str, base: Baseline, *more: Baseline) -> Seen:
                 return Seen("ran too long", runs=tuple(took))
             seen = judged(*ran, part)
             if seen.outcome == NOTICED:
-                if earlier and earlier.outcome in BROKEN:
-                    first = f"{earlier.outcome}, {earlier.test}, {earlier.said}"
-                    said = f"{seen.said} | first run: {first}"
-                    return replace(seen, said=said, runs=tuple(took))
+                return replace(_noticed(seen, earlier), runs=tuple(took))
+            if seen.outcome == UNNOTICED:
+                continue
+            other.append(seen)
+            lost = seen.outcome in LOST
+            # The quick run ends at the first failure.
+            if "-qx" in options:
+                if lost and not _unloaded(*ran):
+                    parts = [part]
+                break
+            if lost:
                 return replace(seen, runs=tuple(took))
-            if seen.outcome != UNNOTICED:
-                other.append(seen)
-                # The quick run ends at the first failure.
-                if "-qx" in options:
-                    break
         if not other:
             # A run that passes doesn't take back what an earlier one showed.
             return replace(earlier or seen, runs=tuple(took))

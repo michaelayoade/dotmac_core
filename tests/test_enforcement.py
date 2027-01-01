@@ -2750,6 +2750,10 @@ def test_once():
             os._exit(1)
         assert {1}
 """
+#: Ends the run, or the process, while the file is loaded: no load failure.
+AT_LOAD = (
+    "import thing\n\nif thing.LIMIT != 1:\n    {0}\n\n\ndef test_none():\n    pass\n"
+)
 BROKE_AROUND = SETUP.replace("def test_one(one):", "def test_around(one):")
 
 
@@ -2777,6 +2781,9 @@ def _failed_in(part: str) -> str:
         ((VANISHES, FAILS), "no tests", 2),
         ((STOPS, GONE, FAILS), "no report", 3),
         ((DIES_ONCE.format("a", "True"), FAILS), "no report", 2),
+        ((AT_LOAD.format("raise KeyboardInterrupt"), FAILS), "cut short", 2),
+        ((AT_LOAD.format("raise SystemExit(3)"), FAILS), "cut short", 2),
+        ((AT_LOAD.format("__import__('os')._exit(1)"), FAILS), "no report", 2),
     ],
     ids=[
         "its process dies",
@@ -2784,6 +2791,9 @@ def _failed_in(part: str) -> str:
         "its tests are gone",
         "it dies in the second run",
         "it dies once, then passes",
+        "it is interrupted while loading",
+        "it exits while loading",
+        "it dies while loading",
     ],
 )
 def test_a_part_that_is_lost_is_never_overruled(
