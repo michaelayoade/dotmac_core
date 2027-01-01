@@ -53,6 +53,8 @@ is asked.
     def link_at(where: str, member: Member) -> Pointer | None: ...
         # the link of a field, or None; refused if its values are references and it is no Link
 
+`check_waits` and `link_at` are internal: other modules of the core may use them, and no release promises them (DEC-041, 4).
+
 **Judged in this order,** so that every order of the same DocTypes and structures has the same first fault:
 
 | | Rule | Otherwise `DefinitionError` |
@@ -63,12 +65,12 @@ is asked.
 | 3 | **each field that points,** by the key of its DocType, then as the schema has them, all of one field before the next: | |
 | | it is a `Link`, also in `Nullable` | `sample.item.home: must be a Link, since its values are references` |
 | | its target is there | `sample.item.node: must have its target sample.node` |
-| | or its owner may be absent, and the link may be null | `sample.item.node: must be optional, since measure may be absent` |
+| | or its module may be absent, and the link may be null | `sample.item.node: must be optional, since measure may be absent` |
 | | and then its field has no default, or null | `sample.tag.near: must not have a reference as its default, since measure may be absent` |
 | | the class in `Ref[...]` is that of the target, see below | `sample.item.node: must be written as the class of sample.node` |
 | 4 | **the ends of all structures,** one rule after the other: an owned row or a tree is about a DocType that is there | `sample.item: must be in the registry` |
 | | a way back doesn't dangle: both its ends are there, or it goes with an inactive link | `sample.node.items: must have both ends, and sample.item isn't there` |
-| | every DocType that a structure names, and that is there, has the same revision | `sample.item: must be described in revision 2, not 1, as sample.item.node says`: the first number is the registry's, then the lowest other one, and the lowest structure that says it |
+| | every DocType that a structure names, and that is there, has the same revision | `sample.item: must be described in revision 2, not 1, as sample.item.node says`: the first number is the registry's, then the lowest other one, and of the structures that say it the one whose place comes first as text: an owned row or a tree has the whole name of its link as its place, a way back its own |
 | | of one that isn't there all say the same revision | `measure.point: must be described in one revision, not 1, as measure.point.alpha.bs says, and 2, as measure.point.alpha.as says`: the two lowest, each with the lowest structure that says it |
 | | and the same record | `sample.item: must be described with the class that is in the registry, unlike sample.item.node`: the lowest that says another |
 | | of one that isn't there all say the same class | `measure.point: must be described with one class, not those of measure.point.sample.fars and sample.mark.near` |
@@ -116,8 +118,7 @@ What a structure names, the source of a way back too, is held against the regist
 - A name for the way back is given by a `Reverse` (K07b). Which links end somewhere is
   derived for every link, with or without one.
 - Names are compared exactly: `crm`, `crmplus` and `CRM` are three modules, and none stands for another.
-- An owner in `may_be_absent` is absent when the registry has no `Owner` of that name; one
-  without DocTypes is there.
+- **A module is what stands before the point in a key.** The registry calls it `Owner` (K08a), and "the owner of a key" or "an absent owner" in this paper is that module; a DocType that owns rows is something else. A module in `may_be_absent` is absent when the registry has no `Owner` of that name; one without DocTypes is there.
 - Nothing is asked of a kind, and no file, database, clock or environment is read. `repr` shows keys and names, no schema.
 - **A reference is a `Link`** ([DEC-043](engineering/DECISIONS.md), 1). A kind from outside (K05.1a) may have `Ref` as the type of its values, or a class built on it. It says no target, so the graph would miss a
   link, and nobody would notice a need that wasn't said (CP05, CP07). `link_at` refuses it, whether a module may be absent or not: without a target nothing can wait. What type a field has was asked when it was declared, and its
