@@ -1144,6 +1144,144 @@ def test_a_file_that_does_not_load_still_leads_to_the_second_run(
     assert asked == [options for options, _ in faults.RUNS]
 
 
+def test_each_run_has_a_temporary_folder_of_its_own(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Runs side by side that shared pytest's folder broke each other (D-115)."""
+    path = _made_up(tmp_path, monkeypatch, (PASSES,))
+    given: list[tuple[Path, Path]] = []
+
+    def run(
+        command: tuple[str, ...], *, env: dict[str, str], **_: object
+    ) -> subprocess.CompletedProcess[bytes]:
+        folder = command[command.index("--basetemp") + 1]
+        given.append((Path(folder), Path(env["FAULT_REPORT"]).parent))
+        return subprocess.CompletedProcess(command, 0, b"", b"")
+
+    monkeypatch.setattr(faults.subprocess, "run", run)
+    for options, _ in faults.RUNS:
+        faults._run(path, WRONG, options, 30)  # noqa: SLF001
+    assert [folder.parent for folder, _ in given] == [own for _, own in given]
+    assert len({folder for folder, _ in given}) == len(faults.RUNS)
+
+
+#: As when pytest can't clean its folder at the end: no end is written.
+BREAKS_AT_THE_END = """
+def pytest_sessionfinish():
+    raise OSError(f"gone: {__file__}")
+"""
+KILLED = """
+import os
+
+def test_killed():
+    os.kill(os.getpid(), 9)
+"""
+
+
+def test_a_run_without_a_report_says_how_it_ended(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    path = _made_up(tmp_path, monkeypatch, (PASSES,))
+    units = tmp_path / "tests" / "units"
+    (units / "conftest.py").write_text(BREAKS_AT_THE_END, "utf-8")
+    seen = faults.outcome(path, faults.written_back(path), faults.Baseline(""))
+    assert (seen.outcome, seen.test) == (
+        "no report",
+        "tests/units/test_0.py::test_nothing",
+    )
+    assert seen.said.startswith("exit 1: ")
+    assert "OSError: gone: <repo>/tests/units/conftest.py" in seen.said
+    assert str(tmp_path) not in seen.said
+    assert faults._verdict([(path, seen)], []) == 1  # noqa: SLF001
+
+
+def test_a_run_that_is_killed_names_its_signal_and_test(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    path = _made_up(tmp_path, monkeypatch, (KILLED,))
+    seen = faults.outcome(path, WRONG, faults.Baseline(""))
+    assert (seen.outcome, seen.test, seen.said) == (
+        "no report",
+        "tests/units/test_0.py::test_killed",
+        "signal 9",
+    )
+
+
+def test_what_a_run_said_holds_no_path_of_the_machine() -> None:
+    made = Path("/var/folders/ab/run")
+    said = "\n".join(
+        [
+            "an early line",
+            *(f"line {n}" for n in range(20)),
+            f'File "{made}/src/dotmac_core/same.py", line 3',
+            f'File "{faults.ROOT}/tools/faults.py", line 4',
+            f'File "{sys.prefix}/lib/thing.py", line 5',
+            f"{Path.home()}/a file",
+            "FileNotFoundError: '/somewhere/else/pytest-of-someone/pytest-current'",
+        ]
+    )
+    tail = faults._tail(said, made)  # noqa: SLF001
+    assert tail.splitlines()[-5:] == [
+        'File "<run>/src/dotmac_core/same.py", line 3',
+        'File "<repo>/tools/faults.py", line 4',
+        'File "<python>/lib/thing.py", line 5',
+        "<home>/a file",
+        "FileNotFoundError: '<path>'",
+    ]
+    assert "an early line" not in tail
+    assert len(faults._tail("y" * 5000, made)) == faults.TAIL  # noqa: SLF001
+
+
+@pytest.mark.parametrize(
+    ("ended", "returned", "expected", "how"),
+    [
+        (None, 1, "no report", "exit 1: why"),
+        (None, -6, "no report", "signal 6: why"),
+        (1, -6, "cut short", "signal 6: why"),
+        (0, 0, "cut short", "exit 0: why"),
+    ],
+)
+def test_a_run_without_evidence_is_never_noticed_nor_clean(
+    ended: int | None, returned: int, expected: str, how: str
+) -> None:
+    ran: list[dict[str, object]] = [
+        {"phase": "started", "test": "t"},
+        FAILED,
+        {"phase": "stderr", "said": "why"},
+    ]
+    if ended is not None:
+        ran.append({"phase": "end", "ended": ended, "collected": 2, "stopped": False})
+    seen = faults.judged(ran, returned, PROVED)
+    assert (seen.outcome, seen.test, seen.said) == (expected, "t", how)
+    assert seen.outcome not in (faults.NOTICED, faults.UNNOTICED)
+
+
+@pytest.mark.parametrize(
+    ("second", "outcome", "said"),
+    [
+        ("assertion", "noticed", " | first run: no report, t, exit 1"),
+        # A control that had no report keeps it: a second run doesn't clear it.
+        ("passed", "no report", "exit 1"),
+    ],
+)
+def test_a_second_run_does_not_hide_a_first_without_a_report(
+    second: str, outcome: str, said: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    end = {"phase": "end", "ended": 0, "collected": 1, "stopped": False}
+    ran = [{"phase": "started", "test": "t"}, {"phase": "done", "test": "t"}]
+    failed = second == "assertion"
+    step = FAILED if failed else {"phase": "call", "test": "t", "kind": "passed"}
+    runs = iter(
+        [
+            (ran[:1], 1),
+            ([*ran, step, {**end, "ended": int(failed)}], int(failed)),
+        ]
+    )
+    monkeypatch.setattr(faults, "_run", lambda *_: next(runs))
+    seen = faults.outcome(Path("thing.py"), WRONG, PROVED)
+    assert (seen.outcome, seen.said) == (outcome, said)
+
+
 #: A made-up module with several faults, and a test that notices each.
 SEVERAL = "LIMIT = 1\nOTHER = 2\n\n\ndef limit():\n    return LIMIT\n"
 NOTICES = """
