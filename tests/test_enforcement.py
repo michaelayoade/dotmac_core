@@ -1282,6 +1282,22 @@ def test_a_second_run_does_not_hide_a_first_without_a_report(
     assert (seen.outcome, seen.said) == (outcome, said)
 
 
+def test_a_run_writes_no_tracebacks(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    path = _made_up(tmp_path, monkeypatch, (PASSES,))
+    given: list[tuple[str, ...]] = []
+
+    def run(command: tuple[str, ...], **_: object) -> object:
+        given.append(command)
+        return subprocess.CompletedProcess(command, 0, b"", b"")
+
+    monkeypatch.setattr(faults.subprocess, "run", run)
+    for options, _ in faults.RUNS:
+        faults._run(path, WRONG, options, 30)  # noqa: SLF001
+    assert ["--tb=no" in command for command in given] == [True, True]
+
+
 #: A made-up module with several faults, and a test that notices each.
 SEVERAL = "LIMIT = 1\nOTHER = 2\n\n\ndef limit():\n    return LIMIT\n"
 NOTICES = """

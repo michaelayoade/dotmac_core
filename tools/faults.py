@@ -64,6 +64,8 @@ CLEAN: Final = {
 PYTEST: Final = (
     *(sys.executable, "-m", "pytest"),
     *("-p", "no:cacheprovider", "-p", "fault_report"),
+    # Nobody reads a traceback, and writing a thousand takes longer than the tests.
+    "--tb=no",
 )
 #: First the quick run, which ends at the first failure. If that was a file that
 #: didn't load, all that do load are run too; each with the least seconds that it
