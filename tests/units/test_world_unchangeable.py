@@ -1551,6 +1551,9 @@ KEEPING: dict[str, Callable[[], type[Enum]]] = {
     "from a mixin": lambda: enumeration_keeping(
         type("Mixin", (), {"later": worked_out()}), str
     ),
+    "from a mixin behind text": lambda: enumeration_keeping(
+        str, type("Mixin", (), {"later": worked_out()})
+    ),
     "from the base of a mixin": lambda: enumeration_keeping(
         type("Mixin", (type("Base", (), {"later": worked_out()}),), {})
     ),
@@ -1613,6 +1616,142 @@ def test_what_keeps_nothing_on_a_choice_is_taken(where: str) -> None:
     assert answer is True
     claim = gives(makes_unchangeable, LookedToo)
     assert claim is True
+
+
+def name_class(*bases: type[object], **body: object) -> type[str]:
+    """A class of names on these bases, with this beside its text."""
+    return cast("type[str]", type("Named", (*bases, str), body))
+
+
+#: Classes of names that keep a result once it is read; it was never read.
+LAZY_NAMES: dict[str, Callable[[], str]] = {
+    "its own": lambda: name_class(later=worked_out())("S"),
+    "from a mixin": lambda: name_class(type("Mixin", (), {"later": worked_out()}))("S"),
+    "from the base of a mixin": lambda: name_class(
+        type("Mixin", (type("Base", (), {"later": worked_out()}),), {})
+    )("S"),
+    "of another sort": lambda: name_class(later=Remembered(lambda _: (1,)))("S"),
+    "from a mixin behind text": lambda: cast(
+        "type[str]",
+        type("Named", (str, type("Mixin", (), {"later": worked_out()})), {}),
+    )("S"),
+    "a choice that keeps": lambda: cast(
+        "str", next(iter(enumeration_keeping(str, later=worked_out())))
+    ),
+}
+
+
+def ask(road: str, made: type[Enum]) -> bool:
+    return GIVEN_LATER[road](made) if road in GIVEN_LATER else taken(WHERE[road](made))
+
+
+@pytest.mark.parametrize("name", LAZY_NAMES)
+@pytest.mark.parametrize("road", [*WHERE, *GIVEN_LATER])
+def test_a_name_that_could_keep_a_result_is_refused(road: str, name: str) -> None:
+    answer = ask(road, with_the_name(LAZY_NAMES[name]()))
+    assert answer is False
+
+
+#: The roads that look at all that a choice keeps at a declaration.
+DECLARED = [*WHERE, "type of values"]
+
+
+@pytest.mark.parametrize(
+    "name", [one for one in LAZY_NAMES if one != "a choice that keeps"]
+)
+@pytest.mark.parametrize("road", DECLARED)
+def test_the_name_of_an_attribute_that_could_keep_a_result_is_refused(
+    road: str, name: str
+) -> None:
+    answer = ask(road, with_an_attribute_named(LAZY_NAMES[name]()))
+    assert answer is False
+
+
+#: Names that could keep nothing which can't be seen.
+UNKEEPING: dict[str, Callable[[], str]] = {
+    "plain": lambda: "S",
+    "a class of its own": lambda: Marker("S"),
+    "with a property": lambda: name_class(later=property(lambda _: [1]))("S"),
+    "with slots alone": lambda: name_class(__slots__=())("S"),
+}
+
+
+@pytest.mark.parametrize("name", UNKEEPING)
+@pytest.mark.parametrize("road", [*WHERE, *GIVEN_LATER])
+def test_a_name_that_keeps_nothing_unseen_is_taken(road: str, name: str) -> None:
+    for made in (with_the_name, with_an_attribute_named):
+        answer = ask(road, made(UNKEEPING[name]()))
+        claim = answer is True
+        assert claim, made.__name__
+
+
+def under_a_key(held: object, depth: int, *, in_slot: bool = False) -> Marker:
+    """A name that keeps ``held`` on the name of its attribute, so many names down."""
+    name = marker(held, in_slot=in_slot)
+    for _ in range(depth):
+        over = Marker("S")
+        setattr(over, name, 1)
+        name = over
+    return name
+
+
+def in_a_ring(held: object) -> Marker:
+    """Two names, each the name of an attribute of the other; one keeps ``held``."""
+
+    class Counting(Marker):
+        asked: ClassVar[list[str]] = []
+
+        @override
+        def __getattribute__(self, attribute: str) -> object:
+            Counting.asked.append(attribute)
+            if len(Counting.asked) > PATIENCE:
+                raise RuntimeError(attribute)
+            return super().__getattribute__(attribute)
+
+    one, two = Counting("one"), Counting("two")
+    setattr(one, two, 1)
+    setattr(two, one, held)
+    return one
+
+
+#: How the names that a name keeps are reached, with what stands there.
+UNDER_KEYS: dict[str, Callable[[object], Marker]] = {
+    "one name down": lambda held: under_a_key(held, 1),
+    "three names down": lambda held: under_a_key(held, 3),
+    "in a slot, two names down": lambda held: under_a_key(held, 2, in_slot=True),
+    "round a ring": in_a_ring,
+}
+
+
+@pytest.mark.parametrize("held", [[5], 5], ids=["a list", "a number"])
+@pytest.mark.parametrize("under", UNDER_KEYS)
+@pytest.mark.parametrize("road", DECLARED)
+def test_the_names_of_attributes_are_judged_at_every_depth(
+    road: str, under: str, held: object
+) -> None:
+    for made in (with_the_name, with_an_attribute_named):
+        answer = ask(road, made(UNDER_KEYS[under](held)))
+        claim = answer is (held == 5)
+        assert claim, made.__name__
+
+
+@pytest.mark.parametrize("name", [one for one in LAZY_NAMES if "choice" not in one])
+@pytest.mark.parametrize("road", DECLARED)
+def test_a_name_under_a_name_that_could_keep_a_result_is_refused(
+    road: str, name: str
+) -> None:
+    over = Marker("S")
+    setattr(over, LAZY_NAMES[name](), 1)
+    answer = ask(road, with_the_name(over))
+    assert answer is False
+
+
+@pytest.mark.parametrize("held", [[5], 5], ids=["a list", "a number"])
+def test_the_names_on_a_data_class_are_read_by_the_same_step(held: object) -> None:
+    value = Frozen(1, 2, 3)
+    object.__setattr__(value, marker(held), 1)
+    claim = gives(cannot_change, value) is (held == 5)
+    assert claim
 
 
 def test_classes_that_only_have_the_name() -> None:

@@ -54,6 +54,8 @@ The kinds, with settings, value and faults. Settings are named; `minimum` and `m
 - `datetime_field`: `DateTimeField(minimum, maximum)`, `datetime` whose `tzinfo` is `datetime.UTC` itself. `DateTimeFault`: `NotUtc`, `TooSmall`, `TooLarge`.
 - `boolean_field`: `BooleanField()`, `bool`, `BooleanFault`. `uuid_field`: `UuidField()`, `UUID`, `UuidFault`. `choice_field`: `ChoiceField(choices)`, a member of that `Enum`, `ChoiceFault`.
 
+A declaration is refused with `DefinitionError` if it takes an enumeration or a data class with a `cached_property`, read or not, or an enumeration with a name of a class that has one: what it keeps later could change a finished rule. Write a `property`, which is made anew each time.
+
 ## Fields that others add
 
 ```python
