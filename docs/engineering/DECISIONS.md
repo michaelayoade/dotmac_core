@@ -620,13 +620,15 @@ Apply these as mandatory pass/fail criteria in Gate 2 and at every later depende
 
 Reconsider if a real module cannot meet its contract with these boundaries or the stage evidence proves insufficient.
 
-**DEC-064 · 1 January 2027 · A test file that looks at every row isn't split for a release (DEC-038, point 1).** Authority: the coordinator, by the master roadmap (DEC-050), on the question of the author of 0.2's definition. Branches and messages of that day before this line call it DEC-062, the number that the owner's decision has.
+**DEC-062 · 1 January 2027 · Close the production-composability documentation gaps without advancing implementation stages.** Authority: the owner’s direction to close the identified gaps on the master plan. Applies to the [production lifecycle contract](../../docs/product-line/LIFECYCLE.md), [thin-module framework](MODULE-DESIGN.md) and linked P4/P5 plans.
 
-- **`test_rows.py` and `test_first_use.py` stay whole.** They look at all modules together, those of access too. A release's own count leaves them out, as it leaves out every file that imports something later.
-- **That is the stricter count:** the release's own files have to notice each generated fault without them. What passes still gets a test in a file of its own row or a stated reason. No promise and no test is dropped. (DP13, DP17)
-- **Why not split:** two copies of one table could come apart, and the hosted run needs the whole one. (CP05, DP08, DP33)
+- **Policy ownership is consistent:** the authorised customer administrator owns and activates live business policy and effective dates through capability operations. The host binds qualified mechanisms, providers, grants and technical configuration; it does not select live business policy. P4.2 uses immutable synthetic descriptors only; persisted, authorised policy activation starts at P4.3.
+- **P5 caller lifecycle includes mobile:** mobile and API wire contracts name supported client/server version pairs and compatibility evidence. Mobile-specific signing/distribution, updates, retirement, lost-device and local-data controls apply only when mobile is selected. Offline synchronization is not implied. CLI and other existing callers remain in scope.
+- **One lifecycle contract connects stages:** product receipt, installation/bootstrap, runtime readiness, deployment and rollback, migration, module disable/resume, cross-store recovery, operator journeys and retirement each name owner, preconditions, observed success, failure/recovery path and evidence. Product-specific RPO/RTO, drain, retention and provider decisions remain explicit inputs at their due P5 gates.
+- **Preserve effect semantics:** no remote provider I/O before commit; database changes and durable intent commit together; at-least-once publication keeps stable identity, bounded retry and reconciliation, with no exactly-once promise. Disabled modules do not silently discard committed pending work.
+- **Scope and status:** these are design and acceptance requirements, not claims of a running production system. P4/P5 remain subject to existing prerequisites. The documents create no implementation assignment, release/deployment authority or Core 0.1 reopening.
 
-Reconsider if a count finds a fault that only these two files notice and that can't be tested in its own row.
+Reconsider when a real product profile is selected or evidence shows a lifecycle transition is not sufficiently specified.
 
 **DEC-063 · 1 January 2027 · Two jobs of 0.2 may be prepared before K08b is accepted (widens DEC-028, point 1, and DEC-040 for these two only).** Authority: the owner's direction of 1 January 2027 that 0.2 is prepared in parallel; the coordinator, by the master roadmap (DEC-050). The conformity check at dispatch asked for it in writing.
 
@@ -636,6 +638,23 @@ Reconsider if a count finds a fault that only these two files notice and that ca
 - **K15a stays accepted.** D-124 is wording (P4), and no accepted row stands on it. For the changed file it needs its changed expectations judged by somebody else, its known and generated faults again, a review and the hosted run, before the candidate of 0.2. (DP13, DP17)
 
 No other new assignment starts by this.
+
+**DEC-064 · 1 January 2027 · A test file that looks at every row isn't split for a release (DEC-038, point 1).** Authority: the coordinator, by the master roadmap (DEC-050), on the question of the author of 0.2's definition. Branches and messages of that day before this line call it DEC-062, the number that the owner's decision has.
+
+- **`test_rows.py` and `test_first_use.py` stay whole.** They look at all modules together, those of access too. A release's own count leaves them out, as it leaves out every file that imports something later.
+- **That is the stricter count:** the release's own files have to notice each generated fault without them. What passes still gets a test in a file of its own row or a stated reason. No promise and no test is dropped. (DP13, DP17)
+- **Why not split:** two copies of one table could come apart, and the hosted run needs the whole one. (CP05, DP08, DP33)
+
+Reconsider if a count finds a fault that only these two files notice and that can't be tested in its own row.
+
+**DEC-065 · 1 January 2027 · Four points of the papers of K19a and K19b (Core 0.3).** Authority: the coordinator, by the master roadmap (DEC-050), on the independent reading of `f2cfbed`. Its verdict: both papers hold, no redesign; corrections before the tests are written.
+
+- **The Kernel keeps one owner name from the start: `kernel`,** refused for a module in the same way as `custom`. The row of K19c brings a DocType of the Kernel's own; a module that had the name by then would become wrong without having changed. Giving a name free later breaks nobody. (CP05, DP39)
+- **A module has to need whom its own links point to, and that is checked in K19a already.** It looks at one module and needs no addition of another. What a module adds to somebody else's DocType stays in K19b. The two queue rows say so. (CP03, CP05)
+- **Different approved settings for each application aren't the Kernel's in 0.3.** The customer's administrator sets business policy through the capability's own operations, and the host binds the technical part (DEC-062). K19a and K19b prove that two assemblies don't reach each other; the proof with two sets of settings comes with the first capability (P4). (CP03, DP07)
+- **K19.1, the check of imports, gets a paper of its own.** It is a row of its own (DEC-043, 3) and can be wrong by itself. (DP11)
+
+The holds stay: no tests or code for 0.3 before DEC-060 allows them.
 
 ## Recording a material choice
 

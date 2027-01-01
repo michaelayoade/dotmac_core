@@ -27,7 +27,7 @@ Member selection ──────────►│◄────────
                    Verified family member
 ```
 
-**Keep ownership explicit.** The family owner names the intended users, outcomes, exclusions and supported combinations. The feature catalogue points to the contract for each capability. A module owns business meaning, state, operations, migrations and requests for access. A domain library owns its pure calculation. The host supplies approved configurations and bindings. The Kernel sees generic declarations only.
+**Keep ownership explicit.** The family owner names the intended users, outcomes, exclusions and supported combinations. The feature catalogue points to the contract for each capability. A module owns business meaning, state, operations, migrations and requests for access. A domain library owns its pure calculation. The host supplies approved technical configuration and provider bindings; it cannot choose or activate live business policy. Under DEC-001, the authorised customer administrator owns scoped business policy and effective dates and activates them through capability operations when persistence is in scope at P4.3 and later. P4.2 uses immutable declaration/test descriptors only, with no policy records or activation claim. The Kernel sees generic declarations only.
 
 A future host tool translates a product selection into inputs for existing contracts. It may reject an unsupported family combination. It delegates module resolution and extension isolation to K19a/b, access to K11–K13 and authorised activation to K19c. No second registry, permission engine, policy interpreter or migration runner. Feature selection never grants a right.
 

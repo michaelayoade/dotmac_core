@@ -7,7 +7,7 @@
 ## Required inputs
 
 - A reviewed family catalogue and member selection, both versioned. Include the intended environment class and the effective date for policy resolution explicitly.
-- An approved inventory of exact package versions, hashes, manifests, contract ranges, migration lineage and qualification evidence. Include the toolchain and platform lock. Use immutable references to approved policy versions and host bindings. Never put secrets in artifacts.
+- An approved inventory of exact package versions, hashes, manifests, contract ranges, migration lineage and qualification evidence. Include the toolchain and platform lock. Use immutable references to approved policy versions and host bindings. Policy references identify customer-administrator-owned records or explicit synthetic administrator setup; the build and host cannot activate live business policy. Never put secrets in artifacts.
 - An operation-to-test map and the baseline receipt for an upgrade. For a new installation declare an empty baseline. Record which production steps the current P4 or P5 milestone is allowed to exercise.
 
 ## One reproducible path
@@ -23,7 +23,7 @@
 
 ### Expected result for the pilot
 
-A and B share the same decision module, Kernel and CAL-01 artifacts. A binds BACKWARD and omits the tag package on a fresh install. B binds OMIT and installs the tag extension after its required owner. Only B has the extra field. At the persistent stage both use the same qualified database adapter. A separate FORWARD selection requires a different policy binding without any change to the module. No build accepts an unqualified artifact as a released dependency.
+A and B share the same decision module, Kernel and CAL-01 artifacts. At P4.2, BACKWARD in A and OMIT in B are immutable declaration/test descriptors only, with no policy records or activation operation. At P4.3 and later, synthetic administrator setup activates those policies through the module's authorised operations. A omits the tag package on a fresh install. B installs the tag extension after its required owner. Only B has the extra field. At the persistent stage both use the same qualified database adapter. A separate FORWARD selection changes the stage-appropriate fixture setup without any change to the module. The host binds supported mechanisms and providers; it cannot choose or activate the customer's live business policy. No build accepts an unqualified artifact as a released dependency.
 
 ### Build receipt
 
