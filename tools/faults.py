@@ -7,6 +7,10 @@ Each module is also written back without a fault, by the same road and in the
 same pool: a test that reads a comment or a line number would notice every fault
 (D-088). Unless each such control is not noticed, the run is no evidence.
 
+The unit tests go in parts, each a run of its own after a run without a fault of
+its own (D-113, DEC-059). A fault is not noticed, and a control clean, only when
+every part lets it pass.
+
 Three faults are mistakes that reviewers found by hand:
 
 - ``==`` becomes ``is`` and ``!=`` becomes ``is not``, between two values: not
@@ -78,6 +82,17 @@ SLOWER: Final = 4
 #: The most seconds for any run: a few that never end must not use up a shard's time.
 #: So a baseline of over 30 seconds has less than ``SLOWER`` to spare.
 MOST: Final = 120
+#: The parts: a test file is in the first that has a start of its name. The last has
+#: every file that no other has.
+PARTS: Final = (
+    ("test_actor_interleaved",),
+    ("test_actor",),
+    ("test_context",),
+    ("test_interleaved", "test_world"),
+    ("",),
+)
+#: All unit tests: what a run without parts is of.
+EVERY: Final = ("tests/units",)
 #: The one outcome that counts: an assertion failed while a test ran.
 NOTICED: Final = "noticed"
 #: A test raised something else while it ran, and no assertion failed.
@@ -338,6 +353,8 @@ class Baseline:
     passed: frozenset[str] = frozenset()
     #: How long it took; two that passed the same tests are the same.
     seconds: float = field(default=0.0, compare=False)
+    #: The files or folders of the tests that it ran.
+    tests: tuple[str, ...] = field(default=EVERY, compare=False)
 
 
 #: What a run can show, the strongest first: the phase, the kind and its name.
@@ -481,6 +498,38 @@ def own_tests(path: Path) -> list[str]:
     return [test.relative_to(ROOT).as_posix() for test in (*named, *rest)]
 
 
+def _test_files() -> list[str]:
+    """Name every file of the unit tests that pytest collects from."""
+    units = ROOT / "tests" / "units"
+    found = {*units.rglob("test_*.py"), *units.rglob("*_test.py")}
+    return sorted(one.relative_to(ROOT).as_posix() for one in found)
+
+
+def files() -> list[list[str]]:
+    """Give the test files of each part."""
+    found: list[list[str]] = [[] for _ in PARTS]
+    for test in _test_files():
+        name = test.rpartition("/")[2]
+        for part, starts in zip(found, PARTS, strict=True):
+            if name.startswith(starts):
+                part.append(test)
+                break
+    return found
+
+
+def misplaced(parts: list[list[str]]) -> str:
+    """Name a test file that isn't in exactly one of ``parts``, or nothing."""
+    held = Counter(test for part in parts for test in part)
+    return next(
+        (
+            f"{test} is in {held[test]} parts"
+            for test in _test_files()
+            if held[test] != 1
+        ),
+        "",
+    )
+
+
 def _tail(text: str, made: Path) -> str:
     """Give the end of what a run wrote, without the paths of the machine.
 
@@ -511,14 +560,16 @@ def _run(
     options: tuple[str, ...],
     seconds: int,
     *,
-    counts: frozenset[str] = frozenset(),
+    of: Baseline | None = None,
 ) -> tuple[list[dict[str, object]], int] | None:
-    """Run the unit tests once, against a copy that holds ``faulty`` at ``path``.
+    """Run ``tests`` once, against a copy that holds ``faulty`` at ``path``.
 
     A run that stops at the first failure starts with the module's own files.
-    Any run ends after an assertion of a test in ``counts`` failed in its call.
+    ``of`` is the part to run, all tests if none: any run ends after an assertion
+    of a test that passed in its baseline failed in its call.
     Give its report and exit code, or ``None`` if it ran too long.
     """
+    of = of or Baseline("")
     with tempfile.TemporaryDirectory() as made:
         copied = Path(made) / "src"
         ignored: Callable[[str, list[str]], set[str]] = shutil.ignore_patterns(
@@ -528,7 +579,7 @@ def _run(
         (copied / path.relative_to(SOURCE)).write_text(faulty, encoding="utf-8")
         report = Path(made) / "report"
         counted = Path(made) / "counts"
-        counted.write_text("\n".join(sorted(counts)), encoding="utf-8")
+        counted.write_text("\n".join(sorted(of.passed)), encoding="utf-8")
         first = own_tests(path) if "-qx" in options else []
         try:
             ran = subprocess.run(
@@ -538,7 +589,7 @@ def _run(
                     # pytest's own folder of the user is cleaned by every run
                     # that ends: runs side by side would break each other.
                     *("--basetemp", str(Path(made) / "tmp")),
-                    *("-o", f"pythonpath={copied}", "tests/units"),
+                    *("-o", f"pythonpath={copied}", *of.tests),
                 ),
                 cwd=ROOT,
                 env={
@@ -560,11 +611,25 @@ def _run(
         return [*rows, {"phase": "stderr", "said": wrote}], ran.returncode
 
 
-def baseline() -> Baseline:
-    """Run all the unit tests once without a fault: once, whatever it shows."""
+def baselines() -> list[Baseline]:
+    """Run each part once without a fault; stop at one that can't be built on."""
+    found: list[Baseline] = []
+    for part in files():
+        found.append(baseline(tuple(part)))
+        if found[-1].why:
+            break
+    return found
+
+
+def baseline(tests: tuple[str, ...] = EVERY) -> Baseline:
+    """Run the tests of ``tests`` once without a fault: once, whatever it shows."""
+    # Given none, pytest would run every test that it finds.
+    if not tests:
+        return Baseline("no test file", tests=tests)
     clean = SOURCE / "dotmac_core" / "__init__.py"
     began = monotonic()
-    ran = _run(clean, clean.read_text(encoding="utf-8"), *RUNS[-1])
+    part = Baseline("", tests=tests)
+    ran = _run(clean, clean.read_text(encoding="utf-8"), *RUNS[-1], of=part)
     took = monotonic() - began
     if ran is None:
         return Baseline("ran too long")
@@ -584,38 +649,81 @@ def baseline() -> Baseline:
     ran_all = started and len(started) == end["collected"]
     if not (ran_all and _whole(report, end) and returned == pytest.ExitCode.OK):
         return Baseline("the run didn't go through")
-    return Baseline("", passed, took)
+    return Baseline("", passed, took, tests)
 
 
-def outcome(path: Path, faulty: str, base: Baseline) -> Seen:
+def _seconds(part: Baseline) -> float:
+    return part.seconds
+
+
+def _in_order(path: Path, parts: tuple[Baseline, ...]) -> list[Baseline]:
+    """Put the part with the module's own tests first, then the lightest."""
+    # Of one part there is no order to find.
+    if len(parts) == 1:
+        return list(parts)
+    first = next(
+        (part for test in own_tests(path) for part in parts if test in part.tests),
+        None,
+    )
+    rest = sorted((part for part in parts if part is not first), key=_seconds)
+    return rest if first is None else [first, *rest]
+
+
+def _strength(seen: Seen) -> int:
+    """Rank what two parts showed as one run of both would: the lowest counts."""
+    if seen.outcome in BROKEN:
+        return -1
+    return next(
+        (
+            at
+            for at, (phase, _, name) in enumerate(SHOWN)
+            if name == seen.outcome and phase in ("", seen.phase)
+        ),
+        len(SHOWN),
+    )
+
+
+def outcome(path: Path, faulty: str, base: Baseline, *more: Baseline) -> Seen:
     """Run the unit tests against a copy that holds one fault.
 
     Only an assertion counts as noticed: of a test that passed without the
     fault, while it ran, in a run that went through. Not a stop while loading, in
     setup or teardown, another exception or one from the program itself, a skip
     or an expected failure, a timeout or a run without a report.
+
+    Each baseline is of one part of the tests, run one after another. It is
+    noticed as soon as one part notices it, and not noticed only if every part
+    lets it pass; a part that runs too long ends it.
     """
+    parts = _in_order(path, (base, *more))
     seen, earlier = Seen("no report"), None
-    took: tuple[Took, ...] = ()
+    took: list[Took] = []
     for options, least in RUNS:
-        seconds = min(MOST, max(least, math.ceil(SLOWER * base.seconds)))
-        began = monotonic()
-        ran = _run(path, faulty, options, seconds, counts=base.passed)
-        took = (*took, Took(round(monotonic() - began, 1), seconds))
-        if ran is None:
-            return Seen("ran too long", runs=took)
-        seen = judged(*ran, base)
-        if seen.outcome == NOTICED:
-            if earlier and earlier.outcome in BROKEN:
-                first = f"{earlier.outcome}, {earlier.test}, {earlier.said}"
-                said = f"{seen.said} | first run: {first}"
-                return replace(seen, said=said, runs=took)
-            return replace(seen, runs=took)
-        if seen.outcome == UNNOTICED:
+        other: list[Seen] = []
+        for part in parts:
+            seconds = min(MOST, max(least, math.ceil(SLOWER * part.seconds)))
+            began = monotonic()
+            ran = _run(path, faulty, options, seconds, of=part)
+            took.append(Took(round(monotonic() - began, 1), seconds))
+            if ran is None:
+                return Seen("ran too long", runs=tuple(took))
+            seen = judged(*ran, part)
+            if seen.outcome == NOTICED:
+                if earlier and earlier.outcome in BROKEN:
+                    first = f"{earlier.outcome}, {earlier.test}, {earlier.said}"
+                    said = f"{seen.said} | first run: {first}"
+                    return replace(seen, said=said, runs=tuple(took))
+                return replace(seen, runs=tuple(took))
+            if seen.outcome != UNNOTICED:
+                other.append(seen)
+                # The quick run ends at the first failure.
+                if "-qx" in options:
+                    break
+        if not other:
             # A run that passes doesn't take back what an earlier one showed.
-            return replace(earlier or seen, runs=took)
-        earlier = seen
-    return replace(seen, runs=took)
+            return replace(earlier or seen, runs=tuple(took))
+        earlier = min(other, key=_strength)
+    return replace(earlier or seen, runs=tuple(took))
 
 
 def every() -> list[tuple[Path, str, str]]:
@@ -691,15 +799,30 @@ def _line(
     return f"{json.dumps(row)}\n"
 
 
+def _measured() -> list[Baseline]:
+    """Give each part's run without a fault, or say why there is no evidence."""
+    lost = misplaced(files())
+    if lost:
+        print(f"no evidence: {lost}")
+        return []
+    found = baselines()
+    if found[-1].why:
+        at = f"part {len(found)} of {len(PARTS)}"
+        print(f"no passing baseline: {found[-1].why} ({at})")
+        return []
+    for at_part, one in enumerate(found, 1):
+        print(f"part {at_part}: {len(one.passed)} tests in {one.seconds:.1f} s")
+    return found
+
+
 def main(record: str = "", part: int = 1, parts: int = 1) -> int:
     """Try every fault in every module; write each result to ``record``, if given.
 
     With ``parts`` over one, try only the faults and controls of shard ``part``,
     and say in each row which of the full list it was.
     """
-    base = baseline()
-    if base.why:
-        print(f"no passing baseline: {base.why}")
+    bases = _measured()
+    if not bases:
         return 1
     # Listed here, not by ``controls``: a list isn't complete because it says so.
     # In this order too: a shard's part is taken by the place in the list.
@@ -724,7 +847,7 @@ def main(record: str = "", part: int = 1, parts: int = 1) -> int:
 
     def attempt(control: bool, at: int) -> Seen:  # noqa: FBT001
         of = unchanged if control else full
-        what = outcome(of[at][0], of[at][2], base)
+        what = outcome(of[at][0], of[at][2], *bases)
         if listed:
             with lock, listed.open("a", encoding="utf-8") as kept:
                 kept.write(_line(control, of, at, what, shard))

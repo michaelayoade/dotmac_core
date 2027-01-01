@@ -658,7 +658,7 @@ def test_a_run_may_take_what_the_same_tests_took_without_a_fault(
 def test_the_baseline_says_how_long_it_took(monkeypatch: pytest.MonkeyPatch) -> None:
     clock = iter([100.0, 117.5])
     monkeypatch.setattr(faults, "monotonic", lambda: next(clock))
-    monkeypatch.setattr(faults, "_run", lambda *_: (_report("t"), 0))
+    monkeypatch.setattr(faults, "_run", lambda *_, **__: (_report("t"), 0))
     base = faults.baseline()
     assert (base.why, base.seconds) == ("", 17.5)
     # Two runs that passed the same tests say the same, however long they took.
@@ -789,7 +789,7 @@ def test_the_baseline_wants_each_collected_test_once(
     ran: tuple[str, ...], why: str, monkeypatch: pytest.MonkeyPatch, *, stopped: bool
 ) -> None:
     report = _report(*ran, collected=2, stopped=stopped)
-    monkeypatch.setattr(faults, "_run", lambda *_: (report, 0))
+    monkeypatch.setattr(faults, "_run", lambda *_, **__: (report, 0))
     assert faults.baseline().why.endswith(why)
     assert bool(faults.baseline().why) is bool(why)
 
@@ -1142,7 +1142,7 @@ def test_a_file_that_does_not_load_still_leads_to_the_second_run(
         faulty: str,
         options: tuple[str, ...],
         seconds: int,
-        **more: frozenset[str],
+        **more: faults.Baseline,
     ) -> object:
         asked.append(options)
         return real(where, faulty, options, seconds, **more)
@@ -1365,7 +1365,8 @@ def _full(
     path: Path, faulty: str, counts: frozenset[str] = frozenset()
 ) -> tuple[list[str], faults.Seen]:
     options = faults.RUNS[-1][0]
-    ran = faults._run(path, faulty, options, 30, counts=counts)  # noqa: SLF001
+    of = faults.Baseline("", counts)
+    ran = faults._run(path, faulty, options, 30, of=of)  # noqa: SLF001
     assert ran is not None
     started = [
         str(one["test"]).removeprefix("tests/units/").partition(".py")[0]
