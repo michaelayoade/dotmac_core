@@ -205,6 +205,13 @@ def test_a_second_settings_file_is_refused(name: str, tmp_path: Path) -> None:
     assert architecture.settings_beside(tmp_path) == [name]
 
 
+def test_the_schema_module_takes_no_lock(tmp_path: Path) -> None:
+    path = tmp_path / "schema.py"
+    path.write_text("import threading\n", encoding="utf-8")
+    found = architecture.refusals(path, "dotmac_core.schema")
+    assert found == ["schema.py: imports threading"]
+
+
 def test_an_unlisted_module_is_refused() -> None:
     assert architecture.refusals(REFUSED[0], "dotmac_core.invoice")
 
