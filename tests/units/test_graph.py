@@ -4811,3 +4811,40 @@ def test_a_member_shows_what_it_showed() -> None:
     got = gives(repr, one)
     kind = gives(repr, gives(Typed))
     assert got == f"Member(name='count', field={kind}, default=1, source='')"
+
+
+def test_of_two_dangling_ways_back_the_lowest_name_is_told() -> None:
+    def build() -> tuple[Structure, ...]:
+        other = new_define("sample.other", 1, Tag()).doctype
+        return tags_back(), new_way(the_node(), "also", other, by=Tag().node)
+
+    ways = gives(build)
+    want = told("sample.node.also", "must have both ends, and sample.other isn't there")
+    for order in (ways, gives(lambda: ways[::-1])):
+        got = refused((the_node(), the_item()), order)
+        assert got == want
+
+
+def test_an_extension_of_an_absent_target_is_judged_once_it_is_there() -> None:
+    near, by = one_link_to_measure(Point())
+
+    def build() -> tuple[AnyDocType, Structure]:
+        class Added(Record):
+            nears: Declared[int] = field(IntegerField(), default=1)
+
+        schema = schema_of(Point()).extended("sample", schema_of(Added))
+        point = new_define("measure.point", 1, Point(), schema=schema).doctype
+        return point, new_way(point, "nears", near, by=by)
+
+    point, way = gives(build)
+    waiting = graph((near,), (way,), ("measure",))
+    assert inactive(waiting) == [
+        ("sample.near", "near", "measure.point", "sample.nears")
+    ]
+    got = refused((near, point), (way,))
+    assert got == told("measure.point.sample.nears", "must not be a field too")
+
+
+def test_a_graph_matches_by_no_place() -> None:
+    got = gives(getattr, Graph, "__match_args__")
+    assert got == ()
