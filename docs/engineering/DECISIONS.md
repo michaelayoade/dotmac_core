@@ -442,6 +442,19 @@ Review: at the designs' acceptance and at the verdict on 0.2.
 - **Tried before it is built out (DP10):** it must notice the 34 and the nine with the check of the source switched off. If it doesn't, the work stops there; no third means is started, and K11a and K11b go to the owner with the figures, as DEC-045 says.
 - **Until then** nothing is taken out (DP34), and K11a and K11b stay reopened. They belong to 0.4; 0.1 and 0.2 go first (DP08).
 
+**DEC-047, the trial · 1 January 2027: 41 of 43, so the work stops and the question is with the owner.** Tried on copies, on both versions, with the check of the source switched off; nothing of it is committed.
+
+| | The tests as they are (3.12) | Both calls halfway (3.12 and 3.13) |
+|---|---|---|
+| the 34 forms of memory | 13 | 34 and 34 |
+| the nine that the check of the source alone had noticed | 0 | 7 and 7 |
+| seconds for the four files of tests | 21 | 39 and 38 |
+
+- **The cause was right,** for what two overlapping calls share: of that kind one is left.
+- **Two still let somebody in and pass.** In one, two overlapping calls change each other's time; the tests give both callers the same time, so nothing shows. A trial with a clock for each caller shows it. In the other no calls overlap: a gate keeps something at its first refusal, and another gate of the same issuer uses it later. That cause was read in the code and not yet shown by a test.
+- **The rule for stopping was written before the trial,** and 41 isn't 43. So nothing is built on it by the coordinator's own decision (DP13, DP19).
+- **Proposed to the owner:** build it, with one test for each of the two, as the last step; the acceptance conditions of DEC-047 stay as they are, without another open search. If one of the 43 still passes after it, K11a and K11b stay reopened until 0.4 is worked on. Nothing of 0.1, 0.2 or 0.3 waits for this (DP08).
+
 **DEC-048 · 1 January 2027 · A separate check of each candidate against the master principles and current decisions.** Authority: the owner's direction of this day.
 
 - **Who and when:** an agent that neither built nor reviewed the candidate, at dispatch and at handoff, on the exact revision. It runs beside the technical review, never after it.
@@ -472,6 +485,7 @@ The wheel of 0.1 doesn't wait for the last two. The three sentences for [TRUST.m
 - **The price:** an enumeration with a `cached_property` that gives something fixed is refused too, since nobody can know before it runs. The way out is a `property`. Nobody uses 0.1 yet, so it is never cheaper than now. (DP22)
 - **What stays:** a program that itself writes an attribute on a choice after the declaration. This rests on the accepted paper [K01.8](../K01.8-choice-field.md), which names it as a limit, and not on TRUST.md: that page has no sentence for it, and "stored in the choice" describes it too. The owner has been offered one.
 - **Who decides:** the coordinator and the independent reviewer together ([DELIVERY.md](../kernel-plan/DELIVERY.md)). The reviewer of the rule, who had raised the case, agreed on 1 January 2027: the choice stores the result. Each changed expectation was found right, with no other protection lost.
+- **Names too:** the same holds for the class of a name that isn't plain text, the choice's own or that of an attribute on it, at any depth: the choice keeps it, so what it remembers is stored in the choice. Both reviewers found this road open, and the reviewer of the rule accepted the code that closes it (`cc138b1`).
 
 Reconsider if a real program needs a kept result on a choice.
 
