@@ -195,8 +195,8 @@ North and South are tenants of **one assembly** †‡. Dates are invented; the 
 
 ## 10. Contradictions in the plan
 
-1. **Who sets the policy.** The host: `capability-plan/README.md`:13, :19; `FEATURES.md`:9, :16. The customer's administrator: `ROADMAP.md`:48, :162; `SETTINGS.md`:13; DEC-001. Taken: the administrator.
-2. **Partial.** `VARIABILITY.md`:25, :50 and `PRODUCTION.md`:26 bind the policy in a selection; `VARIABILITY.md`:14 changes it without a rebuild. They fit if `missingDay` in a selection is only what the test's administrator activates.
+1. **Who sets the policy — resolved in the documentation.** The customer's administrator owns scoped policy versions and effective periods and activates them through this module's authorised operations, as DEC-001 and [customer-managed settings](../domain-plan/SETTINGS.md) require. The host selects qualified assets and supported mechanisms, binds providers and grants, and supplies trusted context; it cannot choose or activate live business policy. The owner table and proposed input in [the capability overview](README.md), and the scope and F2 entry in [the feature catalogue](../product-line/FEATURES.md), now state this consistently.
+2. **Selection versus setup — resolved in the documentation.** The binding-time explanation, fixture selection and V4 in [VARIABILITY.md](../product-line/VARIABILITY.md), and the inventory and pilot in [PRODUCTION.md](../product-line/PRODUCTION.md), distinguish selecting supported mechanisms from activating business settings. `missingDay` in a synthetic selection names what the test's administrator activates. The selection and build cannot write or authorise a customer's policy; a supported policy change still needs no rebuild.
 3. **An omission.** `kernel-plan/TESTS.md`:14 gives module `separate` a setting; nothing says where it is kept.
 
 ## For the coordinator
