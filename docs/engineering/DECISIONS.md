@@ -386,6 +386,17 @@ Review: at the verdict on 0.2.
 
 Changes my mind on the first point: an authorised rule that a target must always be stored before.
 
+**DEC-043 · 1 January 2027 · References, lifecycles and isolation when modules are composed.** Authority: the coordinator, by the master roadmap and DEC-040, on the author's papers and an independent review.
+
+1. **A field of a DocType whose value is itself a `Ref` has to be a `Link`.** A kind from outside can hold one today, and then the graph sees no link and nobody notices a need that wasn't declared (D-117). K08b refuses it, also where null is allowed, and by what was settled at the declaration, since it asks no kind anything. A reference deeper inside a value is a named limit. Release 0.1 holds neither `Ref` nor a graph, so its promise stays whole. (CP05, CP07)
+2. **K19a owns the lifecycles:** one `Life` for each DocType of a module, `NoLifecycle` said aloud, and one that is missing is refused. K15a becomes a prerequisite of K19a. (CP03, CP07)
+3. **The check of imports is a row of its own in 0.3,** about import statements only. (CP05, DP03)
+4. **Of a refusal the names of the participants are promised too,** never the wording, as in DEC-041. (CP07, DP07)
+5. **Nothing that one assembly extended may reach another,** also not through the other end of a way back. K19a refuses such an end at the declaration. (CP05, CP08)
+6. **A module can't name a way back on another author's type by its key alone.** 0.2 says so. The application can already ask which links point to a type. A form for it only adds, and waits for a module that needs it. (DP07)
+
+Review: at the designs' acceptance and at the verdict on 0.2.
+
 ## Recording a material choice
 
 The coordinator adds an entry when a decision affects multiple assignments, changes a shared contract or priority, introduces significant cost or risk, or needs an authorised decision. Link an existing decision record instead of repeating it. Give new entries the next unused DEC number. Preserve earlier entries and cross-link superseding decisions. Record a pending recommendation as pending. Do not treat it as permission to proceed.
