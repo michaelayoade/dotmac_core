@@ -28,9 +28,9 @@ It knows no storage, page, right, or business.
 | a name is ASCII and doesn't start with an underscore | `_name`, `größe` |
 | a record is defined in one piece, directly on `Record` | on another record, or with a second base |
 
-The error names the field, or the record if it is about the whole. One case Python
+The error names the field, or the record if it is about the whole. Two cases Python
 refuses before this package is asked, with its own `TypeError`: a second base that
-has a metaclass of its own, such as `ABC`.
+has a metaclass of its own, such as `ABC`, and `order=True`.
 
 - **A prepared field may be reused, a declaration may not:** `field(NAME)` in ten
   records is fine. A type checker only sees whether a value is needed when
@@ -195,13 +195,13 @@ nothing about it, and this check refuses exactly the marked lines.
 - It doesn't follow a class through a collection, a function or a loop.
 - The second line is the program, and it knows no detours: a declaration that
   wasn't made in this very run of the class statement is refused when the class
-  is made. Only an expression around a call in the class itself, such as
-  `[field(NAME)][0]`, is left to the static check.
+  is made. What is left to the static check: an expression around a call in the class
+  itself, such as `[field(NAME)][0]`, and a `field(...)` inside `if`, a loop or `try`.
 
 ## Known limits
 
-- **Which kinds an application allows** is not asked yet: every kind that obeys
-  [the rules](K05.1a-outside-field.md) is taken. Choosing them is K05.1c.
+- **Which kinds an application allows** is not asked of code: every kind that obeys
+  [the rules](K05.1a-outside-field.md) is taken. K05.1c asks it for data.
 - Reading or setting a declaration through an object that is no record raises
   `AttributeError`.
 - A field named `date` or `field` hides that name for the lines below it in the
@@ -250,4 +250,4 @@ value took the default without asking the field again.
 Declined: a name that is declared, and written again below without a value,
 is refused by our own check only; it changes nothing. Relative imports in our own
 check: they reach this package only from inside it, where `tools/architecture.py`
-refuses every one of them. Left for K05.1: types with brackets, see "Known limits".
+refuses every one of them. Types with brackets came with K05.1b.

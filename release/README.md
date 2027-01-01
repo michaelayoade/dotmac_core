@@ -149,7 +149,7 @@ assert record_from(Counted, {"count": 1}) == Rejected((wrong,))
 
 - It doesn't store, read or write JSON or pickle, convert (`"3"` is no number), change a record into a new one, link records, know users, rights or tenants, keep definitions made from data, or decide who may add a field. `problems` is slow on very deep values.
 - For the type checkers the errors in `Refused` are `object`: use `match` or `isinstance`. `UnknownField` and `UnknownKind` repeat the given name, but `""` for a code that is no text. `rule` is English, not a code; messages may change.
-- With `from __future__ import annotations` only the type checkers see a wrong written type. They miss `name: Declared[str] = PREPARED`; the class refuses most, `tools/declarations.py` in the source the rest.
+- With `from __future__ import annotations` only the type checkers see a wrong written type. They miss `name: Declared[str] = PREPARED`; the class refuses most, `tools/declarations.py` in the source most of the rest. `RecordError` and `DefinitionError` can't be copied or pickled: in a worker process, catch them there, or use `record_from`.
 
 ## What is promised
 

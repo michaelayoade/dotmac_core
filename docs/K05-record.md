@@ -10,7 +10,7 @@ way to make one, so whoever has a record needs no further check.
 | Way | For | If something is wrong |
 |---|---|---|
 | `Example(...)` | code; the type checkers see every name and type | `RecordError`, with everything wrong in `.errors` |
-| `record_from(Example, given)` | data from outside | `Rejected`, the same faults, no exception |
+| `record_from(Example, given)` | data from outside | `Rejected`, the same faults, no exception but what a mapping of yours raises |
 
 **The schema judges.** K05 has no rule of its own: required, null, defaults, unknown
 names and types are those of K04, by the same code, with the same faults; so data that is
