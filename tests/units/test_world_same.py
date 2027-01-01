@@ -357,6 +357,21 @@ def uuid(safe: SafeUUID) -> UUID:
     return UUID(int=1, is_safe=safe)
 
 
+class OwnUuid(UUID):
+    pass
+
+
+@dataclass
+class Left:
+    one: int = field(default=1, init=False)
+
+    @classmethod
+    def with_part(cls, part: int) -> "Left":
+        made = cls()
+        made.one = part
+        return made
+
+
 #: Two values that differ in exactly one thing that they carry.
 UNLIKE: dict[str, Callable[[], tuple[object, object]]] = {
     "part": lambda: (Carrier(1), Carrier(2)),
@@ -367,6 +382,14 @@ UNLIKE: dict[str, Callable[[], tuple[object, object]]] = {
     "what a slot holds": lambda: (Slotted(beside=1), Slotted(beside=2)),
     "only one slot filled": lambda: (Slotted(), Slotted(beside=1)),
     "is_safe": lambda: (uuid(SafeUUID.safe), uuid(SafeUUID.unknown)),
+    "is_safe of a UUID class of one's own": lambda: (
+        OwnUuid(int=1, is_safe=SafeUUID.safe),
+        OwnUuid(int=1, is_safe=SafeUUID.unsafe),
+    ),
+    "a part set on one and left to the class on the other": lambda: (
+        Left(),
+        Left.with_part(2),
+    ),
     "is_safe inside": lambda: (
         Carrier((uuid(SafeUUID.safe),)),
         Carrier((uuid(SafeUUID.unsafe),)),

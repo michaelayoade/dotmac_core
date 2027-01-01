@@ -1,7 +1,7 @@
 """Whether two values are the same, where Python takes some for equal."""
 
 from collections.abc import Callable
-from dataclasses import Field, dataclass, fields, is_dataclass
+from dataclasses import dataclass, is_dataclass
 from decimal import Decimal
 from enum import Enum
 from itertools import zip_longest
@@ -52,29 +52,15 @@ def _pairs(one: object, other: object) -> list[tuple[object, object]] | None:
         same = {part: part for part in other}
         inside = [(part, same.get(part, _NOTHING)) for part in one]
         return [(len(one), len(other)), *inside]
-    if is_data(one) and not issubclass(type(one), Enum):
-        return _by_name(one, other, [part.name for part in _fields_of(one)])
-    if type(one) is UUID:  # ``==`` leaves ``is_safe`` out
-        return _by_name(one, other, [])
-    if is_data(one):
-        names = [part.name for part in _fields_of(one) if part.compare]
-        return [(part_of(one, name), part_of(other, name)) for name in names]
+    # ``==`` leaves out a UUID's ``is_safe``, and a data class the parts it names so.
+    if is_data(one) or issubclass(type(one), UUID):
+        return _by_name(one, other)
     return None
 
 
-def _fields_of(value: Data) -> tuple[Field[object], ...]:
-    parts: tuple[Field[object], ...] = fields(value)
-    return parts
-
-
-def _by_name(
-    one: object, other: object, parts: list[str]
-) -> list[tuple[object, object]]:
-    """Pair all that two values carry, and the parts that only their class holds."""
+def _by_name(one: object, other: object) -> list[tuple[object, object]]:
+    """Pair all that two values carry; what only one carries is like nothing."""
     mine, theirs = carried(one), carried(other)
-    for name in parts:
-        mine.setdefault(name, _attribute(one, name, _NOTHING))
-        theirs.setdefault(name, _attribute(other, name, _NOTHING))
     return [
         (mine.get(name, _NOTHING), theirs.get(name, _NOTHING)) for name in mine | theirs
     ]
@@ -129,6 +115,10 @@ def is_same_type(one: object, other: object) -> bool:
     )
 
 
+def _is_one(value: object) -> bool:
+    return is_class(value) or issubclass(type(value), Enum)
+
+
 def is_same(one: object, other: object) -> bool:
     """Compare class and form of every part too, not only whether they are equal.
 
@@ -145,8 +135,8 @@ def is_same(one: object, other: object) -> bool:
         if first is second or both in seen:
             continue
         seen[both] = first, second
-        # A class is itself only, whatever its metaclass calls equal.
-        if type(first) is not type(second) or is_class(first):
+        # A class or a choice is itself only, whatever is called equal.
+        if type(first) is not type(second) or _is_one(first):
             return False
         pairs = _pairs(first, second)
         if pairs is None and _differ(first, second):
