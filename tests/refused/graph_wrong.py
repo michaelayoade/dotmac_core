@@ -1,6 +1,6 @@
 from dotmac_core.declared import Declared, field
 from dotmac_core.doctype import define
-from dotmac_core.graph import Graph, check_waits
+from dotmac_core.graph import Graph, check_waits, link_at
 from dotmac_core.integer_field import IntegerField
 from dotmac_core.link import Link
 from dotmac_core.nullable import Nullable
@@ -34,3 +34,4 @@ GRAPH.pointing_to("sample.node")  # expect-mypy: arg-type expect-pyright: report
 GRAPH.structures  # expect-mypy: attr-defined expect-pyright: reportAttributeAccessIssue expect-pyright: reportUnknownMemberType
 GRAPH.links = ()  # expect-mypy: misc expect-pyright: reportAttributeAccessIssue
 check_waits("sample.node.at", "at", "measure.point")  # expect-mypy: arg-type expect-pyright: reportArgumentType
+link_at("sample.node.at", "at")  # expect-mypy: arg-type expect-pyright: reportArgumentType

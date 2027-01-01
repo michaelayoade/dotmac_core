@@ -9,7 +9,7 @@ from fixed import gives
 
 from dotmac_core.declared import Declared, field
 from dotmac_core.doctype import define
-from dotmac_core.graph import Bond, Connection, Graph, Inactive, check_waits
+from dotmac_core.graph import Bond, Connection, Graph, Inactive, check_waits, link_at
 from dotmac_core.link import Link
 from dotmac_core.nullable import Nullable
 from dotmac_core.registry import Owner, Registry
@@ -24,6 +24,7 @@ MEMBERS = {
     "Inactive": {"start", "by", "target", "reverse"},
     "Graph": {"registry", "links", "inactive", "pointing_to"},
     "check_waits": set[str](),
+    "link_at": set[str](),
 }
 #: Each callable and its parameters, as ``rows.MARKS`` says.
 HOW = {
@@ -32,6 +33,7 @@ HOW = {
     "Graph": "registry structures= may_be_absent=",
     "Graph.pointing_to": "doctype",
     "check_waits": "where member target",
+    "link_at": "where member",
 }
 
 
@@ -81,4 +83,5 @@ def right(w: SimpleNamespace) -> dict[str, tuple[object, dict[str, object]]]:
             check_waits,
             {"where": "sample.node.up", "member": w.member, "target": "sample.node"},
         ),
+        "link_at": (link_at, {"where": "sample.node.up", "member": w.member}),
     }

@@ -4,9 +4,9 @@ from typing import assert_type
 
 from dotmac_core.declared import Declared, field
 from dotmac_core.doctype import AnyDocType, define
-from dotmac_core.graph import Bond, Connection, Graph, Inactive, check_waits
+from dotmac_core.graph import Bond, Connection, Graph, Inactive, check_waits, link_at
 from dotmac_core.integer_field import IntegerField
-from dotmac_core.link import Link
+from dotmac_core.link import Link, Pointer
 from dotmac_core.nullable import Nullable
 from dotmac_core.registry import Owner, Registry
 from dotmac_core.schema import Record, schema_of
@@ -66,5 +66,6 @@ for gone in GRAPH.inactive:
 assert_type(
     check_waits("sample.item.node", schema_of(Item).members[0], "measure.point"), None
 )
+assert_type(link_at("sample.item.node", schema_of(Item).members[0]), Pointer | None)
 Graph(HERE)
 Graph(Registry(()), (), frozenset())

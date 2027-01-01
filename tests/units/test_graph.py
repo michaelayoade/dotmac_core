@@ -21,7 +21,14 @@ from graph_other import Tag as OtherTag
 from dotmac_core.declared import Declared, field
 from dotmac_core.doctype import AnyDocType, define
 from dotmac_core.fields import Absence, Accepted, FieldType, Rejected, absence
-from dotmac_core.graph import Bond, Connection, Graph, Inactive, check_waits
+from dotmac_core.graph import (
+    Bond,
+    Connection,
+    Graph,
+    Inactive,
+    check_waits,
+    link_at,
+)
 from dotmac_core.integer_field import IntegerField
 from dotmac_core.link import Link
 from dotmac_core.nullable import Nullable
@@ -1013,6 +1020,7 @@ def Counting() -> type:  # noqa: N802  # the name it has
             @property
             @override
             def value_type(self) -> type[str]:
+                self.asked.append("value_type")
                 return str
 
             @override
@@ -1680,7 +1688,10 @@ def test_qa_6_r5_a_way_back_over_a_field_that_is_gone() -> None:
 
     renamed = new_define("sample.item", 1, Renamed).doctype
     got = said(Reverse, the_node(), "items", renamed, by=Item().node)
-    want = told("sample.node.items", "by must be a link of its own from sample.item to sample.node")
+    want = told(
+        "sample.node.items",
+        "by must be a link of its own from sample.item to sample.node",
+    )
     assert got == want
     assert refused((the_node(), renamed), (items_back(),)) == told(
         "sample.item", "must be described with the class that is in the registry"
@@ -1990,7 +2001,8 @@ def test_r6_two_owners_and_a_circle() -> None:
     third = gives(Owned, other, by=Row().node, order=Row().at)
     assert refused((the_node(), the_item(), row), (first, third)) == told(
         "sample.row",
-        "must be owned once, not by sample.row.node to sample.node in revisions 1 and 2",
+        "must be owned once, "
+        "not by sample.row.node to sample.node in revisions 1 and 2",
     )
 
     def classes() -> tuple[type, ...]:
@@ -4177,3 +4189,363 @@ def test_the_arguments_are_taken_by_the_names_of_the_paper() -> None:
     said_of = said(check_waits, where="sample.item.node", member=member, target="m.a")
     rule = "must be optional, since m may be absent"
     assert said_of == told("sample.item.node", rule)
+
+
+# D-117: a field whose values are references is a ``Link``, whatever kind holds it.
+
+
+@dataclass(frozen=True)
+class Pointing(FieldType[Ref[Record], Absence]):
+    """A kind from outside with references as its values: it is no ``Link``."""
+
+    @property
+    @override
+    def value_type(self) -> type[Ref[Record]]:
+        return Ref
+
+    @property
+    @override
+    def written_type(self) -> type[object]:
+        return Ref[Record]
+
+    @override
+    def validate(self, value: object) -> Accepted[Ref[Record]] | Rejected[Absence]:
+        return Accepted(value) if type(value) is Ref else absence(value)
+
+
+@final
+@dataclass(frozen=True)
+class Hidden(Pointing):
+    """Notes each question that it is asked."""
+
+    asked: ClassVar[list[str]] = []
+
+    @property
+    @override
+    def value_type(self) -> type[Ref[Record]]:
+        self.asked.append("value_type")
+        return Ref
+
+    @property
+    @override
+    def written_type(self) -> type[object]:
+        self.asked.append("written_type")
+        return Ref[Record]
+
+    @override
+    def validate(self, value: object) -> Accepted[Ref[Record]] | Rejected[Absence]:
+        self.asked.append("validate")
+        return Accepted(value) if type(value) is Ref else absence(value)
+
+
+@final
+@dataclass(frozen=True)
+class Around(Pointing):
+    """Another author's kind that holds a real link in a setting."""
+
+    inside: Link[Record]
+
+
+@dataclass(frozen=True, slots=True)
+class Below(Ref[Record]):
+    """A reference of a class that somebody built on ``Ref``."""
+
+
+@final
+@dataclass(frozen=True)
+class Lower(FieldType[Below, Absence]):
+    @property
+    @override
+    def value_type(self) -> type[Below]:
+        return Below
+
+    @override
+    def validate(self, value: object) -> Accepted[Below] | Rejected[Absence]:
+        return Accepted(value) if type(value) is Below else absence(value)
+
+
+@final
+@dataclass(frozen=True)
+class Several(FieldType[tuple[Ref[Record], ...], Absence]):
+    """References deeper inside a value: the named limit."""
+
+    @property
+    @override
+    def value_type(self) -> type[tuple[Ref[Record], ...]]:
+        return tuple
+
+    @property
+    @override
+    def written_type(self) -> type[object]:
+        return tuple[Ref[Record], ...]
+
+    @override
+    def validate(
+        self, value: object
+    ) -> Accepted[tuple[Ref[Record], ...]] | Rejected[Absence]:
+        return Accepted(()) if value == () else absence(value)
+
+
+NOT_A_LINK = "must be a Link, since its values are references"
+#: Each kind from outside that holds a reference, and the fields made of it.
+NOT_LINKS = ("alone", "null", "around a link", "built on Ref")
+#: ``measure.point`` there; absent and it may be; absent and not said.
+THREE = {"there": (True, ()), "may": (False, ("measure",)), "not said": (False, ())}
+
+
+def lone(kind: object, written: object, **given: object) -> AnyDocType:
+    """Give ``beta.h`` whose record has one field, ``home``."""
+
+    def build() -> AnyDocType:
+        class H(Record):
+            home: Declared[written] = field(kind, **given)
+
+        return new_define("beta.h", 1, H).doctype
+
+    return gives(build)
+
+
+def not_a_link(case: str) -> AnyDocType:
+    def build() -> AnyDocType:
+        if case == "alone":
+            return lone(Hidden(), Ref[Record])
+        if case == "null":
+            return lone(Nullable(Hidden()), Ref[Record] | None, default=None)
+        if case == "around a link":
+            return lone(Around(Link("measure.point", Ref[Record])), Ref[Record])
+        return lone(Lower(), Below)
+
+    return gives(build)
+
+
+@pytest.mark.parametrize("state", list(THREE))
+@pytest.mark.parametrize("case", NOT_LINKS)
+def test_r11_a_reference_that_is_no_link(case: str, state: str) -> None:
+    there, absent = THREE[state]
+    carrier = not_a_link(case)
+    kinds = (carrier, measure_point()) if there else (carrier,)
+    got = refused(kinds, absent=absent)
+    assert got == told("beta.h.home", NOT_A_LINK)
+
+
+def test_r11_an_added_field() -> None:
+    def build() -> AnyDocType:
+        class Near(Record):
+            near: Declared[Ref[Record] | None] = field(Nullable(Hidden()), default=None)
+
+        schema = schema_of(Node()).extended("alpha", schema_of(Near))
+        return new_define("sample.node", 1, Node(), schema=schema).doctype
+
+    got = refused((gives(build), the_item()))
+    assert got == told("sample.node.alpha.near", NOT_A_LINK)
+
+
+def two_fields(order: str) -> AnyDocType:
+    """Give ``beta.h`` with ``a`` and ``b``: a link and a strange kind."""
+
+    def build() -> AnyDocType:
+        if order == "link first":
+
+            class H(Record):
+                a: Declared[Ref[Record]] = field(Link("measure.point", Ref[Record]))
+                b: Declared[Ref[Record]] = field(Hidden())
+
+        else:
+
+            class H(Record):
+                a: Declared[Ref[Record]] = field(Hidden())
+                b: Declared[Ref[Record]] = field(Link("measure.point", Ref[Record]))
+
+        return new_define("beta.h", 1, H).doctype
+
+    return gives(build)
+
+
+def test_r5a_the_first_field_is_told() -> None:
+    missing = told("beta.h.a", "must have its target measure.point")
+    assert refused((two_fields("link first"),)) == missing
+    strange = told("beta.h.a", NOT_A_LINK)
+    assert refused((two_fields("strange first"),)) == strange
+    row = new_define("sample.row", 1, Row()).doctype
+    rows = (gives(Owned, row, by=Row().node, order=Row().at),)
+    assert refused((two_fields("strange first"),), rows) == strange
+
+
+def ends(made: Graph) -> list[tuple[str, ...]]:
+    """Give start, field and end of each link."""
+    return gives(lambda: [one[:3] for one in links(made)])
+
+
+@pytest.mark.parametrize("written", ["link", "nullable"])
+def test_g14_a_link_that_is_one(written: str) -> None:
+    nullable = written == "nullable"
+
+    def build() -> object:
+        link = Link("measure.point", Ref[Record])
+        return Nullable(link) if nullable else link
+
+    kind = gives(build)
+    written_as = Ref[Record] | None if nullable else Ref[Record]
+    given: dict[str, object] = {"default": None} if nullable else {}
+    carrier = lone(kind, written_as, **given)
+    made = graph((carrier, measure_point()))
+    assert ends(made) == [("beta.h", "home", "measure.point")]
+    missing = told("beta.h.home", "must have its target measure.point")
+    assert refused((carrier,)) == missing
+    if nullable:
+        waiting = graph((carrier,), absent=("measure",))
+        assert inactive(waiting) == [("beta.h", "home", "measure.point", "")]
+    else:
+        got = refused((carrier,), absent=("measure",))
+        want = "must be optional, since measure may be absent"
+        assert got == told("beta.h.home", want)
+
+
+@pytest.mark.parametrize("state", list(THREE))
+def test_g14_references_deeper_inside_a_value(state: str) -> None:
+    there, absent = THREE[state]
+    carrier = lone(Several(), tuple[Ref[Record], ...], default=())
+    kinds = (carrier, measure_point()) if there else (carrier,)
+    made = graph(kinds, absent=absent)
+    got = (links(made), inactive(made))
+    want: tuple[list[object], list[object]] = ([], [])
+    assert got == want
+
+
+def test_link_at_alone() -> None:
+    def build() -> tuple[Member, Member, Member, Member]:
+        link = Link("measure.point", Ref[Record])
+        return (
+            Member("near", link),
+            Member("near", Nullable(link)),
+            Member("near", IntegerField()),
+            Member("near", Hidden()),
+        )
+
+    plain, nullable, number, hidden = gives(build)
+    for one in (plain, nullable):
+        found = gives(link_at, "sample.a.near", one)
+        assert found is not None
+        target = gives(lambda: found.target)  # noqa: B023  # called at once, in the loop
+        assert target == "measure.point"
+    nothing = gives(link_at, "sample.a.near", number)
+    assert nothing is None
+    got = said(link_at, "sample.a.near", hidden)
+    assert got == told("sample.a.near", NOT_A_LINK)
+    got = said(link_at, "sample.a.near", "near")
+    assert got == told("member", "must be a Member")
+
+
+def test_a_record_with_such_a_field_is_made_without_a_graph() -> None:
+    def build() -> tuple[type[Record], object]:
+        class H(Record):
+            home: Declared[Ref[Record]] = field(Hidden())
+
+        return H, Ref(measure_point(), UUID(int=1))
+
+    record, reference = gives(build)
+    got = gives(record_from, record, {"home": reference})
+    assert type(got) is Accepted
+
+
+def test_g11_no_strange_kind_is_asked_either() -> None:
+    carrier = not_a_link("alone")
+    here = registry(carrier)
+    Hidden().asked.clear()
+    got = said(Graph, here)
+    assert got == told("beta.h.home", NOT_A_LINK)
+    assert Hidden().asked == []
+
+
+# A ``Member`` keeps the type that its kind told when it was declared.
+
+
+@final
+@dataclass(frozen=True)
+class Typed(FieldType[int, Absence]):
+    """Counts how often it is asked for the type of its values."""
+
+    asked: ClassVar[list[str]] = []
+
+    @property
+    @override
+    def value_type(self) -> type[int]:
+        self.asked.append("value_type")
+        return int
+
+    @override
+    def validate(self, value: object) -> Accepted[int] | Rejected[Absence]:
+        return Accepted(value) if type(value) is int else absence(value)
+
+
+def test_a_kind_is_asked_for_its_type_once() -> None:
+    Typed().asked.clear()
+    first = gives(Member, "count", gives(Typed), default=1)
+    assert Typed().asked == ["value_type"]
+    schema = gives(Schema, "One", (first,))
+    kind = gives(lambda: first.value_type)
+    assert kind is int
+    assert type(gives(first.validate, 2)) is Accepted
+    longer = gives(schema.extended, "hr", gives(Schema, "Two", (first,)))
+    (again,) = gives(longer.part, "hr")
+    assert Typed().asked == ["value_type"]
+    same = gives(lambda: (again == first, hash(again) == hash(first)))
+    assert same == (True, True)
+    got = (gives(repr, again), gives(lambda: again.value_type))
+    assert got == (gives(repr, first), int)
+    added_one = gives(lambda: longer.members[1])
+    told_of = gives(lambda: (added_one.key, added_one.value_type, added_one.default))
+    assert told_of == ("hr.count", int, 1)
+    assert_fixed(added_one)
+
+
+# DEC-042: a circle of required links stays allowed.
+
+
+def required(target: str, name: str = "next") -> AnyDocType:
+    def build() -> AnyDocType:
+        class Round(Record):
+            __qualname__ = "Round"
+            after: Declared[Ref[Record]] = field(Link(target, Ref[Record]))
+
+        return new_define(name, 1, Round).doctype
+
+    return gives(build)
+
+
+def test_a_required_link_to_itself() -> None:
+    made = graph((required("sample.a", "sample.a"),))
+    got = ends(made)
+    assert got == [("sample.a", "after", "sample.a")]
+
+
+def test_two_types_that_require_each_other() -> None:
+    kinds = (required("sample.b", "sample.a"), required("sample.a", "sample.b"))
+    made = graph(kinds)
+    got = ends(made)
+    assert got == [
+        ("sample.a", "after", "sample.b"),
+        ("sample.b", "after", "sample.a"),
+    ]
+
+
+def test_a_circle_that_an_extension_adds_with_a_default() -> None:
+    first = required("sample.b", "sample.a")
+
+    def build() -> AnyDocType:
+        start = Ref(first, UUID(int=1))
+
+        class Back(Record):
+            back: Declared[Ref[Record]] = field(
+                Link("sample.a", Ref[Record]), default=start
+            )
+
+        schema = schema_of(Plain()).extended("alpha", schema_of(Back))
+        return new_define("sample.b", 1, Plain(), schema=schema).doctype
+
+    made = graph((first, gives(build)))
+    got = ends(made)
+    assert got == [
+        ("sample.a", "after", "sample.b"),
+        ("sample.b", "alpha.back", "sample.a"),
+    ]
