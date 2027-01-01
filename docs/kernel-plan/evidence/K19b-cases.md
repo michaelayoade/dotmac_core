@@ -69,6 +69,7 @@
 | B32 | `Adds(..., source="measure")` | Python's `TypeError`; both type checkers refuse it |
 | B33 | a module called `custom` | A57 of K19a |
 | B34 | `to` is `"kernel.switch"`, in the `Adds` of a module or of a customer | `!! kernel.switch: must not be added to, since it is the Kernel's own`, when the `Adds` is made: no application is asked. Also told before `fields` that is no `Schema`. Controls: `"Kernel.switch"`, `"kernels.switch"` and `"sample.kernel"` are right |
+| B35 | a link `near` to `kernel.switch`, null allowed and the default, in an `Adds` to `sample.node` of a module or of a customer | `!! sample.node: must be given links that don't point to kernel, unlike near`, when the `Adds` is made: before any need is asked. In quotes: B39's words come first. Controls: the same link to `Kernel.switch` and to `sample.kernel` is right |
 
 ## Refused when it is declared
 

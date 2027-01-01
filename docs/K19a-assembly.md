@@ -150,7 +150,7 @@ In a `Module` they are judged in this order: name, version, `stores`, needs, Doc
 
 - **There is no 5.** It was the rule about namespaces, and went with DEC-021. The other numbers stay, and K19b puts one rule there.
 - **`custom` and `kernel` are told to the author,** when the module is declared or needed, and not to whoever installs it beside a customer's fields, or with a later Kernel. A module that had the name `kernel` by then would be wrong without having changed; to give a name free later breaks nobody.
-  So no module can need `kernel`, nor point to a DocType of it: told that it must need `kernel`, its author is refused when he does (A75). The two answers belong together until K19c, which changes both or none; nor can anybody add to one ([K19b](K19b-extension.md#the-rules-in-their-order)).
+  So no module can need `kernel`, nor point to a DocType of it: told that it must need `kernel`, its author is refused when he does (A75). The two answers belong together until K19c, which changes both or none; nor can anybody, the customer too, add to one or point there with an added link ([K19b](K19b-extension.md#the-rules-in-their-order)).
   That `presence("kernel")` is `ABSENT` is so today, and isn't promised after K19c.
 - **The need to point** looks at one module and its own needs: not at the needs of its needs, and not at whether the other is on, off or absent. So such a link never reaches an application, where the optional need of a third module could hide it (N2).
 - **2a has no place in DEC-019.** It comes before the needs: a misspelt name also makes a module "not enabled", and the cause comes before what follows from it.

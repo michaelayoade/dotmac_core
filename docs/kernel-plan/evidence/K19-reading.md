@@ -28,7 +28,7 @@ What no code checks has a part of its own in each paper, and the words elsewhere
 As the coordinator passed it on. **All twelve are closed. K19a and K19.1 are ready for their tests to be written; K19b is with one rule more.**
 
 - **The repair of `part_of` stays.** The reader tried it against three alternatives. If `is_same` left the mark out, `alpha` would find its fault only once `beta` is there.
-- **The rule more:** nobody adds to a DocType of `kernel`. Now in K19b, B34.
+- **The rule more:** nobody adds to a DocType of `kernel`. Now in K19b, B34. The coordinator widened it afterwards: nobody points to one either, B35.
 - Three sentences: "never null" in A84, both answers in A75 and no promise in A17, and the reason in B24.
 
-These last corrections came after the second reading. B34 with its message, and the second line of B24 as it stands there, are reasoned and weren't tried by the author.
+These last corrections came after the second reading. B34 and B35 with their messages, and the second line of B24 as it stands there, are reasoned and not tried: whoever writes the tests shows them red first.
