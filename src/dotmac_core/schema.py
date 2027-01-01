@@ -45,10 +45,12 @@ from dotmac_core.unchangeable import (
 from dotmac_core.values import Holder, Value, Values
 
 _NONE_WRITTEN: Final[Mapping[str, object]] = MappingProxyType({})
-#: Held only while a class that was judged writes on its declarations. Nothing of a
-#: program runs under it (no kind, default, comparison or ``repr``), so it can't
-#: deadlock; a finalizer that happens to run there may take it again.
+#: Held while a class that was judged writes on its declarations. No kind, default,
+#: comparison or ``repr`` is called under it; a finalizer can run there at any
+#: instruction, and it may take the lock again.
 _WRITING: Final = RLock()
+#: The declarations of the classes that are being written, the outermost first.
+_BEING_WRITTEN: Final[list[tuple[tuple[object, "Member"], ...]]] = []
 
 #: Python puts this on ``Record`` after making it, for the type checkers only.
 _TOLD_TO_CHECKERS: Final = "__dataclass_transform__"
@@ -403,12 +405,26 @@ def _write_on(declared: tuple[tuple[object, Member], ...]) -> None:
     its kind was asked, or in another thread.
     """
     with _WRITING:
-        used = [one for found, one in declared if part_of(found, "_of") is not None]
-        if not used:
-            for declaration, member in declared:
-                object.__setattr__(declaration, "name", member.name)
-                object.__setattr__(declaration, "_of", member.value_type)
-            return
+        # Listed before it is asked: a class made from here on is refused, and one
+        # made before has written. So it is right wherever a finalizer comes in.
+        _BEING_WRITTEN.append(declared)
+        try:
+            held = [found for one in _BEING_WRITTEN[:-1] for found, _ in one]
+            used = [
+                member
+                for found, member in declared
+                if part_of(found, "_of") is not None
+                or any(found is other for other in held)
+            ]
+            if not used:
+                # All are used before a name is dropped, which may run a finalizer.
+                for declaration, member in declared:
+                    object.__setattr__(declaration, "_of", member.value_type)
+                for declaration, member in declared:
+                    object.__setattr__(declaration, "name", member.name)
+                return
+        finally:
+            _BEING_WRITTEN.pop()
     raise DefinitionError(used[0].name, "must not be used a second time")
 
 

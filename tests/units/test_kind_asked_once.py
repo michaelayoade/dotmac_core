@@ -4,12 +4,16 @@ The kinds here take an ``int`` and a ``str`` alike, whatever they say: so what i
 refused is refused by the package, and not by the rule of the kind.
 """
 
+import sys
 from collections.abc import Callable, Iterator
 from dataclasses import dataclass
 from enum import Enum
+from functools import partial
 from operator import eq
 from threading import Event, Thread
+from types import CodeType
 from typing import Final, cast
+from weakref import finalize
 
 import pytest
 from fixed import assert_fixed, gives, read, refuses, said
@@ -474,25 +478,25 @@ def test_a_class_that_is_refused_writes_on_none_of_its_declarations() -> None:
     kind = cast("FieldType[int, str]", TextField(max_length=3))
     later = body.pop("a")
     body["b"] = gives(Declaration, kind, MISSING, later.place, "")  # type: ignore[attr-defined]
-    body["a"] = later  # ``b`` is judged first, and used while ``a`` is judged
+    body["a"] = later  # ``b`` is fresh and first, ``a`` is used while it is judged
     written = cast("dict[str, object]", body["__annotations__"])
     written["b"] = Declared[str]
     made: list[type[Record]] = []
 
     def use_the_other() -> None:
-        first, typed = body.pop("a"), written.pop("a")
+        first, typed = body.pop("b"), written.pop("b")
         made.append(gives(make, body))
-        body["a"], written["a"] = first, typed
+        body["b"], written["b"] = first, typed
 
-    # While the kind of ``a`` is asked, a class is made that uses ``b`` alone.
+    # While the kind of ``a`` is asked, a class is made that uses ``a`` alone.
     MEANWHILE.append(use_the_other)
     claim = said(make, body)
-    assert claim == "DefinitionError: b: must not be used a second time"
+    assert claim == USED
     claim_made = len(made) == 1
     assert claim_made
-    del body["b"], written["b"]
-    record = gives(gives(make, body), a=1)
-    claim_read = read(record, "a") == 1
+    del body["a"], written["a"]
+    record = gives(gives(make, body), b="x")
+    claim_read = read(record, "b") == "x"
     assert claim_read
 
 
@@ -520,3 +524,95 @@ def test_a_member_does_not_show_what_its_kind_said() -> None:
     shown = gives(repr, gives(Member, "a", Told()))
     claim = "Said" not in shown
     assert claim, shown
+
+
+class Word(str):
+    """A name of a class of its own, which can be watched until it is dropped."""
+
+    __slots__ = ("__weakref__",)
+
+
+def test_a_record_is_made_when_the_entry_is_gone() -> None:
+    made = gives(declared, Told())
+    change("of", GONE)
+    claim = read(gives(made, a=2), "a") == 2
+    assert claim
+
+
+def test_a_class_made_when_the_first_name_is_dropped_is_refused() -> None:
+    body = kept_body()
+    kind = cast("FieldType[int, str]", Told())
+    place = body["a"].place  # type: ignore[attr-defined]
+    del body["a"]
+    body["a"] = gives(Declaration, kind, MISSING, place, Word("a"))
+    made: list[type[Record]] = []
+    answers: list[str] = []
+
+    def attempt() -> None:
+        made.append(make(body))
+
+    finalize(
+        cast("Declaration[int, int]", body["a"]).name,
+        lambda: answers.append(said(attempt)),
+    )
+    answers.append(said(attempt))
+    claim = sorted(answers) == [USED, "made"] and len(made) == 1
+    assert claim, answers
+    claim_read = read(gives(made[0], a=1), "a") == 1
+    assert claim_read
+
+
+def at_instruction(step: int, do: Callable[[], object]) -> Callable[[], bool]:
+    """Do something before one instruction of the writing, as a finalizer may.
+
+    Give what ends the watch and says whether that instruction was reached.
+    """
+    tools = sys.monitoring
+    seen: list[int] = []
+
+    def see(code: CodeType, offset: int) -> object:
+        if code.co_name != "_write_on":
+            return tools.DISABLE
+        seen.append(offset)
+        if len(seen) == step + 1:
+            do()  # what runs in here isn't watched
+        return None
+
+    def end() -> bool:
+        tools.set_events(4, 0)
+        tools.register_callback(4, tools.events.INSTRUCTION, None)
+        tools.free_tool_id(4)
+        return len(seen) > step
+
+    tools.use_tool_id(4, "the writing")
+    tools.register_callback(4, tools.events.INSTRUCTION, see)
+    tools.restart_events()
+    tools.set_events(4, tools.events.INSTRUCTION)
+    return end
+
+
+def test_a_class_made_at_any_instruction_of_the_writing_leaves_one() -> None:
+    step = 0
+    reached = True
+    while reached:
+        body = kept_body()
+        made: list[type[Record]] = []
+        answers: list[str] = []
+
+        def attempt(body: dict[str, object], made: list[type[Record]]) -> None:
+            made.append(make(body))
+
+        again = partial(said, attempt, body, made)
+        end = at_instruction(step, lambda a=answers, b=again: a.append(b()))
+        try:
+            answers.append(again())
+        finally:
+            reached = end()
+        if reached:
+            claim = sorted(answers) == [USED, "made"] and len(made) == 1
+            assert claim, (step, answers)
+            claim_read = read(gives(made[0], a=1), "a") == 1
+            assert claim_read, step
+            step += 1
+    claim_steps = step > 20
+    assert claim_steps, step
