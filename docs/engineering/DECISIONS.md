@@ -427,6 +427,14 @@ Review: at the designs' acceptance and at the verdict on 0.2.
 - **The texts are corrected,** the worst first: a kind of somebody else's decides what is right inside its values. Three of them are sentences of TRUST.md and are the owner's.
 - D-122, errors that can't be copied, is named on the start page and repaired after 0.1.
 
+**DEC-047 · 1 January 2027 · Access tests: the cause is forbidden at the source (K11a, K11b).** Authority: the owner asked which option follows from the master roadmap; the coordinator decides it by that (DP23, DP27). It settles the question that DEC-045 left with the owner.
+
+- **Chosen: a check that these two modules keep nothing between two calls.** Nine of the twelve mistakes that passed add such a memory. Correct the cause and search related cases (DP12), prevent before correcting (DP10), and take the smallest design that meets the need (DP03).
+- **Not chosen: searching on until a reviewer finds nothing.** It has no exit condition (DP19), and four rounds already spent are no reason for a fifth (DP21). **Nor setting the rows aside:** both are reopened rows that may go on beside 0.1 (ROADMAP, Formal acceptance first), as long as 0.1 and 0.2 come first (DP08).
+- **Accepted when:** the check refuses such a memory in each form that an independent reviewer tries, and passes the program as it is; the other three mistakes, an altered question to the host, are noticed for every question; all twelve and all earlier ones are noticed on both versions; the full run is green; the exact candidate is independently reviewed. (DP11, DP32, DP34)
+- **Corrected against the proposal to the owner:** no further open search is required, but a wrongful access that somebody shows by a concrete example still blocks, whenever it turns up. Accepting in spite of one would weaken the gate. (DP13; ROADMAP, Formal acceptance first)
+- **The slow tests stay until the check has been shown to refuse and to pass** (DP34). Only then one goes, and only if what it notices is noticed elsewhere.
+
 ## Recording a material choice
 
 The coordinator adds an entry when a decision affects multiple assignments, changes a shared contract or priority, introduces significant cost or risk, or needs an authorised decision. Link an existing decision record instead of repeating it. Give new entries the next unused DEC number. Preserve earlier entries and cross-link superseding decisions. Record a pending recommendation as pending. Do not treat it as permission to proceed.
