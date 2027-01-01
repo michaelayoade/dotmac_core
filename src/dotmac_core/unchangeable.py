@@ -4,7 +4,7 @@ from collections.abc import Callable, Iterator, Mapping
 from dataclasses import Field, dataclass, fields
 from datetime import date, datetime, time, timedelta, timezone
 from decimal import Decimal
-from enum import Enum
+from enum import Enum, Flag, IntEnum, IntFlag, ReprEnum, StrEnum
 from functools import cached_property
 from types import MemberDescriptorType
 from typing import Final, Protocol, TypeGuard, final, runtime_checkable
@@ -42,6 +42,11 @@ _STAYS: Final[tuple[type[object], ...]] = (
     time,
     tuple,
     frozenset,
+)
+#: Classes of Python's own under a choice or a data class: none keeps a result. By
+#: number, which none of them gives up, for they are never gone.
+_PYTHONS: Final = frozenset(
+    map(id, (*_STAYS, Enum, ReprEnum, StrEnum, IntEnum, Flag, IntFlag))
 )
 #: The size of one place for a value: that of an item of a tuple.
 _POINTER: Final = tuple.__itemsize__
@@ -122,7 +127,9 @@ def _in_time(value: object) -> tuple[object, ...] | None:
 
 def _remembers(kind: type[object]) -> bool:
     """Say whether a value of this class keeps a result on itself later."""
-    held = (one for base in kind.__mro__ for one in _held_by(base).values())
+    # Not through Python's own, which have many names: asked for every record.
+    own = (base for base in kind.__mro__ if id(base) not in _PYTHONS)
+    held = (one for base in own for one in _held_by(base).values())
     # By its class: a reference to something that is gone can't be asked.
     return any(issubclass(type(one), _LATER) for one in held)
 
@@ -197,10 +204,11 @@ def _in_bases(choice: Enum) -> tuple[object, ...] | None:
     """Give what the classes under a choice keep for it; ``None`` if it can change.
 
     A list, a dictionary, a set and whatever stands on them keep what they hold out
-    of sight, and so does any class with room of that kind.
+    of sight, and so does any class with room of that kind. A ``cached_property``
+    keeps its result on the choice once it is read, as on a data class.
     """
     kind: type[object] = type(choice)
-    if _has_hidden_room(kind):
+    if _has_hidden_room(kind) or _remembers(kind):
         return None
     if not issubclass(kind, _ASKED):  # asked for every record: one look, mostly
         return ()
@@ -215,11 +223,7 @@ def _in_bases(choice: Enum) -> tuple[object, ...] | None:
 
 
 def _on_choice(choice: Enum) -> tuple[object, ...] | None:
-    """Give all that a choice keeps at this moment: bases, value, attributes, slots.
-
-    A result that a ``cached_property`` has kept by now is an attribute like any
-    other.
-    """
+    """Give all that a choice keeps at this moment: bases, value, attributes, slots."""
     below = _in_bases(choice)
     if below is None:
         return None
