@@ -72,7 +72,7 @@ def contents(graph: Graph) -> tuple[list[tuple[object, ...]], ...]:
 
 
 def at(text: str, name: str) -> int:
-    """Where the name first stands by itself, not as a part of a longer one; -1: nowhere."""
+    """Where the name first stands alone, not as a part of a longer one; -1: nowhere."""
     found = re.search(rf"(?<![\w.]){re.escape(name)}(?!\w|\.\w)", text)
     return -1 if found is None else found.start()
 
