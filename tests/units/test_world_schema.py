@@ -1506,6 +1506,62 @@ def test_a_record_takes_its_schema_extended() -> None:
     assert type(answer) is Accepted
 
 
+@dataclass
+class Spec:
+    """Looks like a member, and nobody judged it."""
+
+    name: str
+    field: object
+    default: object = MISSING
+    source: str = ""
+
+
+@dataclass
+class Group:
+    """Looks like a schema."""
+
+    members: tuple[object, ...]
+    name: str = "Added"
+
+
+class Subschema(Schema):  # type: ignore[misc]  # final for the type checkers only
+    """A class on a schema is not one."""
+
+
+def looks_alike() -> tuple[object, ...]:
+    member = gives(Member, "b", gives(IntegerField))
+    return (
+        Group((Spec("b", object()),)),
+        Group((member,)),
+        Subschema("Added", (member,)),
+        gives(extendable_class),
+        None,
+        (member,),
+    )
+
+
+def test_only_a_schema_extends_a_schema() -> None:
+    own = gives(schema_of, gives(extendable_class))
+    for other in gives(looks_alike):
+        answer = said(own.extended, "x", cast("Schema", other))
+        claim = answer == "DefinitionError: x: must be a schema"
+        assert claim, answer
+
+
+def test_a_schema_holds_members_and_nothing_else() -> None:
+    member = gives(Member, "b", gives(IntegerField))
+
+    class Submember(Member):  # type: ignore[misc]  # final for the type checkers only
+        pass
+
+    for other in (Spec("c", object()), gives(Submember, "c", gives(IntegerField))):
+        answer = said(Schema, "Added", cast("tuple[Member, ...]", (member, other)))
+        claim = answer == "DefinitionError: Added: must have a tuple of members"
+        assert claim, answer
+    claim = said(Schema, "Added", (member,)) == "made"
+    assert claim
+
+
 def test_the_declaration_of_this_kind_is_refused_for_an_honest_one() -> None:
     answer = said(_declare, gives(TextField, max_length=9))
     assert answer == "DefinitionError: a: must have its type written as Declared[str]"
