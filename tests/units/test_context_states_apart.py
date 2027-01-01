@@ -1,9 +1,9 @@
 """K11b: one delegation ID in two states at two gates, and each refused asker.
 
-A right call stands between any two instructions of: the same delegation ID that the
-other gate's storage has withdrawn, ended, and so on; a person who asks with a
-delegation; the same program with evidence that has ended. Storage builds what it
-says anew, so that a call is also met while it is being built. Taken over from the
+A right call is halfway at once, at every instruction, with: the same delegation ID that
+the other gate's storage has withdrawn, ended, and so on; a person who asks with a
+delegation; the same program with evidence that has ended. Storage builds what it says
+anew, so that a call is also met while it is being built. Taken over from the
 access reviewer.
 """
 
