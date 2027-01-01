@@ -39,12 +39,17 @@ from dotmac_core.unchangeable import Said, cannot_change
 
 #: What the author's table answers; the last answer of a list stays.
 SAYS: Final[dict[str, list[object]]] = {}
-NULL: Final[dict[str, bool]] = {}
 ASKED: Final[list[str]] = []
 #: The entry is gone, and the property raises; or somebody presses Ctrl-C.
 GONE: Final = object()
 STOP: Final = object()
-START: Final[dict[str, object]] = {"of": int, "written": int, "basic": None}
+#: Each question, and what is answered unless a test says otherwise.
+START: Final[dict[str, object]] = {
+    "of": int,
+    "written": int,
+    "basic": None,
+    "null": False,
+}
 
 
 def change(what: str, *answers: object) -> None:
@@ -55,7 +60,6 @@ def change(what: str, *answers: object) -> None:
 def table() -> Iterator[None]:
     for what, answer in START.items():
         change(what, answer)
-    NULL["taken"] = False
     ASKED.clear()
     yield
     SAYS.clear()
@@ -91,7 +95,7 @@ class Told(FieldType[object, str]):
     @override
     def validate(self, value: object) -> Accepted[object] | Rejected[str]:
         if value is None:
-            return Accepted(value) if NULL["taken"] else Rejected(("no null",))
+            return Accepted(value) if told("null") else Rejected(("no null",))
         if type(value) in (int, str):
             return Accepted(value)
         return Rejected(("another",))
@@ -246,7 +250,7 @@ def test_null_that_was_not_taken_is_not_taken_later(road: str) -> None:
     made = gives(declared, kind)
     member = gives(Member, "a", kind)
     extended = gives(schema_of(made).extended, "more", schema_of(made))
-    NULL["taken"] = True
+    change("null", True)
     claim = refused_as(turned(made, None))
     assert claim
     claim = gives(member.validate, None) == Rejected((WrongType(),))
@@ -259,9 +263,9 @@ def test_null_that_was_not_taken_is_not_taken_later(road: str) -> None:
 
 
 def test_null_that_was_taken_forces_no_yes() -> None:
-    NULL["taken"] = True
+    change("null", True)
     member = gives(Member, "a", Told())
-    NULL["taken"] = False
+    change("null", False)
     claim = gives(member.validate, None) == Rejected(("no null",))
     assert claim
     claim = read(member, "takes_null") is True
@@ -293,7 +297,13 @@ def test_a_kind_that_contradicts_itself_is_refused(road: str) -> None:
 def test_null_and_basic_are_asked_once() -> None:
     first = TextField(max_length=3)
     change("basic", first, TextField(max_length=9))
+    no_then_yes = (False, True)
+    change("null", *no_then_yes)
     member = gives(Member, "a", Told())
+    claim = read(member, "takes_null") is False
+    assert claim
+    claim = ASKED.count("null") == 1
+    assert claim, ASKED
     claim = read(member, "basic") is first
     assert claim
     claim = ASKED.count("basic") == 1
@@ -333,13 +343,6 @@ UNLIKE: Final[dict[str, tuple[type[Told], str, object, object]]] = {
 }
 
 
-def _set(what: str, answer: object) -> None:
-    if what == "null":
-        NULL["taken"] = answer is True
-    else:
-        change(what, answer)
-
-
 @pytest.mark.parametrize("which", ["value_type", "basic", "null", "brackets"])
 def test_one_declared_before_and_one_after_are_not_the_same(which: str) -> None:
     if which == "brackets":
@@ -364,7 +367,7 @@ def test_one_declared_before_and_one_after_are_not_the_same(which: str) -> None:
         return Made
 
     before = gives(build, first)
-    _set(what, later)
+    change(what, later)
     after = gives(build, second)
     old, new = schema_of(before), schema_of(after)
     claim = gives(is_same, old, new) is False
@@ -457,7 +460,7 @@ def test_a_basic_that_is_no_fixed_field_is_refused(basic: object) -> None:
 
 def test_a_ready_kind_never_gives_null_when_it_was_not_asked_for() -> None:
     ready = gives(ReadyKind, "own.told", cast("FieldType[int, str]", Told()))
-    NULL["taken"] = True
+    change("null", True)
     claim = said(ready.build, {}, null=False)
     assert claim == "DefinitionError: own.told: null is chosen when the kind is used"
     gives(ready.build, {}, null=True)
