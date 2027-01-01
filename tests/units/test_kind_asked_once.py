@@ -641,11 +641,18 @@ def pair_body() -> dict[str, object]:
     return body
 
 
-def test_a_class_made_at_any_point_of_the_writing_leaves_one() -> None:
+@pytest.mark.parametrize(
+    ("declarations", "shared"),
+    [(kept_body, "a"), (pair_body, "b"), (pair_body, "a")],
+    ids=["one", "two, the second shared", "two, the first shared"],
+)
+def test_a_class_made_at_any_point_of_the_writing_leaves_one(
+    declarations: Callable[[], dict[str, object]], shared: str
+) -> None:
     step = 0
     reached = True
     while reached:
-        body = pair_body()
+        body = declarations()
         made: list[type[Record]] = []
         answers: list[str] = []
 
@@ -655,11 +662,15 @@ def test_a_class_made_at_any_point_of_the_writing_leaves_one() -> None:
         def other(
             body: dict[str, object], made: list[type[Record]], answers: list[str]
         ) -> None:
-            """Make a class that shares only the second declaration."""
+            """Make a class that shares only one of the declarations."""
             written = cast("dict[str, object]", body["__annotations__"])
-            first, typed = body.pop("a"), written.pop("a")
+            kept = dict(written)
+            left = {name: body.pop(name) for name in kept if name != shared}
+            for name in left:
+                del written[name]
             answers.append(said(attempt, body, made))
-            body["a"], written["a"] = first, typed
+            body.update(left)
+            written.update(kept)
 
         end = watched(step, partial(other, body, made, answers))
         try:
@@ -668,11 +679,13 @@ def test_a_class_made_at_any_point_of_the_writing_leaves_one() -> None:
             seen = end()
         reached = step < len(seen)
         if reached:
-            refused = "DefinitionError: b: must not be used a second time"
+            refused = f"DefinitionError: {shared}: must not be used a second time"
             claim = sorted(answers) == [refused, "made"] and len(made) == 1
             assert claim, (step, seen[step], answers)
-            given = {"a": 1} if len(schema_of(made[0]).members) == 2 else {}
-            claim_read = read(gives(made[0], **given, b="x"), "b") == "x"
+            names = [one.name for one in schema_of(made[0]).members]
+            values: dict[str, object] = {"a": 1, "b": "x"}
+            given = {name: values[name] for name in names}
+            claim_read = read(gives(made[0], **given), shared) == values[shared]
             assert claim_read, step
             step += 1
     claim_steps = step > 40
