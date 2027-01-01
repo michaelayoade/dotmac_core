@@ -26,7 +26,7 @@ fern = Plant(name="Fern", height=Decimal("12.5"), sown=None)
 assert fern.bed == "north"
 ```
 
-Write each field as `name: Declared[type] = field(kind)`, in the class itself. `Nullable`: `None` is an answer, but must be said. `default=`: it may be left out. Records never change. Wrong values raise `RecordError`, with `.errors`; a wrong description `DefinitionError`. A record class takes no keywords: `order=True` passes the type checkers, and Python raises `TypeError`.
+Write each field as `name: Declared[type] = field(kind)`, in the class itself. `Nullable`: `None` is an answer, but must be said. `default=`: it may be left out. Records never change. Wrong values raise `RecordError`, with `.errors`; a wrong description `DefinitionError`.
 
 ## Values from outside: a typed answer
 
@@ -43,18 +43,21 @@ assert record_from(Plant, None) == Rejected((WrongType(),))
 assert record_from(Plant, {1: "Fern"}) == Rejected((WrongType(),))
 ```
 
-The answer is `Accepted(value)` or `Rejected(errors)`, with everything wrong at once. A schema that doesn't extend the record's own raises `DefinitionError`. A mapping is read by `[name]`, once; what it raises is its own. An error is a `SchemaFault`: `Refused`, `UnknownField`, or `WrongType` for no mapping or a key that is no text. `values_of` tells what was given.
+The answer is `Accepted(value)` or `Rejected(errors)`, with everything wrong at once. A schema that doesn't extend the record's own raises `DefinitionError`. A mapping is read by `[name]`, once; what it raises is its own. An error is a `SchemaFault`: `Refused`, `UnknownField`, or `WrongType` for no mapping or a key that is no text.
 
-The kinds, with settings, value and faults. Settings are named; `minimum` and `maximum` may be left out. Each also has `Absence`: `IsMissing`, `IsNull`, `WrongType`.
+The kinds, with settings, type of the value and faults. Settings are named; `minimum` and `maximum` may be left out, and break as `TooSmall` and `TooLarge`. Each also has `Absence`: `IsMissing`, `IsNull`, `WrongType`.
 
-- `text_field`: `TextField(max_length, min_length=1)`, `str` of one line. `TextFault`: `IsEmpty`, `ForbiddenCharacter`, `TooShort`, `TooLong`.
-- `integer_field`: `IntegerField(minimum, maximum)`, `int` of 64 bits. `IntegerFault`: `TooSmall`, `TooLarge`.
-- `decimal_field`: `DecimalField(max_digits, decimal_places, minimum, maximum)`, `Decimal`. `DecimalFault`: `TooSmall`, `TooLarge`, and `DigitFault`, which is `NotFinite`, `TooManyWholeDigits`, `TooManyPlaces`.
-- `date_field`: `DateField(minimum, maximum)`, `date`. `DateFault`: `TooSmall`, `TooLarge`. `nullable`: `Nullable(kind)`.
-- `datetime_field`: `DateTimeField(minimum, maximum)`, `datetime` whose `tzinfo` is `datetime.UTC` itself. `DateTimeFault`: `NotUtc`, `TooSmall`, `TooLarge`.
-- `boolean_field`: `BooleanField()`, `bool`, `BooleanFault`. `uuid_field`: `UuidField()`, `UUID`, `UuidFault`. `choice_field`: `ChoiceField(choices)`, a member of that `Enum`, `ChoiceFault`.
+- `text_field`: `TextField(max_length, min_length=1)`, `str` of one line; `TextFault`: `IsEmpty`, `ForbiddenCharacter`, `TooShort`, `TooLong`.
+- `integer_field`: `IntegerField(minimum, maximum)`, `int` of 64 bits; `IntegerFault`.
+- `decimal_field`: `DecimalField(max_digits, decimal_places, minimum, maximum)`, `Decimal`; `DecimalFault`, whose `DigitFault` is `NotFinite`, `TooManyWholeDigits` or `TooManyPlaces`.
+- `date_field`: `DateField(minimum, maximum)`, `date`; `DateFault`.
+- `datetime_field`: `DateTimeField(minimum, maximum)`, `datetime` in `datetime.UTC` itself; `DateTimeFault`, with `NotUtc`.
+- `boolean_field`: `BooleanField()`, `bool`; `BooleanFault`.
+- `uuid_field`: `UuidField()`, `UUID`; `UuidFault`.
+- `choice_field`: `ChoiceField(choices)`, a member of that `Enum`; `ChoiceFault`.
+- `nullable`: `Nullable(kind)`, the kind's type or `None`.
 
-A declaration is refused with `DefinitionError` if it takes an enumeration or a data class with a `cached_property`, read or not, or an enumeration with a name of a class that has one: what it keeps later could change a finished rule. Write a `property`, which is made anew each time.
+A declaration refuses an enumeration or data class with a `cached_property`, and an enumeration with a name of a class that has one: write a `property`.
 
 ## Fields that others add
 
@@ -74,12 +77,12 @@ assert isinstance(answer, Accepted)
 assert part_of(answer.value, "water", Watering).days == 3
 ```
 
-`Plant` stays as it was. The program chooses the source, here `water`; two sources may both have a `days`. Added in either order, the records compare equal; the schema and the faults follow that order.
+`Plant` stays as it was. The program chooses the source, here `water`, so two sources may both have a `days`. In either order the records are equal.
 
 ## Fields made from data
 
 ```python
-from dotmac_core.kinds import BUILT_IN, Kinds
+from dotmac_core.kinds import BUILT_IN, Kinds, ReadyKind
 
 built = Kinds(BUILT_IN).build("text", {"max_length": 9}, null=True)
 assert isinstance(built, Accepted)
@@ -105,6 +108,9 @@ class NotEven:
     pass
 
 
+type Answer = Accepted[int] | Rejected[Absence | NotEven]
+
+
 @dataclass(frozen=True, slots=True, kw_only=True)
 class EvenField(FieldType[int, Absence | NotEven]):
     @property
@@ -113,28 +119,29 @@ class EvenField(FieldType[int, Absence | NotEven]):
         return int
 
     @override
-    def validate(self, value: object) -> Accepted[int] | Rejected[Absence | NotEven]:
+    def validate(self, value: object) -> Answer:
         if type(value) is not int:
             return absence(value)  # missing, null or a wrong type
         return Rejected((NotEven(),)) if value % 2 else Accepted(value)
 
 
 assert problems(EvenField(), good=(0, 4), wrong=(3,)) == ()
+mine = Kinds((*BUILT_IN, ReadyKind("garden.even", EvenField())))
 ```
 
-Use it as `field(EvenField())`. A setting is one more line in the class, such as `most: int = 100`; refuse a wrong one in `__post_init__` with `DefinitionError(setting, rule)`, two texts, kept as `.setting` and `.rule`. Settings and values can't change. `validate` takes any object: declaring a field already asks it about `None` and the default. What a kind says of itself (`value_type`, written type, `basic`, which only a kind around another needs, null) is asked then and kept; it differs from what is judged only where the kind's own `validate` doesn't do what the kind says, by a mistake or because it reads something that changes; let it answer from its settings alone. A record takes only the exact `value_type` said then, and null only for null and only where it was taken then. All else is `WrongType`, also if the kind raises an `Exception` or gives no proper answer (a refusal holds exactly a `tuple` of at least one fault); `problems` names both. It gives a tuple of texts, empty if all is well, but misses a fault that holds the refused value: avoid it.
+Use it as `field(EvenField())`. A setting is one more line, such as `most: int = 100`; refuse a wrong one in `__post_init__` with `DefinitionError(setting, rule)`. `validate` takes any object. What a kind says of itself (`value_type`, written type, `basic`, null) is asked at the declaration and kept (K05.1a): let `validate` answer from the settings alone. `problems` returns a text for each fault, but misses one that holds the refused value.
 
-To let data choose it, add to `Kinds((*BUILT_IN, ...))` `ReadyKind("garden.even", EvenField())`, or `KindWithSettings("garden.even", record=EvenSettings, make=make_even)`: a record of settings and a function that makes the kind from it. A `DefinitionError(setting, rule)` raised there reaches data as that `WrongSetting`; any other `Exception` as one whose `setting` is `"settings"`. If it gives no field, that raises `DefinitionError`. Read a value with `values_of(record).read_by("own.count", EvenField())`: it asks that kind again about a value that isn't null, and raises `TypeError` if it refuses. K05.1b: `tuple[int, int]`.
+To let data choose it, put it into `Kinds` as above, or as a `KindWithSettings` (K05.1c). `values_of(record).read_by("own.count", EvenField())` asks the kind again about a value that isn't null, and raises `TypeError` if it refuses.
 
 ## Wrong kinds
 
-A mistake in a kind is a typed answer too: another type, null for what wasn't null, no answer or an `Exception` is `WrongType`; a kind that raises while it says what it is, or contradicts itself, is a `DefinitionError`; a `make` that raises other than `DefinitionError` is `WrongSetting` of `settings`.
+A mistake in a kind is a typed answer too: another type, null where it wasn't taken, no proper answer or an `Exception` is `WrongType`. A kind that raises while it says what it is, or contradicts itself, is a `DefinitionError` when declared and a `TypeError` in `read_by`. A `DefinitionError(setting, rule)` from a `make` is that `WrongSetting`; any other `Exception` is a `WrongSetting` whose `setting` is `"settings"`.
 
 ```python
 @dataclass(frozen=True)
 class Careless(EvenField):
     @override
-    def validate(self, value: object) -> Accepted[int] | Rejected[Absence | NotEven]:
+    def validate(self, value: object) -> Answer:
         # For 1 it answers with a bool, which is no int.
         return Accepted(True) if value == 1 else EvenField.validate(self, value)
 
@@ -149,7 +156,7 @@ assert record_from(Counted, {"count": 1}) == Rejected((wrong,))
 
 ## Limits
 
-- It doesn't store, read or write JSON or pickle, convert (`"3"` is no number), change a record into a new one, link records, know users, rights or tenants, keep definitions made from data, or decide who may add a field. `problems` is slow on very deep values.
+- It doesn't store, read or write JSON or pickle, convert (`"3"` is no number), change a record into a new one, link records, know users, rights or tenants, keep definitions made from data, or decide who may add a field. `problems` is slow on very deep values. Several interpreters in one process, and Python without its global lock, aren't promised.
 - For the type checkers the errors in `Refused` are `object`: use `match` or `isinstance`. `UnknownField` and `UnknownKind` repeat the given name, but `""` for a code that is no text. `rule` is English, not a code; messages may change.
 - With `from __future__ import annotations` only the type checkers see a wrong written type. They miss `name: Declared[str] = PREPARED`; the class refuses most, `tools/declarations.py` in the source most of the rest. `RecordError` and `DefinitionError` can't be copied or pickled: in a worker process, catch them there, or use `record_from`.
 
@@ -157,9 +164,12 @@ assert record_from(Counted, {"count": 1}) == Rejected((wrong,))
 
 These names and those in the list of kinds, as the papers K01.1 to K05.1c describe them (`docs` in the source, `github.com/michaelayoade/dotmac_core`). Others are internal.
 
-- `schema`: `Record`, `Schema`, `Member`, `schema_of`, `Refused`, `UnknownField`, `SchemaFault`, `RecordError`; `conformance`: `problems`
+- `schema`: `Record`, `Schema`, `Member`, `schema_of`, `Refused`, `UnknownField`, `SchemaFault`, `RecordError`
+- `conformance`: `problems`
 - `fields`: `FieldType`, `Field`, `Accepted`, `Rejected`, `DefinitionError`, `MISSING`, `Missing`, `Absence`, `IsMissing`, `IsNull`, `WrongType`, `TooSmall`, `TooLarge`, `absence`
-- `declared`: `Declared`, `field`, `is_declared`; `record`: `record_from`, `values_of`, `part_of`; `values`: `Values`, `Value`
+- `declared`: `Declared`, `field`, `is_declared`
+- `record`: `record_from`, `values_of`, `part_of`
+- `values`: `Values`, `Value`
 - `kinds`: `Kinds`, `Kind`, `ReadyKind`, `KindWithSettings`, `BUILT_IN`, `Built`, `KindFault`, `UnknownKind`, `WrongSetting`
 
 0.1.x only repairs: no promise gets narrower, and no fault type, `FieldType` or `BUILT_IN` gets anything new. From 0.2 on, the changes say what breaks and how to move. The built-in kinds keep their codes and settings. **Changes:** 0.1.0, the first version.

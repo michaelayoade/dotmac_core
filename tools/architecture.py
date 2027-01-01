@@ -287,7 +287,6 @@ UNITS: Final[dict[str, frozenset[str]]] = {
             "collections.abc",
             "contextlib",
             "dataclasses",
-            "threading",
             "types",
             "typing",
             "dotmac_core.declared",
