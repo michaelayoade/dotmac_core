@@ -1,6 +1,7 @@
 """A kind of field from another package, under the same check as our own."""
 
 import re
+import sys
 from collections import Counter
 from collections.abc import Callable
 from dataclasses import dataclass
@@ -16,6 +17,7 @@ from uuid import UUID, uuid4
 import pytest
 from fixed import gives, refuses
 from outside import OutOfRange, Point, PointField
+from unasked import Watch
 
 from dotmac_core.boolean_field import BooleanField
 from dotmac_core.choice_field import ChoiceField
@@ -51,6 +53,20 @@ from dotmac_core.schema import (
 from dotmac_core.text_field import TextField
 from dotmac_core.uuid_field import UuidField
 from dotmac_core.values import Value, Values
+
+
+@pytest.fixture(autouse=True)
+def _no_kind_is_asked_about_missing(monkeypatch: pytest.MonkeyPatch) -> None:
+    """K05.1a: "a kind is never asked about a value that isn't there"."""
+    watch = Watch(monkeypatch, only_missing=True)
+    watch.way(sys.modules[__name__], "record_from")
+    watch.way(sys.modules[__name__], "part_of")
+    watch.way(type(Record), "__init__")
+    for name in ("__post_init__", "validate"):
+        watch.way(Member, name)
+    for name in ("validate", "extended"):
+        watch.way(Schema, name)
+    watch.way(Values, "read_by")
 
 
 class State(Enum):
@@ -1119,17 +1135,21 @@ def test_a_kind_is_never_asked_about_a_value_that_is_not_there() -> None:
     left_out = Rejected((Refused("count", (IsMissing(),)),))
     Noting.asked.clear()
 
-    assert gives(needed.validate, MISSING) == refused
+    answer = gives(needed.validate, MISSING)
+    assert answer == refused
     assert Noting.asked == []
-    assert gives(lacking.validate, {}) == left_out
+    answer = gives(lacking.validate, {})
+    assert answer == left_out
     assert Noting.asked == []
     refuses(RecordError, bare)
     assert Noting.asked == []
-    assert gives(record_from, Needed, {}) == left_out
+    answer = gives(record_from, Needed, {})
+    assert answer == left_out
     assert Noting.asked == []
 
     # A default that is taken is judged as a value is, and nothing else is asked.
-    assert gives(filled.validate, MISSING) == Accepted(7)
+    answer = gives(filled.validate, MISSING)
+    assert answer == Accepted(7)
     assert Noting.asked == [7]
     Noting.asked.clear()
     gives(having.validate, {})
