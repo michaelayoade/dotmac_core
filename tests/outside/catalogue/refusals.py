@@ -1,7 +1,7 @@
 """What is refused when it runs, each with the corrected declaration accepted.
 
-Of a refusal only its type and `setting` are looked at. Those with a star in the
-definition are refused by `check_structures` alone too. Right after each refusal an
+Of a refusal its type, its `setting` and who it names are looked at, never the wording.
+Those with a star in the definition are refused by `check_structures` alone too. Right after each refusal an
 earlier graph holds what it held before it.
 """
 
@@ -21,7 +21,7 @@ from dotmac_core.nullable import Nullable
 from dotmac_core.registry import Owner, Registry
 from dotmac_core.schema import Record, schema_of
 from dotmac_core.snapshot import Ref
-from dotmac_core.structure import Owned, Reverse, Structure, check_structures
+from dotmac_core.structure import Owned, Reverse, Structure, Tree, check_structures
 from outside_catalogue import base, lending, stock
 from outside_catalogue.assembly import BASE, FULL_BOOK, HERE
 from outside_catalogue.base import restore
@@ -186,6 +186,63 @@ def refuse_wrong_revision(earlier: Graph) -> None:
     refused("wrong-revision")
 
 
+# A type that the application never registers.
+class Crate(Record):
+    book: Declared[Ref[base.Book]] = field(Link("base.book", Ref[base.Book]))
+    inside: Declared[Ref["Crate"] | None] = field(
+        Nullable(Link("stock.crate", Ref["Crate"])), default=None
+    )
+    position: Declared[int] = field(IntegerField(minimum=1))
+
+
+def refuse_not_there(earlier: Graph) -> None:
+    crate = define("stock.crate", 1, Crate).doctype
+    rows = Owned(crate, by=Crate.book, order=Crate.position)
+    tree = Tree(crate, by=Crate.inside)
+    for about in (rows, tree):
+        refuses(
+            earlier,
+            "stock.crate",
+            lambda: Graph(HERE, (about,)),
+            lambda: Graph(composed(crate), (about,)),
+            ("stock.crate",),
+        )
+    refused("not-there")
+
+
+# Another class than the registered one, under the same key and revision.
+class OtherItem(Record):
+    book: Declared[Ref[base.Book]] = field(Link("base.book", Ref[base.Book]))
+    shelf: Declared[Ref[base.Shelf] | None] = field(
+        Nullable(Link("base.shelf", Ref[base.Shelf])), default=None
+    )
+    position: Declared[int] = field(IntegerField(minimum=1))
+
+
+def refuse_other_class(earlier: Graph) -> None:
+    other = define("stock.item", 1, OtherItem).doctype
+    # A way back is named by its name,
+    other_back = Reverse(base.SHELF, "items", other, by=OtherItem.shelf)
+    refuses(
+        earlier,
+        "stock.item",
+        lambda: Graph(HERE, (other_back,)),
+        lambda: Graph(HERE, (items_of_a_shelf(),)),
+        ("stock.item", SHELF_ITEMS),
+    )
+    # and an owned row by its link.
+    other_rows = Owned(other, by=OtherItem.book, order=OtherItem.position)
+    rows = Owned(stock.ITEM, by=stock.Item.book, order=stock.Item.position)
+    refuses(
+        earlier,
+        "stock.item",
+        lambda: Graph(HERE, (other_rows,)),
+        lambda: Graph(HERE, (rows,)),
+        ("stock.item", "stock.item.book"),
+    )
+    refused("other-class")
+
+
 def items_of_a_shelf(name: str = "items") -> Reverse:
     return Reverse(base.SHELF, name, stock.ITEM, by=stock.Item.shelf)
 
@@ -213,16 +270,30 @@ def refuse_dangling_way_back(earlier: Graph) -> None:
 
 
 def refuse_conflicting_moves(earlier: Graph) -> None:
+    """The DocType, the state left, and where the first two such moves lead (D-124)."""
     start, out = LoanState.REQUESTED, LoanState.OUT
-    first = Move("pick", start, out)
-    second = Move("pick", start, LoanState.CANCELLED)
-    renamed = Move("cancel", start, LoanState.CANCELLED)
-    refuses(
-        earlier,
-        "pick",
-        lambda: Lifecycle(LOAN, Loan.state, start=start, moves=(first, second)),
-        lambda: Lifecycle(LOAN, Loan.state, start=start, moves=(first, renamed)),
-    )
+    gone, lost = LoanState.CANCELLED, LoanState.LOST
+    # The states that the moves lead to; then those named in this order, and unnamed.
+    for ends, ordered, unnamed in (
+        ((out, gone), ("OUT", "CANCELLED"), ()),
+        ((gone, out), ("CANCELLED", "OUT"), ()),
+        ((out, out), ("OUT",), ()),
+        ((out, gone, lost), ("OUT", "CANCELLED"), ("LOST",)),
+    ):
+        wrong = tuple(Move("pick", start, end) for end in ends)
+        right = (wrong[0],) + tuple(
+            Move(f"other_{number}", start, end)
+            for number, end in enumerate(ends[1:], 1)
+        )
+        refuses(
+            earlier,
+            "pick",
+            lambda: Lifecycle(LOAN, Loan.state, start=start, moves=wrong),
+            lambda: Lifecycle(LOAN, Loan.state, start=start, moves=right),
+            ("lending.loan", "REQUESTED"),
+            ordered,
+            unnamed,
+        )
     refused("conflicting-moves")
 
 
@@ -380,6 +451,8 @@ def show_refusals(graph: Graph) -> None:
     refuse_owner_circle(graph)
     refuse_unknown_target(graph)
     refuse_wrong_revision(graph)
+    refuse_not_there(graph)
+    refuse_other_class(graph)
     refuse_dangling_way_back(graph)
     refuse_conflicting_moves(graph)
     refuse_required_left_out(graph)

@@ -23,6 +23,8 @@ REFUSALS: tuple[tuple[str, Callable[[Graph], None]], ...] = (
     ("owner-circle", refusals.refuse_owner_circle),
     ("unknown-target", refusals.refuse_unknown_target),
     ("wrong-revision", refusals.refuse_wrong_revision),
+    ("not-there", refusals.refuse_not_there),
+    ("other-class", refusals.refuse_other_class),
     ("dangling-way-back", refusals.refuse_dangling_way_back),
     ("required-left-out", refusals.refuse_required_left_out),
     ("default-left-out", refusals.refuse_default_left_out),

@@ -71,9 +71,14 @@ def contents(graph: Graph) -> tuple[list[tuple[object, ...]], ...]:
     return links, inactive, types
 
 
+def at(text: str, name: str) -> int:
+    """Where the name first stands by itself, not as a part of a longer one; -1: nowhere."""
+    found = re.search(rf"(?<![\w.]){re.escape(name)}(?!\w|\.\w)", text)
+    return -1 if found is None else found.start()
+
+
 def names_whole(text: str, name: str) -> bool:
-    """The name stands there by itself, not as a part of a longer one."""
-    return re.search(rf"(?<![\w.]){re.escape(name)}(?!\w|\.\w)", text) is not None
+    return at(text, name) >= 0
 
 
 def refuses(
@@ -82,9 +87,12 @@ def refuses(
     wrong: Callable[[], object],
     corrected: Callable[[], object],
     names: tuple[str, ...] = (),
+    ordered: tuple[str, ...] = (),
+    unnamed: tuple[str, ...] = (),
 ) -> None:
     """The wrong declaration names this setting and these, and corrected it is accepted.
 
+    `ordered` are named too, each first standing in this order; `unnamed` are not named.
     The earlier graph is looked at as soon as the refusal is there. The English rule
     is not looked at: no wording is promised.
     """
@@ -94,7 +102,10 @@ def refuses(
     except DefinitionError as error:
         expect(contents(earlier), noted)
         expect(error.setting, setting)
-        expect([name for name in names if not names_whole(str(error), name)], [])
+        wanted = (*names, *ordered)
+        expect([name for name in wanted if not names_whole(str(error), name)], [])
+        expect(sorted(ordered, key=lambda name: at(str(error), name)), list(ordered))
+        expect([name for name in unnamed if names_whole(str(error), name)], [])
     else:
         raise NotAsExpected(f"nothing was refused, expected {setting!r}")
     corrected()
