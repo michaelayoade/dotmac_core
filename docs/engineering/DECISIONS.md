@@ -609,6 +609,17 @@ Apply these as mandatory pass/fail criteria in Gate 2 and at every later depende
 - **Access (K11a, K11b) joins after 0.2 is qualified** (DEC-057), with the fault tool in five parts (DEC-059); K12a after that (DEC-041).
 - **K19a and K19b stay papers until K11a and K11b are accepted again** (DEC-028, 1). Their papers get the independent reading meanwhile. K17a stays paused. (DP08, DP11)
 
+**DEC-061 · 1 January 2027 · SPLE composes products; Ports and Adapters keeps capability operations independent of delivery and infrastructure.** Authority: the owner’s direction to add the framework to the master roadmap. It is recorded in [ROADMAP.md](../../ROADMAP.md#module-design-and-thin-adapters) and specified in [MODULE-DESIGN.md](MODULE-DESIGN.md), alongside DEC-055 and DEC-056.
+
+- **Keep the levels distinct.** SPLE governs shared assets, variability and product assemblies. Ports and Adapters governs module/capability boundaries. Neither replaces existing Kernel, domain, capability or stage contracts.
+- **Write the capability contract first:** owner and scope; typed operations, results and faults; invariants and authorised settings; consumed public contracts; trusted context; declared effects and failure/transaction behavior; optional integrations and missing-provider behavior.
+- **Keep rules with their owner.** Module/domain operations own business decisions. Incoming web, API, CLI, worker and import adapters map input and verified context, invoke the same operation, and map typed outcomes. They do not duplicate business decisions or directly write business state. Effect adapters may perform only the declared effect under the operation’s transaction and failure contract. Ports represent genuine external or replaceable effects, not every function. The host composition root selects and binds versions, settings, modules and adapters.
+- **Keep dependencies inward and replaceable.** Core and pure domain code import no delivery adapter or vendor package. Modules use public Kernel/domain contracts. Third-party integrations stay separately optional; public contracts remain Dotmac-owned.
+- **Acceptance follows the existing stages:** public headless consumer, capability positive/negative behavior, adapter mapping and fault preservation, applicable real-provider effect proof, composed assembly/configuration and isolation, and import/dependency-direction evidence. Reuse qualified evidence only when contract, artifact, lock, configuration, interpreter and case-set identities match. Preserve integrated qualification.
+- **Scope:** apply to new module work and material boundary changes under current authority. The guide creates no new queue assignment, waiver or retroactive reopening; no ISO conformity is claimed.
+
+Reconsider if a real module cannot meet its contract with these boundaries or the stage evidence proves insufficient.
+
 ## Recording a material choice
 
 The coordinator adds an entry when a decision affects multiple assignments, changes a shared contract or priority, introduces significant cost or risk, or needs an authorised decision. Link an existing decision record instead of repeating it. Give new entries the next unused DEC number. Preserve earlier entries and cross-link superseding decisions. Record a pending recommendation as pending. Do not treat it as permission to proceed.
