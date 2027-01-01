@@ -3,11 +3,14 @@
 from collections.abc import Callable
 from dataclasses import Field, dataclass, fields, is_dataclass
 from decimal import Decimal
+from enum import Enum
 from itertools import zip_longest
 from types import UnionType
 from typing import Final, Literal, TypeGuard, Union
+from uuid import UUID
 
 from dotmac_core.fields import before_brackets, in_brackets, is_class
+from dotmac_core.unchangeable import carried
 
 # The same function, with a result that has to be looked at before it is used.
 part_of: Final[Callable[[object, str], object]] = getattr
@@ -49,11 +52,32 @@ def _pairs(one: object, other: object) -> list[tuple[object, object]] | None:
         same = {part: part for part in other}
         inside = [(part, same.get(part, _NOTHING)) for part in one]
         return [(len(one), len(other)), *inside]
+    if is_data(one) and not issubclass(type(one), Enum):
+        return _by_name(one, other, [part.name for part in _fields_of(one)])
+    if type(one) is UUID:  # ``==`` leaves ``is_safe`` out
+        return _by_name(one, other, [])
     if is_data(one):
-        parts: tuple[Field[object], ...] = fields(one)
-        names = [part.name for part in parts if part.compare]
+        names = [part.name for part in _fields_of(one) if part.compare]
         return [(part_of(one, name), part_of(other, name)) for name in names]
     return None
+
+
+def _fields_of(value: Data) -> tuple[Field[object], ...]:
+    parts: tuple[Field[object], ...] = fields(value)
+    return parts
+
+
+def _by_name(
+    one: object, other: object, parts: list[str]
+) -> list[tuple[object, object]]:
+    """Pair all that two values carry, and the parts that only their class holds."""
+    mine, theirs = carried(one), carried(other)
+    for name in parts:
+        mine.setdefault(name, _attribute(one, name, _NOTHING))
+        theirs.setdefault(name, _attribute(other, name, _NOTHING))
+    return [
+        (mine.get(name, _NOTHING), theirs.get(name, _NOTHING)) for name in mine | theirs
+    ]
 
 
 def _differ(one: object, other: object) -> bool:

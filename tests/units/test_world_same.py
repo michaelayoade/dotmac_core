@@ -392,13 +392,13 @@ class Pair:
     one: int = 1
 
 
-class Marked(Pair, Enum):
+class Paired(Pair, Enum):
     ONE = 1
     TWO = 2
 
 
 def test_two_choices_of_a_data_class_stay_apart() -> None:
-    claim = gives(is_same, Marked.ONE, Marked.TWO)
+    claim = gives(is_same, Paired.ONE, Paired.TWO)
     assert claim is False
 
 
