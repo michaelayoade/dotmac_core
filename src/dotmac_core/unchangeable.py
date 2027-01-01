@@ -10,6 +10,7 @@ from types import MemberDescriptorType
 from typing import Final, Protocol, TypeGuard, final, runtime_checkable
 from uuid import UUID
 
+from dotmac_core.fields import Field as KindOfField
 from dotmac_core.fields import is_class
 
 #: Python's types whose values never change, and hold nothing else.
@@ -74,6 +75,25 @@ class Spelling:
     def __init__(self) -> None:
         """Refuse: what is in it is not judged here."""
         msg = "only Link makes a spelling"
+        raise TypeError(msg)
+
+
+@final
+@dataclass(frozen=True, slots=True)
+class Said:
+    """What a kind said of itself when it was declared, after it was judged.
+
+    Its written type is not looked into, so only ``check_kind`` makes one.
+    """
+
+    value_type: type[object]
+    written_type: type[object]
+    basic: KindOfField[object, object]
+    takes_null: bool
+
+    def __init__(self) -> None:
+        """Refuse: what is in it is not judged here."""
+        msg = "only check_kind makes it"
         raise TypeError(msg)
 
 
@@ -371,6 +391,12 @@ def _inside(value: object) -> tuple[object, ...] | None:
         return None if below is None else (*below, *_kept_under(value, "_value_"))
     if type(value) is Spelling:
         return ()
+    if type(value) is Said:
+        # Its ``basic`` is read for its settings, so it is looked into. The class is
+        # the program's own. The written type only says which class that is, was
+        # judged so, and no rule is read from it; Python's alias with brackets would
+        # count as changeable, whatever stands in it.
+        return (value.basic,)
     if _is_one_of(type(value), _FIXED_TOO) or is_class(value):
         return ()
     for look in (_in_python, _in_time):

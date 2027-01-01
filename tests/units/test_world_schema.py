@@ -38,6 +38,7 @@ from dotmac_core.nullable import Nullable
 from dotmac_core.record import record_from, values_of
 from dotmac_core.schema import Member, Record, Refused, Schema, UnknownField, schema_of
 from dotmac_core.text_field import TextField, TooLong
+from dotmac_core.unchangeable import Said
 from dotmac_core.values import Holder, Value, Values
 
 
@@ -301,8 +302,10 @@ def made_of(names: str) -> None:
     assert type(schema) is Schema
     assert apart(schema.name) == apart("Made")
     text = (TextField, apart(3), apart(1))
+    #: The part of D-125: what the kind said, which the member keeps.
+    kept = (Said, apart(str), apart(str), text, (bool, "False"))
     expected = [
-        (Member, apart(name), text, apart(MISSING), apart("")) for name in names
+        (Member, apart(name), text, apart(MISSING), apart(""), kept) for name in names
     ]
     assert [apart(member) for member in schema.members] == expected
 
