@@ -179,14 +179,14 @@ def _lowest_saying(said: Sequence[_Said], number: int) -> tuple[int, str]:
 def _check_present(one: AnyDocType, said: Sequence[_Said]) -> _Broken:
     """Give what the structures' descriptions of a DocType break."""
     others = sorted({other.revision for _, other in said} - {one.revision})
-    revisions = (_lowest_saying(said, others[0]),) if others else ()
+    revisions: tuple[tuple[int, str], ...] = ()
+    if others:  # the number of the registry comes first, with nobody who says it
+        revisions = ((one.revision, ""), _lowest_saying(said, others[0]))
     unlike = [place for place, other in said if other.record is not one.record]
     record = ""
     if unlike:
         rule = "must be described with the class that is in the registry"
         record = f"{rule}, unlike {min(unlike)}"
-    if others:  # the number of the registry comes first, with nobody who says it
-        revisions = ((one.revision, ""), *revisions)
     return revisions, record
 
 
