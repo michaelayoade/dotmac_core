@@ -7,16 +7,18 @@ refused is refused by the package, and not by the rule of the kind.
 from collections.abc import Callable, Iterator
 from dataclasses import dataclass
 from enum import Enum
+from operator import eq
 from typing import Final, cast, final, override
 
 import pytest
-from fixed import gives, read, refuses, said
+from fixed import assert_fixed, gives, read, refuses, said
 
 from dotmac_core.conformance import problems
-from dotmac_core.declared import Declared, field
+from dotmac_core.declared import Declaration, Declared, field
 from dotmac_core.description import Constraint, constraints_of
 from dotmac_core.doctype import define
 from dotmac_core.fields import (
+    MISSING,
     Accepted,
     DefinitionError,
     Field,
@@ -37,7 +39,7 @@ from dotmac_core.schema import (
     schema_of,
 )
 from dotmac_core.text_field import TextField
-from dotmac_core.unchangeable import Said, cannot_change
+from dotmac_core.unchangeable import Said, cannot_change, carried
 
 #: What the author's table answers; the last answer of a list stays.
 SAYS: Final[dict[str, list[object]]] = {}
@@ -564,3 +566,40 @@ def test_the_basic_that_a_member_keeps_is_looked_into() -> None:
     gives(setattr, Shade.RED, "seen", [])
     claim = said(Member, "b", Keeps(kept=member))
     assert claim == "DefinitionError: b: must be a field that can't change"
+
+
+def test_only_its_class_writes_on_a_declaration() -> None:
+    kind = TextField(max_length=3)
+
+    class Made(Record):
+        a: Declared[str] = field(kind)
+
+    used = Made.__dict__["a"]
+    fresh = gives(Declaration, kind, MISSING, used.place, "a")
+    # Neither shows nor counts what the class wrote on the one it used.
+    claim = gives(eq, used, fresh)
+    assert claim
+    claim = "_of" not in gives(repr, used)
+    assert claim
+    refuses(TypeError, Declaration, kind, MISSING, None, "a", str)
+
+
+def test_what_is_kept_can_not_be_changed() -> None:
+    member = gives(Member, "a", Told())
+    gives(assert_fixed, gives(carried, member)["_said"])
+
+
+def test_only_what_a_check_made_is_compared_as_what_a_kind_said() -> None:
+    # Somebody's own class under it: its parts are compared as any data's.
+    own = type("Own", (Said,), {"__slots__": ()})
+
+    def made(written: object) -> object:
+        one = object.__new__(own)
+        parts = (("value_type", int), ("written_type", written))
+        for name, part in (*parts, ("basic", None), ("takes_null", False)):
+            object.__setattr__(one, name, part)
+        return one
+
+    one, other = made(tuple[int | str]), made(tuple[str | int])
+    claim = gives(is_same, one, other) is False
+    assert claim
