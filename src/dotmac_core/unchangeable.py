@@ -171,7 +171,8 @@ def _has_hidden_room(kind: type[object]) -> bool:
     while not _is_one_of(base, _STAYS):
         held = _held_by(base)
         if "__slots__" in held:  # the members of a class in C are no such names
-            slots += sum(_is_slot(one, base) for one in held.values())
+            # Each slot once: one may stand under more than one name.
+            slots += len({id(one) for one in held.values() if _is_slot(one, base)})
         base = base.__base__ or object
     room = base.__basicsize__ + slots * _POINTER
     return kind.__basicsize__ > room or kind.__itemsize__ > base.__itemsize__

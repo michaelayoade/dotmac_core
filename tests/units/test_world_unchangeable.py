@@ -1179,6 +1179,110 @@ def test_many_choices_that_hold_each_other_are_walked_once() -> None:
         assert claim, (answer, took)
 
 
+def on_a_list(names: object, base: type[object] = list) -> type[object]:
+    """A class on a list, or another base, with these ``__slots__``."""
+    return type("Kept", (base,), {"__slots__": names})
+
+
+def named_again(base: type[object]) -> type[object]:
+    """One slot that stands under several names: one place, not several."""
+    made = on_a_list(("a",), base)
+    for name in "bcdefg":
+        setattr(made, name, made.__dict__["a"])
+    return made
+
+
+def with_borrowed_slots(base: type[object]) -> type[object]:
+    """Slots of other classes, which stand for no place of this one."""
+    made = on_a_list((), base)
+    for name in "abcd":
+        setattr(made, name, slotted("taken").__dict__["taken"])
+    return made
+
+
+#: Classes with more room than the places they name.
+UNEXPLAINED: dict[str, Callable[[], type[Enum]]] = {
+    "a list with three slots": lambda: standing_on(on_a_list(("a", "b", "c"))),
+    "a dictionary with four slots": lambda: standing_on(
+        on_a_list(("a", "b", "c", "d"), dict)
+    ),
+    "a list with one slot named as one text": lambda: standing_on(on_a_list("abc")),
+    "a list with one slot under many names": lambda: standing_on(named_again(list)),
+    "a dictionary with one slot under many names": lambda: standing_on(
+        named_again(dict)
+    ),
+    "a list with slots of other classes": lambda: standing_on(
+        with_borrowed_slots(list)
+    ),
+    "a mixin before a list": lambda: standing_on(type("Both", (Bare, list), {})),
+    "super": lambda: standing_on(super),
+    "a class method": lambda: standing_on(classmethod, len),
+    "a static method": lambda: standing_on(staticmethod, len),
+}
+
+#: Each room in each place. A descriptor of Python, given as the value of a choice,
+#: makes no choice, so those can't stand there.
+PLACED = [
+    (where, room)
+    for room in UNEXPLAINED
+    for where in WHERE
+    if where != "value of another"
+    or room not in ("super", "a class method", "a static method")
+]
+
+
+@pytest.mark.parametrize(("where", "room"), PLACED)
+def test_every_place_of_room_needs_a_slot_of_its_own(where: str, room: str) -> None:
+    answer = WHERE[where](UNEXPLAINED[room]())
+    claim = answer.startswith("DefinitionError")
+    assert claim, answer
+
+
+#: Bases whose room is explained, however it was written.
+EXPLAINED: dict[str, Callable[[], type[Enum]]] = {
+    "text with one slot named as one text": lambda: standing_on(
+        on_a_list("firstname", str), "a"
+    ),
+    "a mixin before text": lambda: standing_on(
+        type("Both", (Bare, str), {"__slots__": ()}), "a"
+    ),
+    "text with a slot under two names": lambda: standing_on(named_again(str), "a"),
+}
+
+
+@pytest.mark.parametrize("base", EXPLAINED)
+@pytest.mark.parametrize("where", WHERE)
+def test_room_that_is_named_is_taken_however_it_is_written(
+    where: str, base: str
+) -> None:
+    answer = WHERE[where](EXPLAINED[base]())
+    claim = answer.startswith("DefinitionError")
+    assert not claim, answer
+
+
+@pytest.mark.parametrize("how", ["removed", "another's in its place"])
+def test_a_slot_that_is_no_longer_there_leaves_room_out_of_sight(how: str) -> None:
+    base = slotted("tags")
+    made = filled((base,), "tags", [])
+    if how == "removed":
+        del base.tags  # type: ignore[attr-defined]  # made above
+    else:
+        base.tags = slotted("tags").__dict__["tags"]  # type: ignore[attr-defined]
+    answer = said(ChoiceField, choices=made)
+    claim = answer == REFUSED
+    assert claim, answer
+
+
+def test_every_choice_of_an_enumeration_is_judged_not_the_first_alone() -> None:
+    made = Enum("Made", {"ONE": 1, "TWO": 2, "THREE": 3})
+    every = tuple(made)
+    every[1].__dict__["tags"] = []
+    for where in ("choice field", "ready kind"):
+        answer = WHERE[where](made)
+        claim = answer.startswith("DefinitionError")
+        assert claim, (where, answer)
+
+
 def test_classes_that_only_have_the_name() -> None:
     wrong = []
     for value in (
