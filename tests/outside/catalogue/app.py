@@ -9,7 +9,7 @@ from pathlib import Path
 from uuid import UUID
 
 import outside_catalogue
-from common import STRUCTURES, NotAsExpected, composed, expect, shown
+from common import STRUCTURES, NotAsExpected, composed, contents, expect, shown
 from dotmac_core.description import Constraint, Description, constraints_of
 from dotmac_core.fields import MISSING, Accepted, Rejected, WrongType
 from dotmac_core.graph import Bond, Graph
@@ -20,7 +20,7 @@ from dotmac_core.lifecycle import (
     UnknownMove,
     UnknownState,
 )
-from dotmac_core.link import WrongTarget
+from dotmac_core.link import WrongTarget, link_of
 from dotmac_core.record import record_from
 from dotmac_core.registry import Owner, Registry, UnknownDocType
 from dotmac_core.schema import Refused, UnknownField
@@ -77,7 +77,12 @@ def show_identity() -> None:
     twin = other.at(base.SHELF, 1, base.Shelf(label="A"))
     expect(first.record, twin.record)
     expect((first.ref == twin.ref, first == twin), (False, False))
+    # Two IDs, and each reference holds its own.
+    expect((first_id == second_id, one.id, other.id), (False, first_id, second_id))
+    expect((first.ref.id, twin.ref.id), (first_id, second_id))
     second = first.next(base.Shelf(label="B"))
+    expect((second.ref.id, first.ref.id, one.id), (first_id, first_id, first_id))
+    expect((first.ref.target, second.ref.target), ("base.shelf", "base.shelf"))
     expect((second.ref, second.version, second.record.label), (one, 2, "B"))
     expect((first.version, first.record.label), (1, "A"))
     expect(ID.validate("1"), Rejected((WrongType(),)))
@@ -121,7 +126,8 @@ def show_links(graph: Graph) -> None:
     check_links_in_data()
     expect(links_of(graph), ALL_LINKS)
     item = {one.name: one for one in stock.ITEM.schema.members}
-    expect((item["book"].takes_null, item["shelf"].takes_null), (False, True))
+    expect((item["book"].required, item["book"].takes_null), (True, False))
+    expect((item["shelf"].required, item["shelf"].takes_null), (False, True))
     expect(
         [(one.start.key, one.by, one.reverse) for one in graph.pointing_to(base.SHELF)],
         [
@@ -160,6 +166,7 @@ def show_authors() -> None:
     expect(HERE[stock.Item].doctype, stock.ITEM)
     expect(HERE[lending.Loan].doctype, lending.LOAN)
     expect(HERE.find("stock.item"), Accepted(stock.ITEM))
+    expect(HERE.find("lending.loan"), Accepted(lending.LOAN))
     expect(HERE.find("stock.map"), Rejected((UnknownDocType("stock.map"),)))
     for mine, other in (("stock", "lending"), ("lending", "stock")):
         expect([name for name in _imports(mine) if other in name.split(".")], [])
@@ -191,6 +198,13 @@ def show_order(graph: Graph) -> None:
     )
     other = Graph(backwards, tuple(reversed(STRUCTURES)))
     expect(other, graph)
+    expect(links_of(other), ALL_LINKS)
+    expect(contents(other), contents(graph))
+    # One link is written before its target, in quotes, the other after it.
+    written = [link_of(one.schema.members[-1]) for one in (base.DESK, base.LIBRARIAN)]
+    expect(
+        [None if one is None else one.to for one in written], ["Librarian", base.Desk]
+    )
     ends = {(one.start.key, one.by): one.end for one in other.links}
     expect(ends["base.desk", "staffed_by"], base.LIBRARIAN)
     expect(ends["base.librarian", "desk"], base.DESK)
@@ -250,11 +264,12 @@ def show_lifecycle() -> None:
     expect("stock.item" in none, True)
     expect("lending.loan" in none, False)
     # Nothing holds lifecycles together: the application checks that each type has one.
-    said = [
-        (one.doctype.key, one.doctype.revision, one.doctype.record) for one in LIVES
-    ]
-    there = {(one.key, one.revision, one.record) for one in HERE.doctypes}
-    expect((len(said), set(said)), (len(there), there))
+    # A class may have its own `==` and hash: which class it is, is asked by `id`.
+    said = sorted(
+        (one.doctype.key, one.doctype.revision, id(one.doctype.record)) for one in LIVES
+    )
+    there = sorted((one.key, one.revision, id(one.record)) for one in HERE.doctypes)
+    expect(said, there)
     shown("lifecycle")
 
 

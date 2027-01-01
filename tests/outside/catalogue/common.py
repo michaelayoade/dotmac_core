@@ -1,9 +1,11 @@
 """The checks that every printed line rests on, and what the application puts together."""
 
+import re
 from collections.abc import Callable
 
 from dotmac_core.doctype import AnyDocType
 from dotmac_core.fields import DefinitionError
+from dotmac_core.graph import Graph
 from dotmac_core.registry import Owner, Registry
 from dotmac_core.structure import Structure
 from outside_catalogue.assembly import OWNERS
@@ -43,17 +45,56 @@ def expect(actual: object, expected: object) -> None:
         raise NotAsExpected(f"expected {expected!r}, got {actual!r}")
 
 
-def refuses(
-    setting: str, wrong: Callable[[], object], corrected: Callable[[], object]
-) -> None:
-    """The wrong declaration names this setting, and the corrected one is accepted.
+def contents(graph: Graph) -> tuple[list[tuple[object, ...]], ...]:
+    """What a graph holds, written down as texts and numbers of our own."""
+    links: list[tuple[object, ...]] = [
+        (
+            one.start.key,
+            one.start.revision,
+            one.by,
+            one.end.key,
+            one.end.revision,
+            one.bond.name,
+            one.order,
+            one.reverse,
+        )
+        for one in graph.links
+    ]
+    inactive: list[tuple[object, ...]] = [
+        (one.start.key, one.start.revision, one.by, one.target, one.reverse)
+        for one in graph.inactive
+    ]
+    types: list[tuple[object, ...]] = [
+        (one.key, one.revision, id(one.record), *(m.key for m in one.schema.members))
+        for one in graph.registry.doctypes
+    ]
+    return links, inactive, types
 
-    The English rule is not looked at: no wording is promised.
+
+def names_whole(text: str, name: str) -> bool:
+    """The name stands there by itself, not as a part of a longer one."""
+    return re.search(rf"(?<![\w.]){re.escape(name)}(?!\w|\.\w)", text) is not None
+
+
+def refuses(
+    earlier: Graph,
+    setting: str,
+    wrong: Callable[[], object],
+    corrected: Callable[[], object],
+    names: tuple[str, ...] = (),
+) -> None:
+    """The wrong declaration names this setting and these, and corrected it is accepted.
+
+    The earlier graph is looked at as soon as the refusal is there. The English rule
+    is not looked at: no wording is promised.
     """
+    noted = contents(earlier)
     try:
         wrong()
     except DefinitionError as error:
+        expect(contents(earlier), noted)
         expect(error.setting, setting)
+        expect([name for name in names if not names_whole(str(error), name)], [])
     else:
         raise NotAsExpected(f"nothing was refused, expected {setting!r}")
     corrected()
