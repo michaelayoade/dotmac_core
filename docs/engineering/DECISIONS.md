@@ -397,6 +397,14 @@ Changes my mind on the first point: an authorised rule that a target must always
 
 Review: at the designs' acceptance and at the verdict on 0.2.
 
+**DEC-044 · 1 January 2027 · One rule keeps applications apart (K19a, K19b).** Authority: the coordinator after the third round on paper, by the master roadmap and DEC-040. Evidence: the author's comparison of four rules and two independent readings.
+
+- **What an application extended is no constant.** K05.1a refuses, in a setting, a default, a value or a choice, whatever can change. An `Assembly` puts a private mark on each added field that this check takes for no constant; the mark stays through `extended`, `part` and copies. That closes the nine roads that the author and the reader found, without a walk and without a guard for each. (CP04, CP05, CP08, DP07)
+- **Nobody of 0.1 or 0.2 notices:** only an `Assembly` marks, and that comes with 0.3. The price: no kind, default or choice can hold an application's DocType; who needs one gives its key.
+- **What stays open is said in the paper:** what hangs on a class of the program, a new field that somebody makes from parts, and a declaration that is used twice, each on purpose.
+- **The designs of K19a and K19b are accepted** in this form, `f4f5a3f`. Building waits for 0.2 (DEC-040). Whoever reviews the code tries to find a tenth road, since the trial so far is the author's own.
+- **K08b names who said an old revision,** also where the DocType isn't there, and asks a kind for its type once. Confirmed as written. (DEC-043, 4)
+
 ## Recording a material choice
 
 The coordinator adds an entry when a decision affects multiple assignments, changes a shared contract or priority, introduces significant cost or risk, or needs an authorised decision. Link an existing decision record instead of repeating it. Give new entries the next unused DEC number. Preserve earlier entries and cross-link superseding decisions. Record a pending recommendation as pending. Do not treat it as permission to proceed.
