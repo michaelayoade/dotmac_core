@@ -628,6 +628,15 @@ Reconsider if a real module cannot meet its contract with these boundaries or th
 
 Reconsider if a count finds a fault that only these two files notice and that can't be tested in its own row.
 
+**DEC-063 · 1 January 2027 · Two jobs of 0.2 may be prepared before K08b is accepted (widens DEC-028, point 1, and DEC-040 for these two only).** Authority: the owner's direction of 1 January 2027 that 0.2 is prepared in parallel; the coordinator, by the master roadmap (DEC-050). The conformity check at dispatch asked for it in writing.
+
+- **Which:** the repair of D-124 in K15a with the agreed sentences in the papers, and the release tooling of 0.2. The outside consumer was open already (DEC-040).
+- **How:** each on a branch and in a folder of its own, from K08b's `2eb9dab`, marked provisional, with an independent prediction of the tests before the code, a reviewer who built none of it, and files that no other job changes. Nothing joins or relies on them until K08b is accepted; then each is reconciled with the accepted revision. What doesn't fit is thrown away with its branch. (ROADMAP, Contract-ready; DP11, DP33)
+- **Access and K08b go first:** their builders, reviewers and computing time aren't taken. No replay of these two jobs runs beside one of theirs. (DP08)
+- **K15a stays accepted.** D-124 is wording (P4), and no accepted row stands on it. For the changed file it needs its changed expectations judged by somebody else, its known and generated faults again, a review and the hosted run, before the candidate of 0.2. (DP13, DP17)
+
+No other new assignment starts by this.
+
 ## Recording a material choice
 
 The coordinator adds an entry when a decision affects multiple assignments, changes a shared contract or priority, introduces significant cost or risk, or needs an authorised decision. Link an existing decision record instead of repeating it. Give new entries the next unused DEC number. Preserve earlier entries and cross-link superseding decisions. Record a pending recommendation as pending. Do not treat it as permission to proceed.
