@@ -82,14 +82,17 @@ SLOWER: Final = 4
 #: The most seconds for any run: a few that never end must not use up a shard's time.
 #: So a baseline of over 30 seconds has less than ``SLOWER`` to spare.
 MOST: Final = 120
-#: The parts: a test file is in the first that has a start of its name. The last has
-#: every file that no other has.
+#: The parts, in the order in which they run after the module's own: from light to
+#: heavy by the median of their runs without a fault on GitHub (run 53194258906,
+#: 20 shards): 14.9, 15.5, 18.2, 20.9 and 23 seconds. The order is fixed here, so
+#: that a fault has the same one on every machine. A test file is of the part with
+#: the longest start of its name; the part with "" takes what no other has.
 PARTS: Final = (
-    ("test_actor_interleaved",),
-    ("test_actor",),
     ("test_context",),
-    ("test_interleaved", "test_world"),
     ("",),
+    ("test_actor_interleaved",),
+    ("test_interleaved", "test_world"),
+    ("test_actor",),
 )
 #: All unit tests: what a run without parts is of.
 EVERY: Final = ("tests/units",)
@@ -512,10 +515,14 @@ def files() -> list[list[str]]:
     found: list[list[str]] = [[] for _ in PARTS]
     for test in _test_files():
         name = test.rpartition("/")[2]
-        for part, starts in zip(found, PARTS, strict=True):
-            if name.startswith(starts):
-                part.append(test)
-                break
+        of = [
+            (len(start), at)
+            for at, starts in enumerate(PARTS)
+            for start in starts
+            if name.startswith(start)
+        ]
+        if of:
+            found[max(of)[1]].append(test)
     return found
 
 
@@ -654,12 +661,8 @@ def baseline(tests: tuple[str, ...] = EVERY) -> Baseline:
     return Baseline("", passed, took, tests)
 
 
-def _seconds(part: Baseline) -> float:
-    return part.seconds
-
-
 def _in_order(path: Path, parts: tuple[Baseline, ...]) -> list[Baseline]:
-    """Put the part with the module's own tests first, then the lightest."""
+    """Put the part with the module's own tests first, then the others as given."""
     # Of one part there is no order to find.
     if len(parts) == 1:
         return list(parts)
@@ -667,7 +670,7 @@ def _in_order(path: Path, parts: tuple[Baseline, ...]) -> list[Baseline]:
         (part for test in own_tests(path) for part in parts if test in part.tests),
         None,
     )
-    rest = sorted((part for part in parts if part is not first), key=_seconds)
+    rest = [part for part in parts if part is not first]
     return rest if first is None else [first, *rest]
 
 
@@ -700,8 +703,8 @@ def _unloaded(report: list[dict[str, object]], returned: int) -> bool:
 
 
 def _noticed(seen: Seen, earlier: Seen | None) -> Seen:
-    """Keep beside an assertion that the first run didn't go through."""
-    if not earlier or earlier.outcome not in BROKEN:
+    """Keep beside an assertion that the first run didn't go through, or lost tests."""
+    if not earlier or earlier.outcome not in LOST:
         return seen
     first = f"{earlier.outcome}, {earlier.test}, {earlier.said}"
     return replace(seen, said=f"{seen.said} | first run: {first}")

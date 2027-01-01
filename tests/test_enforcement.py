@@ -10,7 +10,7 @@ import subprocess
 import sys
 from collections.abc import Callable, Iterator
 from concurrent.futures import ThreadPoolExecutor
-from dataclasses import FrozenInstanceError, dataclass, replace
+from dataclasses import FrozenInstanceError, dataclass
 from pathlib import Path
 from typing import cast
 
@@ -2591,16 +2591,6 @@ def _made_up_parts(
     files = {f"{name}.py": text for name, text in suite.items()}
     path = _with_files(tmp_path, monkeypatch, files)
     _split(monkeypatch, *suite)
-    # The order after the module's own part goes by the baselines' seconds: here
-    # by the names, so that a test says which part comes when.
-    real = faults.baseline
-    monkeypatch.setattr(
-        faults,
-        "baseline",
-        lambda tests: replace(
-            real(tests), seconds=float(list(files).index(tests[0].rpartition("/")[2]))
-        ),
-    )
     return path
 
 
