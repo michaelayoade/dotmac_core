@@ -156,31 +156,6 @@ def _in_slots(value: object) -> list[tuple[str, object]]:
     return found
 
 
-def _beside_text(name: object) -> tuple[object, ...]:
-    """Give what a name keeps beside its text: it may be of a class of its own."""
-    if type(name) is str:  # nearly every name: one look
-        return ()
-    if _is_choice(name):
-        return (name,)
-    slots = (one for _, one in _in_slots(name))
-    return (*slots, *_names_in(name, "__dict__", {}).values())
-
-
-def _to_judge(choice: Enum, name: str, value: object) -> tuple[object, ...]:
-    """Give what has to be looked at for a name on a choice and what stands there.
-
-    The name is kept by the choice too, so what it keeps counts like the rest.
-    """
-    beside = _beside_text(name)
-    # The class of the choice stays the program's.
-    if name == "__objclass__" and value is type(choice):
-        return beside
-    # The name it was given, which may be of a class of its own.
-    if name == "_name_" and any(value is one for one in type(choice).__members__):
-        return (*beside, *_beside_text(value))
-    return (*beside, value)
-
-
 def _has_hidden_room(kind: type[object]) -> bool:
     """Say whether a value of this class has room that can't be looked at.
 
@@ -200,16 +175,85 @@ def _has_hidden_room(kind: type[object]) -> bool:
     return kind.__basicsize__ > room or kind.__itemsize__ > base.__itemsize__
 
 
+def _is_pythons(choice: Enum, name: str, value: object) -> bool:
+    """Say whether Python put it there and it may not be fixed."""
+    # The class of the choice, and the name it was given, which may be of a class
+    # of its own: what that keeps is read with the names.
+    if name == "__objclass__":
+        return value is type(choice)
+    return name == "_name_" and _is_a_name_of(choice, value)
+
+
+def _is_a_name_of(choice: Enum, value: object) -> bool:
+    return any(value is one for one in type(choice).__members__)
+
+
+def _kept_under(choice: Enum, wanted: str) -> tuple[object, ...]:
+    """Give what a choice keeps under one of Python's names."""
+    held = _held_by(choice)
+    if wanted in held:
+        return (held[wanted],)
+    # Kept in a slot: this road is that of every record, so look there only now.
+    return tuple(one for name, one in _in_slots(choice) if name == wanted)
+
+
+def _keeps_unseen(kind: type[object]) -> bool:
+    """Say whether an object of this class can keep what can't be seen now.
+
+    Whatever looks into an object that a program made asks this of its class first.
+    """
+    return _has_hidden_room(kind) or _remembers(kind)
+
+
+def _standing_on(value: object) -> list[tuple[str, object]]:
+    """Give what stands in the slots and the ``__dict__`` of a value, by name."""
+    return [*_in_slots(value), *_names_in(value, "__dict__", {}).items()]
+
+
+def _read_all(
+    value: object, *names: object
+) -> tuple[list[tuple[str, object]], list[object]] | None:
+    """Read what stands on a value, and what its names keep, at every depth.
+
+    A name may be of a class of its own, and keep things as any object does, under
+    names that may keep things too. Each is read once. ``None`` if one of them could
+    keep what can't be seen now.
+    """
+    own = _standing_on(value)
+    waiting = [*names, *(name for name, _ in own)]
+    beside: list[object] = []
+    # Every one of them is held by what was read, so no number is used again.
+    seen: set[int] = set()
+    while waiting:
+        name = waiting.pop()
+        if type(name) is str or id(name) in seen:  # nearly every name: one look
+            continue
+        seen.add(id(name))
+        if _is_choice(name):  # judged as a choice is, by whoever judges the rest
+            beside.append(name)
+        elif _keeps_unseen(type(name)):
+            return None
+        else:
+            for under, one in _standing_on(name):
+                waiting.append(under)
+                beside.append(one)
+    return own, beside
+
+
 def _in_bases(choice: Enum) -> tuple[object, ...] | None:
     """Give what the classes under a choice keep for it; ``None`` if it can change.
 
     A list, a dictionary, a set and whatever stands on them keep what they hold out
     of sight, and so does any class with room of that kind. A ``cached_property``
-    keeps its result on the choice once it is read, as on a data class.
+    keeps its result on the choice once it is read, as on a data class, and one of
+    the class of its name on the name.
     """
     kind: type[object] = type(choice)
-    if _has_hidden_room(kind) or _remembers(kind):
+    if _keeps_unseen(kind):
         return None
+    for name in _kept_under(choice, "_name_"):
+        if type(name) is not str and _keeps_unseen(type(name)):
+            return None
     if not issubclass(kind, _ASKED):  # asked for every record: one look, mostly
         return ()
     for base in (tuple, frozenset):
@@ -227,8 +271,13 @@ def _on_choice(choice: Enum) -> tuple[object, ...] | None:
     below = _in_bases(choice)
     if below is None:
         return None
-    kept = (*_held_by(choice).items(), *_in_slots(choice))
-    return (*below, *(part for pair in kept for part in _to_judge(choice, *pair)))
+    given = _kept_under(choice, "_name_")
+    read = _read_all(choice, *(one for one in given if _is_a_name_of(choice, one)))
+    if read is None:
+        return None
+    own, beside = read
+    kept = (one for name, one in own if not _is_pythons(choice, name, one))
+    return (*below, *beside, *kept)
 
 
 def _walk(value: object, inside: Callable[[object], tuple[object, ...] | None]) -> bool:
@@ -273,7 +322,7 @@ def _parts(kind: type[object]) -> tuple[str, ...] | None:
     # On a list, for instance, it is made by the list, and can change as one.
     if not _is_made_frozen(kind) or kind.__new__ is not object.__new__:
         return None
-    if _has_hidden_room(kind) or _remembers(kind):
+    if _keeps_unseen(kind):
         return None
     parts: tuple[Field[object], ...] = fields(kind)
     if all(part.compare or part.name.startswith("_") for part in parts):
@@ -284,11 +333,13 @@ def _parts(kind: type[object]) -> tuple[str, ...] | None:
 def _carried_by(value: object, parts: tuple[str, ...]) -> tuple[object, ...] | None:
     """Give all that is on the value; ``None`` if a part is only on its class."""
     # A part that is only on the class can be changed there.
-    slots = _in_slots(value)
-    attributes = _names_in(value, "__dict__", {})
-    if not {name for name, _ in slots} | attributes.keys() >= {*parts}:
+    read = _read_all(value)
+    if read is None:
         return None
-    return (*(one for _, one in slots), *attributes.values())
+    own, beside = read
+    if not {name for name, _ in own} >= {*parts}:
+        return None
+    return (*(one for _, one in own), *beside)
 
 
 def _is_frozen_set(value: object) -> TypeGuard[frozenset[object]]:
@@ -311,17 +362,9 @@ def carried(value: object) -> dict[object, object]:
         if inside is not None:
             return dict(enumerate(inside))
     named: dict[object, object] = {}
-    for name, one in (*_in_slots(value), *_names_in(value, "__dict__", {}).items()):
+    for name, one in _standing_on(value):
         named[(name, len(named)) if name in named else name] = one
     return named
-
-
-def _value_of(choice: Enum) -> tuple[object, ...]:
-    held = _held_by(choice)
-    if "_value_" in held:
-        return (held["_value_"],)
-    # Kept in a slot: this road is that of every record, so look there only now.
-    return tuple(one for name, one in _in_slots(choice) if name == "_value_")
 
 
 def _inside(value: object) -> tuple[object, ...] | None:
@@ -330,7 +373,7 @@ def _inside(value: object) -> tuple[object, ...] | None:
         # What the program puts on a choice afterwards is its own; what its class
         # stands on is not something put there.
         below = _in_bases(value)
-        return None if below is None else (*below, *_value_of(value))
+        return None if below is None else (*below, *_kept_under(value, "_value_"))
     if type(value) is Spelling:
         return ()
     if _is_one_of(type(value), _FIXED_TOO) or is_class(value):
