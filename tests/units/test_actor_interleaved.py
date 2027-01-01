@@ -54,13 +54,9 @@ RIGHT: Final = ("ada", "eve", "bot", "bat")
 class World(Verifier[str], Directory):
     """Each evidence names somebody of its own, whose case the name says.
 
-    What it finds is built once and handed out again, so that a call costs what the
-    program does and little else.
+    All that it says is built anew for each call, so that a call is also met while
+    its identity and subject are being built.
     """
-
-    def __init__(self) -> None:
-        self.verified: dict[str, object] = {}
-        self.found: dict[str, object] = {}
 
     @property
     @override
@@ -71,10 +67,8 @@ class World(Verifier[str], Directory):
     def verify(self, evidence: str, now: object) -> Any:
         if evidence == "forged":
             return Rejected((ValueError(),))
-        if evidence in self.verified:
-            return self.verified[evidence]
         _, kind, minutes = WHO[evidence]
-        made = self.verified[evidence] = record_from(
+        return record_from(
             Verified,
             whole_claims(
                 issuer="elsewhere" if evidence == "other" else "badges",
@@ -86,7 +80,6 @@ class World(Verifier[str], Directory):
                 valid_until=NOW + timedelta(minutes=minutes),
             ),
         )
-        return made
 
     @override
     def ended(self, issuer: str, evidence_id: str) -> bool:
@@ -98,8 +91,6 @@ class World(Verifier[str], Directory):
             raise RuntimeError
         if outside_id == "stranger":
             return ()
-        if outside_id in self.found:
-            return self.found[outside_id]
         subject, kind, _ = WHO[outside_id]
         if outside_id == "changed":
             kind = ActorKind.SERVICE
@@ -116,8 +107,7 @@ class World(Verifier[str], Directory):
             )
         )
         known = Subject(id=subject, kind=kind, active=outside_id != "off")
-        made = self.found[outside_id] = ((identity, known),)
-        return made
+        return ((identity, known),)
 
 
 def signed(desk: Entry[str], evidence: str | None) -> tuple[object, ...]:
