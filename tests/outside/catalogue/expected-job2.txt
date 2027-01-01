@@ -23,3 +23,16 @@ conflicting-moves (D-124; setting is the code, pick; the wording is not looked a
   with the later move under another code: accepted
   A state is taken to be named by the name of its member, as in the example of K15a.
   Expected on the wheel of f3ca7ab: FAILS, since that wheel has no D-124 repair.
+
+Sharpened after the independent review, written before the cases were changed or run.
+Checked against the 0.2 page ("What is refused").
+
+other-class: OtherItem has the same four fields as Item, so only the class differs.
+  Expected as before: setting stock.item; the way back, then the owned row, is named.
+conflicting-moves, the state left is not the start:
+  OUT to RETURNED, then OUT to LOST   -> names lending.loan, OUT, then RETURNED, LOST
+  NOT expected here: that REQUESTED is not named. The page says the state that is left is
+  named; it does not say that a state which takes no part is not.
+conflicting-moves, the first two targets are the same:
+  REQUESTED to OUT, OUT, CANCELLED    -> names OUT; not CANCELLED ("a third isn't named")
+  with the later moves under other codes: accepted.
