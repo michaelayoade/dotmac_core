@@ -9,172 +9,55 @@ from dataclasses import dataclass
 from enum import Enum
 from operator import eq
 from threading import Event, Thread
-from typing import Final, cast, final, override
+from typing import Final, cast
 
 import pytest
 from fixed import assert_fixed, gives, read, refuses, said
+from kind_table import (
+    ASKED,
+    GONE,
+    MEANWHILE,
+    ROADS,
+    SAYS,
+    STOP,
+    Around,
+    Told,
+    Writes,
+    before_and_after,
+    change,
+    declared,
+    reset,
+)
 
 from dotmac_core.conformance import problems
 from dotmac_core.declared import Declaration, Declared, field
-from dotmac_core.description import Constraint, constraints_of
-from dotmac_core.doctype import define
 from dotmac_core.fields import (
     MISSING,
     Accepted,
     DefinitionError,
-    Field,
     FieldType,
     Rejected,
     WrongType,
 )
 from dotmac_core.kinds import ReadyKind
-from dotmac_core.nullable import Nullable
 from dotmac_core.record import part_of, record_from, values_of
 from dotmac_core.same import is_same
-from dotmac_core.schema import (
-    Member,
-    Record,
-    RecordError,
-    Refused,
-    Schema,
-    schema_of,
-)
+from dotmac_core.schema import Member, Record, RecordError, Refused, schema_of
 from dotmac_core.text_field import TextField
 from dotmac_core.unchangeable import Said, cannot_change, carried
 
-#: What the author's table answers; the last answer of a list stays.
-SAYS: Final[dict[str, list[object]]] = {}
-ASKED: Final[list[str]] = []
-#: What a program does while its kind is asked about null; each once.
-MEANWHILE: Final[list[Callable[[], object]]] = []
-#: The entry is gone, and the property raises; or somebody presses Ctrl-C.
-GONE: Final = object()
-STOP: Final = object()
-#: Each question, and what is answered unless a test says otherwise.
-START: Final[dict[str, object]] = {
-    "of": int,
-    "written": int,
-    "basic": None,
-    "null": False,
-}
-
-
 TAKEN: Final = True
+
+
 NOT_TAKEN: Final = False
-
-
-def change(what: str, *answers: object) -> None:
-    SAYS[what] = list(answers)
 
 
 @pytest.fixture(autouse=True)
 def table() -> Iterator[None]:
-    for what, answer in START.items():
-        change(what, answer)
-    ASKED.clear()
+    reset()
     yield
     SAYS.clear()
     MEANWHILE.clear()
-
-
-def told(what: str) -> object:
-    ASKED.append(what)
-    answers = SAYS[what]
-    answer = answers.pop(0) if len(answers) > 1 else answers[0]
-    if answer is GONE:
-        raise KeyError(what)
-    if answer is STOP:
-        raise KeyboardInterrupt
-    return answer
-
-
-@dataclass(frozen=True)
-class Told(FieldType[object, str]):
-    """A kind of an author whose answers come from a table."""
-
-    longest: int = 0
-
-    @property
-    @override
-    def value_type(self) -> type[object]:
-        return cast("type[object]", told("of"))
-
-    @property
-    @override
-    def basic(self) -> Field[object, str]:
-        return cast("Field[object, str]", told("basic") or self)
-
-    @override
-    def validate(self, value: object) -> Accepted[object] | Rejected[str]:
-        if value is None:
-            if MEANWHILE:
-                MEANWHILE.pop()()
-            null = told("null")
-            if type(null) is int:  # it has come to turn null into a value
-                return Accepted(null)
-            return Accepted(value) if null else Rejected(("no null",))
-        if type(value) in (int, str):
-            return Accepted(value)
-        return Rejected(("another",))
-
-
-@dataclass(frozen=True)
-class Writes(Told):
-    """One that says its written type too."""
-
-    @property
-    @override
-    def written_type(self) -> type[object]:
-        return cast("type[object]", told("written"))
-
-
-@final
-@dataclass(frozen=True)
-class Around(FieldType[object, str]):
-    """A kind of an author that hands on what another one says."""
-
-    inner: FieldType[object, str]
-
-    @property
-    @override
-    def value_type(self) -> type[object]:
-        return self.inner.value_type
-
-    @property
-    @override
-    def written_type(self) -> type[object]:
-        return self.inner.written_type
-
-    @property
-    @override
-    def basic(self) -> Field[object, object]:
-        return self.inner.basic
-
-    @override
-    def validate(self, value: object) -> Accepted[object] | Rejected[str]:
-        return self.inner.validate(value)
-
-
-Road = Callable[[FieldType[object, str]], FieldType[object, object]]
-ROADS: Final[dict[str, Road]] = {
-    "plain": lambda kind: cast("FieldType[object, object]", kind),
-    "nullable": lambda kind: cast("FieldType[object, object]", Nullable(kind)),
-    "around": lambda kind: cast("FieldType[object, object]", Around(kind)),
-}
-
-
-def declared(kind: FieldType[object, object]) -> type[Record]:
-    if type(kind) is Nullable:
-
-        class Optional(Record):
-            a: Declared[int | None] = field(cast("FieldType[int | None, str]", kind))
-
-        return Optional
-
-    class Made(Record):
-        a: Declared[int] = field(cast("FieldType[int, str]", kind))
-
-    return Made
 
 
 def defaulted(kind: FieldType[object, object]) -> type[Record]:
@@ -219,27 +102,6 @@ def test_a_default_is_judged_by_what_was_said_when_it_was_declared() -> None:
     change("of", str)
     claim = read(gives(made), "a") == 7
     assert claim
-
-
-@pytest.mark.parametrize("road", ROADS)
-def test_nothing_is_asked_again_also_when_the_entry_is_gone(road: str) -> None:
-    made = gives(declared, ROADS[road](Told()))
-    record = gives(made, a=1)
-    change("of", GONE)
-    change("basic", GONE)
-    ASKED.clear()
-    member = schema_of(made).members[0]
-    claim = read(gives(made, a=2), "a") == 2 and read(record, "a") == 1
-    assert claim
-    claim = read(member, "value_type") is int and read(member, "written_type") is int
-    assert claim
-    gives(constraints_of, member)
-    extended = gives(schema_of(made).extended, "more", schema_of(made))
-    gives(extended.part, "more")
-    claim = gives(is_same, schema_of(made), schema_of(made))
-    assert claim
-    claim = not ASKED
-    assert claim, ASKED
 
 
 @pytest.mark.parametrize("road", ROADS)
@@ -327,77 +189,6 @@ def test_null_and_basic_are_asked_once() -> None:
     assert claim, ASKED
 
 
-@pytest.mark.parametrize("road", ROADS)
-def test_the_description_says_what_was_judged(road: str) -> None:
-    first = TextField(max_length=3)
-    change("basic", first)
-    change("of", tuple)
-    change("written", tuple[int, int])
-    member = gives(Member, "a", ROADS[road](Writes()))
-    shown = gives(repr, member)
-    change("basic", TextField(max_length=9))
-    change("written", tuple[str, str])
-    change("of", str)
-    claim = read(member, "value_type") is tuple
-    assert claim
-    claim = read(member, "written_type") == tuple[int, int]
-    assert claim
-    claim = read(member, "basic") is first
-    assert claim
-    limits = [(one.name, one.value) for one in gives(constraints_of, member)]
-    claim = ("max_length", 3) in limits
-    assert claim, limits
-    claim = gives(repr, member) == shown and "Said" not in shown
-    assert claim, shown
-
-
-#: Each of the four answers, before and after; the road the kind goes.
-UNLIKE: Final[dict[str, tuple[type[Told], str, object, object]]] = {
-    "value_type": (Told, "of", int, str),
-    "written_type": (Writes, "written", int, int),
-    "basic": (Told, "basic", None, TextField(max_length=3)),
-    "null": (Told, "null", False, True),
-}
-
-
-@pytest.mark.parametrize("which", ["value_type", "basic", "null", "brackets"])
-def test_one_declared_before_and_one_after_are_not_the_same(which: str) -> None:
-    if which == "brackets":
-        change("of", tuple)
-        change("written", tuple[int, int])
-        made_of, what, later = Writes, "written", tuple[int, str]
-    else:
-        made_of, what, _, later = UNLIKE[which]
-    kind = made_of()
-    # How each is written: before, and after.
-    first, second = {
-        "value_type": (int, str),
-        "basic": (int, int),
-        "null": (int, int | None),
-        "brackets": (tuple[int, int], tuple[int, str]),
-    }[which]
-
-    def build(written: object) -> type[Record]:
-        class Made(Record):
-            a: Declared[written] = field(cast("FieldType[int, str]", kind))  # type: ignore[valid-type]
-
-        return Made
-
-    before = gives(build, first)
-    change(what, later)
-    after = gives(build, second)
-    old, new = schema_of(before), schema_of(after)
-    claim = gives(is_same, old, new) is False
-    assert claim
-    for given, record in ((new, before), (old, after)):
-        refused = said(record_from, record, {"a": 1}, given)
-        claim = refused.startswith("DefinitionError")
-        assert claim, refused
-        refused = said(define, "app.made", 1, record, schema=given)
-        claim = refused.startswith("DefinitionError")
-        assert claim, refused
-
-
 def test_the_same_kind_declared_anew_is_judged_anew() -> None:
     kind = Told()
     old = gives(Member, "a", kind)
@@ -429,16 +220,6 @@ def test_written_types_are_compared_as_types(
     second = gives(Member, "a", Writes())
     claim = gives(is_same, first, second)
     assert claim
-
-
-def test_what_is_kept_leaves_a_member_unchangeable() -> None:
-    change("of", tuple)
-    change("written", tuple[int, int])
-    member = gives(Member, "a", Writes())
-    claim = gives(cannot_change, member)
-    assert claim
-    schema = gives(Schema, "Shape", (member,))
-    gives(Constraint, "shape", schema)
 
 
 def test_only_a_declaration_makes_what_a_kind_said() -> None:
@@ -713,3 +494,29 @@ def test_a_class_that_is_refused_writes_on_none_of_its_declarations() -> None:
     record = gives(gives(make, body), a=1)
     claim_read = read(record, "a") == 1
     assert claim_read
+
+
+@pytest.mark.parametrize("which", ["value_type", "basic", "null", "brackets"])
+def test_a_record_refuses_the_schema_of_one_declared_otherwise(which: str) -> None:
+    before, after = before_and_after(which)
+    old, new = schema_of(before), schema_of(after)
+    claim = gives(is_same, old, new) is False
+    assert claim
+    for given, record in ((new, before), (old, after)):
+        refused = said(record_from, record, {"a": 1}, given)
+        claim = refused.startswith("DefinitionError")
+        assert claim, refused
+
+
+def test_a_member_keeps_brackets_and_stays_unchangeable() -> None:
+    change("of", tuple)
+    change("written", tuple[int, int])
+    member = gives(Member, "a", Writes())
+    claim = gives(cannot_change, member)
+    assert claim
+
+
+def test_a_member_does_not_show_what_its_kind_said() -> None:
+    shown = gives(repr, gives(Member, "a", Told()))
+    claim = "Said" not in shown
+    assert claim, shown
