@@ -2196,6 +2196,14 @@ def test_r8_pointing_to_what_is_not_there() -> None:
     assert got == want
 
 
+def test_r8_an_owner_without_doctypes_answers_for_none() -> None:
+    here = registry(the_node(), the_item(), bare=("bare",))
+    made = gives(Graph, here)
+    got = said(made.pointing_to, new_define("bare.thing", 1, Node()).doctype)
+    want = told("bare.thing", "must be in the registry")
+    assert got == want
+
+
 def test_r9_replace_is_refused() -> None:
     made = graph((the_node(), the_item()))
     got = said(replace, made).startswith("TypeError: ")
