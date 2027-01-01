@@ -573,6 +573,13 @@ Reconsider if the contract, supported Python versions, release boundary or depen
 - **Migrations may use Alembic inside the separate PostgreSQL package.** Pure module declarations stay free of it, and each module owns its own line of migrations. Whether a public interface for migrations speaks in Alembic's terms is decided with the design of K09b, after its gates. (CP03, CP04)
 - **Gate 1 for Core 0.1 is completed, the same day: [keep the rule](GATE1-CORE-0.1.md).** Nobody has named a need within 0.1 that takes a package. An independent review held the conclusion and had the comparison made fairer. What would reopen it stands in the paper, and which later needs deserve a gate 1: the database (K09b) first, before its design. Selecting a package, building with it and releasing stay separate decisions.
 
+**DEC-057 · 1 January 2027 · K11a and K11b may be accepted again now, and join `main` after 0.2.** Authority: the coordinator, by the master roadmap (DEC-050). Evidence: the conformity check of `7c85485`.
+
+- **They don't wait for K05.1a.** What they stand on, K11.0 and K06b, is accepted. `read_by` they don't use; `_write_on` runs once, when `actor.py` is imported, and lets nobody in. When the repair of D-127 and D-128 is joined, the affected checks are repeated. (DP17, [ROADMAP](../../ROADMAP.md): only affected claims are held)
+- **DEC-040 holds for 0.4 as well:** nothing of it joins `main` before 0.1 is qualified. Access joins after 0.2, in the order of the releases (DEC-036), since its tests make each run of 0.1 and 0.2 about four times as long in its unit part. (DP08, DP39)
+- **Until then `main` holds the older access modules, in no wheel,** without the repairs of D-106 and D-107: proof from before a withdrawal still counts there. Nobody is to build on them from `main`; whoever needs access takes the accepted branch. (DP09)
+- **Said openly:** a private memory that changes no answer, such as a list of evidence, is refused by no check since `keeps_nothing.py` went (DEC-050).
+
 ## Recording a material choice
 
 The coordinator adds an entry when a decision affects multiple assignments, changes a shared contract or priority, introduces significant cost or risk, or needs an authorised decision. Link an existing decision record instead of repeating it. Give new entries the next unused DEC number. Preserve earlier entries and cross-link superseding decisions. Record a pending recommendation as pending. Do not treat it as permission to proceed.
