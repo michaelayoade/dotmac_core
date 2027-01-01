@@ -1,4 +1,4 @@
-"""D-127, D-128, DEC-055: a declaration is claimed once; ``read_by`` refuses a lie.
+"""D-127, D-128, DEC-058: a declaration is claimed once; ``read_by`` refuses a lie.
 
 No test here waits on luck: a thread is stopped before each instruction of the
 writing in turn, and what should answer at once gets a deadline.

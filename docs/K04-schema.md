@@ -30,7 +30,7 @@ It knows no storage, page, right, or business.
 
 A class that is refused has used nothing: its declarations serve another class. A class that
 is stopped from outside while it is written, by a signal or a tracing tool, may leave that
-one body unusable (DEC-055).
+one body unusable (DEC-058).
 
 The error names the field, or the record if it is about the whole. Two cases Python
 refuses before this package is asked, with its own `TypeError`: a second base that
