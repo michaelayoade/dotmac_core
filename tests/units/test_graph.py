@@ -4960,3 +4960,80 @@ def test_r11_an_added_reference_that_is_no_link(case: str, state: str) -> None:
     kinds = (gives(build), the_item())
     kinds = (*kinds, measure_point()) if there else kinds
     assert refused(kinds, absent=absent) == told("sample.node.alpha.home", NOT_A_LINK)
+
+
+def test_r2a_each_fault_of_one_waiting_link_in_its_order() -> None:
+    def build() -> tuple[AnyDocType, ...]:
+        start = Ref(measure_point(), UUID(int=7))
+        link = Link("measure.point", Ref["Nowhere"])
+
+        class Neither(Record):
+            near: Declared[Ref["Nowhere"]] = field(link, default=start)  # noqa: F821
+
+        class Preset(Record):
+            near: Declared[Ref["Nowhere"] | None] = field(  # noqa: F821
+                Nullable(link), default=start
+            )
+
+        return tuple(
+            new_define("sample.from", 1, one).doctype for one in (Neither, Preset)
+        )
+
+    rules = (
+        "must be optional, since measure may be absent",
+        "must not have a reference as its default, since measure may be absent",
+    )
+    for one, rule in zip(gives(build), rules, strict=True):
+        got = refused((one,), absent=("measure",))
+        assert got == told("sample.from.near", rule)
+
+
+def test_r4a_its_own_key_is_refused_beside_the_one_at_the_top() -> None:
+    own = new_define("sample.inner", 1, Outer().Item).doctype
+    got = refused((the_node(), the_item(), own))
+    assert got == wrong("sample.inner.up", "sample.inner")
+
+
+def test_r11_the_first_of_two_is_told() -> None:
+    def build() -> tuple[AnyDocType, AnyDocType]:
+        class Two(Record):
+            a: Declared[Ref[Record]] = field(Hidden())
+            b: Declared[Ref[Record]] = field(Hidden())
+
+        class Next(Record):
+            a: Declared[Ref[Record]] = field(Hidden())
+
+        return (
+            new_define("beta.h", 1, Two).doctype,
+            new_define("beta.i", 1, Next).doctype,
+        )
+
+    for order in permutations(gives(build)):
+        assert refused(order) == told("beta.h.a", NOT_A_LINK)
+
+
+@pytest.mark.parametrize("case", ["another class", "too long to show"])
+def test_r5_a_source_is_judged_while_its_target_is_absent(case: str) -> None:
+    def build() -> tuple[AnyDocType, str]:
+        class Twin(Record):
+            near: Declared[Ref[Node()] | None] = field(
+                Nullable(Link("sample.node", Ref[Node()])), default=None
+            )
+
+        name = "sample.node.measure.marks"
+        if case == "another class":
+            other = new_define("measure.mark", 1, Twin).doctype
+            return other, f"{ELSE} {name}"
+        long = new_define("measure.mark", HUGE, Foreign()).doctype
+        return long, f"must be described in revision 1, not int, as {name} says"
+
+    source, rule = gives(build)
+    back = new_way(the_node(), "marks", source, by=vars(source.record)["near"])
+    got = refused((foreign_mark(),), (back,), ("sample",))
+    assert got == told("measure.mark", rule)
+
+
+def test_r12_the_registrys_revision_too_long_to_show() -> None:
+    got = refused((the_node(), item_in(HUGE)), (back_at(item_in(1)),))
+    rule = "must be described in revision int, not 1, as sample.node.items says"
+    assert got == told("sample.item", rule)
