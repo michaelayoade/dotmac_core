@@ -302,7 +302,8 @@ def made_of(names: str) -> None:
     assert apart(schema.name) == apart("Made")
     text = (TextField, apart(3), apart(1))
     expected = [
-        (Member, apart(name), text, apart(MISSING), apart("")) for name in names
+        (Member, apart(name), text, apart(MISSING), apart(""), apart(str))
+        for name in names
     ]
     assert [apart(member) for member in schema.members] == expected
 

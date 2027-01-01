@@ -317,12 +317,14 @@ def test_a_value_of_the_class_from_before_a_reload_is_not_handed_out() -> None:
     Spanned = gives(declared_spanned)  # noqa: N806
 
     record = gives(Spanned, given=Span(1))
-    # A value of a subclass of what is loaded now is not of that class either.
+    # The type of the declaration holds: what the kind says later takes nothing in.
     Spans.loaded = Wider
-    heir = gives(Spanned, given=Wider(1))
-    Spans.loaded = Span
+    got = said(Spanned, given=Wider(1))
+    assert got == "RecordError: Spanned: given WrongType"
+    # A value of a subclass of what is loaded now is not of that class either.
+    Spans.loaded = object
     words = "AttributeError: only a record holds values"
-    again(words, partial(getattr, heir, "given"), partial(values_of, heir))
+    again(words, partial(getattr, record, "given"), partial(values_of, record))
     Spans.loaded = namesake(Span)
     try:
         words = "AttributeError: only a record holds values"

@@ -35,6 +35,7 @@ UNITS: Final[dict[str, frozenset[str]]] = {
             "dotmac_core.link",
             "dotmac_core.registry",
             "dotmac_core.schema",
+            "dotmac_core.snapshot",
             "dotmac_core.structure",
         }
     ),

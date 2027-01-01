@@ -12,10 +12,11 @@ from typing import TypeGuard, final
 
 from dotmac_core.declared import check_name
 from dotmac_core.doctype import AnyDocType, check_doctype
-from dotmac_core.fields import MISSING, DefinitionError, shown
+from dotmac_core.fields import MISSING, DefinitionError, derives, shown
 from dotmac_core.link import Pointer, link_of, may_be_null
 from dotmac_core.registry import Registry
 from dotmac_core.schema import Member, Record
+from dotmac_core.snapshot import Ref
 from dotmac_core.structure import Owned, Reverse, Structure, Tree, check_structures
 
 
@@ -60,6 +61,14 @@ def check_waits(where: str, member: Member, target: str) -> None:
     if member.default is not None and member.default is not MISSING:
         rule = f"must not have a reference as its default, {since}"
         raise DefinitionError(where, rule)
+
+
+def link_at(where: str, member: Member) -> Pointer | None:
+    """Give the link of a field; refuse a reference that is no ``Link``."""
+    link = link_of(member)
+    if link is None and derives(member.value_type, Ref):
+        raise DefinitionError(where, "must be a Link, since its values are references")
+    return link
 
 
 #: What a link or a way back says of the class of a DocType: the class itself, or
@@ -127,10 +136,10 @@ def _look_up(registry: Registry, may_be_absent: frozenset[str]) -> list[_Seen]:
     found: list[_Seen] = []
     for start in registry.doctypes:  # in the order of the keys
         for member in start.schema.members:
-            link = link_of(member)
+            where = f"{start.key}.{member.key}"
+            link = link_at(where, member)
             if link is None:
                 continue
-            where = f"{start.key}.{member.key}"
             end = kinds.get(link.target)
             if end is None:
                 owner = link.target.partition(".")[0]
