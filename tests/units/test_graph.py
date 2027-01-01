@@ -4043,6 +4043,30 @@ def test_a_twin_of_the_class_in_the_registry_describes_nothing() -> None:
     )
 
 
+def test_a_class_that_says_it_equals_any_other_describes_nothing() -> None:
+    mine = renamed("Twin", __name__)
+
+    def every(_one: type, _other: object) -> bool:
+        return True
+
+    def build() -> type[Record]:
+        alike = type("Alike", (type(Record),), {"__eq__": every, "__hash__": id})
+
+        class Twin(Record, metaclass=alike):
+            at: Declared[int] = field(IntegerField())
+
+        return Twin
+
+    point = new_define("measure.point", 1, mine).doctype
+    other = new_define("measure.point", 1, gives(build)).doctype
+    near, by = one_link_to_measure(mine)
+    about_point = new_way(other, "nears", near, by=by)
+    rule = "must be described with the class that is in the registry"
+    assert refused((near, point), (about_point,)) == told(
+        "measure.point", f"{rule}, unlike measure.point.sample.nears"
+    )
+
+
 def test_twins_are_two_claimants_of_an_absent_key() -> None:
     old, new = renamed("Twin", __name__), renamed("Twin", __name__)
 
