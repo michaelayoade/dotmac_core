@@ -1224,9 +1224,13 @@ def test_a_code_read_from_data_finds_its_move() -> None:
 @final
 @dataclass(frozen=True)
 class Unasked(FieldType[State, Absence]):
-    """A kind from outside that is no choice and fails once it is told to."""
+    """A kind from outside that is no choice and fails once it is told to.
+
+    It notes what it is asked first: the core takes its failure as an answer.
+    """
 
     armed: ClassVar[list[bool]] = []
+    noted: ClassVar[list[object]] = []
 
     @property
     @override
@@ -1236,6 +1240,7 @@ class Unasked(FieldType[State, Absence]):
     @override
     def validate(self, value: object) -> Accepted[State] | Rejected[Absence]:
         if self.armed:
+            self.noted.append(value)
             raise RuntimeError
         return Accepted(value) if type(value) is State else absence(value)
 
@@ -1243,15 +1248,18 @@ class Unasked(FieldType[State, Absence]):
 def test_nothing_is_asked_of_a_kind_to_find_the_state() -> None:
     def declare_custom() -> type[Record]:
         class Custom(Record):
+            before: Declared[State] = field(Unasked(), default=State.DONE)
             state: Declared[State] = field(Unasked(), default=State.NEW)
 
         return Custom
 
     record = gives(declare_custom)
     kind = gives(define, "sample.custom", 1, record).doctype
+    Unasked.noted.clear()
     Unasked.armed.append(True)
     heard = said(Lifecycle, kind, record.state, start=State.NEW, moves=(the().READY,))
     Unasked.armed.clear()
+    assert Unasked.noted == []
     words = "sample.custom: must have a choice of its own as its state"
     assert heard == f"DefinitionError: {words}"
 

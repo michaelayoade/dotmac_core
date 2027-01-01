@@ -216,3 +216,16 @@ round, written again against the source as it stands, and two on the order in wh
 needs' names; after the needs are counted), were planted on `20bed8c`, on Python 3.12.15 and 3.13.16. All 73 were
 noticed by an assertion of the row's own tests, on both. All still fit the source. The 29 had been written down as
 descriptions only, so their exact text is new.
+
+## D-130: a kind that fails was not asked about
+
+`test_nothing_is_asked_of_a_kind_to_find_the_state` relied on a kind that raises, and `judge` takes that as an answer
+since the repair of D-104. The kind now notes what it is asked. Each fault below passed the tests before and is noticed
+by that assertion since, on Python 3.12.15 and 3.13.16. Each line is inserted into `_field_of`.
+
+| At | Fault | Inserted |
+|---|---|---|
+| before `own = ...` | every field's default is judged | `member.validate(member.default)` |
+| before `own = ...` | every kind is asked about null | `judge(member.field, None)`, with `judge` imported |
+| before `own = ...` | every kind is asked to accept null | `member.field.accepts(None)` |
+| after `own = ...` | only a field that is not the state is asked | `if not own: member.field.accepts(None)` |
