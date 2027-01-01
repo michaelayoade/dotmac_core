@@ -11,14 +11,13 @@ dependencies = ["dotmac-core"]
 [tool.hatch.build.targets.wheel]
 packages = ["src/outside_catalogue"]
 
-# app.py and the _k07b files need modules that aren't joined yet: left out of both checks
-# until they are, with the wrong examples, which check.py holds to their marks.
+# mistyped.py is wrong on purpose: check.py holds both checkers to its marked lines.
 [tool.mypy]
 strict = true
 mypy_path = "src"
-exclude = ['_k07b\.py$', '^app\.py$', '^wrong', '^build/']
+exclude = ['^mistyped\.py$', '^build/']
 
 [tool.pyright]
 typeCheckingMode = "strict"
 extraPaths = ["src"]
-exclude = ["**/*_k07b.py", "app.py", "wrong*.py", "build", "**/.*"]
+exclude = ["mistyped.py", "build", "**/.*"]

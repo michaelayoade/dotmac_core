@@ -1,4 +1,4 @@
-"""NOT RUN. Written from docs/K07b-structure.md alone; its module isn't joined yet."""
+"""What this author says about ownership, order, trees and ways back (K07b)."""
 
 from typing import Final
 

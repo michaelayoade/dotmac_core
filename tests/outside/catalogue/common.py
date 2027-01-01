@@ -3,6 +3,18 @@
 from collections.abc import Callable
 
 from dotmac_core.fields import DefinitionError
+from dotmac_core.structure import Structure
+from outside_catalogue.lending import structures as lending_structures
+from outside_catalogue.library import structures as library_structures
+from outside_catalogue.stock import structures as stock_structures
+
+# What the application has: every author's structures, and what it may leave out.
+STRUCTURES: tuple[Structure, ...] = (
+    *library_structures.STRUCTURES,
+    *stock_structures.STRUCTURES,
+    *lending_structures.STRUCTURES,
+)
+ABSENT = frozenset({"restore"})
 
 
 class NotAsExpected(Exception):

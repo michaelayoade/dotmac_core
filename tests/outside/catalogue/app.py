@@ -1,37 +1,102 @@
-"""NOT RUN. Every row of section 2, in its order; the rows that need `structure` and
-`graph` are written from docs/K07b-structure.md and docs/K08b-graph.md alone, and
-neither module is joined yet. `now.py` runs the others.
+"""A tool that shows what the library application declares: section 2 of Core 0.2.
+
+Run `python app.py` from this folder with dotmac-core and outside-catalogue installed.
+What is refused is in wrong.py.
 """
 
-from collections.abc import Callable
+import ast
+from pathlib import Path
+from uuid import UUID
 
-import now
-from common import expect, refused, refuses, shown
-from dotmac_core.declared import Declared, field
-from dotmac_core.doctype import AnyDocType, define
+import outside_catalogue
+from common import ABSENT, STRUCTURES, NotAsExpected, expect, shown
+from dotmac_core.description import Constraint, Description, constraints_of
+from dotmac_core.fields import MISSING, Accepted, Rejected, WrongType
 from dotmac_core.graph import Bond, Graph
-from dotmac_core.link import Link
-from dotmac_core.nullable import Nullable
-from dotmac_core.registry import Owner, Registry
-from dotmac_core.schema import Record
-from dotmac_core.snapshot import Ref
-from dotmac_core.structure import Owned, Reverse, Structure, check_structures
-from outside_catalogue import lending, library, stock
-from outside_catalogue.assembly import HERE, LIBRARY, OWNERS
-from outside_catalogue.lending import claims as lending_claims
-from outside_catalogue.lending import structures_k07b as lending_structures
-from outside_catalogue.library import restore
-from outside_catalogue.library import structures_k07b as library_structures
-from outside_catalogue.stock import claims as stock_claims
-from outside_catalogue.stock import structures_k07b as stock_structures
-
-STRUCTURES: tuple[Structure, ...] = (
-    *library_structures.STRUCTURES,
-    *stock_structures.STRUCTURES,
-    *lending_structures.STRUCTURES,
+from dotmac_core.lifecycle import (
+    Blocked,
+    NoLifecycle,
+    NotFromHere,
+    UnknownMove,
+    UnknownState,
 )
-ABSENT = frozenset({"restore"})
+from dotmac_core.link import WrongTarget
+from dotmac_core.record import record_from
+from dotmac_core.registry import Owner, Registry, UnknownDocType
+from dotmac_core.schema import Refused, UnknownField
+from dotmac_core.snapshot import BESIDE, ID, Ref
+from outside_catalogue import lending, library, stock
+from outside_catalogue.assembly import FULL_BOOK, HERE, LIBRARY, LIVES, OWNERS
+from outside_catalogue.lending import LOAN_LIFE, LoanState
+from wrong import show_refusals
+
 WITHOUT = Registry((LIBRARY, stock.OWNER, lending.OWNER))
+
+
+def show_types() -> None:
+    about = Description(FULL_BOOK)
+    told = [
+        (
+            one.name,
+            one.source,
+            one.value_type,
+            one.written_type,
+            one.default,
+            one.takes_null,
+            constraints_of(one),
+        )
+        for one in about.fields
+    ]
+    title = (Constraint("max_length", 80), Constraint("min_length", 1))
+    expect(
+        told,
+        [
+            ("title", "", str, str, MISSING, False, title),
+            ("subtitle", "", str, str, None, True, title),
+            ("isbn", "", str, str, MISSING, False, (Constraint("digits", 13),)),
+            ("reference_only", "lending", bool, bool, False, False, ()),
+        ],
+    )
+    expect(about.fields[-1].key, "lending.reference_only")
+    expect(
+        [(one.name, one.value_type) for one in about.beside],
+        [
+            ("id", UUID),
+            ("version", int),
+        ],
+    )
+    expect(about.beside, BESIDE.members)
+    shown("types")
+
+
+def show_identity() -> None:
+    first_id, second_id = UUID(int=1), UUID(int=2)
+    shelf = library.Place(label="A")
+    one = Ref(library.PLACE, first_id)
+    other = Ref(library.PLACE, second_id)
+    first = one.at(library.PLACE, 1, shelf)
+    twin = other.at(library.PLACE, 1, library.Place(label="A"))
+    expect(first.record, twin.record)
+    expect((first.ref == twin.ref, first == twin), (False, False))
+    second = first.next(library.Place(label="B"))
+    expect((second.ref, second.version, second.record.label), (one, 2, "B"))
+    expect((first.version, first.record.label), (1, "A"))
+    expect(ID.validate("1"), Rejected((WrongType(),)))
+    expect(
+        record_from(library.Place, {"label": "A", "version": 2}),
+        Rejected((UnknownField("version"),)),
+    )
+    shown("identity")
+
+
+def check_links_in_data() -> None:
+    """The part of the `links` row that needs no graph."""
+    place = Ref(library.PLACE, UUID(int=3))
+    answer = record_from(stock.Copy, {"book": place, "position": 1})
+    expect(answer, Rejected((Refused("book", (WrongTarget("library.book"),)),)))
+    book = Ref(library.BOOK, UUID(int=4))
+    copy = stock.Copy(book=book, position=1)
+    expect((copy.book, copy.place), (book, None))
 
 
 def links_of(graph: Graph) -> list[tuple[str, str, str, Bond, str, str]]:
@@ -53,7 +118,7 @@ ALL_LINKS: list[tuple[str, str, str, Bond, str, str]] = [
 
 
 def show_links(graph: Graph) -> None:
-    now.check_links_in_data()
+    check_links_in_data()
     expect(links_of(graph), ALL_LINKS)
     copy = {one.name: one for one in stock.COPY.schema.members}
     expect((copy["book"].takes_null, copy["place"].takes_null), (False, True))
@@ -86,6 +151,39 @@ def show_tree(graph: Graph) -> None:
     shown("tree")
 
 
+def show_authors() -> None:
+    backwards = Registry(
+        tuple(
+            Owner(owner.name, tuple(reversed(owner.doctypes)))
+            for owner in reversed(OWNERS)
+        )
+    )
+    expect(backwards, HERE)
+    expect(HERE[stock.Copy].doctype, stock.COPY)
+    expect(HERE[lending.Loan].doctype, lending.LOAN)
+    expect(HERE.find("stock.copy"), Accepted(stock.COPY))
+    expect(HERE.find("stock.map"), Rejected((UnknownDocType("stock.map"),)))
+    for mine, other in (("stock", "lending"), ("lending", "stock")):
+        expect([name for name in _imports(mine) if other in name.split(".")], [])
+    shown("authors")
+
+
+def _imports(package: str) -> set[str]:
+    """Every name that a module of this package imports, as its source says."""
+    names: set[str] = set()
+    folder = Path(outside_catalogue.__file__).parent / package
+    for path in folder.glob("*.py"):
+        for node in ast.walk(ast.parse(path.read_text())):
+            if isinstance(node, ast.Import):
+                names.update(alias.name for alias in node.names)
+            elif isinstance(node, ast.ImportFrom):
+                base = "." * node.level + (node.module or "")
+                names.update(f"{base}.{alias.name}" for alias in node.names)
+    if not names:
+        raise NotAsExpected(f"nothing was read of {package}")
+    return names
+
+
 def show_order(graph: Graph) -> None:
     backwards = Registry(
         tuple(
@@ -113,156 +211,50 @@ def show_left_out(graph: Graph) -> None:
     shown("left-out")
 
 
-def refuse_both(
-    setting: str,
-    registry: Registry,
-    wrong: tuple[Structure, ...],
-    corrected: tuple[Structure, ...],
-) -> None:
-    """Refused by `check_structures` and by `Graph`."""
-    refuses(
-        setting, lambda: check_structures(wrong), lambda: check_structures(corrected)
+def show_lifecycle() -> None:
+    card = frozenset({"card_valid"})
+    expect(
+        LOAN_LIFE.after("hand_over", LoanState.REQUESTED, card), Accepted(LoanState.OUT)
     )
-    refuses(setting, lambda: Graph(registry, wrong), lambda: Graph(registry, corrected))
-
-
-def refuse_two_owners() -> None:
-    registry = Registry((LIBRARY, Owner("lending", (lending.LOAN, lending.SLIP))))
-    slip = lending.Slip
-    by_book = Owned(lending.SLIP, by=slip.book, order=slip.number)
-    by_loan = Owned(lending.SLIP, by=slip.loan, order=slip.number)
-    refuse_both("lending.slip", registry, (by_book, by_loan), (by_loan,))
-    refused("two-owners")
-
-
-def refuse_owner_circle() -> None:
-    crate, bundle = stock_claims.Crate, lending_claims.Bundle
-    crates = Owned(stock_claims.CRATE, by=crate.bundle, order=crate.number)
-    bundles = Owned(lending_claims.BUNDLE, by=bundle.crate, order=bundle.number)
-    registry = Registry(
-        (
-            Owner("stock", (stock_claims.CRATE,)),
-            Owner("lending", (lending_claims.BUNDLE,)),
-        )
+    expect(LOAN_LIFE.after("hand_over", "requested", card), Rejected((UnknownState(),)))
+    expect(LOAN_LIFE.after("burn", LoanState.OUT), Rejected((UnknownMove(),)))
+    expect(
+        LOAN_LIFE.after("hand_over", LoanState.OUT, card), Rejected((NotFromHere(),))
     )
-    setting = "lending.bundle, stock.crate"
-    refuse_both(setting, registry, (crates, bundles), (crates,))
-    refuse_both(setting, registry, (bundles, crates), (bundles,))
-    refused("owner-circle")
-
-
-# Notes with a misspelt key, and the same notes with it put right.
-class MisspeltNote(Record):
-    book: Declared[Ref[Record]] = field(Link("library.boook", Ref[Record]))
-
-
-class Note(Record):
-    book: Declared[Ref[Record]] = field(Link("library.book", Ref[Record]))
-
-
-class MisspeltMending(Record):
-    workshop: Declared[Ref[Record] | None] = field(
-        Nullable(Link("restore.workshp", Ref[Record])), default=None
+    expect(
+        LOAN_LIFE.after("lose", LoanState.OUT, frozenset({"member_told"})),
+        Rejected((Blocked(("fee_entered",)),)),
     )
-
-
-class Mending(Record):
-    workshop: Declared[Ref[Record] | None] = field(
-        Nullable(Link("restore.workshop", Ref[Record])), default=None
+    listed = [(one.code, one.before.name, one.after.name) for one in LOAN_LIFE.moves]
+    expect(
+        listed,
+        [
+            ("hand_over", "REQUESTED", "OUT"),
+            ("cancel", "REQUESTED", "CANCELLED"),
+            ("renew", "OUT", "OUT"),
+            ("take_back", "OUT", "RETURNED"),
+            ("lose", "OUT", "LOST"),
+        ],
     )
-
-
-class RequiredMending(Record):
-    workshop: Declared[Ref[Record]] = field(Link("restore.workshop", Ref[Record]))
-
-
-def with_one_more(doctype: AnyDocType) -> Registry:
-    """The whole application and one more type of a module of its own."""
-    return Registry((*OWNERS, Owner("desk", (doctype,))))
-
-
-def refuse_unknown_target() -> None:
-    misspelt = with_one_more(define("desk.note", 1, MisspeltNote).doctype)
-    right = with_one_more(define("desk.note", 1, Note).doctype)
-    refuses("desk.note.book", lambda: Graph(misspelt), lambda: Graph(right))
-    misspelt = with_one_more(define("desk.mending", 1, MisspeltMending).doctype)
-    right = with_one_more(define("desk.mending", 1, Mending).doctype)
-    refuses(
-        "desk.mending.workshop",
-        lambda: Graph(misspelt, may_be_absent=ABSENT),
-        lambda: Graph(right, may_be_absent=ABSENT),
-    )
-    refused("unknown-target")
-
-
-def refuse_wrong_revision() -> None:
-    later = define("stock.copy", 2, stock.Copy).doctype
-    registry = Registry((LIBRARY, restore.OWNER, Owner("stock", (later,))))
-    copy = stock.Copy
-    stale = Owned(stock.COPY, by=copy.book, order=copy.position)
-    current = Owned(later, by=copy.book, order=copy.position)
-    refuses(
-        "stock.copy",
-        lambda: Graph(registry, (stale,)),
-        lambda: Graph(registry, (current,)),
-    )
-    refused("wrong-revision")
-
-
-def refuse_dangling_way_back() -> None:
-    back = Reverse(library.BOOK, "records", stock.COPY, by=stock.Copy.book)
-    alone = Registry((LIBRARY, restore.OWNER))
-    refuses(
-        "library.book.stock.records",
-        lambda: Graph(alone, (back,)),
-        lambda: Graph(HERE, (back,)),
-    )
-    refused("dangling-way-back")
-
-
-def refuse_required_left_out() -> None:
-    required = define("desk.mending", 1, RequiredMending).doctype
-    optional = define("desk.mending", 1, Mending).doctype
-    owners = (LIBRARY, stock.OWNER, lending.OWNER)
-    refuses(
-        "desk.mending.workshop",
-        lambda: Graph(
-            Registry((*owners, Owner("desk", (required,)))), may_be_absent=ABSENT
-        ),
-        lambda: Graph(
-            Registry((*owners, Owner("desk", (optional,)))), may_be_absent=ABSENT
-        ),
-    )
-    refused("required-left-out")
-
-
-def unchanged(graph: Graph, refuse: Callable[[], None]) -> None:
-    """An earlier graph stays as it was."""
-    before = (graph.links, graph.inactive, graph.registry)
-    refuse()
-    expect((graph.links, graph.inactive, graph.registry), before)
-    expect(Graph(HERE, STRUCTURES), graph)
+    expect(LOAN_LIFE.moves[-1].needs, ("member_told", "fee_entered"))
+    none = [one.doctype.key for one in LIVES if type(one) is NoLifecycle]
+    expect("stock.copy" in none, True)
+    expect("lending.loan" in none, False)
+    shown("lifecycle")
 
 
 def main() -> None:
     graph = Graph(HERE, STRUCTURES)
-    now.show_types()
-    now.show_identity()
+    show_types()
+    show_identity()
     show_links(graph)
     show_rows(graph)
     show_tree(graph)
-    now.show_authors()
+    show_authors()
     show_order(graph)
     show_left_out(graph)
-    now.show_lifecycle()
-    unchanged(graph, refuse_two_owners)
-    unchanged(graph, refuse_owner_circle)
-    unchanged(graph, refuse_unknown_target)
-    unchanged(graph, refuse_wrong_revision)
-    unchanged(graph, refuse_dangling_way_back)
-    now.refuse_conflicting_moves()
-    unchanged(graph, refuse_required_left_out)
-    now.refuse_twice_there()
+    show_lifecycle()
+    show_refusals(graph)
 
 
 if __name__ == "__main__":

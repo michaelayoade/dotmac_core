@@ -1,7 +1,7 @@
-"""Both type checkers refuse exactly the marked lines of the wrong examples.
+"""Both type checkers refuse exactly the marked lines of mistyped.py.
 
 Run from this folder, with mypy and pyright beside dotmac-core and outside-catalogue:
-`python check.py` for wrong.py; `python check.py wrong_k07b.py` once K07b and K08b are in.
+`python check.py`.
 """
 
 import json
@@ -28,7 +28,7 @@ def reported(command: list[str], pattern: str) -> set[int]:
 
 
 def main() -> int:
-    name = sys.argv[1] if len(sys.argv) > 1 else "wrong.py"
+    name = "mistyped.py"
     wanted = marked(name)
     failed = 0
     with tempfile.TemporaryDirectory() as folder:
