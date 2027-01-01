@@ -129,7 +129,7 @@ the public hooks of `pickle`, the mark in `origin` could be put on another objec
 - `delegation.withdrawn` is always `False` in a context: **never ask it there.** K16b asks storage
   again, by the IDs in `actor` and `delegation`.
 - The gate judges both ends by its own clock, and each entry by its own. If those differ, nobody gets a
-  context whose evidence has ended by the gate's clock, or an actor by the entry's. But an actor made before the
+  context whose evidence has expired by the gate's clock, or an actor by the entry's. But an actor made before the
   end can still get one for as long as the gate's clock is behind. The host gives all of them the same clock.
 - "Not wider than the original" means here: than what is stored. That it is cut by what the giver has now
   is for K13a, and until then no line gives a right.
@@ -177,7 +177,7 @@ S and R are the lines under "Tests".
 |---|---|---|
 | 1 | `None`, a bare ID, a `Subject` or a text in the place of the actor never gives a context. | There is no third way, R1 |
 | 2 | An actor that is equal in every part, but was made by an entry that isn't one of this gate's, never gets a context. | How a context is made, R1 |
-| 3 | An actor whose evidence ends exactly now, by the gate's clock, never gets a context, for himself or for another. | step 1, R2 |
+| 3 | An actor whose evidence expires exactly now, by the gate's clock, never gets a context, for himself or for another. | step 1, R2 |
 | 4 | A stored answer about another delegation than the one asked for is never used, also when everything else in it fits. | step 2, R2a |
 | 5 | A delegation whose giver is also its service, or that comes with another subject than its giver, never gives a context. | step 2, R2a |
 | 6 | A person never gets a context with a delegation, not even the one who gave it. | step 3, R2 |

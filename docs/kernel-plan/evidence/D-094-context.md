@@ -1104,5 +1104,5 @@ Planted for this row: 54. A file without a name before `::` stands in `tests/uni
 | 21 | `test_context.py::test_r5_whose_context`; `test_world_context.py::test_every_context_of_the_small_world` (the entries as mark) |
 | 22 | `test_context.py::test_r5_no_road_of_pickle`; `test_context.py::test_r7_a_context_built_beside_is_not_made`; `test_context.py::test_r7_a_gate_built_beside_does_nothing` |
 | 23 | `test_context.py::test_s8_the_clock_once_and_storage_each_time` |
-| 24 | `test_world_context.py::test_every_context_of_the_small_world` |
+| 24 | `test_world_context.py::test_every_context_of_the_small_world`; `test_context_interleaved.py`; `test_context_states_apart.py`; `test_context_named_person.py` |
 | 25 | `test_context.py::test_what_is_shown` |

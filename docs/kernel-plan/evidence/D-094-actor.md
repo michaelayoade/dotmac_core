@@ -1073,7 +1073,8 @@ promise.
 **The re-review** of `4459b2f` planted 28 new mistakes for each row, and found that 13 of each passed.
 These 26 were found by the re-review, not by the row's own tests, which had been called complete. All 26
 are noticed by assertion now, on 3.12 and 3.13. Of the other two of its entries that pass, one asks the
-directory again after a `KeyboardInterrupt`, for which the paper promises nothing, and one changes the end
+directory again after a `KeyboardInterrupt`, for which the paper promises nothing (*superseded, 1 January 2027:
+that is `F25`, now tested by `test_access_interrupted.py`*), and one changes the end
 of an actor only where the evidence is refused before an actor is made.
 
 **Given up (DEC-035).** No proof that each small mistake of the kinds of the fault tool's extension would
@@ -1096,7 +1097,8 @@ among up to nine identities.
 **Not crossed here, and why.** Reach and tenant don't exist for an actor. Text × moment is in the small
 world (another issuer at each tick); text × state too (near texts in withdrawn and live rows), and the
 number test holds another text in both. More than nine rows, two calls on threads, and exceptions that
-aren't an `Exception` (the paper promises nothing for them). The issuer of a verifier that raises when the
+aren't an `Exception` (the paper promises nothing for them; *superseded, 1 January 2027: they are tested by
+`test_access_interrupted.py`, see `F25`*). The issuer of a verifier that raises when the
 entry is made (nothing promised).
 
 ## The re-review, by cause
@@ -1136,7 +1138,7 @@ where a row raises inside `find`.
 | 2 | `test_actor_promises.py::test_only_an_exact_verified_gives_an_actor` |
 | 3 | `test_actor.py::test_a_good_badge_of_another_issuer` |
 | 4 | `test_actor.py::test_outside_the_interval` |
-| 5 | `test_actor.py::test_an_interval_that_is_handed_on_in_another_zone` |
+| 5 | `test_actor.py::test_an_interval_that_is_handed_on_in_another_zone`; `test_actor_paper.py::test_what_verified_needs_and_refuses` |
 | 6 | `test_actor.py::test_the_clock_is_read_once_for_each_call`; `test_actor_promises.py::test_each_moment_with_each_kind_and_state` |
 | 7 | `test_actor.py::test_the_first_fault_is_the_one` |
 | 8 | `test_actor.py::test_unknown` |
@@ -1150,13 +1152,13 @@ where a row raises inside `find`.
 | 16 | `test_actor.py::test_the_first_fault_is_the_one`; `test_actor.py::test_the_order_in_the_directory`; `test_world_actor.py::test_every_sign_in_of_the_small_world` (more than one reason) |
 | 17 | `test_actor_host.py::test_no_exception_of_a_host_reaches_the_caller` |
 | 18 | `test_actor_promises.py::test_a_wrong_form_is_never_converted_or_read_as_true`; `test_actor_promises.py::test_a_wrong_part_in_a_stored_row_ends_the_call` |
-| 19 | `test_actor.py::test_an_actor_is_not_made_by_its_class`; `test_actor.py::test_r9e_no_road_of_pickle`; `test_actor.py::test_a_copy_of_an_actor_is_the_actor` |
+| 19 | `test_actor.py::test_an_actor_is_not_made_by_its_class`; `test_actor.py::test_r9e_no_road_of_pickle`; `test_actor.py::test_a_copy_of_an_actor_is_the_actor`; `test_actor.py::test_nothing_else_fits` |
 | 20 | `test_actor.py::test_whose_actor` |
-| 21 | `test_actor.py::test_only_an_entry_itself_makes_or_knows_actors` |
+| 21 | `test_actor.py::test_only_an_entry_itself_makes_or_knows_actors`; `test_actor.py::test_only_an_actor_itself_was_made` |
 | 22 | `test_actor.py::test_no_repr_shows_evidence` |
 | 23 | `test_actor.py::test_the_entry_keeps_the_issuer_that_it_read` |
-| 24 | `test_actor_crossing.py::test_subject_ids_on_both_sides`; `test_actor_withdrawal.py::test_the_moment_is_asked_of_each_call_and_the_ending_each_time` |
-| 25 | `test_world_actor.py::test_every_sign_in_of_the_small_world` |
+| 24 | `test_actor_crossing.py::test_subject_ids_on_both_sides`; `test_actor_withdrawal.py::test_the_moment_is_asked_of_each_call_and_the_ending_each_time`; `test_world_actor.py::test_every_sign_in_of_the_small_world` |
+| 25 | `test_world_actor.py::test_every_sign_in_of_the_small_world`; `test_actor_interleaved.py`; `test_actor_two_issuers.py`; `test_actor_two_directories.py`; `test_actor_at_once.py` |
 | 26 | `test_actor_withdrawal.py::test_proof_from_before_the_moment_is_too_old` |
 | 27 | `test_actor_withdrawal.py::test_a_late_moment_of_a_withdrawn_identity_counts_for_nothing` |
 | 28 | `test_actor_withdrawal.py::test_no_moment_beside_a_withdrawn_identity_is_unknown` |

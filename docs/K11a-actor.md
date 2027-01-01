@@ -15,7 +15,7 @@ makes an `Actor`. Contract: [K11.0](K11.0-access.md), cases C01 to C04 and C07, 
 
 ## Signatures
 
-`src/dotmac_core/actor.py`
+`src/dotmac_core/actor.py`. `Accepted` and `Rejected` are those of `dotmac_core.fields`.
 
     class ActorKind(Enum):       # USER = "user", SERVICE = "service"
 
@@ -30,7 +30,7 @@ makes an `Actor`. Contract: [K11.0](K11.0-access.md), cases C01 to C04 and C07, 
 
     class Forged: ...            # final, frozen, slots: the evidence isn't what it says
     class IssuedInFuture: ...    # final, frozen, slots: it says that it was issued later than now
-    type EvidenceFault = Forged | IssuedInFuture | SchemaFault
+    type EvidenceFault = Forged | IssuedInFuture | SchemaFault   # Forged(), IssuedInFuture(): no arguments
     type Clock = Callable[[], datetime]
 
     class Verifier[E](ABC):      # the host makes one for each issuer
@@ -74,7 +74,7 @@ makes an `Actor`. Contract: [K11.0](K11.0-access.md), cases C01 to C04 and C07, 
         def __deepcopy__(self, memo: object, /) -> Self: ...   # itself
 
     class EntryError(Exception): # final: a part that the host gave has not answered
-        part: str                # "clock", "verifier" or "directory"
+        part: str                # "clock", "verifier" or "directory"; K11b adds "delegations"
 
     class Entry[E]:              # final, frozen, slots
         issuer: str
@@ -253,7 +253,7 @@ S and R are the lines under "Tests".
 | 21 | An object of a class built on `Entry` or `Actor` never works as one, even when it carries the mark of a trusted actor. | Whose actor, R9d |
 | 22 | The evidence and its ID never stand in the `repr` of an actor, an entry, a `Verified` or a refusal, nor in a message of the core. | A wrong program, R10 |
 | 23 | A verifier that later says another issuer never changes the issuer of an entry already made. | A wrong program, S7 |
-| 24 | An identity withdrawn, a subject deactivated, or evidence ended, after a good call never gets in at the next call because of what the first one read. | `Directory`: as it is stored now; The entry changes nothing |
+| 24 | An identity withdrawn, a subject made inactive, or evidence ended, after a good call never gets in at the next call because of what the first one read. | `Directory`: as it is stored now; The entry changes nothing |
 | 25 | Of two calls that overlap at one entry, neither ever gets the subject, the moment or the refusal of the other. | Calls at one entry don't disturb each other |
 | 26 | Proof that is not later than the moment that the identity in use states never gives an actor, one microsecond earlier or exactly at it. | step 7a, R6a |
 | 27 | A moment that a withdrawn identity states never shuts out its pair. | Only the identity in use states a moment |
