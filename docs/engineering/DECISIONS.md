@@ -541,6 +541,13 @@ Reconsider when the next five rows are assessed.
 - **`read_by` refuses a reader's kind that contradicts itself,** as a declaration does, with `TypeError`. DEC-053 said so already.
 - **K05.1a is opened again for these two alone.** K05.1b, K05.1c, K06a to K06c, K07a, K07b, K08a and K15a stay accepted: no answer of a finished class changes. The reviewer judges that before the next candidate. First acceptances that follow K05.1a, K08b's first, wait (DEC-028).
 - **Before the code, an independent table** of every event that may come between two steps of a declaration, and of every place that asks a kind which no declaration judged, so that the next candidate isn't held by a neighbour of these two.
+- **Answered from that table, before the code.** It stopped a trial before every instruction of the writing, 134 on 3.12.15 and 125 on 3.13.16: never two classes from one declaration, never a wait, each made class readable.
+  - A class that is refused has used nothing; only a class that is stopped from outside while it is written (a signal, a tracing tool) may leave that one body unusable. K04 says both. (CP02)
+  - A refused class takes back only the marks that it set. A test with three parties holds that: one stands still, one is refused, a third tries.
+  - `read_by` refuses what a declaration refuses: also a written type that raises, a bare `tuple`, and one that says another type. The rule stands once, in `fields.py`, for both. (CP05)
+  - It asks `value_type` a second time where the written type comes from it, as a declaration does; "once in each call" in DEC-053 and K05.1b is replaced by that. The expectation `["of"]` becomes `["of", "of"]`, with the yes of the table's author.
+  - Null still gives `None` without asking the kind, and `read_by` doesn't judge whether a reader's kind or what it gives can change: the record isn't touched by it. K05.1b names both. (DP13: a limit said, no promise dropped)
+  - Several interpreters in one process, and Python without its global lock, were never tried and aren't promised; the start page and 0.1.md say so. (DP17)
 
 ## Recording a material choice
 
