@@ -39,6 +39,14 @@ Use the [product line reference architecture](docs/product-line/README.md) to tu
 
 The design uses public SPLE guidance. No ISO conformity claim, compiler implementation, application assignment or deployment follows from it.
 
+## Module design and thin adapters
+
+Use **SPLE for product and asset composition**, and **Ports and Adapters for capability/module internals**. Follow the [module design and acceptance framework](docs/engineering/MODULE-DESIGN.md) at dispatch and review. Define typed operations, outcomes/faults, invariants, customer settings, consumed contracts and effects before adapters. A module owns its business decisions; web, API, CLI, worker and import adapters translate input/context, call the same operation and map the result.
+
+The capability owns ports for genuine external or replaceable effects; concrete adapters implement them and the host composition root binds them. Dependencies point inward. Pure domain code and Kernel import no delivery or vendor packages. Keep optional third-party integrations separately installable and public contracts Dotmac-owned under the library decision gates. Incoming/delivery handlers carry no duplicate business rules or direct writes; module logic remains with its owner. Database adapters write only declared changes and durable intent/outbox entries within the operation’s transaction. Remote provider adapters perform external I/O only after commit, through the declared worker/publication contract with stable event/idempotency identity, bounded retry and reconciliation of uncertain outcomes. Preserve the operation’s error and recovery semantics ([T04/T06](docs/kernel-plan/TESTS.md)). Do not introduce a port for every function.
+
+At the applicable stage, require headless public-consumer proof, capability and negative cases, adapter mapping/fault preservation, assembly/configuration isolation, and import/dependency-direction evidence. Reuse matching qualified evidence and test changed boundaries while preserving integrated qualification. Apply these rules to new work and material changes within current authority; the checklist alone neither reopens accepted work nor expands the queues.
+
 ## Principles of composability
 
 Apply these decisions to new work and material changes. At dispatch cite only the relevant IDs in the existing brief. At review challenge each with the affected consumer or a counterexample. An agent cannot turn a convenient default, one country's practice or a prior product into a platform requirement.
