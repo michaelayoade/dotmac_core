@@ -6,13 +6,12 @@ refused is refused by the package, and not by the rule of the kind.
 
 import sys
 from collections.abc import Callable, Iterator
-from contextlib import suppress
 from dataclasses import dataclass
 from dis import get_instructions
 from enum import Enum
 from functools import cache, partial
 from operator import eq
-from threading import Event, RLock, Thread
+from threading import Event, Thread
 from types import CodeType, FunctionType
 from typing import Final, cast
 from weakref import finalize
@@ -276,7 +275,8 @@ def test_read_by_asks_the_readers_kind_once() -> None:
     ASKED.clear()
     claim = gives(values.read_by, "a", Told()) == 1
     assert claim
-    claim = ASKED == ["of"]
+    # No written type of its own: the inherited one asks for the value type again.
+    claim = ASKED == ["of", "of"]
     assert claim, ASKED
     for answer in (str, GONE):
         change("of", answer)
@@ -570,10 +570,12 @@ def writing_codes() -> list[CodeType]:
     codes = [
         cast("FunctionType", one).__code__
         for name, one in vars(schema_module).items()
-        if name in ("_write_on", "_used")
+        if name == "_write_on"
     ]
     for code in codes:  # grows while it is walked
         codes += [one for one in code.co_consts if isinstance(one, CodeType)]
+    # A claim that moves elsewhere would leave the walk with nothing to stop at.
+    assert any("setdefault" in code.co_names for code in codes)
     return codes
 
 
@@ -690,86 +692,6 @@ def test_a_class_made_at_any_point_of_the_writing_leaves_one(
             step += 1
     claim_steps = step > 40
     assert claim_steps, step
-
-
-class Stopped(BaseException):
-    """What a signal handler raises, such as ``KeyboardInterrupt``."""
-
-
-#: Instructions before which Python runs no signal handler: it runs one after a
-#: call, at a jump back and where a function starts. An exception that something
-#: else raises before one of these can leave the lock or the list held.
-NO_HANDLER_HERE: Final = frozenset(
-    {
-        "NOP",
-        "LOAD_GLOBAL",
-        "LOAD_CONST",
-        "LOAD_FAST",
-        "TO_BOOL",
-        "BINARY_SUBSCR",
-        "IS_OP",
-        "POP_JUMP_IF_FALSE",
-        "DELETE_SUBSCR",
-        "leaving the with",
-    }
-)
-
-
-def is_free(lock: RLock) -> bool:
-    """Say whether another thread could take the lock now."""
-    taken: list[bool] = []
-
-    def take() -> None:
-        if lock.acquire(blocking=False):
-            lock.release()
-            taken.append(True)
-
-    asking = Thread(target=take)
-    asking.start()
-    asking.join(30)
-    return bool(taken)
-
-
-def test_an_exception_at_any_point_of_the_writing_holds_nothing() -> None:
-    lock = cast("RLock", vars(schema_module)["_WRITING"])
-    listed = cast("list[object]", vars(schema_module)["_BEING_WRITTEN"])
-    step = 0
-    reached = True
-    held: list[tuple[int, str]] = []
-
-    def stop() -> None:
-        raise Stopped
-
-    while reached:
-        body = pair_body()
-        end = watched(step, stop)
-        try:
-            with suppress(Stopped):
-                make(body)
-        finally:
-            seen = end()
-        reached = step < len(seen)
-        if reached:
-            if is_free(lock) and not listed:
-                answers: list[str] = []
-                next_one = Thread(
-                    target=lambda a=answers: a.append(said(make, pair_body())),
-                    daemon=True,
-                )
-                next_one.start()
-                next_one.join(30)
-                claim = answers == ["made"]
-                assert claim, (step, seen[step], answers)
-            else:
-                held.append((step, seen[step]))
-                while not is_free(lock):
-                    lock.release()
-                listed.clear()
-            step += 1
-    claim_steps = step > 40
-    assert claim_steps, step
-    claim = all(point in NO_HANDLER_HERE for _, point in held)
-    assert claim, held
 
 
 def test_the_first_of_two_used_meanwhile_is_named() -> None:

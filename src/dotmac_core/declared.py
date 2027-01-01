@@ -37,6 +37,10 @@ class Declaration[Given, Taken](KeepsIdentity):
     #: The class of its values as its member keeps it: written once, by the class
     #: that was made of this declaration.
     _of: type[object] | None = part(init=False, repr=False, compare=False, default=None)
+    #: Who claimed it: set by the class that is being made of it, in one step.
+    _claim: dict[str, object] = part(
+        init=False, repr=False, compare=False, default_factory=dict[str, object]
+    )
 
     def __set_name__(self, owner: type[object], name: str) -> None:
         """Learn the first name; the class that is made writes the one it uses."""

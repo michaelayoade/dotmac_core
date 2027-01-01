@@ -96,9 +96,10 @@ class Values:
         # The reader's own kind, which no declaration judged: asked now, once.
         with Caught():
             value_type = kind.value_type
-            answer = judge(kind, value)
-            if isinstance(answer, Accepted) and type(answer.value) is value_type:
-                return answer.value
+            if not needs_brackets(kind.written_type, value_type):
+                answer = judge(kind, value)
+                if isinstance(answer, Accepted) and type(answer.value) is value_type:
+                    return answer.value
         msg = f"{name} is refused by {type(kind).__name__}"
         raise TypeError(msg)
 

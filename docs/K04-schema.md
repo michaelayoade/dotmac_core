@@ -28,6 +28,10 @@ It knows no storage, page, right, or business.
 | a name is ASCII and doesn't start with an underscore | `_name`, `größe` |
 | a record is defined in one piece, directly on `Record` | on another record, or with a second base |
 
+A class that is refused has used nothing: its declarations serve another class. A class that
+is stopped from outside while it is written, by a signal or a tracing tool, may leave that
+one body unusable (DEC-055).
+
 The error names the field, or the record if it is about the whole. Two cases Python
 refuses before this package is asked, with its own `TypeError`: a second base that
 has a metaclass of its own, such as `ABC`, and `order=True`.
