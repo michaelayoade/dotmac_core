@@ -659,6 +659,15 @@ Reconsider if a count finds a fault that only these two files notice and that ca
 
 *Corrected the same evening:* K15a, one of the nine, is reopened by [D-130](../kernel-plan/DEFECTS.md): a test of it had gone blind. Until it is accepted again the hold on new assignments stands, and by the owner's words nothing of 0.2 joins `main`. The two jobs of DEC-063 and this repair go on; what DEC-063 says of K15a was about D-124 alone. (DP13, DP17)
 
+**DEC-066 · 2 January 2027 · Two joins after D-130 to D-132.** Authority: the coordinator, by the master roadmap (DEC-050), after the conformity checker's answer. Asked: in which order the missing tests of K05.1a, K06a, K06c, K08a, K08b and K15a reach `main`, with no proof left out and no run made twice.
+
+- **Join A:** the tests of K05.1a, K06a, K06c and K08a, whose rows are on `main` already, in one pull request. They bring nothing new of 0.2. Each row has its own review and verdict, K05.1a first. If a later row turns the run red, it leaves that pull request (0.1.md, section 4).
+- **Then 0.1 is looked at again,** all seven lines on the new commit: one build and one check; the digest has to be `c79da7af…`, otherwise all seven are made anew. The final reviewer confirms line 7. D-129 stays out of A, because the start page is in the wheel.
+- **Join B:** K07b, K08b with its test, and K15a with D-124 and D-130, on the new `main`, as one candidate with one merge commit per row and one full run. Before it: A merged, K08a accepted, 0.1 qualified. After the run: the verdict for K08b, then K15a, recorded in the pull request, and only then the merge. If it's red, all three wait. The release tooling stays out.
+- **This changes two sentences of DEC-060,** both the coordinator's: K07b and K08b no longer go in pull requests of their own; and the renewed qualification of 0.1 holds once it is recorded on the pushed `work/coordinator`, while B brings the page to `main`. The owner's order stands: 0.1 qualified and every row of 0.2 accepted before 0.2 joins.
+
+`main` runs after each merge as well, so these are four full runs. Principles: DP13, DP17, DP33. Review: when B is merged.
+
 ## Recording a material choice
 
 The coordinator adds an entry when a decision affects multiple assignments, changes a shared contract or priority, introduces significant cost or risk, or needs an authorised decision. Link an existing decision record instead of repeating it. Give new entries the next unused DEC number. Preserve earlier entries and cross-link superseding decisions. Record a pending recommendation as pending. Do not treat it as permission to proceed.
