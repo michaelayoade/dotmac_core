@@ -365,6 +365,18 @@ Principles: CP02, DP13, DP18, DP19, DP33. Reconsider if a way in turns up in an 
 
 Principles: DP08, DP11, DP33, DP39. Review: when 0.1 is qualified.
 
+**DEC-041 · 1 January 2027 · Seven points of Core 0.2's definition.** Authority: the coordinator, by the master roadmap and DEC-040, on the author's recommendations.
+
+1. **Two lifecycles for one type, or one about an older revision,** are noticed by nobody yet. 0.2 says so. The papers of K19a and K19b say where the rule belongs, since two modules can only meet there; it stands before the first row that carries a move out (K14b). (CP03, DP14)
+2. **K12a adds `tenant` to `Ref.at`, `Snapshot` and `BESIDE`.** 0.2 promises them as they are and warns of it. K12a is joined after 0.2 is qualified, so 0.2's wheel never holds half of 0.4. Its review and repair go on. (CP08, DP32)
+3. **Of a refusal the type and `setting` are promised,** and the order where a paper fixes it. The English wording never is. (CP07, CP08)
+4. **Helpers in the papers' signatures stay internal** unless the definition names them. Adding one later breaks nobody. (DP03, DP07)
+5. **`Owner` and "the same DocType" keep their two meanings,** explained where a user first meets them. (DP03, CP10)
+6. **A link asks for no revision,** because an ID outlives it; a target with another record fails by its class. Structures are checked. The queue's row of K08b now says so, as its accepted paper does. (CP08)
+7. **The preparation is allowed** by DEC-040.
+
+Review: at the verdict on 0.2.
+
 ## Recording a material choice
 
 The coordinator adds an entry when a decision affects multiple assignments, changes a shared contract or priority, introduces significant cost or risk, or needs an authorised decision. Link an existing decision record instead of repeating it. Give new entries the next unused DEC number. Preserve earlier entries and cross-link superseding decisions. Record a pending recommendation as pending. Do not treat it as permission to proceed.
