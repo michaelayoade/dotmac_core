@@ -620,6 +620,14 @@ Apply these as mandatory pass/fail criteria in Gate 2 and at every later depende
 
 Reconsider if a real module cannot meet its contract with these boundaries or the stage evidence proves insufficient.
 
+**DEC-062 · 1 January 2027 · A test file that looks at every row isn't split for a release (DEC-038, point 1).** Authority: the coordinator, by the master roadmap (DEC-050), on the question of the author of 0.2's definition.
+
+- **`test_rows.py` and `test_first_use.py` stay whole.** They look at all modules together, those of access too. A release's own count leaves them out, as it leaves out every file that imports something later.
+- **That is the stricter count:** the release's own files have to notice each generated fault without them. What passes still gets a test in a file of its own row or a stated reason. No promise and no test is dropped. (DP13, DP17)
+- **Why not split:** two copies of one table could come apart, and the hosted run needs the whole one. (CP05, DP08, DP33)
+
+Reconsider if a count finds a fault that only these two files notice and that can't be tested in its own row.
+
 ## Recording a material choice
 
 The coordinator adds an entry when a decision affects multiple assignments, changes a shared contract or priority, introduces significant cost or risk, or needs an authorised decision. Link an existing decision record instead of repeating it. Give new entries the next unused DEC number. Preserve earlier entries and cross-link superseding decisions. Record a pending recommendation as pending. Do not treat it as permission to proceed.
