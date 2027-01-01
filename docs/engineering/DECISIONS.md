@@ -439,7 +439,7 @@ Review: at the designs' acceptance and at the verdict on 0.2.
 
 - **A longer list of what is allowed isn't the answer.** Such a list is wrong in both directions at once, and each round would find the next form (DP12, DP19, DP21).
 - **The likely cause lies in the tests of overlapping calls.** At every step of a first call they run a whole second one. It always ends before the first goes on, so a memory that is emptied at the end of a call leaves nothing to see. In the reviewer's cases both calls are halfway at once. To be tried: the second call waits too, at the same step, while the first one ends.
-- **Tried before it is built out (DP10):** it must notice the 34 and the nine with the check of the source switched off. If it doesn't, the work stops there and comes back to the coordinator; no third means is started on the builder's own account.
+- **Tried before it is built out (DP10):** it must notice the 34 and the nine with the check of the source switched off. If it doesn't, the work stops there; no third means is started, and K11a and K11b go to the owner with the figures, as DEC-045 says.
 - **Until then** nothing is taken out (DP34), and K11a and K11b stay reopened. They belong to 0.4; 0.1 and 0.2 go first (DP08).
 
 **DEC-048 · 1 January 2027 · A separate check of each candidate against the master principles and current decisions.** Authority: the owner's direction of this day.
@@ -457,7 +457,7 @@ Principles: DP01, DP11, DP18, DP32, DP33. Reconsider if it adds waiting time, or
 | Before | Missing | Owner | Done when |
 |---|---|---|---|
 | K05.1a is accepted again | DEC-038 (2): the faults of all 19 modules of 0.1, judged by the tests of 0.1 alone, on the final revision | the reviewer of the fault tool, beside the hosted run | each is noticed, or gets a test |
-| the same | DEC-031, every known fault: the list of this row, last replayed on `73abde0`; `unchangeable.py` and `same.py` have changed since | the builder of the repair | replayed on the final revision and recorded |
+| the same | DEC-031, every known fault: the list of this row, last replayed on `73abde0`; `unchangeable.py` and `same.py` have changed since | the builder of the repair | replayed on the final revision, each noticed by an assertion, and recorded |
 | the same | [DELIVERY.md](../kernel-plan/DELIVERY.md), a reopened row: which accepted rows stand on what was repaired, and what that means for them | the builder writes, the reviewer of the whole judges | one note in K05.1a's evidence |
 | K07b and K08b are accepted | ROADMAP, readiness stages: proof on their real, accepted dependencies. Their green runs stood on K05.1a before its repair | their builders, after the merge of 0.1 | `main` merged into each, the difference reviewed, a full run green |
 | the same | DEC-035: who wrote the 50 mistakes, their digests, and why fewer count | the reviewer gives the facts, the builders write | in the evidence of both |
@@ -470,7 +470,8 @@ The wheel of 0.1 doesn't wait for the last two. The three sentences for [TRUST.m
 - **Why it isn't the program's own:** TRUST.md leaves to the program an object that a value only points to. What a choice keeps is stored in the choice, which is the value, and "the state stored in a value is protected". Letting it pass would be an exception, and that is the owner's to give, not the coordinator's. Refusing needs none. (DP13)
 - **One rule for both (CP05):** what a class remembers is asked of an enumeration as of a data class, wherever a choice is taken. It also ends what K01.8 had to warn of: that the order of imports decides whether a program starts. (CP02)
 - **The price:** an enumeration with a `cached_property` that gives something fixed is refused too, since nobody can know before it runs. The way out is a `property`. Nobody uses 0.1 yet, so it is never cheaper than now. (DP22)
-- **What stays:** a program that itself writes an attribute on a choice after the declaration. Python allows it and at the declaration there is nothing to refuse; K01.8 names it. The owner has been offered a sentence for TRUST.md.
+- **What stays:** a program that itself writes an attribute on a choice after the declaration. This rests on the accepted paper [K01.8](../K01.8-choice-field.md), which names it as a limit, and not on TRUST.md: that page has no sentence for it, and "stored in the choice" describes it too. The owner has been offered one.
+- **Who decides:** the coordinator and the independent reviewer together ([DELIVERY.md](../kernel-plan/DELIVERY.md)). The reviewer of the rule, who had raised the case, agreed on 1 January 2027: the choice stores the result. Each changed expectation was found right, with no other protection lost.
 
 Reconsider if a real program needs a kept result on a choice.
 
