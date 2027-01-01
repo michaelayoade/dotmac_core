@@ -375,6 +375,8 @@ def test_only_its_class_writes_on_a_declaration() -> None:
     assert claim
     claim = "_of" not in gives(repr, used)
     assert claim
+    claim = "_claim" not in gives(repr, used)
+    assert claim
     refuses(TypeError, Declaration, kind, MISSING, None, "a", str)
 
 
