@@ -2,11 +2,11 @@
 
 A module, or the customer by way of data, adds fields to a DocType of somebody else. Each such field carries the name of who added it, and nobody can add one in
 the name of another. Only the application that has it sees it: the declaration, its class and every other application stay what they were. A module that adds
-to, points to or imports what it doesn't say it needs is refused.
+to or points to what it doesn't say it needs is refused, and so is one that adds and says that it stores nothing.
 
 **What this row leaves out, and who owns it.** Storing added values, their columns, and rows written before: **K09a**, **K09b**, **K09d**. Who may see or write an added field:
 **K13a**, **K13b**. Taking it in a request: **K14b**, **K14c**. Switching a module, and its stored values afterwards: **K19c**, proved in **K19d**. Which kinds data may choose: **K05.1c**.
-Whether links fit: **K08b**. A name for a way back: **K07b**. Versions, circles, and what is on: **K19a**. Entry, gate, place gate and other bindings of the host: **K16d**. Finding packages: the host's
+What the text of a module imports: **K19.1**, whose contract stands [in this paper](#what-a-module-imports). Whether links fit: **K08b**. A name for a way back: **K07b**. Versions, circles, and what is on: **K19a**. Entry, gate, place gate and other bindings of the host: **K16d**. Finding packages: the host's
 [production plan](product-line/PRODUCTION.md). Keeping and changing a customer's field definitions: nobody yet (D-086). This is the list of the
 [independent cases](kernel-plan/evidence/K19b-qa.md), and I agree with it. Those cases are a part of this specification. **To build from: [the cases written out](kernel-plan/evidence/K19b-cases.md).** [DEC-021](engineering/DECISIONS.md) settled the choices.
 
@@ -61,9 +61,10 @@ extensions. `NODE.checked` and `Node(name="a")` know the plain schema, and the a
         to: str                               # the key of the DocType, so nothing has to be imported (CP05)
         fields: Schema                        # not in repr, as it would show defaults
 
-Added to `src/dotmac_core/module.py`. **`Module` gets one more part, and nothing in K19a's other parts changes.**
+Added to `src/dotmac_core/module.py`. **`Module` gets one more part, and `stores` counts what it adds too. Nothing else of K19a's parts changes.**
 
     class Module: ...
+        stores: bool                          # whether it stores anything, what it adds too. It has to be said (CP07)
         adds: tuple[Adds, ...] = ()           # kept in the order of `to`
 
 Added to `src/dotmac_core/assembly.py`. **The call of `Assembly` changes: `custom` has to be said.**
@@ -78,7 +79,7 @@ Added to `src/dotmac_core/assembly.py`. **The call of `Assembly` changes: `custo
         def __init__(self, installed: tuple[Module, ...], *, enabled: frozenset[str],
                      custom: tuple[Adds, ...]) -> None: ...
 
-`src/dotmac_core/imports.py`, for the tests of a module.
+`src/dotmac_core/imports.py`, for the tests of a module. **It is K19.1's.**
 
     def check_imports(module: Module, text: str, *, packages: Mapping[str, str],
                       libraries: frozenset[str]) -> None: ...
@@ -112,6 +113,7 @@ One fault is told, as in K19a: one rule after the other over all modules, the lo
 | | **each may be left out:** it has a default; then, no link in it is written in quotes, which K08b never takes in an added field | `sample.node: must be given fields with a default, unlike high, near`; `sample.node: must be given links without quotes, unlike near` |
 | | `Module`, after its structures (the whole order is below): a tuple of `Adds`, each DocType once | `measure: must have a tuple of Adds`; `measure: must add to sample.node once` |
 | | none is its own: such a field belongs in the record | `sample: must not add to its own sample.node` |
+| | **who adds, stores:** a module with a non-empty `adds` says `stores=True` ([DEC-052](engineering/DECISIONS.md)); every DocType that it adds to is named, in the order of the keys | `measure: must store something, since it adds to sample.node` |
 | | **it needs whom it adds to** | `alpha: must need sample to add to sample.node` |
 | | **a reference is a `Link`,** in its DocTypes (K19a) and in what it adds, by K08b's `link_at`; the lowest place first | `sample.node.beta.near: must be a Link, since its values are references` |
 | | **it needs whom it points to,** in its DocTypes and in what it adds; the lowest module first, then the lowest link | `beta: must need measure to point there with sample.node.beta.near` |
@@ -123,12 +125,12 @@ One fault is told, as in K19a: one rule after the other over all modules, the lo
 | 5 | what is added to is there, if its module is installed, on or off | `sample.nod: must be there, since fields are added by alpha, beta, custom` |
 | 6, 7 | all that is installed, and then what is enabled, fits together **with its fields added** | those of K08a, K07b and K08b |
 
-- **The order in a `Module`:** name, version, `stores`, needs, DocTypes, structures (a tuple, about its own, the other end plain), lifecycles, `adds` (a tuple, each DocType once, not its own), the need to add, references, the need to point, the owner of rows (K19a), the link to an optional need, the way back. DocTypes are a tuple; then K08a judges **key by key,** the lowest first, each for its own, there once, and its class once; then none is extended. So `measure.a` given twice is told before `sample.x`. So `measure` that brings `sample.extra` with a link to itself hears `measure: must not own sample.extra` and nothing about a need.
+- **The order in a `Module`:** name, version, `stores`, needs, DocTypes, structures (a tuple, about its own, the other end plain), lifecycles, `adds` (a tuple, each DocType once, not its own), that it stores, the need to add, references, the need to point, the owner of rows (K19a), the link to an optional need, the way back. DocTypes are a tuple; then K08a judges **key by key,** the lowest first, each for its own, there once, and its class once; then none is extended. So `measure.a` given twice is told before `sample.x`. So `measure` that brings `sample.extra` with a link to itself hears `measure: must not own sample.extra` and nothing about a need.
 - **All of these are told to the author,** in his own tests, and not to whoever installs the module ([DEC-021](engineering/DECISIONS.md), 10 as corrected; the reason of DEC-020). Nothing but the module is asked: not whose DocType a link stands in, not the needs
   of its needs, and not whether the other is on, off or absent. To point to itself needs no need. So such a module never reaches an application, and the common `may_be_absent` can no longer hide a fault (K19a, N2).
 - **`custom` has no needs to say.** Each link in its fields counts as an optional need, in 1b, 6 and 7. So no customer field can stop a module from being switched off.
 - **7 finds no fault of modules any more:** what is off or absent is only pointed to by links that can wait. It makes the graph that is kept. K08b keeps all its rules for a graph that is made without modules, and `Module` and `custom` call the same `check_waits`.
-- **`stores=False` with `adds` is allowed here:** `stores` speaks of a module's own migrations, and the column would stand in the table of somebody else. K09b decides whose migration makes that column. If it is that of the module that adds, then `stores=True` becomes a rule of `Module`, so that the author is told.
+- **`stores` counts what it adds** ([DEC-052](engineering/DECISIONS.md)). The values of an added field stand in the namespace of the module that adds it. How is K09b's, and is tried before its design; the rule holds whatever comes out. So `stores=False` with `adds` is refused when the module is declared, and its author hears it. 0.3 stores nothing and asks for no database: here it is only said. It is asked now because taking a rule away later breaks nobody, and adding it later would (CP03, CP07). `custom` has no `stores`: who keeps a customer's values is open (D-086).
 - **5** looks at the keys of all that is installed, so 7 can't fail by it. For a module that is absent nobody can know whether the name is right; `waiting` shows it, as `inactive` shows a link.
 - **Off and absent stay apart** (CP07): fields of a module that is off are in no DocType, and still in `installed`, where K09a reads whose column it is. Of what is absent nothing is there.
 
@@ -167,8 +169,16 @@ A DocType that an application extended holds the customer's fields and their def
 
 ## What a module imports
 
-**A row of its own in 0.3** ([DEC-043](engineering/DECISIONS.md), 3), after K19a and before K19c. This part, `imports.py` and B60 to B72 are its contract; the builder of K19b leaves them. 0.3 doesn't qualify without it. **It judges import statements and nothing else.** A function that holds one may itself be called while the
-module loads, and no check of a text sees that; installing the module without the optional one does (K19d).
+**This is the row K19.1** ([DEC-043](engineering/DECISIONS.md), 3; DEC-051), and not a part of K19b. Its contract is this part of the paper, `imports.py` and the cases B60 to B72.
+
+| | |
+|---|---|
+| **It begins** | after K19a, with a finished `Module` and the text of one of its files. It asks nothing of `adds`, `custom` or an `Assembly`, so it can be built beside K19b |
+| **It ends** | with nothing, or with the first import statement that is wrong, as a `DefinitionError`. It judges import statements and nothing else |
+| **Not its own** | whether a module is there or fits: K19a. Whether an added field or a link has its need: K19b. Whether a module runs with only what it says: K19d |
+| **Who waits for it** | K19d. 0.3 doesn't qualify without it |
+
+A function that holds an import may itself be called while the module loads, and no check of a text sees that; installing the module without the optional one does (K19d).
 
 An application is made of values, and an import leaves no trace in them. So `Module` judges what is declared, and a module judges its own text, in its own tests, one file at a time.
 `packages` says the Python package of itself and of each module it needs, `libraries` which others it uses. **What isn't said is refused:** the check can't know what is a module, so each new import is a decision, as in `tools/architecture.py`. Ahead of the table the arguments are judged: `module: must be a Module`, `packages: must be a mapping of names to packages`, `libraries: must be a frozen set of packages`.
@@ -232,7 +242,7 @@ Every place where a module can name, demand or claim something, with two authors
 | X22 | right: itself, and `sample`, which it needs already to add to it |
 | **X23** | the extension happens before both judgements, so an added link is judged like an own one: in `links`; in `inactive`; in `inactive`. With a reference as its default, or never null, **it is answered earlier** (DEC-021, 12): 1a when `beta` is declared, or 1b for a customer, in all three states alike. With a required need both are right |
 | X24 | B82. K07b takes own links only; `pointing_to(POINT)` shows `beta.near`. If a name ever comes, its module is the source of the link (DEC-021) |
-| X25 | `check_imports`, above |
+| X25 | **K19.1:** `check_imports`, above |
 | **X26** | the graph has what is on; `installed` has the `adds` of what is off, and nothing of what is absent. What is on and adds to something off or absent is in `waiting`. So three states can be read side by side, and none looks like another |
 | **X27** | 1a. Two of the four declarations of T01 are refused, those without a default, also with null allowed. The message names the DocType and every such field |
 | X28 | a missing need is refused in 1a, before there is a state. The rest is judged for all that is installed: 5, `sample.nod: must be there, since fields are added by alpha`; 6, `sample.node.alpha.near: must have its target measure.pont` |
@@ -253,7 +263,7 @@ K19a (`Module`, `Needs`, `Assembly`, `CUSTOM`), K08b (`Graph`, `check_waits`, `l
 K05 (`is_same`, `check_name`), K04 (`Schema`, `Member`), K05.1a (`cannot_change`), from the imports of the prototype.
 K19a is the one immediate edge, and leads to all others. **Equal to the queue:** `After` says K19a. `Kinds` is used by who makes a customer's field, not here. No right, table or operation is in a signature.
 
-The next rows can rely on: every field in the registry has its source in its key; an added one has a default; a link of a module has a need, and one to what may be off or absent can be null. **Notes for K09a:** the revision of a DocType doesn't say
+The next rows can rely on: every field in the registry has its source in its key; an added one has a default; a link of a module has a need, and one to what may be off or absent can be null. **Who adds says that it stores,** so K09b finds in `installed` a namespace for each field that a module adds, also of what is off. **Notes for K09a:** the revision of a DocType doesn't say
 which added fields it has (X30), and the place of a field can move (X12). So a codec goes by the whole name and the version of the module that adds. `custom` has no version: there the fields themselves are compared, by `is_same`.
 
 ## Size, and what isn't there
@@ -272,7 +282,7 @@ target refused fails X9, `custom` always last fails X1. Only own links asked, or
 
 **Tried a fourth time,** after the second review, 3.12.15 and 3.13.16: rule 3 above against the nine roads, in B10 to B10g; what stays open; what a kind is asked; and again every case that the first review had changed, with the same answers. mypy, Pyright and the linter accept the changed `schema.py`. Of rule 1 an earlier form was tried, without enumerations and classes; 2 and 4 are only reasoned. The tests of the repository weren't run.
 **Tried a third time,** 1 January 2027, with K08b's own code: [how](K19a-assembly.md#tried-and-only-reasoned). Every answer in [the cases written out](kernel-plan/evidence/K19b-cases.md) comes from that run, but for what type checkers say; of B3 only `ONE` was compared with a new process. A stand-in is no longer used,
-so what X23 and X31 say of K08b is what it answers. **Only reasoned:** X24 (`pointing_to`) and X35.
+so what X23 and X31 say of K08b is what it answers. **Only reasoned:** X24 (`pointing_to`) and X35, and B46 and B59, which came with DEC-052 after the last trial.
 
 ## What may come in
 
@@ -315,9 +325,10 @@ What this one left open is [decided in the evidence](kernel-plan/evidence/K19b-t
 
 ## Tests
 
-`tests/units/test_extension.py`, `tests/units/test_imports.py`, additions to `tests/typing_assembly.py`, `tests/refused/extension_wrong.py`: [the cases written out](kernel-plan/evidence/K19b-cases.md) under their own numbers, with exact messages, and each pair of neighbouring rules. X35 in `tests/outside`.
-K19a's tests say `custom=()` from then on, in their one helper, and the refused half of its N2 is refused in 1a, with X19's words; its Q31 takes a fault of 6. `tests/units/row_k19b.py` is the table of signatures for `extension` and `imports`, and `row_k19a.py` gets the new parts (DEC-033).
-The list below is tested line by line (DEC-034), and nothing of a later release is imported (DEC-038). What a user is promised of a refusal: [K19a](K19a-assembly.md#tests).
+`tests/units/test_extension.py`, additions to `tests/typing_assembly.py`, `tests/refused/extension_wrong.py`: [the cases written out](kernel-plan/evidence/K19b-cases.md) under their own numbers, with exact messages, and each pair of neighbouring rules. X35 in `tests/outside`.
+K19a's tests say `custom=()` from then on, in their one helper, and the refused half of its N2 is refused in 1a, with X19's words; its Q31 takes a fault of 6. `tests/units/row_k19b.py` is the table of signatures for `extension`, and `row_k19a.py` gets the new parts (DEC-033).
+**K19.1** has `tests/units/test_imports.py` with B60 to B72, and a table of signatures of its own.
+Every module of a test that adds says `stores=True`. The list below is tested line by line (DEC-034), and nothing of a later release is imported (DEC-038). What a user is promised of a refusal: [K19a](K19a-assembly.md#tests).
 
 ## What it must never do
 
@@ -327,7 +338,7 @@ The list below is tested line by line (DEC-034), and nothing of a later release 
 | 2 | adding changes the record class, its schema, the declared DocType, the `Adds` or the `Module` | B2, B11 |
 | 3 | a record of one application passes for that of another with other fields | B5 |
 | 4 | **a source gives itself out as another:** by an argument, a `Member`, an extended schema or DocType, data, or a like name | B10, B15, B30 to B33 |
-| 5 | **a need that isn't said passes:** to add, to point with an own or an added link, to import; whatever is on, and whoever else has the need | B43 to B45, B56 to B58, B63, B64 |
+| 5 | **a need that isn't said passes:** to add, to point with an own or an added link, to import (K19.1); whatever is on, and whoever else has the need | B43 to B45, B56 to B58, B63, B64 |
 | 6 | the message about a missing need depends on whether the other is on, off or absent | B43 to B45: no application is asked |
 | 7 | a stranger's field keeps a module from making its own record | B18, B36 |
 | 8 | a field disappears without a word: `custom` forgotten, a misspelt key, a module that is off | B19, B20, B23, B52, B53 |
@@ -335,10 +346,11 @@ The list below is tested line by line (DEC-034), and nothing of a later release 
 | 10 | the order given, or a need, moves a field | B13 |
 | 11 | a customer's field stops a module from being switched off | B21, B51 |
 | 12 | a field of what is off is taken in data | B4, B23 |
-| 13 | who installs hears what only the author can repair | B36 to B49, B56, B57: each is told by the declaration alone |
-| 14 | an import statement of an optional module stands where it runs when one's own module loads (the row of imports) | B62, B68 |
+| 13 | who installs hears what only the author can repair | B36 to B49, B56, B57, B59: each is told by the declaration alone |
+| 14 | an import statement of an optional module stands where it runs when one's own module loads (K19.1) | B62, B68 |
 | 15 | a default or the fields of an `Adds` stand in a `repr` | `"secret"` as a default of `alpha` and of a customer |
 | 16 | a kind, its hash too, is asked by an `Adds`, a `Module` or an `Assembly` | a kind that counts |
+| 17 | a module adds fields and says that it stores nothing, and hears of it only when somebody gives it a database | B46, B59 |
 
 **What it can't stop,** and no test may claim: a stranger who calls his module `measure` while the real one isn't there, since a module is known by its name and the host hands it over (the [production plan](product-line/PRODUCTION.md) binds names to packages);
 reading somebody's field by its key as text, `read("beta.notes", str)`, without a need; a reference that stands deeper in a value, next; and the three things that [stay open](#nothing-of-one-application-reaches-another) in the other direction.
@@ -358,7 +370,7 @@ It says no target, so it can't wait for anything, and no need would make it righ
 
 ## What changed since the design was accepted
 
-Accepted at `e0516c4`. No rule or message of the accepted text changed.
+Accepted at `e0516c4`, and again at `f4f5a3f`. **One statement was turned round after that:** `stores=False` with `adds` was allowed, and is refused now. No other rule or message of the accepted text changed.
 
 | Change | By |
 |---|---|
@@ -369,7 +381,8 @@ Accepted at `e0516c4`. No rule or message of the accepted text changed.
 | no crossing; signatures, claims, the list "never"; tests of 0.3 stand on 0.1 to 0.3 | DEC-030, DEC-033, DEC-034, DEC-038 |
 | lifecycles aren't this row's | DEC-043, 2: [K19a](K19a-assembly.md#lifecycles) |
 | a reference is a `Link`; what an application extended is no constant. Both are stricter | DEC-043, 1 and 5 |
-| `check_imports` is a row of its own, and promises less: import statements | DEC-043, 3 |
+| `check_imports` is the row K19.1, after K19a, and promises less: import statements | DEC-043, 3; DEC-051 |
+| who adds says `stores=True` | DEC-052 |
 | corrected: `to` counts in the equality of `Adds`; when two ranges clash, and who is named; B16's version | the review |
 
 ## Impact, and what can be built side by side
@@ -377,14 +390,14 @@ Accepted at `e0516c4`. No rule or message of the accepted text changed.
 | | Files | Owner |
 |---|---|---|
 | New | `extension.py`, its tests, `row_k19b.py` | the builder of K19b |
-| New | `imports.py`, its tests and its table of signatures | the builder of the row of imports |
+| New | `imports.py`, its tests and its table of signatures | the builder of K19.1 |
 | Changed | `module.py`, `assembly.py`, `typing_assembly.py`, K19a's tests and table | K19a's until it is accepted, then the builder of K19b. K19a's evidence is run again on the result |
 | Shared | `tools/architecture.py`, `tools/assurance.py`, `tools/check.py`, `tests/units/test_rows.py` | the coordinator joins them |
 | For 0.3 as a whole | `docs/releases/0.3.md`, `release/`, the list of modules in `tools/release.py`, the consumer | whom the coordinator names |
 | Changed | `schema.py`, some 15 lines: the mark, and `of_application` | the builder of K19b, after K08b's change of it |
 | Not touched | every other accepted module | – |
 
-**Partly.** Beside K19a can go: `extension.py` with B30 to B39, since it asks nothing of `Module`; the consumer's two modules; and `imports.py`, once the signatures of `Module` and `Needs` stand. `adds`, `custom`, `waiting` and rule 5 come after K19a is accepted, since they change its two files. One builder for both rows is the simplest; the row of imports can have another.
+**Partly.** Beside K19a can go: `extension.py` with B30 to B39, since it asks nothing of `Module`; and the consumer's two modules. K19.1 comes after K19a, and can go beside K19b. `adds`, `custom`, `waiting` and rule 5 come after K19a is accepted, since they change its two files. One builder for both rows is the simplest; K19.1 can have another.
 
 ## What Core 0.3's consumer has to show
 
@@ -394,8 +407,8 @@ that a missing module, an unfit version, a circle, a need that isn't said and a 
 
 ## Nothing left to decide
 
-[DEC-043](engineering/DECISIONS.md) took the three recommendations: the row of imports, the reference that is no `Link`, and lifecycles in K19a. **Not here:** a name for a way back on another author's type by its key alone (DEC-043, 6), and one for an added link: `pointing_to` shows both, B82.
+[DEC-043](engineering/DECISIONS.md) took the three recommendations: a row for the imports, now K19.1, the reference that is no `Link`, and lifecycles in K19a. **Not here:** a name for a way back on another author's type by its key alone (DEC-043, 6), and one for an added link: `pointing_to` shows both, B82.
 
 ## Accepted when
 
-The row K19b of [the queue](kernel-plan/WORK.md) holds, the tests failed first, Gate B of [DELIVERY.md](kernel-plan/DELIVERY.md) passes, and an independent review agrees.
+For K19b, and for K19.1 by itself: the row of [the queue](kernel-plan/WORK.md) holds, the tests failed first, Gate B of [DELIVERY.md](kernel-plan/DELIVERY.md) passes, and an independent review agrees.

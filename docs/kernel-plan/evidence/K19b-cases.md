@@ -2,7 +2,8 @@
 
 1 January 2027, for the builder of [K19b](../../K19b-extension.md). Words and signs are those of [the cases of K19a](K19a-cases.md): `!!`, `x 2–3?`, `bare x`, `on`, and the modules `sample`, `measure` and `alpha`, **but here each has only what the case says.**
 `sample` is version 1 with `sample.node`, one text `name`. `here` is version 1 with `measure.point`, no needs. "`alpha` adds `n`" is a module `alpha` that needs `sample 1–1` and adds to `sample.node` a text `n` that may be null and is null when left out. `SHADE` is the same by a customer, `custom.shade`.
-`Size` is a record with a number `high`, null by default. The answers were [tried](../../K19b-extension.md#tried-and-only-reasoned).
+`Size` is a record with a number `high`, null by default. The answers were [tried](../../K19b-extension.md#tried-and-only-reasoned), but for B46 and B59, which are reasoned.
+**Every module that adds says `stores=True`** (DEC-052), a `bare x` too, unless the case says otherwise.
 
 ## One base, extended differently
 
@@ -76,6 +77,13 @@
 | B39 | a link `near` written `Ref["Node"]` | `!! sample.node: must be given links without quotes, unlike near` |
 | B40 | `alpha` adds to `sample.node` twice, also the same `Adds` | `!! alpha: must add to sample.node once` |
 | B41 | `sample` adds to its `sample.node` | `!! sample: must not add to its own sample.node` |
+| B46 | `alpha` says `stores=False` and adds `n` to `sample.node`; also by `replace(alpha, stores=False)` | `!! alpha: must store something, since it adds to sample.node`, before any application |
+| | it adds `n` to `sample.node` and to `measure.point`, and needs both; `adds` in either order | `!! alpha: must store something, since it adds to measure.point, sample.node` |
+| | controls: `stores=False` and `adds=()`; `stores=True`, no DocTypes of its own, adds `n` | made; made |
+| | control: `sample` alone with `stores=False`, and a customer adds `SHADE` | right: `custom` has no `stores` |
+| B59 | two faults, `alpha` with `stores=False`: it adds to its own `alpha.mark` and to `sample.node` | `!! alpha: must not add to its own alpha.mark`: told first |
+| | it adds to `sample.node` and needs nobody | `!! alpha: must store something, since it adds to sample.node`: told before the need |
+| | `stores=0`, and it adds to `sample.node` | `!! alpha: must store something or not: True or False`, as in A55 |
 | B42 | `adds` is a list | `!! alpha: must have a tuple of Adds` |
 | B43 | `alpha` adds to `sample.node`, and needs nobody, or `Sample` | `!! alpha: must need sample to add to sample.node` |
 | | it needs `sample`, and adds to `sampel.node` | `!! alpha: must need sampel to add to sampel.node` |
@@ -118,7 +126,7 @@
 
 ## What a module imports
 
-These are the cases of the row of imports (DEC-043, 3), not of K19b.
+**B60 to B72 are the cases of K19.1** (DEC-043, 3; DEC-051), not of K19b. They need a finished `Module` of K19a, without `adds`.
 
 `beta` needs `sample 1–1` and `measure 1–1?`. `packages` is `dotmac_beta`, `dotmac_sample`, `dotmac_measure` for the three, `libraries` is `shop`.
 

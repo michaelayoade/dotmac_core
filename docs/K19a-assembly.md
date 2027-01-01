@@ -5,7 +5,7 @@ on. Out comes one unchangeable application, or one `DefinitionError`. For what t
 the fault. Whether their parts fit together (rules 6 and 7) is said in the words of K08a, K07b and K08b, which name keys, links and classes.
 
 **What this row leaves out, and who owns it.** It judges what is said. It stores, runs and grants nothing. Fields that one module adds to
-another's DocType, who may be their source, a link to a module that isn't among one's needs, and undeclared imports: **K19b**. Switching a
+another's DocType, who may be their source, and a link to a module that isn't among one's needs: **K19b**. What the text of a module imports: **K19.1**, a row of its own that starts from a finished `Module` of this row ([where it begins and ends](K19b-extension.md#what-a-module-imports)). Switching a
 module in a running application, the right to, its record, pending work: **K19c**. What the name of a module must be for the database, and running
 migrations: **K09b**; upgrades **K09d**. Rights **K13a**, operations and handlers **K16a**, events **K18a**, lifecycles **K15a** and **K15b**, kinds
 from data **K05.1c**. Which entry, gate and place gate an application has: **K16d** ([DEC-019](engineering/DECISIONS.md), D-082). Finding
@@ -83,7 +83,7 @@ in `graph.links` of the third, with the same declarations. That is Q22 as well: 
 - `enabled` goes in as names and comes out as modules in one order. A frozen set that is kept would show in its `repr` in which order it was filled (Q3).
 - Another choice is another `Assembly(old.installed, enabled=...)`. `replace` is Python's own error, as for a `Graph`. `replace` of a `Module` judges again.
 - `==`, `hash` and `repr` are those of a data class. `repr` shows names, versions, keys and revisions, and no default (D-030).
-- **The namespace of a module's migrations is its name** ([DEC-021](engineering/DECISIONS.md), D-085), so there is nothing to choose, and two strangers can't choose the same. Two strangers with one module name stay a clash, as with packages (rule 2). `stores` says whether it has any;
+- **The namespace of a module's migrations is its name** ([DEC-021](engineering/DECISIONS.md), D-085), so there is nothing to choose, and two strangers can't choose the same. Two strangers with one module name stay a clash, as with packages (rule 2). `stores` says whether it has any, and with K19b it counts the values of the fields that the module adds to others ([DEC-052](engineering/DECISIONS.md));
   a forgotten one would look like a module that stores nothing. K09b reads `name` and `stores` of all in `installed`, also of what is off. **Note for K09b:** `Alpha` and `alpha` are two modules here. Where a database takes capitals and small letters for the same, its namespaces keep the two apart; to refuse them at installation would blame somebody who can't repair it.
 - "Installed" means handed over by the host. Nothing is searched, imported, read or cached, and no kind is asked.
 
@@ -333,6 +333,8 @@ Accepted at `e0516c4`. No rule or message of the accepted text went away or got 
 | the other end of a `Reverse` comes without added fields | DEC-043, 5 |
 | a reference in an own DocType is a `Link`, told to the author | DEC-043, 1 |
 | the names in a refusal are promised, the words aren't | DEC-043, 4 |
+| undeclared imports are judged by K19.1, not by K19b | DEC-043, 3; DEC-051 |
+| `stores` counts what a module adds; the rule is K19b's, since only there a module can add | DEC-052 |
 | corrected: who owns rows may stand in the same module, as in K07b's own example; a record that stands directly in a function may name itself in quotes, as K08b says | the review |
 
 ## Impact
