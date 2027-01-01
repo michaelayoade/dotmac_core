@@ -45,7 +45,7 @@ is asked.
         links: tuple[Connection, ...]
         inactive: tuple[Inactive, ...]
         def __init__(self, registry: Registry, structures: tuple[Structure, ...] = (),
-                     may_be_absent: frozenset[str] = frozenset()) -> None: ...   # owners of keys
+                     may_be_absent: frozenset[str] = frozenset()) -> None: ...   # names of modules: what stands before the point in a key
         def pointing_to(self, doctype: AnyDocType) -> tuple[Connection, ...]: ...
 
     def check_waits(where: str, member: Member, target: str) -> None: ...
@@ -68,15 +68,15 @@ is asked.
 | | the class in `Ref[...]` is that of the target, see below | `sample.item.node: must be written as the class of sample.node` |
 | 4 | **the ends of all structures,** one rule after the other: an owned row or a tree is about a DocType that is there | `sample.item: must be in the registry` |
 | | a way back doesn't dangle: both its ends are there, or it goes with an inactive link | `sample.node.items: must have both ends, and sample.item isn't there` |
-| | every DocType that a structure names, and that is there, has the same revision | `sample.item: must be described in revision 2, not 1`: first that of the registry |
-| | of one that isn't there all say the same revision | `measure.point: must be described in one revision, not 1 and 2` |
-| | and the same record | `sample.item: must be described with the class that is in the registry` |
+| | every DocType that a structure names, and that is there, has the same revision | `sample.item: must be described in revision 2, not 1, as sample.item.node says`: the first number is the registry's, then the lowest other one, and the lowest structure that says it |
+| | of one that isn't there all say the same revision | `measure.point: must be described in one revision, not 1, as measure.point.alpha.bs says, and 2, as measure.point.alpha.as says`: the two lowest, each with the lowest structure that says it |
+| | and the same record | `sample.item: must be described with the class that is in the registry, unlike sample.item.node`: the lowest that says another |
 | | of one that isn't there all say the same class | `measure.point: must be described with one class, not those of measure.point.sample.fars and sample.mark.near` |
 | | the whole name of a way back is no field of the DocType as it is in the registry, those of other sources included | `sample.node.alpha.notes: must not be a field too` |
 
 In 4 each rule tells its lowest: by key, or key and name; of two ends the lower key; of two revisions of one key the lower.
-The two rules about a revision are one rule here, with one lowest key, and so are the two about a class. Who says a class
-is named by the link (`sample.mark.near`) or by the way back (`measure.point.sample.fars`): the lowest two that differ.
+The two rules about a revision are one rule here, with one lowest key, and so are the two about a class. Who says a revision or a class is named by the link,
+`sample.mark.near`, or by the way back, `measure.point.sample.fars`: a structure's name is its place. Of an absent DocType the lowest two classes that differ are told.
 What a structure names, the source of a way back too, is held against the registry as [Which DocType is which](#which-doctype-is-which) says.
 `pointing_to` refuses a DocType that isn't in the registry, as counted there: `sample.tag: must be in the registry`.
 
@@ -91,6 +91,7 @@ What a structure names, the source of a way back too, is held against the regist
 - **Everything or nothing.** A graph is there when all of this holds; there is no half
   of one. The registry, the structures and every graph that was made before stay what they were.
   Nothing is kept outside a graph.
+- **A right graph doesn't promise that an empty application can be filled.** A required link to itself, and two types that each require the other, are right here; K07c and K14b decide how the first records are made, or refuse such a graph.
 - **Absent, and only said so:** a link to an unknown key is refused, unless the owner of
   that key stands in `may_be_absent` and is absent. If that owner is there, its keys must
   exist: a misspelt name isn't an absent module.
@@ -156,7 +157,7 @@ for `measure.marks`, gives another graph; whether it is wrong nobody can know bu
 an owner that is misspelt (it isn't in `may_be_absent`), and a misspelt `by` (K07b).
 
 Two modules that say different things of one absent key are refused together, although each is taken alone:
-`measure.point: must be described in one revision, not 1 and 2`, and so too with two classes ([DEC-020](engineering/DECISIONS.md)).
+`measure.point: must be described in one revision, not 1, as ... says, and 2, as ... says`, and so too with two classes ([DEC-020](engineering/DECISIONS.md)).
 
 ## Which class is meant
 
@@ -249,6 +250,7 @@ fixed order, whatever order was given,** for example that of the source names. T
 | G13 | `Outer.Point` with `Ref["Point"]` for `measure.point`: inactive while `measure` is absent, active when the top-level `Point` has that key, refused when another class has it |
 | G14 | the controls of R11: a `Link`, also in `Nullable`, is judged as ever in all three states; a kind whose values are `tuple[Ref[Record], ...]` gives a graph without that field |
 | G15 | a `Member` asks its kind for the type once, at the declaration: not again by `value_type`, `validate`, `extended` or `part`, and it stays equal with the same `hash` and `repr` |
+| G16 | **required circles** (DEC-042): a required link to itself, two types that require each other, and a circle that an extension closes with a link that has a default: each is a graph |
 
 | Must refuse | |
 |---|---|
@@ -270,6 +272,7 @@ fixed order, whatever order was given,** for example that of the source names. T
 | R9 | `replace`, with and without a change: Python's own error, on each version |
 | R10 | both type checkers: each line of their table |
 | R11 | **a reference that is no `Link`:** a strange kind alone, in `Nullable`, around a real link, and with values of a class built on `Ref`; with `measure` there, absent and it may be, absent and not said: the same words. The same for an added field. The first such field is told, before rule 4 |
+| R12 | **who says it** (DEC-043, 4): the registry has `sample.item` in revision 2; an owned row and a way back say revision 1, 3, one too long to show, or another class, in both orders; two ways back of an absent DocType in two revisions: the lowest revision and the lowest structure, by name |
 
 ## The small world
 
