@@ -413,6 +413,14 @@ Review: at the designs' acceptance and at the verdict on 0.2.
 - **Time:** the whole unit tests are measured before and after on the same machine; the full run has to fit GitHub's limit before anything is joined. (D-113)
 - K12a gets its tests by the same kind of table.
 
+**DEC-046 · 1 January 2027 · The named limits of Core 0.1, each judged by TRUST.md.** Authority: the coordinator, by the master roadmap and the owner's page TRUST.md. Evidence: the final reviewer tried all 138 sentences of the papers of 0.1 that name a limit: 109 stay, 16 are texts, 13 were for the program.
+
+- **A limit is no licence.** A sentence that says "not looked into" doesn't take back a promise; TRUST.md decides, and a fault of its kinds 1 to 3 is repaired before acceptance. (DP13)
+- **Repaired in the program, at two causes and not at each place:** a choice is judged by one rule wherever it stands (D-119, D-120, and D-118 with them), and everything that a kind carries is compared (D-121). (CP02, CP03, CP05)
+- **Five of the 13 stay as they are: types written as text,** as with `from __future__ import annotations`. The owner's plan for K05.1 says, after TRUST.md: keep existing deferred-annotation limits explicit, and refuse a wrong type "wherever the actual annotation is available". The start page says it; both type checkers refuse such a program. Refusing every written text would shut out programs that use that import. (DP19)
+- **The texts are corrected,** the worst first: a kind of somebody else's decides what is right inside its values. Three of them are sentences of TRUST.md and are the owner's.
+- D-122, errors that can't be copied, is named on the start page and repaired after 0.1.
+
 ## Recording a material choice
 
 The coordinator adds an entry when a decision affects multiple assignments, changes a shared contract or priority, introduces significant cost or risk, or needs an authorised decision. Link an existing decision record instead of repeating it. Give new entries the next unused DEC number. Preserve earlier entries and cross-link superseding decisions. Record a pending recommendation as pending. Do not treat it as permission to proceed.
