@@ -116,11 +116,11 @@ record and not an extension.
   `doctype.key`, a name back is `(doctype.key, key)`, a link is `(source.key, by)`. Two
   revisions of `sample.item` aren't equal (K06a), and still are one DocType owned twice. One
   name back at two DocTypes is two names. Which revision is right is K08b's.
-- **A conflict names every side,** each once, in the order of texts: `a and b`,
-  `a, b and c`. The old texts ended at `once` and at `back`.
+- **A conflict names every side,** each once, in the order of texts, revisions in
+  the order of their numbers (2, 10): `a and b`, `a, b and c`. The old texts ended at `once` and at `back`.
   - Owned once: every link that owns it, by its whole name `doctype.key.field` and the key it
     points to. One link with two or more orders: `must be owned once, not by sample.item.node to
-    sample.node in the orders sample.item.position and sample.item.weight`. The same once more:
+    sample.node in the orders sample.item.position and sample.item.weight`.
     One link and order in two or more revisions: `must be owned once, not by sample.item.node to
     sample.node in revisions 1 and 2`. The same once more:
     `must be owned once, not again by sample.item.node to sample.node`.
@@ -147,8 +147,8 @@ record and not an extension.
   names like any other here. A link without one is right too.
 - A field that the target gets later can't take the whole name of another module's way back,
   so it breaks no such module (CP08). That doesn't hold for a way back that another module
-  names on the target's own link: a field that the target gets later can take its whole name,
-  and breaks it.
+  names on a link of the target's module (`base.item.node`): a field that the target gets later
+  can take its whole name, and breaks it.
 - `==`, `hash` and `repr` are those that a data class gets: DocTypes compare as in K06a and
   show no default (D-030).
 - `replace` makes a new one, so it needs `by` and `order` again, as declarations; without
