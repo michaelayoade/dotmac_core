@@ -149,14 +149,29 @@ def _in_slots(value: object) -> list[tuple[str, object]]:
     return found
 
 
-def _is_pythons(choice: Enum, name: str, value: object) -> bool:
-    """Say whether Python put it there and it may not be fixed."""
-    # The class of the choice, and the name it was given, which may be of a class
-    # of its own.
-    if name == "__objclass__":
-        return value is type(choice)
-    known = type(choice).__members__
-    return name == "_name_" and any(value is one for one in known)
+def _beside_text(name: object) -> tuple[object, ...]:
+    """Give what a name keeps beside its text: it may be of a class of its own."""
+    if type(name) is str:  # nearly every name: one look
+        return ()
+    if _is_choice(name):
+        return (name,)
+    slots = (one for _, one in _in_slots(name))
+    return (*slots, *_names_in(name, "__dict__", {}).values())
+
+
+def _to_judge(choice: Enum, name: str, value: object) -> tuple[object, ...]:
+    """Give what has to be looked at for a name on a choice and what stands there.
+
+    The name is kept by the choice too, so what it keeps counts like the rest.
+    """
+    beside = _beside_text(name)
+    # The class of the choice stays the program's.
+    if name == "__objclass__" and value is type(choice):
+        return beside
+    # The name it was given, which may be of a class of its own.
+    if name == "_name_" and any(value is one for one in type(choice).__members__):
+        return (*beside, *_beside_text(value))
+    return (*beside, value)
 
 
 def _has_hidden_room(kind: type[object]) -> bool:
@@ -209,10 +224,7 @@ def _on_choice(choice: Enum) -> tuple[object, ...] | None:
     if below is None:
         return None
     kept = (*_held_by(choice).items(), *_in_slots(choice))
-    return (
-        *below,
-        *(one for name, one in kept if not _is_pythons(choice, name, one)),
-    )
+    return (*below, *(part for pair in kept for part in _to_judge(choice, *pair)))
 
 
 def _walk(value: object, inside: Callable[[object], tuple[object, ...] | None]) -> bool:

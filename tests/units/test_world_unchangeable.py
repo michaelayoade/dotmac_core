@@ -1423,6 +1423,91 @@ def test_what_a_value_of_python_was_given_is_asked(place: str, given: str) -> No
     assert answer is False
 
 
+class Marker(str):
+    """A name of its own, with room in a slot and for attributes."""
+
+    __slots__ = ("__dict__", "first")
+
+
+def marker(held: object, *, in_slot: bool = False, text: str = "S") -> Marker:
+    name = Marker(text)
+    setattr(name, "first" if in_slot else "allowed", held)
+    return name
+
+
+def with_the_name(name: str) -> type[Enum]:
+    return cast("type[Enum]", Enum("Size", [(name, 1)]))
+
+
+def with_an_attribute_named(name: str) -> type[Enum]:
+    """An enumeration whose choice has an attribute under this name."""
+
+    class Made(Enum):
+        ONE = 1
+
+        def __init__(self, _: int) -> None:
+            setattr(self, name, 1)
+
+    return Made
+
+
+def named_by_a_choice(held: object) -> type[Enum]:
+    """An enumeration whose choice takes another choice as its name."""
+    other = cast("type[Enum]", StrEnum("Other", [("q", "q")]))
+    if held is not None:
+        next(iter(other)).__dict__["allowed"] = held
+    return with_the_name(cast("str", next(iter(other))))
+
+
+#: Names on a choice that keep something changeable.
+NAMES_THAT_CHANGE: dict[str, Callable[[], type[Enum]]] = {
+    "on the name": lambda: with_the_name(marker([5])),
+    "in a slot of the name": lambda: with_the_name(marker([5], in_slot=True)),
+    "deep under the name": lambda: with_the_name(marker((1, ([5],)))),
+    "on the name of an attribute": lambda: with_an_attribute_named(marker([5])),
+    "on a choice that is the name": lambda: named_by_a_choice([5]),
+}
+
+
+@pytest.mark.parametrize("name", NAMES_THAT_CHANGE)
+@pytest.mark.parametrize("where", WHERE)
+def test_what_a_name_on_a_choice_keeps_is_judged(where: str, name: str) -> None:
+    answer = WHERE[where](NAMES_THAT_CHANGE[name]())
+    assert not taken(answer), answer
+
+
+def second_name() -> type[Enum]:
+    """Two names for one choice: the second is kept by the class alone."""
+    return cast("type[Enum]", Enum("Size", [("S", 1), (marker([5], text="T"), 1)]))
+
+
+#: Names on a choice that keep nothing changeable.
+NAMES_THAT_STAY: dict[str, Callable[[], type[Enum]]] = {
+    "a plain name": lambda: with_the_name("S"),
+    "a name of its own": lambda: with_the_name(Marker("S")),
+    "with a fixed attribute": lambda: with_the_name(marker((1, "a"))),
+    "with a fixed slot": lambda: with_the_name(marker(1, in_slot=True)),
+    "of an attribute": lambda: with_an_attribute_named(marker(1)),
+    "a choice as the name": lambda: named_by_a_choice(None),
+    "a second name for a choice": second_name,
+}
+
+
+@pytest.mark.parametrize("name", NAMES_THAT_STAY)
+@pytest.mark.parametrize("where", WHERE)
+def test_a_name_that_keeps_nothing_changeable_is_taken(where: str, name: str) -> None:
+    answer = WHERE[where](NAMES_THAT_STAY[name]())
+    assert taken(answer), answer
+
+
+@pytest.mark.parametrize("where", ["choice field", "ready kind"])
+@pytest.mark.parametrize("held", [[5], 5], ids=["a list", "a number"])
+def test_the_name_of_a_named_combination_is_judged(where: str, held: object) -> None:
+    names = [("A", 1), ("B", 2), (marker(held, text="BOTH"), 3)]
+    answer = WHERE[where](cast("type[Enum]", Flag("Both", names)))
+    assert taken(answer) is (held == 5), answer
+
+
 def test_classes_that_only_have_the_name() -> None:
     wrong = []
     for value in (
