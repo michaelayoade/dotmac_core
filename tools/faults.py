@@ -37,7 +37,7 @@ import tempfile
 import threading
 from collections import Counter
 from concurrent.futures import ThreadPoolExecutor
-from dataclasses import asdict, dataclass, field
+from dataclasses import asdict, dataclass, field, replace
 from functools import cache, partial
 from pathlib import Path
 from time import monotonic
@@ -83,6 +83,13 @@ RAISED: Final = "raised"
 #: A skip or an expected failure that the tests don't have without a fault.
 UNVERIFIED: Final = "unverified"
 UNNOTICED: Final = "not noticed"
+#: A run that didn't go through: its row says how it ended.
+BROKEN: Final = ("no report", "cut short")
+#: How much of the end of stderr such a row keeps, in lines and in characters.
+LINES: Final = 8
+TAIL: Final = 600
+#: An absolute path that no placeholder or word stands before.
+PATH: Final = re.compile(r"""(?<![\w.>~-])/[^\s'":,()\[\]]+""")
 OTHER: Final[dict[type[ast.cmpop], type[ast.cmpop]]] = {
     ast.Lt: ast.LtE,
     ast.LtE: ast.Lt,
@@ -304,6 +311,7 @@ class Seen:
     outcome: str
     test: str = ""
     phase: str = ""
+    #: What failed; of a run that didn't go through, how its process ended.
     said: str = ""
     #: The file and line of the assertion that failed, under ``tests``.
     at: str = ""
@@ -380,12 +388,23 @@ def _passed(report: list[dict[str, object]]) -> frozenset[str]:
     return of["passed"] - of["unverified"]
 
 
+def _stopped(outcome: str, report: list[dict[str, object]], returned: int) -> Seen:
+    """Say how a run ended that didn't go through, and which test began last."""
+    if outcome not in BROKEN:
+        return Seen(outcome)
+    started = [str(one["test"]) for one in report if one["phase"] == "started"]
+    how = f"signal {-returned}" if returned < 0 else f"exit {returned}"
+    wrote = next((str(one["said"]) for one in report if one["phase"] == "stderr"), "")
+    said = f"{how}: {wrote}" if wrote else how
+    return Seen(outcome, started[-1] if started else "", said=said)
+
+
 def judged(report: list[dict[str, object]], returned: int, base: Baseline) -> Seen:
     """Read a run from its report and the exit code of its process."""
     end = next((one for one in report if one["phase"] == "end"), None)
     why = _unfinished(end, returned)
     if why or end is None:
-        return Seen(why)
+        return _stopped(why, report, returned)
     said = [
         {**one, "kind": "unproved"}
         if one.get("kind") == "assertion" and one["test"] not in base.passed
@@ -398,11 +417,11 @@ def judged(report: list[dict[str, object]], returned: int, base: Baseline) -> Se
             fits = kind == one.get("kind") if kind else one.get("kind") != "unverified"
             if phase in ("", one["phase"]) and fits:
                 if name == NOTICED and not _whole(report, end):
-                    return Seen(_broken(end))
+                    return _stopped(_broken(end), report, returned)
                 test, at = str(one["test"]), str(one.get("at", ""))
                 return Seen(name, test, str(one["phase"]), str(one["said"]), at)
     if not _whole(report, end):
-        return Seen(_broken(end))
+        return _stopped(_broken(end), report, returned)
     # "Not noticed" is said of exactly the tests that passed without the fault.
     every = end["ended"] == pytest.ExitCode.OK and _passed(report) == base.passed
     return Seen(UNNOTICED if every else UNVERIFIED)
@@ -413,11 +432,73 @@ def _broken(end: dict[str, object]) -> str:
     return "cut short" if collected else "no tests"
 
 
+# The signature of ``cache`` brings in an implicit Any; none is written here.
+@cache  # type: ignore[misc]
+def _imported(test: Path) -> frozenset[str]:
+    """Name what a test file imports; nothing if it can't be read as Python."""
+    try:
+        tree = ast.parse(test.read_bytes())
+    except (SyntaxError, ValueError):
+        return frozenset()
+    found: set[str] = set()
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Import):
+            found.update(one.name for one in node.names)
+        elif isinstance(node, ast.ImportFrom) and node.module and not node.level:
+            found.add(node.module)
+            found.update(f"{node.module}.{one.name}" for one in node.names)
+    return frozenset(found)
+
+
+def own_tests(path: Path) -> list[str]:
+    """Name the test files that import the module at ``path``, its name first.
+
+    For the order of the quick run only: a wrong one costs time, but where a run
+    hangs or is killed it can decide between "noticed" and "ran too long" or
+    "no report".
+    """
+    module = ".".join(path.relative_to(SOURCE).with_suffix("").parts)
+    name = f"_{path.stem.lstrip('_')}_"
+    own = [
+        test
+        for test in sorted((ROOT / "tests" / "units").rglob("*.py"))
+        if module in _imported(test)
+    ]
+    named = [test for test in own if name in f"_{test.stem}_"]
+    rest = [test for test in own if test not in named]
+    return [test.relative_to(ROOT).as_posix() for test in (*named, *rest)]
+
+
+def _tail(text: str, made: Path) -> str:
+    """Give the end of what a run wrote, without the paths of the machine.
+
+    The records are public. Cut only after that: a cut path isn't known again.
+    """
+    roots = (
+        (made, "<run>"),
+        (ROOT, "<repo>"),
+        (Path(sys.prefix), "<python>"),
+        (Path(sys.base_prefix), "<python>"),
+        (Path.home(), "<home>"),
+    )
+    named = {
+        str(one): word
+        for root, word in roots
+        for one in (root, root.resolve())
+        if len(one.parts) > 1
+    }
+    for root in sorted(named, key=len, reverse=True):
+        text = text.replace(root, named[root])
+    lines = PATH.sub("<path>", text).strip().splitlines()
+    return "\n".join(lines[-LINES:])[-TAIL:]
+
+
 def _run(
     path: Path, faulty: str, options: tuple[str, ...], seconds: int
 ) -> tuple[list[dict[str, object]], int] | None:
     """Run the unit tests once, against a copy that holds ``faulty`` at ``path``.
 
+    A run that stops at the first failure starts with the module's own files.
     Give its report and exit code, or ``None`` if it ran too long.
     """
     with tempfile.TemporaryDirectory() as made:
@@ -428,14 +509,23 @@ def _run(
         shutil.copytree(SOURCE, copied, ignore=ignored)
         (copied / path.relative_to(SOURCE)).write_text(faulty, encoding="utf-8")
         report = Path(made) / "report"
+        first = own_tests(path) if "-qx" in options else []
         try:
             ran = subprocess.run(
-                (*PYTEST, *options, "-o", f"pythonpath={copied}", "tests/units"),
+                (
+                    *PYTEST,
+                    *options,
+                    # pytest's own folder of the user is cleaned by every run
+                    # that ends: runs side by side would break each other.
+                    *("--basetemp", str(Path(made) / "tmp")),
+                    *("-o", f"pythonpath={copied}", "tests/units"),
+                ),
                 cwd=ROOT,
                 env={
                     **CLEAN,
                     "FAULT_REPORT": str(report),
                     "FAULT_TESTS": str(ROOT / "tests"),
+                    "FAULT_FIRST": os.pathsep.join(first),
                 },
                 capture_output=True,
                 timeout=seconds,
@@ -444,7 +534,9 @@ def _run(
         except subprocess.TimeoutExpired:
             return None
         said = report.read_text("utf-8") if report.exists() else ""
-        return [_read(line) for line in said.splitlines()], ran.returncode
+        rows = [_read(line) for line in said.splitlines()]
+        wrote = _tail(ran.stderr.decode(errors="replace"), Path(made))
+        return [*rows, {"phase": "stderr", "said": wrote}], ran.returncode
 
 
 def baseline() -> Baseline:
@@ -490,6 +582,9 @@ def outcome(path: Path, faulty: str, base: Baseline) -> Seen:
             return Seen("ran too long")
         seen = judged(*ran, base)
         if seen.outcome == NOTICED:
+            if earlier and earlier.outcome in BROKEN:
+                first = f"{earlier.outcome}, {earlier.test}, {earlier.said}"
+                return replace(seen, said=f"{seen.said} | first run: {first}")
             return seen
         if seen.outcome == UNNOTICED:
             # A run that passes doesn't take back what an earlier one showed.

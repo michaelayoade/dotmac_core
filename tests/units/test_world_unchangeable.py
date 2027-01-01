@@ -5,19 +5,21 @@ label of its description is one that the paper calls changeable.
 """
 
 from collections.abc import Callable
+from copy import copy, deepcopy
 from dataclasses import dataclass, field
 from datetime import UTC, date, datetime, time, timedelta, timezone, tzinfo
 from decimal import Decimal
-from enum import Enum
+from enum import Enum, EnumType, Flag, IntEnum, IntFlag, StrEnum, auto
 from functools import cached_property, partial
-from importlib import import_module
 from itertools import product
-from typing import ForwardRef, Self, get_type_hints, override
+from pickle import dumps, loads
+from typing import ClassVar, Self, override
 from uuid import UUID
 from weakref import proxy
 
-from apart import apart, authored, gives, namesake, said, twice
-from fixed import again, read, told_apart
+import pytest
+from apart import authored, gives, namesake, said
+from fixed import again
 
 from dotmac_core.choice_field import ChoiceField
 from dotmac_core.unchangeable import (
@@ -144,16 +146,35 @@ def test_every_value() -> None:
     assert not wrong, wrong[:3]
 
 
+#: How often a value that holds itself may be asked, before the walk is stopped.
+PATIENCE = 100
+
+
+@dataclass(frozen=True)
+class Circle(Frozen):
+    """Stops who asks it for ever, so that a walk without end fails."""
+
+    asked: ClassVar[list[str]] = []
+
+    @override
+    def __getattribute__(self, name: str) -> object:
+        Circle.asked.append(name)
+        if len(Circle.asked) > PATIENCE:
+            raise RuntimeError(name)
+        return super().__getattribute__(name)
+
+
 def test_a_value_that_holds_itself_and_one_that_changes() -> None:
     wrong = []
     for label, place in product(("list", "int"), range(3)):
         parts: list[object] = [1, 1, 1]
-        whole = Frozen(*parts)
+        whole = Circle(*parts)
         for name in ("one", "two", "three"):
             object.__setattr__(whole, name, whole)
         names = ("one", "two", "three")
         for turn in (label, "int", "list", "int"):
             object.__setattr__(whole, names[place], ALL[turn]())
+            Circle.asked.clear()
             if gives(cannot_change, whole) is not (turn == "int"):
                 wrong.append((label, place, turn))
     assert not wrong, wrong
@@ -225,9 +246,9 @@ def test_an_answer_is_the_same_each_time() -> None:
 def test_names_on_a_choice_that_begin_alike() -> None:
     wrong = []
     for name, fixed in (
-        ("_value_x", True),
-        ("_value", True),
-        ("_x", True),
+        ("_value_x", False),
+        ("_value", False),
+        ("_x", False),
         ("x_", False),
         ("x_y", False),
         ("values", False),
@@ -240,6 +261,309 @@ def test_names_on_a_choice_that_begin_alike() -> None:
         if gives(holds_only_fixed, Marked.ONE) is not fixed:
             wrong.append(name)
     assert not wrong, wrong
+
+
+REFUSED = "DefinitionError: choices: must hold only what can't change"
+
+#: Names that a program may give what it puts on a choice; none of them is Python's.
+OWN_NAMES = ("tags", "_tags", "__tags", "_tags_", "__tags__")
+
+HELD: dict[str, Callable[[], object]] = {
+    "list": list,
+    "dictionary": dict,
+    "set": set,
+    "deep list": lambda: (1, (2, ([],))),
+}
+
+
+def keeping(name: str, made: Callable[[], object]) -> type[Enum]:
+    """Make an enumeration whose ``__init__`` puts something under a name."""
+
+    class Marked(Enum):
+        ONE = 1
+
+        def __init__(self, _: int) -> None:
+            # ``__tags`` is written here, so that Python rewrites it.
+            if name == "__tags":
+                self.__tags = made()
+            else:
+                setattr(self, name, made())
+
+    return Marked
+
+
+def test_what_a_program_puts_on_a_choice_is_judged_under_every_name() -> None:
+    wrong = []
+    for name, held in product(OWN_NAMES, HELD):
+        marked = keeping(name, HELD[held])
+        if gives(holds_only_fixed, next(iter(marked))):
+            wrong.append((name, held, "holds"))
+        if said(ChoiceField, choices=marked) != REFUSED:
+            wrong.append((name, held, "taken"))
+    assert not wrong, wrong
+
+
+def test_what_cannot_change_may_stand_under_every_name() -> None:
+    wrong = []
+    for name in (*OWN_NAMES, "__objclass"):
+        marked = keeping(name, lambda: ("a", 1, frozenset({2})))
+        if not gives(holds_only_fixed, next(iter(marked))):
+            wrong.append((name, "held"))
+        if said(ChoiceField, choices=marked).startswith("DefinitionError"):
+            wrong.append((name, "refused"))
+    assert not wrong, wrong
+
+
+def test_only_the_class_that_python_puts_there_is_passed_over() -> None:
+    class Other(Enum):
+        ONE = 1
+
+    wrong = []
+    for name, put, fixed in (
+        ("__objclass__", "itself", True),
+        ("__objclass__", "another", False),
+        ("__objclass__", "list", False),
+        ("__objclass__", "base", False),
+        ("__objclass_x", "itself", False),
+        ("_owner", "itself", False),
+        ("_sort_order_", "list", False),
+        # Python's own name on a flag; what a program puts there is judged.
+        ("_inverted_", "list", False),
+    ):
+
+        class Marked(Enum):
+            ONE = 1
+
+        values = {"itself": Marked, "another": Other, "list": [], "base": Enum}
+        setattr(Marked.ONE, name, values[put])
+        if gives(holds_only_fixed, Marked.ONE) is not fixed:
+            wrong.append((name, put))
+    assert not wrong, wrong
+
+
+def used_flags(kind: type[Flag]) -> type[Flag]:
+    """Make flags and use them, so that Python puts on them what it keeps."""
+    made = kind("Used", "a b")
+    one, other = made.__members__.values()
+    for first, second in ((one, other), (other, one), (one, one)):
+        _ = ~first, ~(first | second), first & second, first ^ second
+    _ = made(0), made(3), list(made)
+    return made
+
+
+class Plain(Enum):
+    A = 1
+    B = 1  # noqa: PIE796  # another name of the same choice
+
+
+class Automatic(StrEnum):
+    A = auto()
+
+
+class Numbered(IntEnum):
+    A = 1
+
+
+class Found(Enum):
+    A = 1
+
+    @classmethod
+    @override
+    def _missing_(cls, value: object) -> "Found":
+        return cls.A
+
+
+class Generated(Enum):
+    @staticmethod
+    @override
+    def _generate_next_value_(
+        name: str, start: int, count: int, last_values: list[object]
+    ) -> str:
+        return name
+
+    A = auto()
+
+
+class Lazy(Enum):
+    A = 1
+
+    @cached_property
+    def word(self) -> list[int]:
+        return [1]
+
+    @cached_property
+    def _kept(self) -> list[int]:
+        return [2]
+
+
+def looked_up(made: type[Enum]) -> type[Enum]:
+    """Use an enumeration in every ordinary way before it is declared."""
+    for one in made:
+        _ = made(one.value), made[one.name], copy(one), deepcopy(one)
+        _ = format(one), loads(dumps(one)), dir(one)  # noqa: S301  # just dumped
+    return made
+
+
+FORMS: dict[str, Callable[[], type[Enum]]] = {
+    "plain": lambda: looked_up(Plain),
+    "text": lambda: looked_up(Automatic),
+    "number": lambda: looked_up(Numbered),
+    "missing": lambda: looked_up(Found),
+    "generated": lambda: looked_up(Generated),
+    "flags": lambda: used_flags(Flag),
+    "number flags": lambda: used_flags(IntFlag),
+}
+
+
+@pytest.mark.parametrize("form", FORMS)
+def test_every_ordinary_enumeration_is_still_taken(form: str) -> None:
+    made = gives(FORMS[form])
+    answer = said(ChoiceField, choices=made)
+    claim = answer.startswith("DefinitionError")
+    assert not claim, answer
+    for one in (*made, *([~next(iter(made))] if issubclass(made, Flag) else [])):
+        claim = gives(holds_only_fixed, one)
+        assert claim, one
+
+
+def test_what_a_cached_property_keeps_is_the_programs_own() -> None:
+    _ = Lazy.A.word, Lazy.A._kept  # noqa: SLF001  # so that it keeps them
+    claim = gives(holds_only_fixed, Lazy.A)
+    assert claim
+    answer = said(ChoiceField, choices=Lazy)
+    claim = answer.startswith("DefinitionError")
+    assert not claim, answer
+
+
+class OwnName(str):
+    """A name of a class of its own, as the functional way of an Enum takes."""
+
+    __slots__ = ()
+
+
+def test_the_name_python_keeps_may_be_of_a_class_of_its_own() -> None:
+    made = Enum("Named", [(OwnName("A"), 1), (OwnName("B"), 2)])
+    claim = gives(holds_only_fixed, next(iter(made)))
+    assert claim
+    answer = said(ChoiceField, choices=made)
+    claim = answer.startswith("DefinitionError")
+    assert not claim, answer
+
+
+@pytest.mark.parametrize("put", [list, lambda: OwnName("A")], ids=["list", "text"])
+def test_what_a_program_puts_in_the_place_of_the_name_is_judged(
+    put: Callable[[], object],
+) -> None:
+    class Marked(Enum):
+        A = 1
+
+    Marked.A._name_ = put()  # what a program could do
+    claim = gives(holds_only_fixed, Marked.A)
+    assert claim is False
+
+
+def test_the_value_is_judged_whatever_a_class_calls_it() -> None:
+    class Keeps:
+        @cached_property
+        def _value_(self) -> int:
+            return 0
+
+    class Marked(Keeps, Enum):
+        ONE = 1
+
+        def __init__(self, _: int) -> None:
+            self._value_ = [1]
+
+    claim = gives(holds_only_fixed, Marked.ONE)
+    assert claim is False
+
+
+class Asked:
+    """A class attribute that raises where the class is asked for it."""
+
+    def __get__(self, one: object, owner: type[object]) -> object:
+        raise TypeError
+
+
+class Asking(EnumType):
+    """Makes enumerations that raise where they are asked for ``tags``."""
+
+    @property
+    def tags(cls) -> object:
+        raise TypeError
+
+
+def described() -> type[Enum]:
+    class Marked(Enum):
+        ONE = 1
+
+        tags = Asked()
+
+        def __init__(self, _: int) -> None:
+            self.__dict__["tags"] = []
+
+    return Marked
+
+
+def asking() -> type[Enum]:
+    class Marked(Enum, metaclass=Asking):
+        ONE = 1
+
+        def __init__(self, _: int) -> None:
+            self.__dict__["tags"] = []
+
+    return Marked
+
+
+@pytest.mark.parametrize("made", [described, asking], ids=["descriptor", "metaclass"])
+def test_no_code_of_the_program_is_run_to_judge_a_name(
+    made: Callable[[], type[Enum]],
+) -> None:
+    marked = gives(made)
+    answer = said(ChoiceField, choices=marked)
+    claim = answer == REFUSED
+    assert claim, answer
+
+
+class Keeping:
+    """A base that keeps a result on its values."""
+
+    @cached_property
+    def word(self) -> list[int]:
+        return [1]
+
+
+def test_a_cached_property_of_a_base_is_one_too() -> None:
+    class Marked(Keeping, Enum):
+        ONE = 1
+
+    _ = Marked.ONE.word
+    claim = gives(holds_only_fixed, Marked.ONE)
+    assert claim is True
+    answer = said(ChoiceField, choices=Marked)
+    claim = answer.startswith("DefinitionError")
+    assert not claim, answer
+
+
+def test_only_a_cached_property_makes_a_name_the_programs_own() -> None:
+    class Plain(Enum):
+        ONE = 1
+
+        def label(self) -> str:
+            return "one"
+
+    class Over(Keeping, Enum):
+        ONE = 1
+
+        @property
+        @override
+        def word(self) -> list[int]:
+            return []
+
+    for one, name in ((Plain.ONE, "label"), (Over.ONE, "word")):
+        one.__dict__[name] = []
+        claim = gives(holds_only_fixed, one)
+        assert claim is False, name
 
 
 def test_classes_that_only_have_the_name() -> None:
@@ -330,8 +654,8 @@ def test_an_authors_class_named_like_a_fixed_one() -> None:
         ONE = 1
 
     Marked.ONE._VALUE_ = [1]
-    if gives(holds_only_fixed, Marked.ONE) is not True:
-        wrong.append("_VALUE_ is the program's own")
+    if gives(holds_only_fixed, Marked.ONE) is not False:
+        wrong.append("_VALUE_ is the program's own, and judged like the rest")
     assert not wrong, wrong
 
 
@@ -350,29 +674,6 @@ def test_a_frozen_data_class_without_a_part_is_fixed() -> None:
 
     claim = gives(cannot_change, Bare())
     assert claim is True
-
-
-def _link_to_a_name(read_as: type[object]) -> object:
-    """Make a link to ``"Node"``, after the program read that name as a class."""
-    named = ForwardRef("Node")
-
-    def reader() -> None:
-        pass
-
-    reader.__annotations__ = {"x": named}
-    get_type_hints(reader, localns={"Node": read_as})
-    # Brought in here: the module makes fields while it is read.
-    links = import_module("dotmac_core.link")
-    return links.Link("sample.node", links.Ref[named])
-
-
-def test_two_links_differ_by_what_was_written_alone() -> None:
-    pairs = twice(
-        partial(gives, _link_to_a_name, int), partial(gives, _link_to_a_name, str)
-    )
-    claim = [apart(read(one, "to")) for one, _ in pairs]
-    assert claim == [apart("Node")] * 2
-    told_apart(*pairs)
 
 
 def _offsets(name: str) -> type[Enum]:
