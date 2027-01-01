@@ -54,6 +54,8 @@ The kinds, with settings, value and faults. Settings are named; `minimum` and `m
 - `datetime_field`: `DateTimeField(minimum, maximum)`, `datetime` whose `tzinfo` is `datetime.UTC` itself. `DateTimeFault`: `NotUtc`, `TooSmall`, `TooLarge`.
 - `boolean_field`: `BooleanField()`, `bool`, `BooleanFault`. `uuid_field`: `UuidField()`, `UUID`, `UuidFault`. `choice_field`: `ChoiceField(choices)`, a member of that `Enum`, `ChoiceFault`.
 
+A declaration is refused with `DefinitionError` if it takes an enumeration or a data class with a `cached_property`, read or not, or an enumeration with a name of a class that has one: what it keeps later could change a finished rule. Write a `property`, which is made anew each time.
+
 ## Fields that others add
 
 ```python
@@ -149,7 +151,7 @@ assert record_from(Counted, {"count": 1}) == Rejected((wrong,))
 
 - It doesn't store, read or write JSON or pickle, convert (`"3"` is no number), change a record into a new one, link records, know users, rights or tenants, keep definitions made from data, or decide who may add a field. `problems` is slow on very deep values.
 - For the type checkers the errors in `Refused` are `object`: use `match` or `isinstance`. `UnknownField` and `UnknownKind` repeat the given name, but `""` for a code that is no text. `rule` is English, not a code; messages may change.
-- With `from __future__ import annotations` only the type checkers see a wrong written type. They miss `name: Declared[str] = PREPARED`; the class refuses most, `tools/declarations.py` in the source the rest.
+- With `from __future__ import annotations` only the type checkers see a wrong written type. They miss `name: Declared[str] = PREPARED`; the class refuses most, `tools/declarations.py` in the source most of the rest. `RecordError` and `DefinitionError` can't be copied or pickled: in a worker process, catch them there, or use `record_from`.
 
 ## What is promised
 

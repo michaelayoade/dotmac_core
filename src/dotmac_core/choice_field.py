@@ -42,7 +42,7 @@ class ChoiceField[E: Enum](FieldType[E, ChoiceFault]):
             raise DefinitionError(
                 setting="choices", rule="must be an enumeration with choices"
             )
-        if not all(map(holds_only_fixed, kept)):
+        if not holds_only_fixed(kept):  # together: each is looked at once
             raise DefinitionError(
                 setting="choices", rule="must hold only what can't change"
             )

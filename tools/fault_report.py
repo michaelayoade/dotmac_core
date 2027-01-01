@@ -19,16 +19,22 @@ import pytest
 if TYPE_CHECKING:
     from collections.abc import Generator
 
-#: The environment names the file to write, the folder of the tests, and the
-#: test files to run first.
+#: The environment names the file to write, the folder of the tests, the test
+#: files to run first, and a file of the tests whose failed assertion counts.
 REPORT: Final = "FAULT_REPORT"
 TESTS: Final = "FAULT_TESTS"
 FIRST: Final = "FAULT_FIRST"
+COUNTS: Final = "FAULT_COUNTS"
 
 
 def _write(**said: object) -> None:
     with Path(os.environ[REPORT]).open("a", encoding="utf-8") as report:
         report.write(json.dumps(said) + "\n")
+
+
+def _counts(test: str) -> bool:
+    named = os.environ.get(COUNTS, "")
+    return bool(named) and test in Path(named).read_text("utf-8").split("\n")
 
 
 def pytest_collection_modifyitems(items: list[pytest.Item]) -> None:
@@ -109,6 +115,10 @@ def pytest_runtest_makereport(
             said=lines[0] if at and lines else call.excinfo.typename,
             at=at,
         )
+        # Nothing that comes after can outweigh it, so the run ends here, as
+        # with ``-x``: pytest tears everything down with this test.
+        if at and report.when == "call" and _counts(item.nodeid):
+            item.session.shouldfail = "an assertion that counts failed"
     elif report.when == "call":
         _write(phase="call", test=item.nodeid, kind="passed", said="")
     return report

@@ -231,10 +231,13 @@ UNITS: Final[dict[str, frozenset[str]]] = {
             "collections.abc",
             "dataclasses",
             "decimal",
+            "enum",
             "itertools",
             "types",
+            "uuid",
             "typing",
             "dotmac_core.fields",
+            "dotmac_core.unchangeable",
         }
     ),
     "dotmac_core.record": frozenset(
