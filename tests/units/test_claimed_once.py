@@ -490,3 +490,45 @@ def test_read_by_does_not_judge_whether_the_readers_kind_can_change() -> None:
     values = gives(values_of, gives(gives(declared, Told()), a=1))
     claim = gives(values.read_by, "a", Loose()) == 1
     assert claim
+
+
+class Interrupted(FieldType[int, str]):
+    """A kind during one of whose answers somebody presses Ctrl-C."""
+
+    def __init__(self, where: str, stop: BaseException) -> None:
+        self.where = where
+        self.stop = stop
+
+    def strike(self, where: str) -> None:
+        if self.where == where:
+            raise self.stop
+
+    @property
+    @override
+    def value_type(self) -> type[int]:
+        self.strike("value_type")
+        return int
+
+    @property
+    @override
+    def written_type(self) -> object:
+        self.strike("written_type")
+        return int
+
+    @override
+    def validate(self, value: object) -> Accepted[int] | Rejected[str]:
+        self.strike("validate")
+        return Accepted(value) if type(value) is int else Rejected(("no",))
+
+
+@pytest.mark.parametrize("where", ["value_type", "written_type", "validate"])
+def test_read_by_lets_out_the_very_exception_that_is_none(where: str) -> None:
+    values = gives(values_of, gives(gives(declared, Told()), a=1))
+    stop = KeyboardInterrupt()
+    out: list[BaseException] = []
+    try:
+        values.read_by("a", Interrupted(where, stop))
+    except (KeyboardInterrupt, TypeError) as raised:
+        out.append(raised)
+    claim = out == [stop]
+    assert claim, out
