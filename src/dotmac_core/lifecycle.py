@@ -134,7 +134,7 @@ def _field_of(doctype: AnyDocType, state: object) -> tuple[str, object]:
     raise DefinitionError(doctype.key, rule)
 
 
-def _check_moves[E: Enum](start: E, moves: tuple[Move[E, E], ...]) -> None:
+def _check_moves[E: Enum](start: E, moves: tuple[Move[E, E], ...], key: str) -> None:
     """Refuse moves that leave the states, or a code with two ends from one."""
     states = tuple(type(start).__members__.values())
     left: list[tuple[str, int]] = []
@@ -148,7 +148,12 @@ def _check_moves[E: Enum](start: E, moves: tuple[Move[E, E], ...]) -> None:
             raise DefinitionError(move.code, rule)
         way = (move.code, id(move.before))
         if way in left:
-            rule = f"must leave {_named(move.before)} once"
+            # Each move before this one added one way, so the places agree.
+            first = moves[left.index(way)].after
+            led = f"again to {_named(first)}"
+            if first is not move.after:
+                led = f"both to {_named(first)} and to {_named(move.after)}"
+            rule = f"must leave {_named(move.before)} once in {key}, not {led}"
             raise DefinitionError(move.code, rule)
         left.append(way)
 
@@ -188,7 +193,7 @@ class Lifecycle[E: Enum]:
             or not all(type(move) is Move for move in moves)
         ):
             raise DefinitionError(doctype.key, "must have a tuple of moves")
-        _check_moves(start, moves)
+        _check_moves(start, moves, doctype.key)
         object.__setattr__(self, "doctype", doctype)
         object.__setattr__(self, "state", name)
         object.__setattr__(self, "start", start)
