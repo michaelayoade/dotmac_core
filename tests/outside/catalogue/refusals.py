@@ -3,9 +3,6 @@
 Of a refusal only its type and `setting` are looked at. Those with a star in the
 definition are refused by `check_structures` alone too. Right after each refusal an
 earlier graph holds what it held before it.
-
-Two lines and one refusal wait for the next K07b, K08b and the repair of D-117:
-see the end of this file.
 """
 
 from dataclasses import dataclass
@@ -71,7 +68,7 @@ class TwoLinks(Record):
     position: Declared[int] = field(IntegerField(minimum=1))
 
 
-def two_owners(earlier: Graph, names: tuple[str, ...]) -> None:
+def refuse_two_owners(earlier: Graph) -> None:
     item = define("stock.item", 1, TwoLinks).doctype
     by_shelf = Owned(item, by=TwoLinks.shelf, order=TwoLinks.position)
     by_box = Owned(item, by=TwoLinks.box, order=TwoLinks.position)
@@ -81,12 +78,8 @@ def two_owners(earlier: Graph, names: tuple[str, ...]) -> None:
         composed(item, lending_claims.BOX),
         (by_shelf, by_box),
         (by_box,),
-        names,
+        ("stock.item.shelf", "stock.item.box"),
     )
-
-
-def refuse_two_owners(earlier: Graph) -> None:
-    two_owners(earlier, ("stock.item.shelf", "stock.item.box"))
     refused("two-owners")
 
 
@@ -166,23 +159,30 @@ def refuse_unknown_target(earlier: Graph) -> None:
     refused("unknown-target")
 
 
-def wrong_revision(earlier: Graph, names: tuple[str, ...]) -> None:
+def refuse_wrong_revision(earlier: Graph) -> None:
     later = define("stock.item", 2, stock.Item).doctype
-    stale = items_of_a_shelf()
-    current = Reverse(base.SHELF, "items", later, by=stock.Item.shelf)
     registry = composed(later)
+    item = stock.Item
+    # What says the old revision is named: a way back by its name,
+    stale_back = items_of_a_shelf()
+    back = Reverse(base.SHELF, "items", later, by=item.shelf)
     refuses(
         earlier,
         "stock.item",
-        lambda: Graph(registry, (stale,)),
-        lambda: Graph(registry, (current,)),
-        names,
+        lambda: Graph(registry, (stale_back,)),
+        lambda: Graph(registry, (back,)),
+        (SHELF_ITEMS,),
     )
-
-
-def refuse_wrong_revision(earlier: Graph) -> None:
-    # The structure that says the old revision is named: here a way back.
-    wrong_revision(earlier, (SHELF_ITEMS,))
+    # and an owned row by its link.
+    stale_rows = Owned(stock.ITEM, by=item.book, order=item.position)
+    rows = Owned(later, by=item.book, order=item.position)
+    refuses(
+        earlier,
+        "stock.item",
+        lambda: Graph(registry, (stale_rows,)),
+        lambda: Graph(registry, (rows,)),
+        ("stock.item.book",),
+    )
     refused("wrong-revision")
 
 
@@ -362,6 +362,7 @@ def check_linked_reference() -> None:
 
 
 def refuse_hidden_reference(earlier: Graph) -> None:
+    check_linked_reference()
     right = composed(item_of(LinkedReference))
     for record in (HiddenReference, HiddenOptional):
         wrong = composed(item_of(record))
@@ -375,13 +376,10 @@ def refuse_hidden_reference(earlier: Graph) -> None:
 
 
 def show_refusals(graph: Graph) -> None:
-    # WAITING for the next K07b: both links named in `str(error)`. Until then the
-    # setting is checked and no line is printed.
-    two_owners(graph, ())  # then: refuse_two_owners(graph)
+    refuse_two_owners(graph)
     refuse_owner_circle(graph)
     refuse_unknown_target(graph)
-    # WAITING for the next K08b: the structure with the old revision named.
-    wrong_revision(graph, ())  # then: refuse_wrong_revision(graph)
+    refuse_wrong_revision(graph)
     refuse_dangling_way_back(graph)
     refuse_conflicting_moves(graph)
     refuse_required_left_out(graph)
@@ -390,5 +388,4 @@ def show_refusals(graph: Graph) -> None:
     refuse_same_way_back(graph)
     refuse_two_ways_back(graph)
     refuse_way_back_is_field(graph)
-    # WAITING for the repair of D-117. Only the control runs until then.
-    check_linked_reference()  # then also: refuse_hidden_reference(graph)
+    refuse_hidden_reference(graph)
