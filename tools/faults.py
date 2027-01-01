@@ -64,6 +64,8 @@ CLEAN: Final = {
 PYTEST: Final = (
     *(sys.executable, "-m", "pytest"),
     *("-p", "no:cacheprovider", "-p", "fault_report"),
+    # Nobody reads a traceback, and writing a thousand takes longer than the tests.
+    "--tb=no",
 )
 #: First the quick run, which ends at the first failure. If that was a file that
 #: didn't load, all that do load are run too; each with the least seconds that it
@@ -305,6 +307,14 @@ def faults(text: str) -> Iterator[tuple[str, str]]:
 
 
 @dataclass(frozen=True, slots=True)
+class Took:
+    """How long one run took, and how long it might."""
+
+    seconds: float
+    limit: int
+
+
+@dataclass(frozen=True, slots=True)
 class Seen:
     """What a run showed, and the test that showed it."""
 
@@ -315,6 +325,8 @@ class Seen:
     said: str = ""
     #: The file and line of the assertion that failed, under ``tests``.
     at: str = ""
+    #: Each run that was made for it, in order.
+    runs: tuple[Took, ...] = field(default=(), compare=False)
 
 
 @dataclass(frozen=True, slots=True)
@@ -494,11 +506,17 @@ def _tail(text: str, made: Path) -> str:
 
 
 def _run(
-    path: Path, faulty: str, options: tuple[str, ...], seconds: int
+    path: Path,
+    faulty: str,
+    options: tuple[str, ...],
+    seconds: int,
+    *,
+    counts: frozenset[str] = frozenset(),
 ) -> tuple[list[dict[str, object]], int] | None:
     """Run the unit tests once, against a copy that holds ``faulty`` at ``path``.
 
     A run that stops at the first failure starts with the module's own files.
+    Any run ends after an assertion of a test in ``counts`` failed in its call.
     Give its report and exit code, or ``None`` if it ran too long.
     """
     with tempfile.TemporaryDirectory() as made:
@@ -509,6 +527,8 @@ def _run(
         shutil.copytree(SOURCE, copied, ignore=ignored)
         (copied / path.relative_to(SOURCE)).write_text(faulty, encoding="utf-8")
         report = Path(made) / "report"
+        counted = Path(made) / "counts"
+        counted.write_text("\n".join(sorted(counts)), encoding="utf-8")
         first = own_tests(path) if "-qx" in options else []
         try:
             ran = subprocess.run(
@@ -526,6 +546,7 @@ def _run(
                     "FAULT_REPORT": str(report),
                     "FAULT_TESTS": str(ROOT / "tests"),
                     "FAULT_FIRST": os.pathsep.join(first),
+                    "FAULT_COUNTS": str(counted),
                 },
                 capture_output=True,
                 timeout=seconds,
@@ -575,22 +596,26 @@ def outcome(path: Path, faulty: str, base: Baseline) -> Seen:
     or an expected failure, a timeout or a run without a report.
     """
     seen, earlier = Seen("no report"), None
+    took: tuple[Took, ...] = ()
     for options, least in RUNS:
         seconds = min(MOST, max(least, math.ceil(SLOWER * base.seconds)))
-        ran = _run(path, faulty, options, seconds)
+        began = monotonic()
+        ran = _run(path, faulty, options, seconds, counts=base.passed)
+        took = (*took, Took(round(monotonic() - began, 1), seconds))
         if ran is None:
-            return Seen("ran too long")
+            return Seen("ran too long", runs=took)
         seen = judged(*ran, base)
         if seen.outcome == NOTICED:
             if earlier and earlier.outcome in BROKEN:
                 first = f"{earlier.outcome}, {earlier.test}, {earlier.said}"
-                return replace(seen, said=f"{seen.said} | first run: {first}")
-            return seen
+                said = f"{seen.said} | first run: {first}"
+                return replace(seen, said=said, runs=took)
+            return replace(seen, runs=took)
         if seen.outcome == UNNOTICED:
             # A run that passes doesn't take back what an earlier one showed.
-            return earlier or seen
+            return replace(earlier or seen, runs=took)
         earlier = seen
-    return seen
+    return replace(seen, runs=took)
 
 
 def every() -> list[tuple[Path, str, str]]:
