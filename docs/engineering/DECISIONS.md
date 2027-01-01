@@ -509,6 +509,15 @@ Reconsider if a real program needs a kept result on a choice.
 
 Reconsider when the next five rows are assessed.
 
+**DEC-052 · 1 January 2027 · A module that adds fields stores them itself (K19b now, K09b later).** Authority: the coordinator, by the master roadmap. Evidence: two answers to the question of DEC-051, by a designer and by Codex; neither saw the other's, and both came to the same table and the same rule.
+
+- **Decided for 0.3: a `Module` with a non-empty `adds` has to say `stores=True`,** and is refused with the names of the DocTypes it adds to if it doesn't. The values stand in its own namespace. Nothing else of `Module`, `Adds` or the assembly changes. It is the safe choice whatever K09b finds: taking the rule away later breaks nobody, adding it later would break modules that were right. (CP03, CP07, DP39)
+- **Direction for K09b:** the module's own migrations make a table of its own, one row for each record of the other module, under the same tenant and ID. The other module's table and migrations never change because of it. Not chosen: a column made in the other's table by the one that adds (it breaks C16, and fails when the other comes later); one open column for all (an added link would be no reference in the database, DP13). (CP03, CP05, CP10)
+- **Second choice, if the first is refuted:** a column that the runner makes, worked out from the assembly.
+- **Tried before K09b is designed (DP02, DP10),** with two hand-made tables: can any reader get a record of one version with an added value of another? And: a record is deleted while the module that added to it is removed, a new one gets the same ID, and the module comes back; the old value may never appear. If no single rule of the store closes both on every road, the second choice is taken.
+- **C16 and the step that ties the rows together:** C16 speaks of a module's migrations; this step is the runner's own, and ordinary links between modules need it too. Whether that reading holds is judged at the design review of K09b, together with its rights, since it reads the IDs of all tenants.
+- **Still open, not decided here:** who keeps the definitions and values of a customer's own fields (D-086); the stored form (K09a).
+
 ## Recording a material choice
 
 The coordinator adds an entry when a decision affects multiple assignments, changes a shared contract or priority, introduces significant cost or risk, or needs an authorised decision. Link an existing decision record instead of repeating it. Give new entries the next unused DEC number. Preserve earlier entries and cross-link superseding decisions. Record a pending recommendation as pending. Do not treat it as permission to proceed.
