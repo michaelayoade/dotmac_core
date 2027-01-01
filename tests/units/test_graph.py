@@ -4408,8 +4408,8 @@ def test_g14_references_deeper_inside_a_value(state: str) -> None:
     kinds = (carrier, measure_point()) if there else (carrier,)
     made = graph(kinds, absent=absent)
     got = (links(made), inactive(made))
-    want: tuple[list[object], list[object]] = ([], [])
-    assert got == want
+    same = gives(lambda: got == ([], []))
+    assert same
 
 
 def test_link_at_alone() -> None:
@@ -4485,14 +4485,16 @@ def test_a_kind_is_asked_for_its_type_once() -> None:
     schema = gives(Schema, "One", (first,))
     kind = gives(lambda: first.value_type)
     assert kind is int
-    assert type(gives(first.validate, 2)) is Accepted
+    judged = gives(first.validate, 2)
+    assert type(judged) is Accepted
     longer = gives(schema.extended, "hr", gives(Schema, "Two", (first,)))
     (again,) = gives(longer.part, "hr")
     assert Typed().asked == ["value_type"]
     same = gives(lambda: (again == first, hash(again) == hash(first)))
     assert same == (True, True)
     got = (gives(repr, again), gives(lambda: again.value_type))
-    assert got == (gives(repr, first), int)
+    want = (gives(repr, first), int)
+    assert got == want
     added_one = gives(lambda: longer.members[1])
     told_of = gives(lambda: (added_one.key, added_one.value_type, added_one.default))
     assert told_of == ("hr.count", int, 1)
