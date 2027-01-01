@@ -89,6 +89,7 @@ ROWS = {
         "test_access_interrupted.py",
         "test_actor_withdrawal.py",
         "interleaved.py",
+        "test_interleaved_walk.py",
         "test_actor_interleaved.py",
         "promise_parts.py",
         "test_actor_host.py",
