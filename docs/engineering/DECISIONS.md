@@ -489,6 +489,15 @@ The wheel of 0.1 doesn't wait for the last two. The three sentences for [TRUST.m
 
 Reconsider if a real program needs a kept result on a choice.
 
+**DEC-050 · 1 January 2027 · The master roadmap answers the questions; the access tests get their last step (K11a, K11b).** Authority: the owner, of this day: all questions are answered with the master document. That covers the question which DEC-045 and DEC-047 had sent to the owner. What the roadmap itself reserves for the owner stays reserved.
+
+- **Decided: build what the trial showed,** both calls halfway at once, and one test for each of the two mistakes that passed it: a clock for each caller, and two gates of one issuer after a refusal. It corrects the cause that was found (DP12), is the smallest step that closes what is known to be open (DP03), and was tried before it is built (DP10).
+- **Not chosen: waiting until 0.4.** It would leave tests in place of which we know that they miss 30 of the 43, while the better ones are ready. Nothing of 0.1 or 0.2 waits for this work, and those go first wherever they need the same people or machines (DP08).
+- **Accepted when,** as DEC-047 has it: all 43 and every earlier mistake noticed on both versions; every question to the host noticed when altered; the full run green within its limits; the exact candidate independently reviewed. A wrongful access that somebody shows by a concrete example still blocks (DP13).
+- **The end is fixed (DP19):** this is one step. If one of the 43 still passes after it, K11a and K11b stay reopened until 0.4 is worked on, with the figures in their evidence. Nobody begins another round before that.
+- **The check of the source** (`keeps_nothing.py`) refused 7 of 10 honest changes and isn't accepted. It is taken out in the same change, but only if the new tests notice all that it alone had noticed (DP34). The slow tests stay until that has been shown.
+- **Before the code,** somebody other than the builder writes down for the two new tests what must happen, what mustn't, and which wrong program each must catch.
+
 ## Recording a material choice
 
 The coordinator adds an entry when a decision affects multiple assignments, changes a shared contract or priority, introduces significant cost or risk, or needs an authorised decision. Link an existing decision record instead of repeating it. Give new entries the next unused DEC number. Preserve earlier entries and cross-link superseding decisions. Record a pending recommendation as pending. Do not treat it as permission to proceed.
