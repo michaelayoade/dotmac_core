@@ -13,7 +13,7 @@ from enum import Enum, EnumType, Flag, IntEnum, IntFlag, StrEnum, auto
 from functools import cached_property, partial
 from itertools import product
 from pickle import dumps, loads
-from typing import Self, override
+from typing import ClassVar, Self, override
 from uuid import UUID
 from weakref import proxy
 
@@ -146,16 +146,35 @@ def test_every_value() -> None:
     assert not wrong, wrong[:3]
 
 
+#: How often a value that holds itself may be asked, before the walk is stopped.
+PATIENCE = 100
+
+
+@dataclass(frozen=True)
+class Circle(Frozen):
+    """Stops who asks it for ever, so that a walk without end fails."""
+
+    asked: ClassVar[list[str]] = []
+
+    @override
+    def __getattribute__(self, name: str) -> object:
+        Circle.asked.append(name)
+        if len(Circle.asked) > PATIENCE:
+            raise RuntimeError(name)
+        return super().__getattribute__(name)
+
+
 def test_a_value_that_holds_itself_and_one_that_changes() -> None:
     wrong = []
     for label, place in product(("list", "int"), range(3)):
         parts: list[object] = [1, 1, 1]
-        whole = Frozen(*parts)
+        whole = Circle(*parts)
         for name in ("one", "two", "three"):
             object.__setattr__(whole, name, whole)
         names = ("one", "two", "three")
         for turn in (label, "int", "list", "int"):
             object.__setattr__(whole, names[place], ALL[turn]())
+            Circle.asked.clear()
             if gives(cannot_change, whole) is not (turn == "int"):
                 wrong.append((label, place, turn))
     assert not wrong, wrong

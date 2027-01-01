@@ -405,6 +405,28 @@ Review: at the designs' acceptance and at the verdict on 0.2.
 - **The designs of K19a and K19b are accepted** in this form, `f4f5a3f`. Building waits for 0.2 (DEC-040). Whoever reviews the code tries to find a tenth road, since the trial so far is the author's own.
 - **K08b names who said an old revision,** also where the DocType isn't there, and asks a kind for its type once. Confirmed as written. (DEC-043, 4)
 
+**DEC-045 · 1 January 2027 · Access tests are judged by a complete table, not by the last finds (K11a, K11b; then K12a).** Authority: the coordinator, by the master roadmap and DEC-035. Evidence: the access reviewer at `2466441`.
+
+- **K11a and K11b aren't accepted.** All 50 earlier mistakes of the reviewer are noticed, but of 22 new ones 15 that let somebody in wrongly passed, 9 in K11a and 6 in K11b. Twelve of them passed the longer tests of `ff1de46` too, which the reviewer had accepted. The program is right. A missed wrongful access stops the row. (DP13, DP34, DEC-035)
+- **The cause is the method:** each round repaired the kinds that were found, and the next one found others. So somebody who knows neither the tests nor the finds derives from the program every value that a judgement reads, applies fixed rules of how it can go wrong to each, and plants each place by a script. What is complete is then decided by the program and not by the builder. (DP04, DP25)
+- **Ready when** every row of the table that lets somebody in, all earlier mistakes and the 15 are noticed on both versions, and the access reviewer finds the table complete and, in one closing check, no new wrongful access that passes. If one does, there is no further round: the rows go to the owner with the figures. (DP19)
+- **Time:** the whole unit tests are measured before and after on the same machine; the full run has to fit GitHub's limit before anything is joined. (D-113)
+- K12a gets its tests by the same kind of table.
+
+**Outcome, the same day, at `6d49229`: not accepted, with the owner.** All 525 rows of the table are noticed on both versions, the 408 that let somebody in among them, and the 19 older mistakes that pass are harmless. The closing check planted 60 new ones: 48 noticed, 12 that let somebody in passed, 7 in K11a and 5 in K11b. The program is right.
+
+- Nine of the 12 add the same thing that the program doesn't have: a memory of the module, in which one call can find what another left. They differ only in how it's used. The longest access tests, those that overlap two calls at each instruction, look for the effects of such a memory and can't list them all.
+- Three pass an altered issuer on to `ended`. The table called that impossible, wrongly.
+- Proposed to the owner: forbid the cause by a check of the source, that these two modules keep nothing between two calls, and add what each question to the host is asked with; then accept without another open search, with what isn't proven said in the evidence. Nothing of 0.1, 0.2 or 0.3 depends on these rows; they belong to 0.4.
+
+**DEC-046 · 1 January 2027 · The named limits of Core 0.1, each judged by TRUST.md.** Authority: the coordinator, by the master roadmap and the owner's page TRUST.md. Evidence: the final reviewer tried all 138 sentences of the papers of 0.1 that name a limit: 109 stay, 16 are texts, 13 were for the program.
+
+- **A limit is no licence.** A sentence that says "not looked into" doesn't take back a promise; TRUST.md decides, and a fault of its kinds 1 to 3 is repaired before acceptance. (DP13)
+- **Repaired in the program, at two causes and not at each place:** a choice is judged by one rule wherever it stands (D-119, D-120, and D-118 with them), and everything that a kind carries is compared (D-121). (CP02, CP03, CP05)
+- **Five of the 13 stay as they are: types written as text,** as with `from __future__ import annotations`. The owner's plan for K05.1 says, after TRUST.md: keep existing deferred-annotation limits explicit, and refuse a wrong type "wherever the actual annotation is available". The start page says it; both type checkers refuse such a program. Refusing every written text would shut out programs that use that import. (DP19)
+- **The texts are corrected,** the worst first: a kind of somebody else's decides what is right inside its values. Three of them are sentences of TRUST.md and are the owner's.
+- D-122, errors that can't be copied, is named on the start page and repaired after 0.1.
+
 ## Recording a material choice
 
 The coordinator adds an entry when a decision affects multiple assignments, changes a shared contract or priority, introduces significant cost or risk, or needs an authorised decision. Link an existing decision record instead of repeating it. Give new entries the next unused DEC number. Preserve earlier entries and cross-link superseding decisions. Record a pending recommendation as pending. Do not treat it as permission to proceed.
