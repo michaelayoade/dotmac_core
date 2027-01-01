@@ -182,6 +182,10 @@ Run B and C concurrently when their inputs are fixed. A required result remains 
 
 Apply the [speed and risk decisions](docs/engineering/README.md#speed-and-risk-decisions). Work in parallel where inputs and ownership are clear. Prepare only independent parts where a dependency is unresolved. Sequence conflicting writes. Stop only the affected action when evidence or authority is missing. Never reduce the required proof to meet a date.
 
+**Apply a light [Theory of Constraints](https://www.tocinstitute.org/five-focusing-steps.html) loop to improve flow.** Map the path from ready assignment to independently verified acceptance. Record elapsed time and separate active work, queue wait, test wait, review wait, integration and rework. Until a service is deployed, use time to verified acceptance, number of independently accepted components or sets per period, rework, escaped defects and measured cost; do not use deployment frequency as a proxy. Once a service is operating, use the relevant [DORA delivery and instability measures](https://dora.dev/guides/dora-metrics/) for that service.
+
+At the weekly review, identify the current constraint from those observations, make sure it has ready inputs and prompt review, and align parallel work so it feeds or clears that constraint. Within current recovery limits and assigned scope, choose one reversible improvement, such as smaller change batches, early focused feedback, removing a repeated run with valid evidence reuse, or reducing a test or integration wait. Keep all acceptance gates. Compare the same measures on a comparable next set, then check whether the constraint moved. Use the existing [five-assignment pilot](docs/engineering/PILOT.md); do not create another report or cap agent count as a substitute for this measurement.
+
 ### Decision hierarchy
 
 First exclude options that exceed authority or breach mandatory safeguards. Compare remaining options in the following order. A lower priority cannot justify violating a higher one. If no option meets all binding constraints, record the conflict and escalate it.
