@@ -600,6 +600,15 @@ Apply these as mandatory pass/fail criteria in Gate 2 and at every later depende
 - **Before it is relied on:** somebody independent compares the old and the new tool on the same faults, and shows that a file in no part or in two, an empty part, a fault that only the last part notices, a part that hangs and a control that fails in one part are each seen. It joins with the access rows; Core 0.1 keeps the tool it is being qualified with. (DP08, DP29)
 - **Prevention:** a join that makes the unit tests slower is timed on GitHub's own runner before its full run, not on one computer.
 
+**DEC-060 · 1 January 2027 · Core 0.1 is qualified internally, and 0.2 is next (the review that DEC-040 asks for).** Authority: the coordinator, by the master roadmap (DEC-050). Evidence: [the page of 0.1](../releases/0.1-evidence.md) and the conformity check. It holds with the merge of the pull request that brings that page to `main`; before that it is a proposal.
+
+- **Qualified: commit `a59f791`, wheel `c79da7af854e5d06c4e8ffeca11e70042d865ff27a06b21b706826ac3f576291`.** All seven lines are met for that one commit and digest. `main` may move on; a repair of 0.1 starts from its commit. (DP13, DP17, DP32)
+- **Nothing is published by it.** The place, the name, the account, the question of the rights and a tried way to upload and withdraw stay the owner's. (DP36)
+- **Line 6 means private addresses.** The address of the public source repository may stand on the start page. (DP37)
+- **0.2 may now join `main`, row by row, each once accepted: K07b first, then K08b,** each in a pull request of its own. It qualifies when every row is accepted and its consumer demonstrates it. Then its definition, consumer and wheel. (DEC-036, DEC-040, DP39)
+- **Access (K11a, K11b) joins after 0.2 is qualified** (DEC-057), with the fault tool in five parts (DEC-059); K12a after that (DEC-041).
+- **K19a and K19b stay papers until K11a and K11b are accepted again** (DEC-028, 1). Their papers get the independent reading meanwhile. K17a stays paused. (DP08, DP11)
+
 ## Recording a material choice
 
 The coordinator adds an entry when a decision affects multiple assignments, changes a shared contract or priority, introduces significant cost or risk, or needs an authorised decision. Link an existing decision record instead of repeating it. Give new entries the next unused DEC number. Preserve earlier entries and cross-link superseding decisions. Record a pending recommendation as pending. Do not treat it as permission to proceed.
