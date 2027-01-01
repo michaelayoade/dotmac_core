@@ -4,7 +4,6 @@ from collections.abc import Callable, Iterator, Mapping, MutableMapping
 from contextlib import suppress
 from dataclasses import KW_ONLY, dataclass
 from dataclasses import field as part
-from threading import RLock
 from types import MappingProxyType
 from typing import (
     Final,
@@ -45,13 +44,8 @@ from dotmac_core.unchangeable import (
 from dotmac_core.values import Holder, Value, Values
 
 _NONE_WRITTEN: Final[Mapping[str, object]] = MappingProxyType({})
-#: Held while a class that was judged writes on its declarations. No kind, default,
-#: comparison or ``repr`` is called under it; a finalizer can run there at any
-#: instruction, and it may take the lock again.
-_WRITING: Final = RLock()
-#: The declarations of the classes that are being written, the outermost first.
-_BEING_WRITTEN: Final[list[tuple[tuple[object, "Member"], ...]]] = []
-
+#: Gives the claim of a declaration, which is no part of what it says.
+_claim_of: Final[Callable[[object, str], dict[str, object]]] = getattr
 #: Python puts this on ``Record`` after making it, for the type checkers only.
 _TOLD_TO_CHECKERS: Final = "__dataclass_transform__"
 
@@ -94,9 +88,7 @@ def check_kind(name: str, kind: object) -> Said:
     if not makes_unchangeable(value_type):
         raise DefinitionError(name, "must have values that can't change")
     written = _asked(name, lambda: kind.written_type)
-    if needs_brackets(written) or not (
-        written is value_type or before_brackets(written) is value_type
-    ):
+    if needs_brackets(written, value_type):
         raise DefinitionError(name, "must be written as its own type")
     basic = _asked(name, lambda: kind.basic)
     if basic is not kind and not (_is_field(basic) and is_fixed_as_declared(basic)):
@@ -398,45 +390,26 @@ def _members(body: dict[str, object]) -> Iterator[tuple[object, Member]]:
         yield one, member
 
 
-def _used(
-    declared: tuple[tuple[object, Member], ...],
-    outer: list[tuple[tuple[object, Member], ...]],
-) -> list[Member]:
-    """Give the members whose declaration is used: written on, or being written."""
-    held = [found for one in outer for found, _ in one]
-    return [
-        member
-        for found, member in declared
-        if part_of(found, "_of") is not None or any(found is other for other in held)
-    ]
-
-
 def _write_on(declared: tuple[tuple[object, Member], ...]) -> None:
     """Write on the declarations of a class, on all of them or on none.
 
     A declaration may have been used since it was looked at: by a class made while
-    its kind was asked, or in another thread.
+    its kind was asked, or in another thread. Each is claimed with one step that
+    Python can't interrupt, so nothing is held that a fork or a signal could leave
+    behind. Nothing is written before all are claimed.
     """
-    with _WRITING:
-        try:
-            # Listed before it is asked: a class made from here on is refused, and one
-            # made before has written. So it is right wherever a finalizer comes in.
-            _BEING_WRITTEN.append(declared)
-            # A function of its own, so don't fold it back: a comprehension inside
-            # a ``try`` can let a signal handler's exception skip ``with`` on 3.13.
-            used = _used(declared, _BEING_WRITTEN[:-1])
-            if not used:
-                # All are used before a name is dropped, which may run a finalizer.
-                for declaration, member in declared:
-                    object.__setattr__(declaration, "_of", member.value_type)
-                for declaration, member in declared:
-                    object.__setattr__(declaration, "name", member.name)
-                return
-        finally:
-            # No call in here, so that nothing can come between.
-            if _BEING_WRITTEN and _BEING_WRITTEN[-1] is declared:
-                del _BEING_WRITTEN[-1]
-    raise DefinitionError(used[0].name, "must not be used a second time")
+    mark = object()
+    for at, (declaration, member) in enumerate(declared):
+        if _claim_of(declaration, "_claim").setdefault("by", mark) is not mark:
+            # Only the marks of this class are taken back: it has used nothing.
+            for own, _ in declared[:at]:
+                del _claim_of(own, "_claim")["by"]
+            raise DefinitionError(member.name, "must not be used a second time")
+    # All are used before a name is dropped, which may run a finalizer.
+    for declaration, member in declared:
+        object.__setattr__(declaration, "_of", member.value_type)
+    for declaration, member in declared:
+        object.__setattr__(declaration, "name", member.name)
 
 
 class _Definition(type):

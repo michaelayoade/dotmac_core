@@ -129,6 +129,8 @@ def shown(name: object) -> str:
 # The same function, with a result that has to be looked at before it is used.
 _part_of: Final[Callable[[object, str, object], object]] = getattr
 _CLASS: Final[type[object]] = type
+#: Stands where ``needs_brackets`` isn't asked about one type.
+_ANY_TYPE: Final = object()
 _types: Final[Callable[[object, str, tuple[()]], tuple[object, ...]]] = getattr
 
 
@@ -184,13 +186,19 @@ def _read_through(written: object) -> None:
             waiting += _between(one, "__args__") or ()
 
 
-def needs_brackets(kind: object) -> bool:
-    """Say whether a type doesn't tell what is inside its values."""
+def needs_brackets(kind: object, of: object = _ANY_TYPE) -> bool:
+    """Say whether a type doesn't tell what is inside its values.
+
+    With ``of``, also say whether it is a type other than ``of``: what a kind writes
+    is its own type, for a declaration and for ``Values.read_by`` alike.
+    """
     try:
         _read_through(kind)
-        return _says_too_little(kind)
+        if _says_too_little(kind):
+            return True
     except ReferenceError:  # it says no type
         return True
+    return of is not _ANY_TYPE and not (kind is of or before_brackets(kind) is of)
 
 
 def _says_too_little(kind: object) -> bool:
