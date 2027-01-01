@@ -1,0 +1,23 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "outside-catalogue"
+version = "0.0.1"
+requires-python = ">=3.12"
+dependencies = ["dotmac-core"]
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/outside_catalogue"]
+
+# The files for K07b and K08b are left out of both checks until their modules exist.
+[tool.mypy]
+strict = true
+mypy_path = "src"
+exclude = ['_k07b\.py$', '_k08b\.py$', 'refused/']
+
+[tool.pyright]
+typeCheckingMode = "strict"
+extraPaths = ["src"]
+exclude = ["**/*_k07b.py", "**/*_k08b.py", "refused", "**/.*"]
