@@ -14,11 +14,12 @@ from inspect import currentframe
 from itertools import product
 from operator import contains, eq, ne
 from types import FrameType
-from typing import ClassVar, final, override
+from typing import ClassVar, cast, final, override
 from uuid import UUID, SafeUUID
 
 import pytest
 from apart import apart, gives, several
+from builtin_exceptions import exception_classes, made
 
 #: The two large worlds ask once; what a kind breaks is asked twice in the others.
 from fixed import again, read
@@ -622,6 +623,22 @@ class Strict:
 
 
 @dataclass(frozen=True)
+class Picky:
+    """A box that raises the very exception it was told.
+
+    For what is no number; or, where told so, for a number, its own part, alone.
+    """
+
+    part: object = 1
+    raised: ClassVar[Exception] = RuntimeError()
+    on_its_own: ClassVar[bool] = False
+
+    def __post_init__(self) -> None:
+        if (type(self.part) is int) is Picky.on_its_own:
+            raise Picky.raised
+
+
+@dataclass(frozen=True)
 class Short:
     """A box with a length of zero."""
 
@@ -685,6 +702,45 @@ def test_only_the_ordinary_refusals_of_a_class_are_taken() -> None:
         partial(problems, Whole(Aside), good=(), wrong=()),
     )
     Strict.how = TypeError
+    others = tuple(_other_builtin_exceptions())
+    # The class is asked at two places: when it makes the whole again as it is,
+    # and when it makes it with something else inside.
+    for raised, on_its_own in product(others, (False, True)):
+        got = _what_comes_out(raised, on_its_own=on_its_own)
+        where = (type(raised), on_its_own, got)
+        if isinstance(raised, StopIteration):
+            # The parts are tried in a generator, and Python says it there so.
+            said_so = (type(got), str(got))
+            assert said_so == (RuntimeError, "generator raised StopIteration"), where
+            assert getattr(got, "__cause__", None) is raised, where
+        else:
+            assert got is raised, where
+    asked = {type(raised) for raised in others}
+    needed = {OSError, NotImplementedError, RecursionError, ImportError, EOFError}
+    assert needed | {RuntimeError, StopIteration} <= asked, needed - asked
+
+
+def _what_comes_out(raised: Exception, *, on_its_own: bool) -> Exception | None:
+    """Give what ``problems`` raises where a class raises it; nothing if lines."""
+    Picky.raised, Picky.on_its_own = raised, False
+    good = Picky()
+    Picky.on_its_own = on_its_own
+    call = partial(problems, Whole(Picky), good=(good,), wrong=(None,))
+    got: Exception | None = None
+    try:
+        call()
+    except Exception as out:  # noqa: BLE001  # which one it is, is asserted
+        got = out
+    return got
+
+
+def _other_builtin_exceptions() -> Iterator[Exception]:
+    """Make one of each built-in exception class that is no ordinary refusal."""
+    refusals = (ArithmeticError, AssertionError, AttributeError, LookupError)
+    ordinary = (*refusals, ReferenceError, TypeError, ValueError)
+    for of in exception_classes():
+        if issubclass(of, Exception) and not issubclass(of, ordinary):
+            yield cast("Exception", made(of))
 
 
 @final
