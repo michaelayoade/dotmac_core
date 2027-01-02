@@ -907,6 +907,7 @@ def test_p5_an_interrupt_from_a_comparison_comes_out() -> None:
 @dataclass(frozen=True)
 class Reads:
     held: Part
+    beside: int = 0  # something else can go here, the gone part staying
 
     def __post_init__(self) -> None:
         len(self.held)
