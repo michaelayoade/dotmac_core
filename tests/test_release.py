@@ -742,6 +742,16 @@ CHANGED: dict[str, tuple[str, tuple[tuple[str, str], ...], str]] = {
         (("def read_by[", "def fetch_by["),),
         "values.Values.read_by",
     ),
+    "a parameter of 0.2": (
+        "registry",
+        (("def find(self, key: object)", "def find(self, key: object, /)"),),
+        "registry.Registry.find(",
+    ),
+    "a type of a union of 0.2": (
+        "structure",
+        (("type Structure = Owned | Tree | Reverse", "type Structure = Owned | Tree"),),
+        "structure.Structure = ",
+    ),
 }
 
 
