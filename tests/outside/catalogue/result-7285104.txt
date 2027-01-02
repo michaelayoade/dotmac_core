@@ -1,0 +1,50 @@
+Outside catalogue consumer on the repaired trial wheel of 7285104 (a trial, not a release).
+PROVISIONAL: K08b is not yet accepted. Synthetic data only.
+Wheel SHA-256 4db38768595fa3237ad3ad95b62d79d3c6780d3d54b1e9fe0e403e2b0f55f8d2, same before and after.
+Consumer: commit 468bac7 (cases sharpened after the independent review; expectations in
+82de81f, before them). The whole of this page was run again on it. src is unchanged.
+
+The proof of the installed package is now proof.py beside this file. app.py, recovery.py,
+check.py and the page examples ran through it: dotmac-core 0.0.1, under the environment's
+site-packages, installed from that digest (pip's own record of the file), 32/32 files equal
+to the wheel's, no loaded module of dotmac_core from elsewhere, no machine path in a line.
+It refuses (shown on both versions): another wheel, PYTHONPATH, MYPYPATH, an empty stand-in
+package beside the programs. Both checkers read dotmac_core from site-packages only.
+The planted faults ran in the same environments, from copies of the consumer.
+
+Job 2 (expected = seen on 3.12.15 and on 3.13.16)
+  not-there          refused, setting stock.crate, names it; crate registered: accepted
+  other-class        refused, setting stock.item; way back and owned row named; twins accepted
+  conflicting-moves  refused, setting pick; names lending.loan, REQUESTED and the targets in
+                     the order of the moves, no third; renamed move accepted.
+                     (failed on f3ca7ab; holds now)
+  sharpened          OtherItem has the four fields of Item, so only the class differs: refused
+                     as before. OUT left twice: names OUT, then RETURNED, LOST. Targets OUT,
+                     OUT, CANCELLED: names OUT, not CANCELLED. Seen as expected on both.
+
+                                          3.12.15    3.13.16    earlier
+rows shown                                10/10      10/10      10/10
+refusals with corrected twins             15/15      15/15      13/13 (two new since)
+the same with src on the path             10, 15     10, 15     10, 13
+wrong uses refused, mypy and pyright      24/24      24/24      24/24
+graphs recovered after a refusal          13/13      13/13      11/11 (two new since)
+recovery mutant fails                     yes        yes        yes
+planted faults, first list                14/14      14/14      14/14
+planted faults, second list               5/5        5/5        5/5
+planted faults of job 2                   16/16      16/16      13/13, plus 3 new
+stand-in texts for conflicting-moves      14/14      14/14      12/12 (2 hold, now 12 fail)
+two checker controls (marked lines)       fail       fail       fail
+page examples run and type-check          yes        yes        yes
+
+What a reader of the public pages alone does not find
+  - How a state is named in a refusal. The wheel says the member's name (REQUESTED); the
+    0.2 page says "the state" and shows no such refusal.
+  - The wheel carries no page: its metadata has a summary only. The pages read here are
+    release/README.md and docs/releases/0.2-page.md of the repository at 7285104.
+  - Whether a state that takes no part is not named. The page lists who is named and says
+    only of a third move that it is not. So no case here asks that REQUESTED is left
+    unnamed when OUT is left; the case asks for OUT, with targets that are not OUT.
+Not shown by this run: that a mistake inside the package is caught. The plants change the
+consumer or stand in for Lifecycle; the author of these cases has no source.
+Pages and the four answers on states, order, not-there and a target said twice: no
+contradiction.

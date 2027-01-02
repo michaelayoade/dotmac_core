@@ -1,0 +1,44 @@
+Outside catalogue consumer on the trial wheel of f3ca7ab (a trial, not a release).
+Wheel SHA-256 3f1d88595b903b3fb157f70bf67eebf14446df2e3606fd0e0cbe794ee101ce23, same before and after.
+Consumer: commit 900e687, unchanged; no case, mark or expectation was edited.
+
+Environments, fresh for each version:
+  run    dotmac-core, outside-catalogue, pip
+  check  the same, with mypy 2.5.0 and pyright 1.1.414
+  old    as check, with the wheel of ac373d0 (9ce1e6aa...), for the comparison
+
+                                         3.12.15    3.13.16    earlier (ac373d0)
+rows shown                               10/10      10/10      10/10
+refusals, each with its corrected twin   13/13      13/13      13/13
+the same with src on the path            10, 13     10, 13     10, 13
+wrong uses refused, mypy                 24/24      24/24      24/24
+wrong uses refused, pyright              24/24      24/24      24/24
+graphs recovered after a refusal         11/11      11/11      11/11
+recovery mutant fails                    yes        yes        yes
+planted faults, first list               14/14      14/14      14/14 (3.12 then)
+planted faults, second list              5/5        5/5        5/5
+two checker controls (marked lines)      fail       fail       fail (3.12 then)
+page examples run and type-check         yes        yes        yes
+
+The installed package was the one tested: every module of dotmac_core and outside_catalogue
+that app.py and recovery.py loaded came from site-packages; both checkers read dotmac_core
+from there; the installed files equal the wheel's, 32 of 32. The planted faults run from
+copies of the consumer with its own src first, as before.
+
+Differences: none. The same consumer on both wheels, on both versions: output of app.py and
+recovery.py, the 26 refusal texts, and every message of both checkers on wrong.py are equal.
+
+What this does not show about the repair. No case here reaches the areas that changed: the
+consumer never calls read_by, has no kind that contradicts itself and never uses the
+declarations of a refused class again ("twice-there" is about a DocType in a registry).
+
+Papers from ac373d0 to f3ca7ab that no case here tests (K07b, K08b: unchanged):
+  K04     "A class that is refused has used nothing: its declarations serve another class."
+          A class stopped from outside while written may leave that body unusable.
+  K04     Where equal kinds answered differently, record_from and part_of tell the schemas
+          apart; == does not.
+  K05.1b  read_by asks the kind as a declaration does and refuses with TypeError what a
+          declaration refuses as not "written as its own type"; null asks nothing.
+  K05.1c  make that gives no field is a DefinitionError.
+  start page  a kind that contradicts itself: DefinitionError when declared, TypeError in read_by.
+Page examples: start page of f3ca7ab, 0.2 page of work/release-0.2 at 9eaef5c.
