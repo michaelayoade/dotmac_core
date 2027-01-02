@@ -8,6 +8,7 @@ from typing import Final
 from dotmac_core.fields import (
     MISSING,
     Accepted,
+    Caught,
     DefinitionError,
     FieldType,
     IsMissing,
@@ -28,6 +29,7 @@ _ORDINARY: Final = (
     AssertionError,
     AttributeError,
     LookupError,
+    ReferenceError,  # something that the value holds is gone
     TypeError,
     ValueError,
 )
@@ -211,6 +213,14 @@ def _unheard[T, F](answer: Accepted[T] | Rejected[F] | NoAnswer) -> str:
     return _unfit(answer.errors) if isinstance(answer, Rejected) else ""
 
 
+def _is_unchanged(answered: object, value: object) -> bool:
+    """Say whether a good value came back as it was; not where a part is gone."""
+    try:
+        return is_same(answered, value)
+    except ReferenceError:  # a gone part can't be compared
+        return False
+
+
 def _good_problems[T, F](
     kind: FieldType[T, F], value: T, named: tuple[type[object], ...]
 ) -> Iterator[str]:
@@ -219,7 +229,7 @@ def _good_problems[T, F](
         yield _told(answer)
     elif isinstance(answer, Rejected):
         yield "refused"
-    elif not is_same(answer.value, value):
+    elif not _is_unchanged(answer.value, value):
         yield "changed"
     elif not cannot_change(answer.value):
         yield "can change"
@@ -253,6 +263,13 @@ def _needless(
         else:
             continue
         yield f"named in not_made_again, but {why}: {of.__qualname__}"
+
+
+def _is_refusal(answer: object, fault: object) -> bool:
+    """Say whether it is that refusal; a fault that raises when compared isn't."""
+    with Caught():
+        return answer == Rejected((fault,))
+    return False
 
 
 def _wrong_problem[T, F](kind: FieldType[T, F], value: object) -> str:
@@ -302,7 +319,7 @@ def problems[T, F](
         # Said first: comparing would ask a class of its own.
         elif isinstance(answer, Rejected) and (said := _unfit(answer.errors)):
             found.append(f"{name}: {said}")
-        elif answer != Rejected((fault,)):
+        elif not _is_refusal(answer, fault):
             found.append(f"{name}: {type(fault).__name__} is expected")
     for number, one in enumerate(good, 1):
         said_of = _good_problems(kind, one, not_made_again)

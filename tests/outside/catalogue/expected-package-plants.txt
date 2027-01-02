@@ -1,0 +1,21 @@
+Mistakes planted in a copy of the installed package, written down with what is expected
+before any of them was planted or run. Each is something a user of the page would suffer.
+
+name                     the mistake                                       expected to be noticed by
+needs-ignored            a move is made though its needs are not met       lifecycle
+one-need-only            Blocked names only the first missing need         NOTHING (no case misses two)
+wrong-move-fault         a move from elsewhere is said to be unknown       lifecycle
+version-stays            next() gives the same version number again        identity
+unknown-names-dropped    record_from silently drops an unknown name        identity
+inactive-dropped         links to an absent module vanish without a word   left-out, never-seen
+misspelt-is-absent       a target in no module counts as absent            unknown-target
+pointing-to-short        pointing_to leaves out one link                   links
+way-back-unprefixed      a way back of another module loses its prefix     links, left-out
+graphs-all-equal         two graphs that differ compare equal              NOTHING (equal ones only)
+find-raises              find raises KeyError for an unknown key           authors
+constraint-lost          constraints_of leaves out one limit               types
+names-lost               str(error) no longer names who takes part         refusals that name others
+check-alone-accepts      check_structures alone accepts everything         two-owners, owner-circle,
+                                                                           same-way-back, two-ways-back
+tenant-field-taken       a record with a field tenant makes a DocType      NOTHING (no case)
+start-not-default        a lifecycle takes a start that is not the default NOTHING (no case)

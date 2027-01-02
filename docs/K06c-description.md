@@ -32,7 +32,7 @@ A `Member` (K04) is the description of a field already. Nothing of it is copied:
 |---|---|
 | name, and name in the whole schema | `name`, `key` |
 | who added it | `source`, `""` for the record itself |
-| type | `written_type`, `value_type` |
+| type | `written_type`, `value_type`, both without `\| None`: `takes_null` says that |
 | required, may be null, default | `required`, `takes_null`, `default` |
 | length, range, digits, choices | `constraints_of(member)` |
 | key and revision of the DocType | `about.doctype` |
@@ -96,8 +96,8 @@ K06b (`BESIDE`, `check_doctype`), K06a, K05.1a (`cannot_change`), K04.
 
 ## Tests
 
-`tests/units/test_description.py`, `tests/typing_description.py`,
-`tests/refused/description_wrong.py`
+`tests/units/test_description.py`, `tests/units/test_description_first_use.py`,
+`tests/typing_description.py`, `tests/refused/description_wrong.py`
 
 | Must succeed | |
 |---|---|

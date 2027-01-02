@@ -603,9 +603,11 @@ Apply these as mandatory pass/fail criteria in Gate 2 and at every later depende
 **DEC-060 · 1 January 2027 · Core 0.1 is qualified internally, and 0.2 is next (the review that DEC-040 asks for).** Authority: the coordinator, by the master roadmap (DEC-050). Evidence: [the page of 0.1](../releases/0.1-evidence.md) and the conformity check. It holds with the merge of the pull request that brings that page to `main`; before that it is a proposal.
 
 - **Qualified: commit `a59f791`, wheel `c79da7af854e5d06c4e8ffeca11e70042d865ff27a06b21b706826ac3f576291`.** All seven lines are met for that one commit and digest. `main` may move on; a repair of 0.1 starts from its commit. (DP13, DP17, DP32)
+- **Suspended, 2 January 2027.** K05.1a is reopened by [D-131](../kernel-plan/DEFECTS.md): a promise of 0.1 had no test that proves it. No fault in the program or in the wheel was found. Line 1 of the seven no longer holds, so 0.1 isn't qualified until the test is in, its row is accepted again and all seven lines have been looked at again on the new commit. Nothing of 0.2 joins `main` before that, by the owner's words. (DP13, DP17)
+- **Qualified again, 2 January 2027: commit `38c6dd5`, wheel `b2d6b9587ada6edb88792a5fbd737cd31b4281a9c414d4ada2f56d3755cc020b`.** After the suspension D-133, D-134 and D-135 were found and repaired too. All seven lines are met anew for this one commit and digest, and the conformity checker has nothing more to ask. It holds once it is recorded on the pushed `work/coordinator` (DEC-066), which replaces "with the merge of the pull request" above. The wheel `c79da7af…` is discarded. Join B may now merge when its own proof is complete. (DP13, DP17, DP32, DP36)
 - **Nothing is published by it.** The place, the name, the account, the question of the rights and a tried way to upload and withdraw stay the owner's. (DP36)
 - **Line 6 means private addresses.** The address of the public source repository may stand on the start page. (DP37)
-- **0.2 may join `main` once each of its rows is accepted,** as the owner said on 1 January: "Join or qualify 0.2 only after Core 0.1 is qualified and every 0.2 row is accepted." Only K08b isn't yet; it is accepted on its branch first. Then K07b joins, then K08b, each in a pull request of its own. 0.2 qualifies when its consumer demonstrates it; then its definition, consumer and wheel. (DEC-036, DEC-040, DP39)
+- **0.2 may join `main` once each of its rows is accepted,** as the owner said on 1 January: "Join or qualify 0.2 only after Core 0.1 is qualified and every 0.2 row is accepted." K08b and K15a aren't yet; they join with K07b as join B (DEC-066). 0.2 qualifies when its consumer demonstrates it; then its definition, consumer and wheel. (DEC-036, DEC-040, DP39)
 - **Access (K11a, K11b) joins after 0.2 is qualified** (DEC-057), with the fault tool in five parts (DEC-059); K12a after that (DEC-041).
 - **K19a and K19b stay papers until K11a and K11b are accepted again** (DEC-028, 1). Their papers get the independent reading meanwhile. K17a stays paused. (DP08, DP11)
 
@@ -620,7 +622,27 @@ Apply these as mandatory pass/fail criteria in Gate 2 and at every later depende
 
 Reconsider if a real module cannot meet its contract with these boundaries or the stage evidence proves insufficient.
 
-**DEC-062 · 1 January 2027 · A test file that looks at every row isn't split for a release (DEC-038, point 1).** Authority: the coordinator, by the master roadmap (DEC-050), on the question of the author of 0.2's definition.
+**DEC-062 · 1 January 2027 · Close the production-composability documentation gaps without advancing implementation stages.** Authority: the owner’s direction to close the identified gaps on the master plan. Applies to the [production lifecycle contract](../../docs/product-line/LIFECYCLE.md), [thin-module framework](MODULE-DESIGN.md) and linked P4/P5 plans.
+
+- **Policy ownership is consistent:** the authorised customer administrator owns and activates live business policy and effective dates through capability operations. The host binds qualified mechanisms, providers, grants and technical configuration; it does not select live business policy. P4.2 uses immutable synthetic descriptors only; persisted, authorised policy activation starts at P4.3.
+- **P5 caller lifecycle includes mobile:** mobile and API wire contracts name supported client/server version pairs and compatibility evidence. Mobile-specific signing/distribution, updates, retirement, lost-device and local-data controls apply only when mobile is selected. Offline synchronization is not implied. CLI and other existing callers remain in scope.
+- **One lifecycle contract connects stages:** product receipt, installation/bootstrap, runtime readiness, deployment and rollback, migration, module disable/resume, cross-store recovery, operator journeys and retirement each name owner, preconditions, observed success, failure/recovery path and evidence. Product-specific RPO/RTO, drain, retention and provider decisions remain explicit inputs at their due P5 gates.
+- **Preserve effect semantics:** no remote provider I/O before commit; database changes and durable intent commit together; at-least-once publication keeps stable identity, bounded retry and reconciliation, with no exactly-once promise. Disabled modules do not silently discard committed pending work.
+- **Scope and status:** these are design and acceptance requirements, not claims of a running production system. P4/P5 remain subject to existing prerequisites. The documents create no implementation assignment, release/deployment authority or Core 0.1 reopening.
+
+Reconsider when a real product profile is selected or evidence shows a lifecycle transition is not sufficiently specified.
+
+**DEC-063 · 2 January 2027 · Count current verified acceptance, preserve reopen history and bound repeated broad review.** Authority: the owner's approved direction in this session. Applies to [formal acceptance first](../../ROADMAP.md#formal-acceptance-first) and [Kernel review rounds](../kernel-plan/DELIVERY.md#review-rounds).
+
+- **Acceptance is current verified status, with history retained.** Report currently accepted rows over all rows in the named queue scope at the stated revision and date. Preserve reopening reasons and independent reacceptance. For the same reporting window show first acceptances, reopened rows and reaccepted rows separately, with row IDs and the queue denominator. Reacceptance adds no new capability.
+- **Separate defect and blocker measures.** Report new implementation defects over reviewed implementation rows, new test/tool/evidence defects over reviewed evidence-bearing rows, and unresolved blockers over rows in scope. Identify unique defect IDs, affected rows, severity and mandatory contract; disclose overlapping categories and missing denominators. Defect counts and affected-row counts are different measures.
+- **Block the affected claims.** Severity sets urgency; the contract violation or invalid proof determines the acceptance hold. Reopen only invalidated evidence and its affected dependent claims, retaining matching independent proof. Neither reporting changes nor review-round limits grant acceptance.
+- **Bound broad review, preserve material findings.** Three rounds cap repetition of broad review. After that, escalate the recurring root cause or contract question for a recorded architecture or specification decision and use targeted review with an explicit scope and closure condition. A renewed broad review needs that decision and a concrete reason. Apply this at the next decision for work already beyond three rounds. Never suppress a newly discovered material mandatory blocker or waive required proof because a round limit was reached.
+- **Scope:** these are reporting and review controls. They make no acceptance claim, change no release criterion and assert no Core 0.1 fault count. Use the existing queues and evidence records rather than creating a second acceptance ledger.
+
+Reconsider if reporting conflates current status with historical events, hides defect classes or permits repeated broad review without a root-cause decision.
+
+**DEC-064 · 1 January 2027 · A test file that looks at every row isn't split for a release (DEC-038, point 1).** Authority: the coordinator, by the master roadmap (DEC-050), on the question of the author of 0.2's definition. Branches and messages of that day before this line call it DEC-062, the number that the owner's decision has.
 
 - **`test_rows.py` and `test_first_use.py` stay whole.** They look at all modules together, those of access too. A release's own count leaves them out, as it leaves out every file that imports something later.
 - **That is the stricter count:** the release's own files have to notice each generated fault without them. What passes still gets a test in a file of its own row or a stated reason. No promise and no test is dropped. (DP13, DP17)
@@ -628,14 +650,210 @@ Reconsider if a real module cannot meet its contract with these boundaries or th
 
 Reconsider if a count finds a fault that only these two files notice and that can't be tested in its own row.
 
-**DEC-063 · 1 January 2027 · Two jobs of 0.2 may be prepared before K08b is accepted (widens DEC-028, point 1, and DEC-040 for these two only).** Authority: the owner's direction of 1 January 2027 that 0.2 is prepared in parallel; the coordinator, by the master roadmap (DEC-050). The conformity check at dispatch asked for it in writing.
+**DEC-065 · 1 January 2027 · Four points of the papers of K19a and K19b (Core 0.3).** Authority: the coordinator, by the master roadmap (DEC-050), on the independent reading of `f2cfbed`. Its verdict: both papers hold, no redesign; corrections before the tests are written.
+
+- **The Kernel keeps one owner name from the start: `kernel`,** refused for a module in the same way as `custom`. The row of K19c brings a DocType of the Kernel's own; a module that had the name by then would become wrong without having changed. Giving a name free later breaks nobody. (CP05, DP39)
+- **A module has to need whom its own links point to, and that is checked in K19a already.** It looks at one module and needs no addition of another. What a module adds to somebody else's DocType stays in K19b. The two queue rows say so. (CP03, CP05)
+- **Different approved settings for each application aren't the Kernel's in 0.3.** The customer's administrator sets business policy through the capability's own operations, and the host binds the technical part (DEC-062). K19a and K19b prove that two assemblies don't reach each other; the proof with two sets of settings comes with the first capability (P4). (CP03, DP07)
+- **K19.1, the check of imports, gets a paper of its own.** It is a row of its own (DEC-043, 3) and can be wrong by itself. (DP11)
+
+*Later the same day: the hold of DEC-028 (1) and DEC-060 ends.* K11a and K11b are accepted on their branch (`work/access-closing`, code `ec6a174`, run 53206170461), and with them the nine rows are accepted again. Both decisions asked for acceptance, not for the join. `main` shows the two as Reopened until they join (DEC-057), and nobody builds on access from `main`. New assignments follow the queue again: K19a once K08b is accepted and its paper has had its last reading, from K08b's accepted branch; K19b after K19a. 0.2 goes first for people and machines, and nothing of 0.3 joins `main` before 0.2 is qualified. K17a stays paused until K12a is accepted. (DP08, DP17, DP33)
+
+*Corrected the same evening:* K15a, one of the nine, is reopened by [D-130](../kernel-plan/DEFECTS.md): a test of it had gone blind. Until it is accepted again the hold on new assignments stands, and by the owner's words nothing of 0.2 joins `main`. The two jobs of DEC-068 and this repair go on; what DEC-068 says of K15a was about D-124 alone. (DP13, DP17)
+
+**DEC-066 · 2 January 2027 · Two joins after D-130 to D-132.** Authority: the coordinator, by the master roadmap (DEC-050), after the conformity checker's answer. Asked: in which order the missing tests of K05.1a, K06a, K06c, K08a, K08b and K15a reach `main`, with no proof left out and no run made twice.
+
+- **Join A:** the tests of K05.1a, K06a, K06c and K08a, whose rows are on `main` already, in one pull request. They bring nothing new of 0.2. Each row has its own review and verdict, K05.1a first. If a later row turns the run red, it leaves that pull request (0.1.md, section 4).
+- **Then 0.1 is looked at again,** all seven lines on the new commit: one build and one check; the digest has to be `c79da7af…`, otherwise all seven are made anew. The final reviewer confirms line 7. D-129 stays out of A, because the start page is in the wheel.
+- **Join B:** K07b, K08b with its test, and K15a with D-124 and D-130, on the new `main`, as one candidate with one merge commit per row and one full run. Before it: A merged, K08a accepted, 0.1 qualified. After the run: the verdict for K08b, then K15a, recorded in the pull request, and only then the merge. If it's red, all three wait. The release tooling stays out.
+- **This changes two sentences of DEC-060,** both the coordinator's: K07b and K08b no longer go in pull requests of their own; and the renewed qualification of 0.1 holds once it is recorded on the pushed `work/coordinator`, while B brings the page to `main`. The owner's order stands: 0.1 qualified and every row of 0.2 accepted before 0.2 joins.
+
+*Later on 2 January 2027:* join A is merged (`233ab89`), and [D-133](../kernel-plan/DEFECTS.md) was found in the program itself while 0.1 was looked at again. So a **join A2** comes between A and B: the repair of K04 with its tests. It gives a new wheel, and all seven lines of 0.1 are made anew on it, line 6 and the second builder's digest too. The digest `c79da7af…` is history. The expected answers are written by somebody independent before the repair. Join B's preparation goes on, and takes A2 in before its run. The acceptances of K05.1a, K06a, K06c and K08a may stand on `work/coordinator` as 0.1's qualification may, until B brings them to `main`.
+
+`main` runs after each merge as well, so these are four full runs. Principles: DP13, DP17, DP33. Review: when B is merged.
+
+**DEC-067 · 2 January 2027 · What a mapping of the host may raise, and what never comes out (D-133, D-134; K04, K05, K05.1c).** Authority: the coordinator, by the master roadmap (DEC-050). Evidence: a table of expected answers, written by somebody independent before the repair; it joins the evidence with it.
+
+- **The line.** Only the mapping's own code is the host's: going through it, its next name, and `[name]`, once it is known to be a mapping. What these raise comes out as the very same object. Every other step is the core's and raises no `Exception`: asking whether it is a mapping, judging a name, putting it in a dictionary, looking it up, and writing it in a message. (CP02, DP13)
+- **(A) A text of the host's own class is judged by its letters alone.** Its hash, its `==` and its text are never asked. So a text without a hash is taken, not refused: K04 gives `WrongType` only to what is no text. The price: a text that equals in any case is taken today, and then no longer. No page promises it, and two strangers now get one answer. (CP02, CP05, DP03, DP13)
+- **(B) First all names, then the values.** Where a name is no text, no value is asked, and the answer doesn't depend on the order. (CP05, DP13)
+- **(C) Where Python itself can't say that something is a mapping, it is `WrongType`,** also for an odd dictionary: one refusal too many, but a typed one. No second way to ask is added. (DP03, DP19)
+- **(D) Two exceptions in `problems` are repaired with it.** They're small and loud, but the paper says that it "gives every rule that a kind breaks", the wheel is made anew anyway, and a known finding would stand in the way of line 7. (DP13, DP18)
+- **D-129's half sentence comes along,** for the same reason: the start page is in the wheel.
+- **Corrected with it, openly: K05.1c's sentence on refusals.** It said that a class's own refusal counts as a refusal, without a list. The program takes seven kinds of exception, and `test_only_the_ordinary_refusals_of_a_class_are_taken` has long demanded just that; the paper names them now. Three limits are stated beside it: a data class that raises when its own field is read, one whose own `__class__` raises something else, and a part of an answer made anew that is no data class and raises anything but a `ReferenceError` when it is compared, still make `problems` raise. What a class raises outside the seven comes out as it is, except a `StopIteration`, which Python itself turns into a `RuntimeError`. In each it's the author's own class that raises; it's loud, and hiding it would tell the author nothing. No guarantee of the program is dropped. (DP13, DP18)
+- **How TRUST.md's first row is read:** as about what is given, not about a fault in the program's own mapping. K04 has always said that what such a mapping raises is its own. It's the coordinator's reading; the page is the owner's, who has been told and hasn't confirmed it.
+- **Join A2 may carry the accepted rows of join A to `main`:** their tests are there already. DEC-066 allowed them to wait for B; it didn't forbid them to come sooner.
+
+Replaces: in DEC-066, that D-129 stays out of the next wheel of 0.1. Reviewed 2 January 2027, with 0.1 qualified again: it stands.
+
+**DEC-068 · 1 January 2027 · Two jobs of 0.2 may be prepared before K08b is accepted (widens DEC-028, point 1, and DEC-040 for these two only).** Authority: the owner's direction of 1 January 2027 that 0.2 is prepared in parallel; the coordinator, by the master roadmap (DEC-050). The conformity check at dispatch asked for it in writing.
 
 - **Which:** the repair of D-124 in K15a with the agreed sentences in the papers, and the release tooling of 0.2. The outside consumer was open already (DEC-040).
 - **How:** each on a branch and in a folder of its own, from K08b's `2eb9dab`, marked provisional, with an independent prediction of the tests before the code, a reviewer who built none of it, and files that no other job changes. Nothing joins or relies on them until K08b is accepted; then each is reconciled with the accepted revision. What doesn't fit is thrown away with its branch. (ROADMAP, Contract-ready; DP11, DP33)
 - **Access and K08b go first:** their builders, reviewers and computing time aren't taken. No replay of these two jobs runs beside one of theirs. (DP08)
 - **K15a stays accepted.** D-124 is wording (P4), and no accepted row stands on it. For the changed file it needs its changed expectations judged by somebody else, its known and generated faults again, a review and the hosted run, before the candidate of 0.2. (DP13, DP17)
 
-No other new assignment starts by this.
+No other new assignment starts by this. Commits, messages and pages before 2 January's merge call this decision DEC-063, the number that the owner's decision has.
+
+**DEC-069 · 2 January 2027 · How DEC-063 is applied to Core 0.1 and the two joins.** Authority: the coordinator, by the master roadmap (DEC-050), under the owner's DEC-063.
+
+- **Core 0.1 is treated as past three broad rounds.** The recurring cause is named and decided in DEC-067: the program met input that its own steps choke on, and no table said beforehand what comes out. D-130 to D-132 had a second cause, tests that couldn't see a question being asked; that is now counted in shared helpers.
+- **The reviews that are left are targeted.** Scope: the repair of D-133 and D-134, the accepted rows that stand on it, the tests and sentences changed since `a59f791`, and the seven lines of 0.1 on the new wheel. What was proven on `a59f791` and hasn't changed is reused and named as such. (DP17)
+- **They close when** each answer of the table of D-133 holds on the built wheel, the count of DEC-038 on the new tree leaves no fault unnoticed or unexplained, and the seven lines are met. No new broad search for hostile input holds 0.1 up. Targeted limits the new searching: line 7's verdict still covers the whole page, the papers and the wheel, and earlier findings on unchanged parts are reused by name. (DP19)
+- **A material fault that somebody does find still counts,** in any round, and holds the claims it touches. (DP13)
+- **Reports** give the accepted rows over the whole queue at a named revision, with first acceptances, reopened and reaccepted rows apart, and faults of the program apart from faults of tests and papers. Reaccepted rows aren't called new progress.
+
+Reviewed 2 January 2027, with 0.1 qualified again: it stands, for the joins too. The targeted reviews found D-135, which a green run with every generated fault noticed had passed.
+
+**DEC-070 · 2 January 2027 · pytest stays; the design of the proof gets better.** Authority: the owner's assessment in this session; the coordinator applies it by the master roadmap (DEC-050). Cause: D-130, D-131, D-132 and D-135. Every line was covered and every generated fault noticed, and still a likely mistake passed, because no case asked for it.
+
+- **pytest, coverage of branches, Ruff, both type checkers and our own fault tool stay.** No second test system comes beside them. (DP03, DP06)
+- **Each material promise names its counterexample before the code.** In the table that somebody independent writes anyway, each sentence of a contract gets the whole set it speaks of, the mistake that would break it, and the case that notices that mistake. A sentence with "any", "every", "only", "always" or "never" is asked over its whole set where that set can be listed, and otherwise over its named edges. (DP10, DP11)
+- **Independent mistakes stand beside the generated ones.** Somebody other than the builder plants them from the promises, not from the code. DEC-031 and DEC-035 stay as they are; known mistakes must all be noticed. (DP34)
+- **Tests with generated input or generated sequences of steps only for a named class of gaps.** First by listing the set with what Python has, as for D-135. A library for it would be a tool of development and never part of the wheel; it goes through DEC-054's two gates when a row needs it. The likely first cases are sequences of steps: registering and compiling (K19a, K19b), versions and writes side by side (K09, K10). No library is chosen or added by this. (DP07)
+- **Where it starts:** K19a, as the trial on one row that the roadmap asks for before a shared test expansion. Measured there: gaps found before the code, gaps found in review, and the time it took. Only then it's asked of every new row. Starting with one row is the coordinator's choice; the owner's word was each material guarantee. It doesn't dispatch K19a, which waits as before.
+- **Core 0.1 and accepted rows aren't opened by this.** A gap that somebody shows in them counts as before. (DP17, DP19)
+
+Review: when K19a has its first decision.
+
+**DEC-071 · 2 January 2027 · How interface assets are extracted and proven in a browser.** Authority: the owner's direction in this session, to be put into the master roadmap: [interface assets and browser proof](../../ROADMAP.md#interface-assets-and-browser-proof).
+
+- **What the owner set:** human-centred design, browser tests with Playwright and pytest beside the existing tests, WCAG 2.2 AA with automated checks and a review by people, a small gallery with synthetic data, screenshots only selectively, and the same order for each component: gallery, browser states, application flow. Independent components go side by side; "one component at a time" in the first version was too strict.
+- **The design method is written out, by the owner's direction:** users, context and task; success with usability and accessibility; prototype; evaluation, with real people when available and recorded as open when not; iteration. It is informed by ISO 9241-210, seen as a catalogue entry only. No conformity is claimed without authorised access and a recorded check. That open user evaluation holds the claim of usability, and not a component's own proven contract, is the coordinator's reading. (DP04, DP13, DP25)
+- **What may be extracted, in the owner's words:** "reuse the presentation and interaction pattern; keep each capability’s meaning and authority with that capability." The targets are primitives and patterns, "not one generic component that contains product rules". (CP03, CP04)
+- **One fact corrected while writing it:** the earlier UI package does have a gallery with synthetic data and browser checks with Playwright, as scripts of their own. They are skipped where no browser is installed. So they are assessed and reused first, and the gap to close is that a skipped check counts as open, and that the checks run where the others run. (DP04, DP06, DP34)
+- **Refined after the owner's review of the same day:** the order holds within a component; a shared component knows no domain lifecycle state but renders presentation states that it's given; and step 2 names who proposes, checks and decides the targets. Which role decides what is the coordinator's proposal on existing roles, with every product choice left to the owner.
+- **Settled by the owner on that fact:** "reuse the existing scripts and gallery; don’t build a parallel browser framework. Make browser availability a required check in the relevant CI job, and report a skipped run as unverified, never passed." That replaces Playwright with pytest as the first choice where scripts exist. The earlier UI package is stopped, so changing its own CI job waits until the owner opens that work; until then its skipped runs are read as unverified.
+- **Libraries:** the owner names Playwright and axe-core. The gates of DEC-054 still settle version, licence, update owner and where they are installed, before either joins a repository. (DP05)
+- **One journey-to-screen map for each UI journey, by the owner's direction:** step, page or screen, operation, visible states, components, browser checks, with the reason for each screen and a number of pages that follows from the task. The same handoff covers navigation and continuity, language and format, speed where it matters, the source and destination of each asset, and who decides that a claim about users stays open. That a component by itself needs no map, and that the decider of the targets also decides on the claim, are the coordinator's readings. (DP06, DP25)
+- **Refined after the owner's review of `0fb4276`:** the map records the readiness of each component (qualified and reusable with evidence; exists, needs assessment; needs extraction or adaptation; new gap with owner and next step); the whole journey runs in a browser after composition; browser proof is for web screens, and a native mobile interface names its own devices and accessibility checks. After the next review, of `516cca3`, two loopholes were closed: a named gap no longer lets a screen be built without a component it requires, only prototyped in its unaffected parts; and the readiness shows the accessibility evidence, with the claim marked shown or open. That an open claim travels with the component instead of blocking its reuse is the coordinator's reading. (DP13, DP25, DP33, DP34)
+- **A catalogue ahead of demand, by the owner's direction:** extract "genuinely reusable assets into a tested catalogue, and have them ready before a product journey needs them"; the journey map "shouldn’t be a reason to wait before preparing common components"; specialised assets are reused and qualified in their generic part, and "we don’t need to invent every possible widget or chart type in advance". The thirteen families are his checklist. His text also said that a family is built only when a journey needs it; read together, that holds for what nobody has yet, not for common foundations. That reading is the coordinator's. (DP06, DP25)
+- **Destination, in the owner's words:** "Reuse the existing app UI, move genuinely shared primitives into dotmac-ui", the earlier UI package. So no new library is made. The coordinator reads it as permission to change that package locally, on a branch of its own, and nothing else of the stopped products: no push, no release, no change to an application. (CP03, DP05)
+- **The coordinator's own additions, open to the owner's correction:** the challenge with two capabilities, one browser engine first, the list of gallery states, scaling the record to the risk, and that a step waiting only for a person doesn't stop other work.
+- **What the owner ordered beside this:** an inventory of the existing UI as candidate assets, and one slice that proves composition through the public boundary, the rest as a prioritised plan. Both are kept outside this repository. The slice is a private trial with made-up data: it is no P4 or P5 acceptance, chooses no product, and changes nothing in the stopped products. Where a public operation is missing, the gap is recorded and not built around. Core 0.2 goes first for people and machines.
+- **Scope:** it applies to the assessment of existing UI that runs now and to later callers. It opens no product and no screens of the Kernel, and it reopens nothing accepted.
+
+Reconsider when the first extracted component has gone through all steps: what each step found, and what it cost.
+
+**DEC-072 · 2 January 2027 · One framework for all callers: API, command line, mobile, import, export and AI.** Authority: the owner's direction in this session: [caller composability](../../ROADMAP.md#caller-composability).
+
+- **What the owner set:** one framework with a profile each for API, command line and mobile; the same operation gives the same outcome, refusal, audit and events through every entry point; each adapter tests its own failure and recovery; offline stays optional. The inventory and the contracts may start now; an adapter waits for the public operation it needs.
+- **The coordinator's additions, open to the owner's correction:** one shared table of cases run through every caller, its five least cases, one outcome code with each caller's words and numbers from one table, and that which package takes a shared part is decided when it's extracted.
+- **Scope:** existing applications are read only. No product, caller or adapter is opened, and nothing accepted is reopened. The inventory stays outside this repository.
+
+(CP03, CP04, CP08, DP06, DP25, DP33, DP34)
+
+- **Closed after the owner's review of `b50865d`:** import, export and AI have profiles; a table names what governs web, worker, webhook and any new caller; and common caller assets are qualified ahead of a journey, with owner, source, contract, version and proof, without speculative ones. "Two consumers, existing or assigned" as the line between common and speculative is the coordinator's. (DP06, CP05)
+
+Reconsider when the first operation has gone through two callers with the shared table.
+
+**DEC-073 · 2 January 2027 · App administration, configuration and the integrator are three areas with their own boundaries.** Authority: the owner's direction in this session: [app administration and integrator](../../ROADMAP.md#app-administration-and-integrator).
+
+- **What the owner set:** the three areas with their responsibilities and boundaries; technical host configuration, provider connections and business policy kept apart, without one catch-all settings module; e-mail as a channel with the integrator, as identity or contact detail with that data, templates and triggers with the capability; the six journeys; connection management shared, each provider adapter qualified separately.
+- **The coordinator's additions, open to the owner's correction:** the acceptance evidence written out per journey and the Kernel rows each waits for; installing as the operator's step and enabling as the administrator's, as the [lifecycle](../product-line/LIFECYCLE.md) already has it; a connection stays a draft until its check passes; "unknown" as a delivery state of its own; the made-up provider; and consent with the contact data.
+- **Scope:** no product, screen, connector or Kernel row is opened or changed, and nothing accepted is reopened. The inventory of existing applications stays outside this repository.
+
+(CP01, CP03, CP05, CP07, CP09, DP06, DP07, DP25)
+
+- **Corrected by the owner the same day:** the integrator is no optional module. It's part of every application, because that's how the application connects with external systems. This replaces the coordinator's reading in `2e751de`. Each connection and provider adapter stays optional. That Kernel stays free of it is the coordinator's reading of this.
+- **Added after the owner's review of `c15534a`:** a seventh journey for inbound events: verified sender, replay and duplicates, tenant binding, and dispatch through the owning capability's operation. And the line between the integrator, which owns connections with third parties and providers, and host infrastructure, whose adapters keep their boundary. The question that settles doubt (does another party act on it or learn from it as part of the business?), storing before acknowledging, and the rule for events out of order are the coordinator's. (CP03, CP06, CP09)
+- **Corrected after the inventory of existing applications:** providers that sign no time or not the message; verifying later than receiving; no connection switched on without a passed check; a new credential checked beside the old one. Who enables a module is whoever holds the right, as the lifecycle's "authorised owner"; that settles the difference in wording. (CP09, DP04)
+
+Reconsider when the first connection has gone through all seven journeys with the made-up provider, or when an owner of a setting can't be named.
+
+**DEC-074 · 2 January 2027 · Identity, accounts and sessions are an area of their own.** Authority: the owner's direction in this session: [identity, accounts and sessions](../../ROADMAP.md#identity-accounts-and-sessions).
+
+- **What the owner set:** the area beside app administration and the integrator, with invites and activation, profile and contact verification, sign-in and recovery, second factors, sessions and devices, disablement and removal of access. Proof of identity with the host or its identity provider, sessions under the application's authority, memberships and grants on the Kernel's access path. Logging out ends one product's session; disabling an identity may also have to end the provider's sessions; "sign out everywhere" is a separate, explicit ability. Onboarding, preferences, notifications and help are inventoried without one common settings module.
+- **The coordinator's additions, open to the owner's correction:** the acceptance evidence per journey and the Kernel rows each waits for; withdrawing an identity and removing access as rows of their own beside those three; the connection to an identity provider with the integrator while the host's verifier judges the evidence; an invitation that can be handed over without a mail connection; a minimum for second factors that no setting lowers; the owners of the other surfaces; NIST SP 800-63B and OWASP ASVS as sources to check before the design.
+- **Scope:** [K11.0](../K11.0-access.md) is unchanged, and no Kernel row, product, screen or provider is opened or reopened. The inventory of existing applications stays outside this repository.
+
+(CP01, CP02, CP03, CP04, CP09, DP05, DP06, DP13, DP25)
+
+- **Corrected after the inventory of existing applications:** a link alone doesn't show who was meant, so accepting needs a second thing; "sign out everywhere" includes this session; what withdrawing an identity and disabling an account do with keys; longer waits for three journeys. Four needs that no Kernel row offers (N1 to N4) are examined before the access rows join `main`. (CP02, CP04, DP04, DP13)
+
+**Open, for the design:** whether a person who is both staff and customer is one account with two relations; the minimum for second factors and the supported factors, after the review of both sources.
+
+Reconsider when the design has checked both standards, or when a journey needs something from the Kernel that no row offers.
+
+**DEC-075 · 2 January 2027 · Four access needs go to later rows; K11a and K11b join as they are.** Problem: the journeys of DEC-074 need four things that no row offers. Once K11a and K11b are on `main`, their public shape is harder to change, so the access reviewer examined them first, on `d20da54`.
+
+| Need | Row, and the smallest change | What a careless solution would let through |
+|---|---|---|
+| N1 · strength and recency of proof | K16a: an operation states which issuers, or what age of proof, it takes, and takes no delegated work there. K14a, K16b and K16c ask again | Age counted from a renewal: a stolen session is renewed and counts as fresh |
+| N2 · inviting without being super administrator | K13c: one operation makes a *new* subject with its first identity, membership and roles, within what the inviter holds | The inviter ties an outside ID of their own to an administrator and signs in as them |
+| N3 · only a link and a code | K16a, by the rule of N1: this actor may call only operations that name its issuer. K13c: those act on the actor's own subject alone and end the link in the same commit | The link counts as a sign-in: whoever reads the mail does everything that person may |
+| N4 · ending one's own sessions | K13c: a person ends their own evidence, one or all | The request names an evidence ID, which is no secret, and ends somebody else's session |
+
+- **Decided:** K11a and K11b keep their shape. Tried on the code: what N1 needs can be added later without breaking the outside consumer (36 of 36 cases, the same 16 lines refused by both type checkers).
+- **Not decided here:** N2, N4 and the outside identity of N3 give people more than the accepted contract [K11.0](../K11.0-access.md) does. Each comes with a change to K11.0 and a review for access rights before K13c is designed. Until then the contract holds as it stands.
+- **For every row until then:** no new compulsory field in `Verified`, `Identity` or `Subject`, no new abstract method and no new `Reason`; those would break users.
+
+Authority: DEC-008, DEC-012. Principles: CP02, CP04, CP10, DP03, DP13. Reconsider at the design of K16a and K13c.
+
+**DEC-076 · 2 January 2027 · One table says which work may start; the recovery of DEC-028 has ended.** Problem: the sections on callers, interface and identity let inventories and generic assets start, while the recovery rule still allowed only the definition and consumer of Core 0.1. The owner asked for one reading.
+
+- **Facts:** DEC-028 stopped new assignments until its nine rows were accepted again. They are: seven on `main`, with K15a accepted again after D-130, and K11a and K11b on their branch. Its condition, and that of the later correction about K15a, is met. Core 0.1 is qualified internally, all rows of 0.2 are accepted, and `main` at `deece54` passed its own full run.
+- **Decided:** [work authorised now](../../ROADMAP.md#work-authorised-now) is the only place that says what may start. The recovery limits are taken out of the roadmap, the release plan, the agents' instructions and the engineering guide. What DEC-028 and DEC-030 to DEC-035 say of evidence, samples and reacceptance stays.
+- **Order:** Core 0.2 first, then the Kernel queue. Shared interface and caller assets go on beside them, with capacity of their own, and give way when they would take it from Core.
+- **Unchanged:** the domain discoveries found no need for a library, so none starts without a real consumer. P4.1's contract is reviewed; P4.2 waits for K19b. Product, publication, release and existing applications stay with the owner.
+
+Authority: the owner's request in this session, DEC-008. Principles: DP08, DP17, DP25, DP33, DP34, DP39. Changes the limits of DEC-028 and DEC-036 on new assignments. Reconsider with each accepted row, qualified set or decision of the owner.
+
+**DEC-077 · 2 January 2027 · The integrator is one shared engine, composed into every application; adapters are separate.** Problem: DEC-073 makes the integrator part of every application, but didn't say whether that part is the engine itself or something that uses an engine elsewhere. An older record of the organisation, of August 2026, describes one engine, one central assembly as its only runtime, and separately released provider plugins.
+
+- **Facts:** the owner replaced the central runtime on 22 December 2026, for versions that aren't live yet: an application composes the engine and its adapters as ordinary modules, in its own database; calls to outside run in its worker. The owner confirmed on 2 January 2027 that it's part of every application. The older record wasn't changed then.
+- **Decided:** the [three parts](../../ROADMAP.md#one-engine-composed-into-every-application) as they stand in the roadmap. What stays of the older record: one engine with one version line, separately released adapters that hold only the provider's own side, and capabilities with a contract that knows no provider. What no longer holds: one central deployment as the only runtime, and that applications don't compose the engine.
+- **What this costs,** known and accepted by the owner on 22 December: sealed credentials are in the application's database and its backups, adapter code runs in the application's image, and who breaks into the web process can misuse a live connection, though not read its credential. The engine's design states how each is limited.
+- **Order:** contract, then the made-up provider with the test set, then the engine as its Kernel rows are qualified. Real adapters came last in the first version; that is corrected below.
+- **Corrected by the owner the same day:** qualifying an adapter isn't wiring a journey. Adapters with a known consumer are qualified beside the engine, once the connector contract and its test set are reviewed; only their composition and the journeys wait for Kernel rows. First lanes: network (RADIUS, RouterOS, UISP), payment (Paystack, Remita) and messages (Nextcloud Talk, WhatsApp, Facebook and Instagram); the owner named the consumers. Business decisions stay with the capability, and running applications stay untouched. The coordinator's first order had put every real adapter behind the engine, a dependency that wasn't there. (DP33, DP34, CP03)
+
+Authority: the owner's directions of 22 December 2026 and 2 January 2027; the wording is the coordinator's. Principles: CP03, CP04, CP05, CP10, DP06, DP07. Specifies DEC-073. Live systems are unchanged. Reconsider when the engine's contract has been reviewed.
+
+**DEC-078 · 2 January 2027 · K19a: four choices, and its sample stays sealed.** Independent QA read the paper against `main` at `deece54` before any test: no rule or message changes, and 20 cases are added (A86 to A105). It left four choices to the coordinator, and all four are taken as proposed:
+
+1. In rules 2 to 4 "the lowest name comes first" is about the name that stands before the rule, not the module that needs it.
+2. Structures are kept by key, link, kind and name; kinds by the name of their class.
+3. Two ways back whose other ends have one key, but are extended by different sources, are ordered by those sources as text. Otherwise the order given would show in the message.
+4. The same `Tree` twice in one `Module` is kept as given. Nothing is promised of it, and no case asks for it.
+
+**The sample of 22 mistakes stays sealed** until the tests are written; SHA-256 `082855e7a117379ea1ce639e3dc78d665d3c73ff35d3aa01aaac22881979131c`. Six of them passed every case that QA ran. That isn't a known finding in the sense of DEC-028: there is no code yet that could hold the mistake, and handing them over would take away the measure of DEC-070. The builder is told that six exist, not which. After the measure, each one that isn't noticed goes to the builder at once, as a gap of the row, and the row isn't accepted before it's closed.
+
+Principles: CP07, CP09, DP13. Reconsider 1 to 3 only with K19b's first added part.
+
+**DEC-079 · 2 January 2027 · What an administrator sees of a provider.** Problem: the roadmap had the steps of a connection, but not the screens: no directory, no contract between an adapter and its form, no place where a capability is bound to a connection. Builders would have made a page per provider.
+
+- **Decided by the owner:** five screens (directory and detail; connect and configure; set up and verify; use and binding; operate and recover). The integrator owns the frame and the behaviour; an adapter supplies its schema, its instructions, its capabilities and its own steps through a contract. Mapped before any provider page is built.
+- **Added by the coordinator, open to the owner's correction:** an adapter describes and never draws, so no markup or script of an adapter runs in an administrator's page; its steps come from kinds that the integrator knows; "verified" comes from the evidence and not from the adapter; two materially different adapters have to fit before the contract counts as general.
+- **Consequence:** the connector contract that was closed today stays as it is. The description for the form is a contract of its own beside it, so an adapter can be qualified without a screen, and a screen without a real provider.
+
+Principles: CP01, CP04, CP05, CP10, DP13. Extends DEC-073 and DEC-077. Reconsider when the first adapter needs a kind of step that isn't there.
+
+**DEC-080 · 2 January 2027 · Core 0.2's own tests and its fault count.** DEC-038 asks that the set's own tests notice the faults, without help from parts outside the set. The ordinary full run judges all 1,149 faults of the eight modules and `schema.py`, with the access tests beside them, and its record names the first test that failed.
+
+- **Counted from the record:** a fault whose first failing test belongs to 0.2. That test fails whether or not others stand beside it. It goes by case, not by file: a case about a later part in a shared test file doesn't count. On the pull request's run that was 1,097 of 1,149 on each Python.
+- **Judged again without the access tests:** every other one, 52 on each Python in that run, with a control for each module. Judging all 1,149 again would prove nothing more about the others. **Result:** 48 noticed by an assertion; 4 not, each of which gets an asserting test in its own row before 0.2 is called qualified. **With those tests:** 1,101 from the record and 48 judged again, all noticed (runs 53276201533 and 53284817604).
+- **The candidate is 0.2.0,** by section 1 of the page of 0.1. K11a, K11b, K12a, K17a and K19a aren't in it. `proof.py` and `package_plants.py` are instruments and aren't judged as consumer files; a test holds that no program uses them.
+
+Principles: DP13, DP19, DP39. Extends DEC-038. Reconsider when a record can't name the test that failed.
+
+**DEC-081 · 2 January 2027 · The review of DEC-070: its method goes to every new row, with three changes.** Problem: DEC-070 tried a better design of the proof on K19a and asks for a review at its first decision. K19a is accepted on its branch at `6c14bbc`.
+
+- **What was measured.** The table of promises, written before the code, found eighteen cases for which a likely mistake would have passed. Two blind samples then found 4 of 22 and 3 of 50 mistakes that no case noticed. The code was right in all seven. The full run found five generated faults (D-137), which the builder had expected by reading. From assignment to the last commit took two hours and a half. One row shows no cause, and it was a small one.
+- **Kept for each new row:** the counterexample of each promise before the code, by somebody other than the builder; the last measure of DEC-035, 50 mistakes by two authors of two models, limit 8; every miss closed by its cause. DEC-035's stricter rule for the access rows stays as it is. (DP10, DP11, DP34)
+- **Changed.** (1) The first sealed sample goes: the last measure and the table find what it found, and it cost a round. Whoever writes the table may still keep mistakes of their own. (2) The builder says before the first full run which generated faults will stay unnoticed, and repairs them first, so that the run is there to confirm. (3) Each rule about "all" is asked of none, of one and of more than one; each part of an order decides once by itself. (DP29, DP33)
+- **Rejected:** a library for generated input (no gap of K19a asked for it), and opening accepted rows by this (DP17).
+- **Consequence:** K19b and K19.1 may be assigned, tests first, on `work/k19a`; they are provisional until K19a has joined. (DP33)
+
+Authority: the coordinator, by DEC-050 and the review that DEC-070 names. Affects K19b, K19.1 and every row not yet assigned. Review: at the pilot's fifth row.
+
+**DEC-082 · 2 January 2027 · Core 0.2 is qualified internally.** The seven lines of [its page](../releases/0.2.md#4-ready-when) are met for commit `cb075f9` and wheel `9480900ed9e74767fb3823a20f2be050b6353ceb91c8525ff77313728d561091`; what was tried stands in [the evidence](../releases/0.2-evidence.md).
+
+- **Ground:** the full run on `main`, the count of DEC-080, two builders' equal digests, the outside author's consumer, a reader of all 32 files, a final reviewer who had built and read none of it, and a separate check against the roadmap (DEC-048).
+- **Accepted limits:** those under "Not proven" there, among them DEC-035's. None is known to let a wrong declaration through that the page promises to refuse.
+- **What follows:** K11a and K11b join `main` with a full run of their own, then K19a, then K19b and K19.1 on the same road. 0.3 begins with K19a; the access rows belong to 0.4 and join earlier, because they are ready and shared files change once.
+- **Not decided here:** publication, a tag or a release. They stay with the owner.
+
+Principles: DP13, DP19, DP36, DP39. Reconsider if a defect is found that breaks a promise of the page.
 
 ## Recording a material choice
 

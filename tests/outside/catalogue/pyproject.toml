@@ -1,0 +1,20 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "outside-catalogue"
+version = "0.0.1"
+requires-python = ">=3.12"
+dependencies = ["dotmac-core"]
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/outside_catalogue"]
+
+[tool.mypy]
+strict = true
+mypy_path = "src"
+
+[tool.pyright]
+typeCheckingMode = "strict"
+extraPaths = ["src"]
