@@ -666,7 +666,20 @@ Reconsider if a count finds a fault that only these two files notice and that ca
 - **Join B:** K07b, K08b with its test, and K15a with D-124 and D-130, on the new `main`, as one candidate with one merge commit per row and one full run. Before it: A merged, K08a accepted, 0.1 qualified. After the run: the verdict for K08b, then K15a, recorded in the pull request, and only then the merge. If it's red, all three wait. The release tooling stays out.
 - **This changes two sentences of DEC-060,** both the coordinator's: K07b and K08b no longer go in pull requests of their own; and the renewed qualification of 0.1 holds once it is recorded on the pushed `work/coordinator`, while B brings the page to `main`. The owner's order stands: 0.1 qualified and every row of 0.2 accepted before 0.2 joins.
 
+*Later on 2 January 2027:* join A is merged (`233ab89`), and [D-133](../kernel-plan/DEFECTS.md) was found in the program itself while 0.1 was looked at again. So a **join A2** comes between A and B: the repair of K04 with its tests. It gives a new wheel, and all seven lines of 0.1 are made anew on it, line 6 and the second builder's digest too. The digest `c79da7af…` is history. The expected answers are written by somebody independent before the repair. Join B's preparation goes on, and takes A2 in before its run. The acceptances of K05.1a, K06a, K06c and K08a may stand on `work/coordinator` as 0.1's qualification may, until B brings them to `main`.
+
 `main` runs after each merge as well, so these are four full runs. Principles: DP13, DP17, DP33. Review: when B is merged.
+
+**DEC-067 · 2 January 2027 · What a mapping of the host may raise, and what never comes out (D-133, D-134; K04, K05, K05.1c).** Authority: the coordinator, by the master roadmap (DEC-050). Evidence: a table of expected answers, written by somebody independent before the repair; it joins the evidence with it.
+
+- **The line.** Only the mapping's own code is the host's: going through it, its next name, and `[name]`, once it is known to be a mapping. What these raise comes out as the very same object. Every other step is the core's and raises no `Exception`: asking whether it is a mapping, judging a name, putting it in a dictionary, looking it up, and writing it in a message. (CP02, DP13)
+- **(A) A text of the host's own class is judged by its letters alone.** Its hash, its `==` and its text are never asked. So a text without a hash is taken, not refused: K04 gives `WrongType` only to what is no text. The price: a text that equals in any case is taken today, and then no longer. No page promises it, and two strangers now get one answer. (CP02, CP05, DP03, DP13)
+- **(B) First all names, then the values.** Where a name is no text, no value is asked, and the answer doesn't depend on the order. (CP05, DP13)
+- **(C) Where Python itself can't say that something is a mapping, it is `WrongType`,** also for an odd dictionary: one refusal too many, but a typed one. No second way to ask is added. (DP03, DP19)
+- **(D) Two exceptions in `problems` are repaired with it.** They're small and loud, but the paper says that it "gives every rule that a kind breaks", the wheel is made anew anyway, and a known finding would stand in the way of line 7. (DP13, DP18)
+- **D-129's half sentence comes along,** for the same reason: the start page is in the wheel.
+
+Replaces: in DEC-066, that D-129 stays out of the next wheel of 0.1. Review: when 0.1 is qualified again.
 
 ## Recording a material choice
 
