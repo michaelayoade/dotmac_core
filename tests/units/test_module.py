@@ -14,17 +14,21 @@ from fixed import assert_fixed, gives, read, said, told_apart
 from made_k19a import (
     Job,
     Li,
+    Lower,
     Mark,
     Node,
+    NodeSized,
     NodeUp,
     PlainPoint,
     Point,
     Pointing,
+    Row,
     Several,
     State,
     Thing,
     Tr,
     Two,
+    Upper,
     a_reference,
     assembled,
     bare,
@@ -1448,3 +1452,101 @@ def test_blind_13_structures_are_kept_by_link_then_kind_then_name() -> None:
         kept = gives(getattr, made, "structures")
         right = gives(eq, kept, wanted)
         assert right, kept
+
+
+def kept_of(doctypes: tuple[AnyDocType, ...], wanted: tuple[object, ...]) -> None:
+    """A module keeps these structures in this order, however they are given."""
+    for given in permutations(wanted):
+        made = module("sample", *doctypes, structures=given)
+        kept = gives(getattr, made, "structures")
+        right = gives(eq, kept, wanted)
+        assert right, kept
+
+
+# One part of the sort key decides; every later part would order the other way.
+
+
+def test_last_01_the_key_of_a_way_back_is_that_of_its_source() -> None:
+    y, z = kind("sample.y", Thing()), kind("sample.z", PlainPoint())
+    a, b = kind("sample.a", Lower()), kind("sample.b", Upper())
+    wanted = (way(z, "zed", a, Lower().b_link), way(y, "abc", b, Upper().a_link))
+    kept_of((a, b, y, z), wanted)
+
+
+def test_last_01_the_key_of_owned_rows_is_not_that_of_their_owner() -> None:
+    y, z = kind("sample.y", Thing()), kind("sample.z", PlainPoint())
+    a, b = kind("sample.a", Lower()), kind("sample.b", Upper())
+    wanted = (
+        gives(Owned, a, by=Lower().b_link, order=Lower().b_place),
+        gives(Owned, b, by=Upper().a_link, order=Upper().a_place),
+    )
+    kept_of((a, b, y, z), wanted)
+
+
+def test_last_01_then_the_link_decides() -> None:
+    two = kind("sample.two", Two())
+    wanted = (
+        gives(Tree, two, by=Two().a_up),
+        way(two, "a", two, Two().b_up),
+    )
+    kept_of((two,), wanted)
+
+
+def test_last_01_then_the_kind_decides() -> None:
+    two = kind("sample.two", Two())
+    wanted = (way(two, "zed", two, Two().a_up), gives(Tree, two, by=Two().a_up))
+    kept_of((two,), wanted)
+    node, row = kind("sample.node", Node()), kind("sample.row", Row())
+    wanted = (
+        gives(Owned, row, by=Row().node, order=Row().b_place),
+        way(node, "a", row, Row().node),
+    )
+    kept_of((node, row), wanted)
+
+
+def test_last_01_then_the_name_decides() -> None:
+    first, second = kind("sample.two", Two()), kind("sample.two", Two(), 2)
+    wanted = (
+        way(second, "abc", first, Two().a_up),
+        way(first, "zed", first, Two().a_up),
+    )
+    kept_of((first,), wanted)
+    node, row = kind("sample.node", Node()), kind("sample.row", Row())
+    wanted = (
+        gives(Owned, row, by=Row().node, order=Row().a_place),
+        gives(Owned, row, by=Row().node, order=Row().b_place),
+    )
+    kept_of((node, row), wanted)
+
+
+def test_last_01_and_the_revision_of_the_other_end_last_as_a_number() -> None:
+    brought = kind("sample.two", Two())
+    wanted = tuple(
+        way(kind("sample.two", Two(), number), "abc", brought, Two().a_up)
+        for number in (2, 10)
+    )
+    kept_of((brought,), wanted)
+
+
+def test_last_04_two_links_in_quotes_are_told_by_the_lowest_place() -> None:
+    link = gives(Nullable, gives(Link, "sample.node", Ref["Node"]))
+    specs = [
+        (name, Ref["Node"] | None, link, {"default": None}) for name in ("z_up", "a_up")
+    ]
+    doctype = kind("alpha.fo", record_with(*specs))
+    answered = declared("alpha", doctype, needs=(need("sample"),))
+    rule = "must be written without quotes, since sample.node belongs to sample"
+    assert answered == told("alpha.fo.a_up", rule)
+
+
+def test_last_04_another_class_under_one_key_and_revision_is_not_brought() -> None:
+    node = kind("sample.node", Node())
+    other = kind("sample.node", NodeSized())
+    answered = declared("sample", node, lives=(no_life(other),))
+    rule = "must bring the sample.node that it describes"
+    assert answered == told("sample", rule)
+    li = kind("sample.li", Li())
+    other = kind("sample.li", Mark("alpha"))
+    back = way(node, "lis", other, Mark("alpha").node)
+    answered = declared("sample", node, li, structures=(back,))
+    assert answered == told("sample", "must bring the sample.li that it describes")

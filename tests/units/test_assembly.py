@@ -1301,6 +1301,37 @@ def test_blind_12_a_ring_of_five_is_all_of_it() -> None:
     in_every_order(circle(*sorted(names)), *ring, on=())
 
 
+def test_last_02_one_module_alone_and_off_has_to_fit_too() -> None:
+    def build() -> type[Record]:
+        class Other(Record):
+            up: Declared[Ref["Node"]] = field(Link("sample.node", Ref["Node"]))
+
+        return Other
+
+    claimed = module("sample", node_kind(), kind("sample.x", gives(build)))
+    words = (
+        told(
+            "sample.li",
+            "must be owned once, not again by sample.li.node to sample.node",
+        ),
+        told("sample.node.near", "must have its target sample.nod"),
+        told("sample.x.up", "must be written as the class of sample.node"),
+        installed("gone", "alpha"),
+    )
+    given = (twice_owned(), lost_link(), claimed, bare("alpha", need("gone")))
+    for one, wanted in zip(given, words, strict=True):
+        answered = refusal(one, on=())
+        assert answered == wanted
+
+
+def test_last_03_only_the_very_name_is_there() -> None:
+    for on, there in (((), Presence.INSTALLED), (None, Presence.ENABLED)):
+        made = assembled(bare("ab"), on=on)
+        assert presence(made, "ab") is there
+        for other in ("a", "b", "AB", "Ab", "aB", "abc", "xab"):
+            assert presence(made, other) is Presence.ABSENT, other
+
+
 # The sequence test.
 
 NEEDS = (None, True, False)  # no need, an optional one, a required one

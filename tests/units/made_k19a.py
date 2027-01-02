@@ -184,6 +184,49 @@ def Two() -> type[Record]:  # noqa: N802  # a tree by either of two links
 
 
 @cache
+def Lower() -> type[Record]:  # noqa: N802  # ``sample.a``: to the higher target
+    of_target = PlainPoint()
+
+    def build() -> type[Record]:
+        class Lower(Record):
+            b_link: Declared[Ref[of_target]] = field(Link("sample.z", Ref[of_target]))
+            b_place: Declared[int] = field(IntegerField())
+
+        return Lower
+
+    return gives(build)
+
+
+@cache
+def Upper() -> type[Record]:  # noqa: N802  # ``sample.b``: to the lower target
+    of_target = Thing()
+
+    def build() -> type[Record]:
+        class Upper(Record):
+            a_link: Declared[Ref[of_target]] = field(Link("sample.y", Ref[of_target]))
+            a_place: Declared[int] = field(IntegerField())
+
+        return Upper
+
+    return gives(build)
+
+
+@cache
+def Row() -> type[Record]:  # noqa: N802  # rows with two fields for an order
+    of_node = Node()
+
+    def build() -> type[Record]:
+        class Row(Record):
+            node: Declared[Ref[of_node]] = field(Link("sample.node", Ref[of_node]))
+            a_place: Declared[int] = field(IntegerField())
+            b_place: Declared[int] = field(IntegerField())
+
+        return Row
+
+    return gives(build)
+
+
+@cache
 def Extra() -> type[Record]:  # noqa: N802  # what another source adds
     def build() -> type[Record]:
         class Extra(Record):
