@@ -57,7 +57,8 @@ has a metaclass of its own, such as `ABC`, and `order=True`.
 `schema.validate(given)` takes names with values, from wherever they come. `given` is
 walked once, every name first and then every value, into a dictionary of our own, and
 only that is judged; what a mapping of the host raises while it is walked or asked stays
-the host's. A text is taken by its letters alone: nothing of its class is asked. Where
+the host's. TRUST.md's first row is about what is given, not about a fault in the
+program's own mapping. A text is taken by its letters alone: nothing of its class is asked. Where
 Python can't say that `given` is a mapping, it is `WrongType`.
 
 | Given | Answer |
@@ -289,12 +290,16 @@ P1, P2, and the plain text of an unknown name (section 5). The other cases held 
 **The repair,** in `schema.py`: the question whether something is a mapping is asked under `Caught`; the names are walked
 once, all judged before any value is asked, and kept as plain text. No new name, no new fault type.
 
+**A limit near the recursion limit** (DEC-067, C): there an honest mapping may get `WrongType` where `RecursionError`
+came out before.
+
 **Planted** in the repaired program, each alone, judged by `tools/faults.py` over all unit tests: the table's eight and
-fourteen more, also those of `same.py` and `conformance.py`: 22 of 22 noticed by an assertion, on each version.
-**Known faults** of the three modules, from their D-094 papers: 52 of 52 noticed on each version. 22 more rows were not
-replayed: 9 name code that is no longer there, 13 give no Python on the one line that the paper keeps.
-**Generated faults** of the three modules, one at a time, on 3.12.15: 465 of 465 noticed (schema 290, same 58,
-conformance 117).
+fourteen more, also those of `same.py` and `conformance.py`: 22 of 22 noticed by an assertion, on each version; on
+`7c49378`, after the review, with six more for what it found: 28 of 28.
+**Known faults** of the three modules, from their D-094 papers: 52 of 52 noticed on each version. 22 more rows, which
+the script could not replay, were planted by hand in today's form by the reviewer: 24 of 24 noticed on both versions.
+**Generated faults** of the three modules, one at a time, on 3.12.15: 466 of 466 noticed (schema 290, same 58,
+conformance 118; the last two again on `7c49378`, `schema.py` unchanged since).
 
 **Time,** best of seven, one computer, `Schema.validate`, before and after: a record of 2 fields 5.7 to 5.8 and 6.0
 microseconds on 3.12, 5.3 and 5.5 on 3.13; of 100 fields 247 to 250 and 249, 229 and 230 to 231. About 0.2 microseconds
@@ -303,10 +308,13 @@ a call, which is the guard.
 **Start page:** D-129's words are in; printed as [0.1.md](releases/0.1.md) says, four pages on A4 and on Letter, before
 and after (the page rendered by python-markdown, not by the release tool).
 
-Kept outside the repository: `planted.py`, SHA-256 `93778b2855641387da5eba16d096ffc86dddb420194ad395247920adb4ba4ab7`; `known.py`, `a2ee147251dd9743e0bea7c1beba0126b3aa6ca2d56c88a0b2facd40b09fa26a`; `generated.py`,
-`8b5e6261f28e6917a9b15ba4080e7513aaac17002d5df2cefd9722a9e0098148`; `timing.py`, `2dd28dcfe3d317d1d55baf5a310440f15521f1b8c23e4b6f6f2baae83c2f2095`.
+Kept outside the repository: `planted.py`, SHA-256 `3b0658d6b75b95e342acab2f1573d9c69a81838a5b36f075cd90df207541af7f`; `known.py`, `a2ee147251dd9743e0bea7c1beba0126b3aa6ca2d56c88a0b2facd40b09fa26a`; `generated.py`,
+`fdf14f3c3d672270fd5f569e87f3a2ea95408bc9616daccfc1663d0c6056d40f`; `timing.py`, `2dd28dcfe3d317d1d55baf5a310440f15521f1b8c23e4b6f6f2baae83c2f2095`.
 
-Not done here: the generated faults in full, a run on GitHub, an independent review.
+**On GitHub:** run 53231987535 on `1c46533` was green and counted (GitHub's merge `840e9b6`; 2,074 of 2,074 per version,
+29 of 29 controls, 14 checks, closest to the limit 0.58). A later head needs its own.
 
-**The 14 checks without faults,** on `a0a609d`, on 3.12.15 and then on 3.13.16: all pass, 100% coverage; 5032 and 5038
-unit tests.
+Not done here: the generated faults in full.
+
+**The 14 checks without faults,** on `7c49378` with these words, on 3.12.15 and then on 3.13.16: all pass, 100%
+coverage; 5039 and 5045 unit tests.
