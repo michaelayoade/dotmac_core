@@ -830,8 +830,8 @@ Principles: CP01, CP04, CP05, CP10, DP13. Extends DEC-073 and DEC-077. Reconside
 
 **DEC-080 · 2 January 2027 · Core 0.2's own tests and its fault count.** DEC-038 asks that the set's own tests notice the faults, without help from parts outside the set. The ordinary full run judges all 1,149 faults of the eight modules and `schema.py`, with the access tests beside them, and its record names the first test that failed.
 
-- **Counted from the record:** a fault whose first failing test belongs to 0.2. That test fails whether or not others stand beside it. On the run of main that was 1,117 of 1,149 on each Python; the pull request's own run decides.
-- **Judged again without the access tests:** every other one, 32 on each Python in that run, with a control for each module. Judging all 1,149 again would prove nothing more about the 1,117.
+- **Counted from the record:** a fault whose first failing test belongs to 0.2. That test fails whether or not others stand beside it. It goes by case, not by file: a case about a later part in a shared test file doesn't count. On the pull request's run that was 1,097 of 1,149 on each Python.
+- **Judged again without the access tests:** every other one, 52 on each Python in that run, with a control for each module. Judging all 1,149 again would prove nothing more about the others. **Result:** 48 noticed by an assertion; 4 not, each of which gets an asserting test in its own row before 0.2 is called qualified.
 - **The candidate is 0.2.0,** by section 1 of the page of 0.1. K11a, K11b, K12a, K17a and K19a aren't in it. `proof.py` and `package_plants.py` are instruments and aren't judged as consumer files; a test holds that no program uses them.
 
 Principles: DP13, DP19, DP39. Extends DEC-038. Reconsider when a record can't name the test that failed.
