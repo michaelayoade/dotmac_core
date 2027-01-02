@@ -704,6 +704,17 @@ No other new assignment starts by this. Commits, messages and pages before 2 Jan
 
 Review: when 0.1 is qualified.
 
+**DEC-070 · 2 January 2027 · pytest stays; the design of the proof gets better.** Authority: the owner's assessment in this session; the coordinator applies it by the master roadmap (DEC-050). Cause: D-130, D-131, D-132 and D-135. Every line was covered and every generated fault noticed, and still a likely mistake passed, because no case asked for it.
+
+- **pytest, coverage of branches, Ruff, both type checkers and our own fault tool stay.** No second test system comes beside them. (DP03, DP06)
+- **Each material promise names its counterexample before the code.** In the table that somebody independent writes anyway, each sentence of a contract gets the whole set it speaks of, the mistake that would break it, and the case that notices that mistake. A sentence with "any", "every", "only", "always" or "never" is asked over its whole set where that set can be listed, and otherwise over its named edges. (DP10, DP11)
+- **Independent mistakes stand beside the generated ones.** Somebody other than the builder plants them from the promises, not from the code. DEC-031 and DEC-035 stay as they are; known mistakes must all be noticed. (DP34)
+- **Tests with generated input or generated sequences of steps only for a named class of gaps.** First by listing the set with what Python has, as for D-135. A library for it would be a tool of development and never part of the wheel; it goes through DEC-054's two gates when a row needs it. The likely first cases are sequences of steps: registering and compiling (K19a, K19b), versions and writes side by side (K09, K10). No library is chosen or added by this. (DP07)
+- **Where it starts:** K19a, as the trial on one row that the roadmap asks for before a shared test expansion. Measured there: gaps found before the code, gaps found in review, and the time it took. Only then it's asked of every new row.
+- **Core 0.1 and accepted rows aren't opened by this.** A gap that somebody shows in them counts as before. (DP17, DP19)
+
+Review: when K19a has its first decision.
+
 ## Recording a material choice
 
 The coordinator adds an entry when a decision affects multiple assignments, changes a shared contract or priority, introduces significant cost or risk, or needs an authorised decision. Link an existing decision record instead of repeating it. Give new entries the next unused DEC number. Preserve earlier entries and cross-link superseding decisions. Record a pending recommendation as pending. Do not treat it as permission to proceed.
