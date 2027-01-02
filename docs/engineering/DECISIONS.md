@@ -831,7 +831,7 @@ Principles: CP01, CP04, CP05, CP10, DP13. Extends DEC-073 and DEC-077. Reconside
 **DEC-080 · 2 January 2027 · Core 0.2's own tests and its fault count.** DEC-038 asks that the set's own tests notice the faults, without help from parts outside the set. The ordinary full run judges all 1,149 faults of the eight modules and `schema.py`, with the access tests beside them, and its record names the first test that failed.
 
 - **Counted from the record:** a fault whose first failing test belongs to 0.2. That test fails whether or not others stand beside it. It goes by case, not by file: a case about a later part in a shared test file doesn't count. On the pull request's run that was 1,097 of 1,149 on each Python.
-- **Judged again without the access tests:** every other one, 52 on each Python in that run, with a control for each module. Judging all 1,149 again would prove nothing more about the others. **Result:** 48 noticed by an assertion; 4 not, each of which gets an asserting test in its own row before 0.2 is called qualified.
+- **Judged again without the access tests:** every other one, 52 on each Python in that run, with a control for each module. Judging all 1,149 again would prove nothing more about the others. **Result:** 48 noticed by an assertion; 4 not, each of which gets an asserting test in its own row before 0.2 is called qualified. **With those tests:** 1,101 from the record and 48 judged again, all noticed (runs 53276201533 and 53284817604).
 - **The candidate is 0.2.0,** by section 1 of the page of 0.1. K11a, K11b, K12a, K17a and K19a aren't in it. `proof.py` and `package_plants.py` are instruments and aren't judged as consumer files; a test holds that no program uses them.
 
 Principles: DP13, DP19, DP39. Extends DEC-038. Reconsider when a record can't name the test that failed.
@@ -845,6 +845,15 @@ Principles: DP13, DP19, DP39. Extends DEC-038. Reconsider when a record can't na
 - **Consequence:** K19b and K19.1 may be assigned, tests first, on `work/k19a`; they are provisional until K19a has joined. (DP33)
 
 Authority: the coordinator, by DEC-050 and the review that DEC-070 names. Affects K19b, K19.1 and every row not yet assigned. Review: at the pilot's fifth row.
+
+**DEC-082 · 2 January 2027 · Core 0.2 is qualified internally.** The seven lines of [its page](../releases/0.2.md#4-ready-when) are met for commit `cb075f9` and wheel `9480900ed9e74767fb3823a20f2be050b6353ceb91c8525ff77313728d561091`; what was tried stands in [the evidence](../releases/0.2-evidence.md).
+
+- **Ground:** the full run on `main`, the count of DEC-080, two builders' equal digests, the outside author's consumer, a reader of all 32 files, a final reviewer who had built and read none of it, and a separate check against the roadmap (DEC-048).
+- **Accepted limits:** those under "Not proven" there, among them DEC-035's. None lets a wrong declaration through that the page promises to refuse.
+- **What follows:** K11a and K11b join `main` with a full run of their own, then K19a, then K19b and K19.1 on the same road. 0.3 begins with K19a; the access rows belong to 0.4 and join earlier, because they are ready and shared files change once.
+- **Not decided here:** publication, a tag or a release. They stay with the owner.
+
+Principles: DP13, DP19, DP36, DP39. Reconsider if a defect is found that breaks a promise of the page.
 
 ## Recording a material choice
 
