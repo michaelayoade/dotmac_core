@@ -18,7 +18,7 @@ from pathlib import Path
 from threading import Barrier
 
 import pytest
-from fixed import assert_fixed, gives, namesake, refuses, said, told_apart
+from fixed import anew, assert_fixed, gives, namesake, refuses, said, told_apart
 from made_k19a import (
     STEPS,
     Job,
@@ -27,6 +27,8 @@ from made_k19a import (
     NodeSized,
     NodeUp,
     PlainPoint,
+    State,
+    Tr,
     a4,
     a5,
     a6,
@@ -63,12 +65,13 @@ from dotmac_core.declared import Declared, field
 from dotmac_core.doctype import AnyDocType
 from dotmac_core.fields import DefinitionError
 from dotmac_core.graph import Bond
+from dotmac_core.lifecycle import Lifecycle, Move, NoLifecycle
 from dotmac_core.link import Link
 from dotmac_core.module import Module, Needs
 from dotmac_core.nullable import Nullable
 from dotmac_core.schema import Record
 from dotmac_core.snapshot import Ref
-from dotmac_core.structure import Owned, Tree
+from dotmac_core.structure import Owned, Reverse, Tree
 from dotmac_core.text_field import TextField
 
 HERE = Path(__file__).parent
@@ -1202,6 +1205,99 @@ def test_a103_every_wrong_object_in_every_place() -> None:  # noqa: C901
             if not fits:
                 wrong.append((place, label, got[:80]))
     assert wrong == []
+
+
+def test_blind_08_an_object_of_a_class_built_on_one_of_ours_is_none() -> None:
+    class OwnNeeds(Needs):
+        pass
+
+    class OwnModule(Module):
+        pass
+
+    class OwnOwned(Owned):
+        pass
+
+    class OwnTree(Tree):
+        pass
+
+    class OwnWay(Reverse):
+        pass
+
+    class OwnLife(Lifecycle):
+        pass
+
+    class OwnNoLife(NoLifecycle):
+        pass
+
+    node, li, tr = kinds = rows_kinds()
+    job = kind("sample.job", Job())
+    move = gives(Move, "ready", State.NEW, State.READY)
+    own_need = gives(OwnNeeds, module="y", lowest=1, highest=1)
+    answered = declared("x", needs=(own_need,))
+    assert answered == told("x", "must have a tuple of needs")
+    own_module = gives(OwnModule, name="y", version=1, stores=False)
+    answered = said(assembly_of, (own_module,), frozenset())
+    assert answered == told("installed", "must be a tuple of modules")
+    structures = (
+        gives(OwnOwned, li, by=Li().node, order=Li().place),
+        gives(OwnTree, tr, by=Tr().up),
+        gives(OwnWay, node, "lis", li, by=Li().node),
+    )
+    for structure in structures:
+        answered = declared("sample", *kinds, structures=(structure,))
+        assert answered == told("sample", "must have a tuple of structures")
+    lives = (
+        gives(OwnLife, job, Job().state, start=State.NEW, moves=(move,)),
+        gives(OwnNoLife, job),
+    )
+    for one in lives:
+        answered = declared("sample", job, lives=(one,))
+        assert answered == told("sample", "must have a tuple of lifecycles")
+
+
+def test_blind_03_what_brings_nothing_and_is_off_is_installed() -> None:
+    made = assembled(sample(), bare("measure"), on={"sample"})
+    assert presence(made, "measure") is Presence.INSTALLED
+
+
+def test_blind_05_the_version_of_an_optional_need_of_what_is_off_is_judged() -> None:
+    alpha = bare("alpha", need("sample", 2, 2, optional=True))
+    answered = refusal(bare("sample"), alpha, on={"sample"})
+    assert answered == unfit("sample", 1, "alpha (2 to 2)")
+
+
+def test_blind_09_presence_compares_names_as_text() -> None:
+    made = assembled(sample(), separate(), on={"sample"})
+    assert presence(made, anew("sample")) is Presence.ENABLED
+    assert presence(made, anew("separate")) is Presence.INSTALLED
+
+
+def test_blind_09_all_who_need_one_are_named_whatever_object_the_name_is() -> None:
+    def both(name: str, lowest: int = 1) -> list[Module]:
+        return [bare(who, need(anew(name), lowest)) for who in ("alpha", "beta")]
+
+    answered = refusal(*both("gone"))
+    assert answered == installed("gone", "alpha", "beta")
+    answered = refusal(bare("sample"), *both("sample", 2))
+    assert answered == unfit("sample", 1, "alpha (2 to 2), beta (2 to 2)")
+    answered = refusal(bare("sample"), *both("sample"), on={"alpha", "beta"})
+    assert answered == enabled("sample", "alpha", "beta")
+
+
+def test_blind_10_the_graph_cannot_be_given_to_replace() -> None:
+    made = a6()
+    for name in ("graph", "enabled", "installed"):
+        given = {name: gives(getattr, made, name)}
+        answered = said(replace, made, **given)
+        # ``ValueError`` on 3.12, ``TypeError`` on 3.13; the words are the same.
+        assert f"field {name} is declared with init=False" in answered, answered
+
+
+def test_blind_12_a_ring_of_five_is_all_of_it() -> None:
+    names = ("alpha", "beta", "gamma", "delta", "epsilon")
+    after = (*names[1:], names[0])
+    ring = [bare(one, need(next_)) for one, next_ in zip(names, after, strict=True)]
+    in_every_order(circle(*sorted(names)), *ring, on=())
 
 
 # The sequence test.

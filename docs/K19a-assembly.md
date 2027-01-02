@@ -97,7 +97,7 @@ in `graph.links` of the third, with the same declarations. That is Q22 as well: 
         def __init__(self, installed: tuple[Module, ...], *, enabled: frozenset[str]) -> None: ...
         def presence(self, module: str) -> Presence: ...
 
-- **Structures that agree in key, link, kind and name.** For a `Reverse`, key and link are those of its source; kinds go by the name of their class. Then two ways back go by the sources that extend their other ends, as text, and last by the revision of that end, as a number. Two `Owned` that differ only in `order` go by the name of the order field. Two classes under one key and revision stay unordered: no `Assembly` takes them.
+- **Structures that agree in key, link, kind and name.** For a `Reverse`, key and link are those of its source; kinds go by the name of their class. Then two ways back go by the revision of their other ends, as a number. Two `Owned` that differ only in `order` go by the name of the order field. Two classes under one key and revision stay unordered: no `Assembly` takes them.
 - `enabled` goes in as names and comes out as modules in one order. A frozen set that is kept would show in its `repr` in which order it was filled (Q3).
 - Another choice is another `Assembly(old.installed, enabled=...)`. `replace` is Python's own error, as for a `Graph`. `replace` of a `Module` judges again.
 - `==`, `hash` and `repr` are those of a data class. `repr` shows names, versions, keys and revisions, and no default (D-030).
@@ -140,7 +140,7 @@ so the order given changes neither result nor message. **In rules 2 to 4 all tha
 | none arrives extended (DEC-019) | `sample.node: must come without the fields of alpha, measure` |
 | its structures are a tuple of the three classes of K07b | `sample: must have a tuple of structures` |
 | each is about a DocType that it brings, equal to it; for a `Reverse` that is `source` | `measure: must bring the sample.item that it describes` |
-| **the other end of a `Reverse` doesn't arrive extended either,** whether its module is there, off or absent ([DEC-043](engineering/DECISIONS.md), 5); the lowest key first | `sample.node: must come without the fields of custom, measure` |
+| **the other end of a `Reverse` doesn't arrive extended either,** whether its module is there, off or absent ([DEC-043](engineering/DECISIONS.md), 5); the lowest key first, then the sources, as text | `sample.node: must come without the fields of custom, measure` |
 | [one lifecycle](#lifecycles) for each DocType | four messages, below |
 | **a reference in its DocTypes is a `Link`** (DEC-043, 1), by K08b's `link_at`; the lowest place first | `measure.point.home: must be a Link, since its values are references` |
 | **a link to a DocType of another module isn't written in quotes:** K08b takes a name in quotes for a class of the same Python file, and sees it only once the other module is there; the lowest place first. A class or `Record` is right | `alpha.fo.up: must be written without quotes, since sample.node belongs to sample` |
@@ -362,6 +362,7 @@ and no rule between modules is needed. One part of `Module`, judged after the st
 | none is forgotten | `sample.node: must have a lifecycle, or NoLifecycle` |
 
 The last is K15a's "said, not forgotten" (CP07): a forgotten one would leave the state an ordinary field that anybody may change. `Assembly` gets nothing: K14b and K15b read `lives` in `enabled`, and find the DocType by key, revision and record, as K08b does, since there it may have added fields.
+A `Lifecycle` stands on a line of its own and then in `lives=`: written directly inside `lives=(...)`, mypy refuses it, because of K15a's `Life`.
 DocTypes and lifecycles stay two lists, so that a forgotten one shows. Declined: another module, or the customer, giving a lifecycle for a DocType of somebody else: no consumer (DP07), and a second owner of one fact.
 
 ## What changed since the design was accepted

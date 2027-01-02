@@ -24,6 +24,7 @@ from made_k19a import (
     State,
     Thing,
     Tr,
+    Two,
     a_reference,
     assembled,
     bare,
@@ -1394,3 +1395,56 @@ def test_the_life_that_is_kept_answers() -> None:
     kept = one.lives[0]
     after = gives(kept.after, "ready", State.NEW)
     assert after.value is State.READY
+
+
+# What the blind measure and the review found no case for.
+
+
+def test_blind_01_a_link_that_can_be_null_needs_its_need_too() -> None:
+    doctype = with_links("beta.li", ("near", "measure.point", "null"))
+    answered = declared("beta", doctype)
+    rule = "must need measure to point there with beta.li.near"
+    assert answered == told("beta", rule)
+
+
+def test_blind_02_the_range_of_an_optional_need_is_judged() -> None:
+    answered = said(Needs, module="sample", lowest=3, highest=2, optional=True)
+    assert answered == told("sample", VERSIONS)
+
+
+def test_blind_04_no_lifecycle_of_another_revision_is_not_of_what_is_brought() -> None:
+    first = kind("sample.node", Node())
+    second = kind("sample.node", Node(), 2)
+    answered = declared("sample", first, lives=(no_life(second),))
+    rule = "must bring the sample.node that it describes"
+    assert answered == told("sample", rule)
+
+
+def test_blind_06_a_kept_name_is_not_needed_optionally_either() -> None:
+    answered = said(Needs, module="custom", lowest=1, highest=1, optional=True)
+    assert answered == kept_name("custom")
+
+
+def test_blind_07_a_link_that_can_be_null_is_not_written_in_quotes_either() -> None:
+    link = gives(Nullable, gives(Link, "sample.node", Ref["Node"]))
+    spec = ("up", Ref["Node"] | None, link, {"default": None})
+    doctype = kind("alpha.fo", record_with(spec))
+    answered = declared("alpha", doctype, needs=(need("sample"),))
+    rule = "must be written without quotes, since sample.node belongs to sample"
+    assert answered == told("alpha.fo.up", rule)
+
+
+def test_blind_13_structures_are_kept_by_link_then_kind_then_name() -> None:
+    record = Two()
+    two = kind("sample.two", record)
+    wanted = (
+        way(two, "yes", two, record.a_up),
+        way(two, "zed", two, record.a_up),
+        gives(Tree, two, by=record.a_up),
+        way(two, "abc", two, record.b_up),
+    )
+    for given in permutations(wanted):
+        made = module("sample", two, structures=given)
+        kept = gives(getattr, made, "structures")
+        right = gives(eq, kept, wanted)
+        assert right, kept

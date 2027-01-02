@@ -168,6 +168,22 @@ def Tr() -> type[Record]:  # noqa: N802  # the name it has
 
 
 @cache
+def Two() -> type[Record]:  # noqa: N802  # a tree by either of two links
+    def build() -> type[Record]:
+        class Two(Record):
+            a_up: Declared[Ref["Two"] | None] = field(
+                Nullable(Link("sample.two", Ref["Two"])), default=None
+            )
+            b_up: Declared[Ref["Two"] | None] = field(
+                Nullable(Link("sample.two", Ref["Two"])), default=None
+            )
+
+        return Two
+
+    return gives(build)
+
+
+@cache
 def Extra() -> type[Record]:  # noqa: N802  # what another source adds
     def build() -> type[Record]:
         class Extra(Record):

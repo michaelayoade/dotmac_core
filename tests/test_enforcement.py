@@ -2,6 +2,8 @@
 
 import ast
 import contextlib
+import importlib.util
+import io
 import json
 import re
 import runpy
@@ -12,6 +14,7 @@ from collections.abc import Callable, Iterator
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import FrozenInstanceError, dataclass
 from pathlib import Path
+from types import ModuleType
 
 import pytest
 
@@ -109,6 +112,92 @@ def test_the_checkers_are_asked_for_the_running_version(
         assert command[command.index(option) + 1] == version
     outside = runpy.run_path(str(ROOT / "tools" / "outside.py"))
     assert outside["SETTINGS"]["pythonVersion"] == version
+
+
+def _outside() -> ModuleType:
+    """Load the tool under its own name: a test of the units is also ``outside``."""
+    spec = importlib.util.spec_from_file_location(
+        "tool_outside", ROOT / "tools/outside.py"
+    )
+    assert spec
+    assert spec.loader
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+outside = _outside()
+
+
+def _passing_over(
+    monkeypatch: pytest.MonkeyPatch, made: Path, modules: tuple[str, ...]
+) -> tuple[list[str], list[str]]:
+    """Let ``outside.prove`` choose its packages; nothing is built or run."""
+    (made / "ours").mkdir()
+    (made / "ours" / "ours.whl").write_bytes(b"")
+    (made / "env" / "lib" / "python" / "site-packages" / "dotmac_core").mkdir(
+        parents=True
+    )
+    proved: list[str] = []
+
+    def checked(name: str, *_: object) -> tuple[str, list[str]]:
+        proved.append(name)
+        return "", []
+
+    monkeypatch.setattr(outside, "run", lambda *_, **__: ("", ""))
+    monkeypatch.setattr(outside.shutil, "copytree", lambda *_: None)
+    monkeypatch.setattr(outside, "check_package", checked)
+    printed = io.StringIO()
+    with contextlib.redirect_stdout(printed):
+        said = outside.prove(made, None, modules)
+    return proved, [*printed.getvalue().splitlines(), said.splitlines()[0]]
+
+
+_ALL = tuple(architecture.UNITS)
+
+
+@pytest.mark.parametrize(
+    ("modules", "proved", "passed_over"),
+    [
+        (_ALL, ["points", "pairs", "modules"], []),
+        (
+            tuple(
+                one
+                for one in _ALL
+                if one not in {"dotmac_core.assembly", "dotmac_core.module"}
+            ),
+            ["points", "pairs"],
+            ["modules: not proved, no assembly in this release"],
+        ),
+        (
+            tuple(one for one in _ALL if one != "dotmac_core.conformance"),
+            ["modules"],
+            [
+                "points: not proved, no conformance in this release",
+                "pairs: not proved, no conformance in this release",
+            ],
+        ),
+    ],
+    ids=["all units", "no assembly", "no conformance"],
+)
+def test_a_package_is_passed_over_only_if_the_release_lacks_what_it_needs(
+    modules: tuple[str, ...],
+    proved: list[str],
+    passed_over: list[str],
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+) -> None:
+    got = _passing_over(monkeypatch, tmp_path, modules)
+    said = f"{len(proved)} packages from outside; ours stayed the same"
+    assert got == (proved, [*passed_over, said])
+
+
+def test_a_listed_module_that_is_none_of_ours_stops_the_run(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    monkeypatch.setitem(outside.PACKAGES, "points", (9, ("declared", "nothing")))
+    with pytest.raises(outside.WrongError):
+        _passing_over(monkeypatch, tmp_path, _ALL)
 
 
 def test_our_own_check_refuses_what_no_type_checker_sees() -> None:

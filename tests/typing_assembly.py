@@ -1,13 +1,15 @@
 """An assembly of modules, as both type checkers see it."""
 
+from enum import Enum
 from typing import assert_type
 
 from dotmac_core.assembly import Assembly, Presence
+from dotmac_core.choice_field import ChoiceField
 from dotmac_core.declared import Declared, field
 from dotmac_core.doctype import AnyDocType, DocType, define
 from dotmac_core.graph import Graph
 from dotmac_core.integer_field import IntegerField
-from dotmac_core.lifecycle import Life, NoLifecycle
+from dotmac_core.lifecycle import Life, Lifecycle, Move, NoLifecycle
 from dotmac_core.link import Link
 from dotmac_core.module import CUSTOM, KERNEL, Module, Needs
 from dotmac_core.schema import Record
@@ -21,6 +23,19 @@ class Node(Record):
     at: Declared[int] = field(IntegerField())
 
 
+class State(Enum):
+    """The states of a job."""
+
+    NEW = "new"
+    READY = "ready"
+
+
+class Job(Record):
+    """A job of ``sample``."""
+
+    state: Declared[State] = field(ChoiceField(choices=State), default=State.NEW)
+
+
 class Point(Record):
     """A point of ``measure``, on a node."""
 
@@ -29,13 +44,18 @@ class Point(Record):
 
 NODE = define("sample.node", 1, Node).doctype
 POINT = define("measure.point", 1, Point).doctype
+JOB = define("sample.job", 1, Job).doctype
+# On a line of its own: mypy refuses it written directly inside ``lives=``.
+LIFE = Lifecycle(
+    JOB, Job.state, start=State.NEW, moves=(Move("ready", State.NEW, State.READY),)
+)
 NEEDS = Needs(module="measure", lowest=1, highest=2, optional=True)
 SAMPLE = Module(
     name="sample",
     version=1,
     stores=True,
-    doctypes=(NODE,),
-    lives=(NoLifecycle(NODE),),
+    doctypes=(NODE, JOB),
+    lives=(NoLifecycle(NODE), LIFE),
     needs=(NEEDS,),
 )
 MEASURE = Module(
