@@ -1,4 +1,4 @@
-"""The release check of Core 0.1 refuses a wheel that is not the one promised.
+"""The release check of Core 0.2 refuses a wheel that is not the one promised.
 
 Run per candidate only, with the build tool: ``uv run --locked --only-group dev
 --only-group release pytest tests/test_release.py``. ``release.py check`` runs it
@@ -22,8 +22,8 @@ from outside import WrongError, prove, run, success
 
 import release
 
-INFO = "dotmac_core-0.1.0.dist-info"
-NAME = "dotmac_core-0.1.0-py3-none-any.whl"
+INFO = "dotmac_core-0.2.0.dist-info"
+NAME = "dotmac_core-0.2.0-py3-none-any.whl"
 TEXT = "dotmac_core/text_field.py"
 
 
@@ -84,12 +84,12 @@ REFUSED: list[tuple[str, Callable[[dict[str, bytes]], None], str]] = [
     ),
     (
         "version",
-        replaced(f"{INFO}/METADATA", "Version: 0.1.0", "Version: 0.1.1"),
-        "version 0.1.1, not 0.1.0",
+        replaced(f"{INFO}/METADATA", "Version: 0.2.0", "Version: 0.2.1"),
+        "version 0.2.1, not 0.2.0",
     ),
     (
         "page",
-        replaced(f"{INFO}/METADATA", "# dotmac-core 0.1.0", "# dotmac-core"),
+        replaced(f"{INFO}/METADATA", "# dotmac-core 0.2.0", "# dotmac-core"),
         "the page in the metadata differs from release/README.md",
     ),
 ]
@@ -164,21 +164,28 @@ def test_a_missing_consumer_is_refused(installed: Path, tmp_path: Path) -> None:
         release.consumer(installed, tmp_path, tmp_path / "walks")
 
 
-def walks(place: Path, app: str) -> Path:
-    """Make a consumer of the release with this program."""
-    package = place / "walks"
-    (package / "src" / "outside_walks").mkdir(parents=True)
-    (package / "src" / "outside_walks" / "__init__.py").write_text('"""Walks."""\n')
-    (package / "src" / "outside_walks" / "py.typed").write_text("")
-    (package / "app.py").write_text(app)
+def outsider(place: Path, name: str, files: dict[str, str]) -> Path:
+    """Make a consumer of the release with these files beside its package."""
+    package = place / name
+    inner = package / "src" / f"outside_{name}"
+    inner.mkdir(parents=True)
+    (inner / "__init__.py").write_text('"""Outside."""\n')
+    (inner / "py.typed").write_text("")
+    for file, text in files.items():
+        (package / file).write_text(text)
     (package / "pyproject.toml").write_text(
-        '[project]\nname = "outside-walks"\nversion = "0.0.1"\n'
+        f'[project]\nname = "outside-{name}"\nversion = "0.0.1"\n'
         'requires-python = ">=3.12"\ndependencies = ["dotmac-core"]\n'
         '[build-system]\nrequires = ["hatchling"]\n'
         'build-backend = "hatchling.build"\n'
-        '[tool.hatch.build.targets.wheel]\npackages = ["src/outside_walks"]\n'
+        f'[tool.hatch.build.targets.wheel]\npackages = ["src/outside_{name}"]\n'
     )
     return package
+
+
+def walks(place: Path, app: str) -> Path:
+    """Make a consumer of 0.1 with this program."""
+    return outsider(place, "walks", {"app.py": app})
 
 
 SHOWS = "".join(f'print("{line}")\n' for line in sorted(release.WALKS_SHOW))
@@ -221,7 +228,7 @@ def test_what_a_consumer_shows_is_read(
     assert seen.python.startswith("3.")
 
 
-HEADINGS = ["a", "b", "c", "d", "e"]
+HEADINGS = list("abcdefghijk")
 
 
 def whole() -> dict[str, object]:
@@ -304,8 +311,8 @@ def test_a_wheel_replaced_between_installations_fails(
 
     monkeypatch.setattr(release, "consumer", replacing)
     seen, failed = release.observe(copy, number)
-    assert not {"walks", "alone", "points", "pairs"} & set(seen)
-    assert "walks" in failed
+    assert not {"walks", "catalogue", "alone", "points", "pairs"} & set(seen)
+    assert {"walks", "catalogue"} <= set(failed)
 
 
 def test_a_changed_installed_tree_is_refused(good: Path, tmp_path: Path) -> None:
@@ -407,7 +414,7 @@ def page(headings: list[str], fence: str = "python") -> str:
 
 
 def test_the_headings_are_those_of_the_page(good: Path) -> None:
-    assert release.headings(page(["New", "b", "c", "d", "e"]))[0] == "New"
+    assert release.headings(page(["New", *HEADINGS[1:]]))[0] == "New"
     shipped = release.page_of(good)
     assert len(release.headings(shipped)) == shipped.count("```python")
 
@@ -415,7 +422,7 @@ def test_the_headings_are_those_of_the_page(good: Path) -> None:
 @pytest.mark.parametrize(
     ("text", "said"),
     [
-        (page(HEADINGS[:4]), "at least 5"),
+        (page(HEADINGS[:-1]), "at least 11"),
         (page(HEADINGS) + page(["f"], "py"), "not a python example"),
         (page(HEADINGS) + "~~~\nx\n~~~\n", "not a python example"),
         (
@@ -467,7 +474,7 @@ def test_a_consumer_with_a_link_is_refused(
     ids=["empty", "comment", "pass", "text", "import", "if", "loop", "try"],
 )
 def test_an_example_that_does_nothing_is_refused(block: str) -> None:
-    text = page(HEADINGS[:4]) + f"## e\n\n```python\n{block}```\n"
+    text = page(HEADINGS[:-1]) + f"## k\n\n```python\n{block}```\n"
     with pytest.raises(WrongError, match="does nothing"):
         release.headings(text)
 
@@ -524,6 +531,170 @@ def test_the_consumer_shows_every_row_of_the_paper() -> None:
     shown = {one for one in release.WALKS_SHOW if one.startswith("shown ")}
     assert len(shown) == len(table.splitlines())
     assert {"shown wrong-shapes", "shown wrong-kinds"} <= shown
+
+
+def words(table: str) -> list[str]:
+    """Give the word of each row of a table of 0.2's paper."""
+    paper = (release.ROOT / "docs" / "releases" / "0.2.md").read_text("utf-8")
+    (_, _, rest) = paper.partition(f"| It {table} | With")
+    assert rest
+    rows = rest.partition("\n\n")[0].splitlines()[2:]
+    return [row.split("`")[1] for row in rows]
+
+
+def test_the_catalogue_shows_every_row_of_its_paper() -> None:
+    told, refused = words("shows"), words("refuses")
+    assert (len(told), len(refused)) == (10, 15)
+    of_graph = [
+        one for one in refused if one not in {"conflicting-moves", "twice-there"}
+    ]
+    assert {
+        *(f"shown {one}" for one in told),
+        *(f"refused {one}" for one in refused),
+        *(f"recovered {one}" for one in of_graph),
+    } == release.CATALOGUE_SHOW
+
+
+def test_the_names_are_those_of_the_paper() -> None:
+    paper = (release.ROOT / "docs" / "releases" / "0.2.md").read_text("utf-8")
+    promise = paper.partition("## 1.")[2].partition("**Internal:**")[0]
+    lines = [one for one in promise.splitlines() if one.startswith("- `")]
+    new = {one.split("`")[1]: one.partition("): ")[2].split("`")[1::2] for one in lines}
+    assert len(new) == 8
+    assert {module: release.PROMISED[module].split() for module in new} == new
+
+
+#: The line that both checkers refuse, and the whole of the catalogue's two programs.
+MARK = "  # expect-mypy: assignment expect-pyright: reportAssignmentType\n"
+WRONG = f'x: int = "one"{MARK}'
+LOADS = "import outside_catalogue\n_ = outside_catalogue\n"
+CATALOGUE = {
+    "app.py": f'{LOADS}print("shown types")\nprint("refused two-owners")\n',
+    "recovery.py": f'{LOADS}print("recovered two-owners")\n',
+    "wrong.py": WRONG,
+    "check.py": "",
+    "proof.py": "from typing import cast\nimport dotmac_core\n",
+}
+
+
+def test_both_programs_and_the_marked_file_of_the_catalogue_are_judged(
+    good: Path, tmp_path: Path
+) -> None:
+    python = release.install(tmp_path, good)
+    seen = release.consumer(
+        python, tmp_path, outsider(tmp_path, "catalogue", CATALOGUE)
+    )
+    assert seen.found == [
+        "recovered two-owners",
+        "refused two-owners",
+        "shown types",
+        "wrong 1: assignment, reportAssignmentType",
+    ]
+
+
+#: What is changed in the catalogue's files, and what is said about it. ``None`` takes
+#: the file away.
+SPOILED: dict[str, tuple[dict[str, str | None], str]] = {
+    "no second program": ({"recovery.py": None}, "not there: .*recovery"),
+    "no marked file": ({"wrong.py": None}, "not there: .*wrong"),
+    "no instrument": ({"proof.py": None}, "not there: .*proof"),
+    "a second program without its package": (
+        {"recovery.py": "x: int = 1\n"},
+        "outside_catalogue was not loaded",
+    ),
+    "an instrument that a program uses": (
+        {"app.py": f"{LOADS}import proof\n_ = proof\n"},
+        "No module named 'proof'",
+    ),
+    "a cast elsewhere": (
+        {"check.py": "from typing import cast\n_ = cast\n"},
+        "Any, cast or suppression",
+    ),
+    "a suppression in the marked file": (
+        {"wrong.py": f"{WRONG}y = 1  # noqa\n"},
+        "Any, cast or suppression",
+    ),
+    "a private name in the marked file": (
+        {"wrong.py": f"from dotmac_core.declared import check_name\n{WRONG}"},
+        "not a promised name",
+    ),
+    "a further file with a wrong type": (
+        {"more.py": 'x: int = "one"\n'},
+        "Incompatible types",
+    ),
+}
+
+
+@pytest.mark.parametrize("case", sorted(SPOILED))
+def test_a_spoiled_catalogue_is_refused(good: Path, tmp_path: Path, case: str) -> None:
+    changes, said = SPOILED[case]
+    files = {
+        name: text for name, text in (CATALOGUE | changes).items() if text is not None
+    }
+    python = release.install(tmp_path, good)
+    with pytest.raises(WrongError, match=said):
+        release.consumer(python, tmp_path, outsider(tmp_path, "catalogue", files))
+
+
+#: What a marked file may hold, and what is said where it isn't what its marks say.
+MARKED: dict[str, tuple[str, str]] = {
+    "accepted where marked": (f"{WRONG}y: int = 1{MARK}", "mypy"),
+    "refused without a mark": (f'{WRONG}y: int = "two"\n', "mypy"),
+    "another code of mypy": (WRONG.replace("assignment", "arg-type"), "mypy"),
+    "another rule of Pyright": (
+        WRONG.replace("reportAssignmentType", "reportCallIssue"),
+        "pyright",
+    ),
+    "twice on a line": (f'x: int = "one"; y: str = 1{MARK}', "found"),
+    "only one checker named": (
+        f'{WRONG}y: int = "two"  # expect-mypy: assignment\n',
+        "a mark that isn't whole",
+    ),
+    "words after a mark": (WRONG.replace("\n", " too\n"), "a mark that isn't whole"),
+    "nothing marked": ("x: int = 1\n", "nothing is marked"),
+}
+
+
+@pytest.mark.parametrize("case", sorted(MARKED))
+def test_a_marked_file_that_says_otherwise_is_refused(
+    installed: Path, tmp_path: Path, case: str
+) -> None:
+    text, said = MARKED[case]
+    (tmp_path / "wrong.py").write_text(text)
+    with pytest.raises(WrongError, match=said):
+        release.wrong_uses(installed, tmp_path, "wrong.py")
+
+
+def test_what_0_1_promised_is_kept() -> None:
+    assert release.unkept("HEAD") == []
+
+
+@pytest.mark.parametrize("place", ["walks/app.py", "points/new.py", "prove.py"])
+def test_a_changed_consumer_of_0_1_is_seen(tmp_path: Path, place: str) -> None:
+    outside_ = tmp_path / "tests" / "outside"
+    for one in ("walks", "points", "pairs"):
+        (outside_ / one).mkdir(parents=True)
+        (outside_ / one / "app.py").write_text("")
+    (outside_ / "prove.py").write_text("")
+    (tmp_path / "tools").mkdir()
+    (tmp_path / "tools" / "surface.txt").write_text("a\nb\n")
+    who = ("-c", "user.name=t", "-c", "user.email=t@t")
+
+    def commit(what: str) -> str:
+        for given in (("add", "."), ("commit", "-qm", what)):
+            release.git(*who, *given, at=tmp_path)
+        return release.git("rev-parse", "HEAD", at=tmp_path).decode().strip()
+
+    release.git("init", "-q", at=tmp_path)
+    first = commit("one")
+    (tmp_path / "tools" / "surface.txt").write_text("a\na2\nb\n")
+    assert release.unkept(commit("more"), first, tmp_path) == []
+    (outside_ / place).write_text("changed\n")
+    (tmp_path / "tools" / "surface.txt").write_text("a\na2\nc\n")
+    assert release.unkept(commit("two"), first, tmp_path) == [
+        f"changed since 0.1: tests/outside/{place}",
+        "no longer promised: b",
+    ]
 
 
 #: A module, what is changed in it, and the line of the surface that then differs.
