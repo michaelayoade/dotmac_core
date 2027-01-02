@@ -264,3 +264,17 @@ Declined: a name that is declared, and written again below without a value,
 is refused by our own check only; it changes nothing. Relative imports in our own
 check: they reach this package only from inside it, where `tools/architecture.py`
 refuses every one of them. Types with brackets came with K05.1b.
+
+## Reopened: D-133 (2 January 2027)
+
+An honest mapping with a key that can't be hashed, and an input that raises when it is asked what it is, got an exception
+instead of `WrongType`. The expected answers were written first, by somebody else
+([table](kernel-plan/evidence/D-133-table.md)), and the four open choices are decided in
+[DEC-067](engineering/DECISIONS.md). This section says what was done; it doesn't say that the row is accepted again.
+
+**Test impact, written before the code.** New: `tests/units/test_outside_input.py`, one case for each row of the table, and
+its line in `test_calls_inside.py`. No expectation of an earlier test is expected to change: the cases of `test_record.py`
+hold mappings with plain names, their errors and "looked at once" stay. The changed code, `_copied` and `_is_mapping` of
+`schema.py` and `is_data` of `same.py` with `problems`, stands under `record_from` (K05), the records of K06a to K08b, K15a
+and the tool of K05.1c: their unit tests are the check. Not covered by a case: E5 (a dictionary that grows while it is
+read), which the table leaves open, and G10 (a class that lies), which has no promise.
