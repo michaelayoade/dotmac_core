@@ -505,7 +505,7 @@ State of 2 January 2027. **This table is the only place that says which work may
 | **6. Domain libraries** (P3) | Discovery of an approved question | A new library, until a real consumer is named. The four accepted discoveries found no need for one |
 | **7. First capability** (P4) | Nothing new: P4.1's contract is reviewed. Corrections to it may be made | P4.2: K19b accepted and its library qualified. Later steps by their own gates |
 | **8. Product and its journeys** (P5) | – | The owner chooses product, users and journey |
-| **9. Existing applications** | Reading, for the inventories. Since 2 January 2027 also the repair of the faults already documented in the two running applications, on local branches, by the owner's direction | Every other change, until the owner opens it; every push, release and deployment. The owner opened the earlier interface package alone, for line 3 and locally |
+| **9. Existing applications** | Reading, for the inventories. Since 2 January 2027 also the repair of the faults already documented in the two running applications, on local branches, and taking over the changes of their open pull requests into the local version, by the owner's direction | Every other change, until the owner opens it; every push, release and deployment. The owner opened the earlier interface package alone, for line 3 and locally |
 
 Lines 3 to 5 run beside lines 1 and 2 with capacity of their own (DP33). They take no builder, reviewer or test server from Core, and give way when they'd do so.
 
