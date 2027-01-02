@@ -1,7 +1,7 @@
 """K15a from its first use: nothing here is declared before the test runs.
 
-``test_lifecycle.py`` and ``test_world_lifecycle.py`` use lifecycles while they load, so
-one that isn't frozen stops the loading there, and no test says so.
+``test_lifecycle.py`` builds a frozen class on ``Lifecycle`` while it loads, so one that
+isn't frozen stops the loading there. ``test_world_lifecycle.py`` loads and passes.
 """
 
 from enum import Enum
