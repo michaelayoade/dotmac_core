@@ -208,7 +208,7 @@ them. It covers a source that is no module, such as `custom`. Here nothing adds 
 | Q28 | the order above; with real contributions in K19b |
 | Q29, Q31 | nothing is kept outside a value, and an `Assembly` gets its parts after the last rule. **Q31 needs another fault:** a way back whose source the module doesn't bring is refused by 1a. One to `sample.node` in another revision fails in 6, the last rule that can fail |
 | Q30 | see the signatures |
-| Q32 | nothing searches. To be proved by `tools/outside.py` with one more package |
+| Q32 | nothing searches. Proved by `tools/outside.py` with one more package, `tests/outside/modules` |
 | Q33 | none asked: a DocType is compared by `is_same` |
 | **Q34** | **answered earlier** (DEC-021, 12): 1a, when `sample` is declared, in both its forms and with the messages above, so there is no state to ask about. With a required need both forms are right. That the graph is that of what is on, and not one of all that is installed, shows in Q5: the link is inactive |
 
@@ -254,7 +254,7 @@ All of it in throwaway prototypes, 3.12.15 and 3.13.16; the tests of the reposit
 - **Before that,** with K08b's own code (`41d9f73` on K07b's `d133dca`): every other answer in [the cases written out](kernel-plan/evidence/K19a-cases.md), but for A26 (imported there, not installed), A30, the new process of A21 and what type checkers say.
 - **The first prototype** (`a1522fe`, `e93e577`): Q1 to Q31, Q33, Q34, N1 to N4 with the faults in every order of the modules; 181 wrong objects for Q20; two threads for Q29. Both type checkers and the linter, without exceptions.
 - **Wrong designs, to see that the cases notice them:** optional needs in a circle fail Q22, one graph of all that is installed fails Q5, only the enabled judged fails Q15 when a module is off, an extended DocType let in fails Q27, the default not asked or required needs asked too fail Q34, an `Owner` without a registry fails Q15. For Q28 `sample.node` was extended by `alpha`, `beta` and `custom`: one graph for every order; by dependence the fields would have moved.
-- **Only reasoned:** Q32.
+- **Only reasoned then:** Q32. It is proved since, with the code, by `tests/outside/modules`.
 
 ## What may come in
 
@@ -300,7 +300,7 @@ cell once, with an example that tells it from its neighbour. What the table left
 
 `tests/units/test_module.py`, `tests/units/test_assembly.py`, `tests/typing_assembly.py`, `tests/refused/assembly_wrong.py`: [the cases written out](kernel-plan/evidence/K19a-cases.md) under their own numbers, with exact messages,
 and each pair of neighbouring rules. Q32 in `tests/outside`. Every assembly of a test is made by one helper, so that the `custom=()` of K19b changes one line.
-- **An outside package and a release that lacks a module** (comes with A30; no code yet). Each package lists the modules that it needs. `tools/outside.py` passes over one whose list names a module that the release hasn't, prints `not proved, no <module> in this release`, and doesn't count it. A failed import never decides it, and with all units nothing is passed over.
+- **An outside package and a release that lacks a module** (comes with A30). Each package lists the modules that it needs. `tools/outside.py` passes over one whose list names a module that the release hasn't, prints `not proved, no <module> in this release`, and doesn't count it. A failed import never decides it, and with all units nothing is passed over. The last line names what was passed over, and a listed name that is no module of ours stops the run.
 - **"The lowest first" gets a case with two faults in every rule that says it,** in both orders: A62, A84.
 
 - **What the table of signatures needs** (DEC-033): `tests/units/row_k19a.py`, one table for `module` and one for `assembly`, written from this paper. A right use goes through `gives`, a refusal through `said` or `refuses`.
@@ -391,8 +391,9 @@ Accepted at `e0516c4`. No rule or message of the accepted text went away or got 
 
 | | Files | Owner |
 |---|---|---|
-| New | `module.py`, `assembly.py`, the tests above, `tests/units/row_k19a.py` | the builder of K19a |
+| New | `module.py`, `assembly.py`, the tests above, `tests/units/row_k19a.py`, `tests/outside/modules` | the builder of K19a |
 | Shared, a line or two each | `tools/architecture.py` (`UNITS`), `tools/assurance.py` (`OWNERS`), `tools/check.py` (`TYPED`), `tests/units/test_rows.py` (`ROWS`), `tests/units/test_calls_inside.py` (`ROWS`, DEC-030) | the coordinator joins them |
+| Changed for the outside package | `tools/outside.py` (the modules that each package needs), `tests/test_enforcement.py` (the tests of that rule) | the builder of K19a |
 | Not touched | every accepted module; no expectation of an existing test changes | – |
 
 **Opened** by [DEC-076](engineering/DECISIONS.md): K08b and K15a are accepted and on `main`, and the row starts from `main`. Nothing of 0.3 joins `main` before 0.2 is qualified. Side by side with K19b: [there](K19b-extension.md#impact-and-what-can-be-built-side-by-side).

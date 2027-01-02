@@ -161,15 +161,15 @@ So the sequences found **no gap before the code**. They are worth their two seco
 | Where the gaps lie | asked of one example where the sentence says all (A86, A87, A93, A94, A99, A101, A104); the neighbour in one direction only (A88, A89); that something is fixed, not what it is (A90); a default or an end nobody asks for (A91, A92, A96); by way of this row though the next lower one has it (A98, A100) |
 | Time | 11 minutes by the clock, 07:57 to 08:08, by an agent: reading some 1,600 lines of papers and the code of `main`, the reading of the paper in code, the cases, the planted mistakes and this page. The builder's share, writing these cases as tests, isn't in it |
 
-**Still to be measured,** by the coordinator: gaps found in review after this table, and by the blind measure of DEC-035. The trial helped if the eighteen hold and review finds few of their kind.
+**To be measured,** by the coordinator: gaps found in review after this table, and by the blind measure of DEC-035, whose figures are in [the evidence of the code](K19a.md#the-blind-measure). The trial helped if the eighteen hold and review finds few of their kind.
 
 ## 7. Promise to test
 
 The tests of the row: `tests/units/test_module.py` and `test_assembly.py`, what they are made of in `made_k19a.py`, the table of signatures in `row_k19a.py`, and the two typing files.
 
-**How far they are shown.** They are red: `dotmac_core.module` and `dotmac_core.assembly` aren't there. They haven't been run against any reading of the paper, so no expected answer in them is shown to be reachable, and the lines and codes of `refused/assembly_wrong.py` are unproved. Before code is judged by them: each test that is red on the real code is judged against the paper by somebody other than the builder.
+**How far they are shown.** They were written before `dotmac_core.module` and `dotmac_core.assembly` were there, and were red then. On the builder's code at `baa29d1` all 180 passed, none of them changed. The cases added since were written after the code, and each was planted once in a copy. The refused lines and codes of `refused/assembly_wrong.py` are checked by `tests/test_enforcement.py`. What was run is in [the evidence of the code](K19a.md).
 
-**Not written, or only in part.** A81 and L13 need a module that adds a field, which is K19b's; `Module` has no part for it. Of A30 the built wheel and the type checkers of the outside package are missing: `tools/outside.py` gives every package to every release proof, also to those of 0.1, which has no `module.py`. The case list has no A66.
+**Not written.** A81 and L13 need a module that adds a field, which is K19b's; `Module` has no part for it. The case list has no A66. A30's built wheel and the type checkers of the outside package are in `tests/outside/modules`, run by `tools/outside.py`, which passes a package over in a release that lacks a module it needs.
 
 **Noticed by time only.** A walk over the needs that doesn't note what it has reached never ends on a circle. No assertion fails; the run is cut short by its time limit.
 

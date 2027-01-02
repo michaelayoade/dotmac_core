@@ -379,7 +379,7 @@ Accepted at `e0516c4`, and again at `f4f5a3f`. **Two statements were turned roun
 | Changed | `schema.py`, some 25 lines: the mark, `of_application`, and a comparison without it; `record.py`, two: `part_of` uses that | the builder of K19b |
 | Not touched | every other accepted module | – |
 
-**Both changed files belong to the qualified 0.1** ([DEC-060](engineering/DECISIONS.md), DP17). Its commit `a59f791` and its wheel stay what they are; the new ones come with 0.3. So before K19b is accepted:
+**Both changed files belong to the qualified 0.1** ([DEC-060](engineering/DECISIONS.md), DP17). Its commit `38c6dd5` and its wheel stay what they are; the new ones come with 0.3. So before K19b is accepted:
 
 - **The rows whose evidence they touch:** K04 (`schema.py`: `Member`, `extended`, `part`), K05 (`record.py`: `part_of`), K05.1a (what is a constant), K05.1c (fields of several sources), K06a (`checked`, and when two DocTypes are equal). No line of K06b, K06c, K07b or K08b changes.
 - **Run again:** all tests, and the known and the generated faults of `schema.py` and `record.py`, each to be noticed by the tests that noticed it before. No expectation changes; one that has to is a fault of this design.
