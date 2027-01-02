@@ -15,12 +15,12 @@ Exclude pre-existing work including K07b, K12a, K17a, repairs such as D-073, rea
 | Slot | Work ID | Assigned time and revision | Owner and independent reviewer | Specification and QA case | Outcome and evidence |
 |---|---|---|---|---|---|
 | 1 | K08b | 31 December 2026, 08:57 WAT, provisional, contract `ea29a00`, on K07b `8651abd` | builder of K07b; an independent reviewer | [brief](../kernel-plan/evidence/K08b-brief.md), [cases before code](../kernel-plan/evidence/K08b-qa.md) | first review of the code, 31 December 2026, `b727678`: rejected, two faults in the program and gaps in the tests; repaired, and accepted in review at `d28109a`, 1 January 2027; the measurement follows with its evidence |
-| 2 | Vacant | — | — | — | — |
+| 2 | K19a | 2 January 2027, 08:09 WAT, paper and cases `5f81382` on `main` `deece54` | a builder for the tests first; an independent reviewer, to be named at handoff | [paper](../K19a-assembly.md); cases and promises before code, 2 January 2027, 08:08 WAT, on `work/k19a` | pending |
 | 3 | Vacant | — | — | — | — |
 | 4 | Vacant | — | — | — | — |
 | 5 | Vacant | — | — | — | — |
 
-Additional exclusions or deviations belong here with date, ID, reason and source. None recorded at launch. 31 December 2026, K08b: its cases were written before this pilot asked for them and before the design was finished; assigned provisionally, before its predecessors were accepted again (D-073). This index links the owning queue and reports. Only the coordinator writes it. A slot never grants a work assignment.
+Additional exclusions or deviations belong here with date, ID, reason and source. None recorded at launch. 2 January 2027, K19a: enrolled some twenty minutes after its assignment, by the coordinator, found by the daily brief; no outcome was known. The queue said Open meanwhile. 31 December 2026, K08b: its cases were written before this pilot asked for them and before the design was finished; assigned provisionally, before its predecessors were accepted again (D-073). This index links the owning queue and reports. Only the coordinator writes it. A slot never grants a work assignment.
 
 ## Measurement at handoff
 
