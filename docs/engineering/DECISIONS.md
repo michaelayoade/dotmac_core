@@ -716,6 +716,18 @@ Reviewed 2 January 2027, with 0.1 qualified again: it stands, for the joins too.
 
 Review: when K19a has its first decision.
 
+**DEC-071 · 2 January 2027 · How interface assets are extracted and proven in a browser.** Authority: the owner's direction in this session, to be put into the master roadmap: [interface assets and browser proof](../../ROADMAP.md#interface-assets-and-browser-proof).
+
+- **What the owner set:** human-centred design, browser tests with Playwright and pytest beside the existing tests, WCAG 2.2 AA with automated checks and a review by people, a small gallery with synthetic data, screenshots only selectively, and one component at a time: gallery, browser states, application flow.
+- **The design method is written out, by the owner's direction:** users, context and task; success with usability and accessibility; prototype; evaluation, with real people when available and recorded as open when not; iteration. It is informed by ISO 9241-210, seen as a catalogue entry only. No conformity is claimed without authorised access and a recorded check. That open user evaluation holds the claim of usability, and not a component's own proven contract, is the coordinator's reading. (DP04, DP13, DP25)
+- **What may be extracted, in the owner's words:** "reuse the presentation and interaction pattern; keep each capability’s meaning and authority with that capability." The targets are primitives and patterns, "not one generic component that contains product rules". (CP03, CP04)
+- **One fact corrected while writing it:** the earlier UI package does have a gallery with synthetic data and browser checks with Playwright, as scripts of their own. They are skipped where no browser is installed. So they are assessed and reused first, and the gap to close is that a skipped check counts as open, and that the checks run where the others run. (DP04, DP06, DP34)
+- **Settled by the owner on that fact:** "reuse the existing scripts and gallery; don’t build a parallel browser framework. Make browser availability a required check in the relevant CI job, and report a skipped run as unverified, never passed." That replaces Playwright with pytest as the first choice where scripts exist. The earlier UI package is stopped, so changing its own CI job waits until the owner opens that work; until then its skipped runs are read as unverified.
+- **Libraries:** the owner names Playwright and axe-core. The gates of DEC-054 still settle version, licence, update owner and where they are installed, before either joins a repository. (DP05)
+- **Scope:** it applies to the assessment of existing UI that runs now and to later callers. It opens no product and no screens of the Kernel, and it reopens nothing accepted.
+
+Reconsider when the first extracted component has gone through all steps: what each step found, and what it cost.
+
 ## Recording a material choice
 
 The coordinator adds an entry when a decision affects multiple assignments, changes a shared contract or priority, introduces significant cost or risk, or needs an authorised decision. Link an existing decision record instead of repeating it. Give new entries the next unused DEC number. Preserve earlier entries and cross-link superseding decisions. Record a pending recommendation as pending. Do not treat it as permission to proceed.

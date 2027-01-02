@@ -47,6 +47,46 @@ The capability owns ports for genuine external or replaceable effects; concrete 
 
 At the applicable stage, require headless public-consumer proof, capability and negative cases, adapter mapping/fault preservation, assembly/configuration isolation, and import/dependency-direction evidence. Reuse matching qualified evidence and test changed boundaries while preserving integrated qualification. Apply these rules to new work and material changes within current authority; the checklist alone neither reopens accepted work nor expands the queues.
 
+## Interface assets and browser proof
+
+Applies when existing UI is assessed or extracted, and to each authorised P5 caller. [DEC-071](docs/engineering/DECISIONS.md) records it. It opens no screen work, product or caller by itself.
+
+**Reuse the presentation and the interaction pattern; each capability keeps its meaning and its authority.** What is extracted are primitives and patterns: buttons, forms, tables, notices, empty and error states, navigation. No generic component holds a product's rules (CP03, CP04).
+
+| Who | Supplies |
+|---|---|
+| Shared component | Appearance, keyboard behaviour, disabled and loading states, accessibility. It knows no record, right, state or amount. |
+| Capability or screen | The label, the action, and what the operation said is allowed or refused. |
+| Operation behind it | The decision. It authorises and performs, whatever the page showed. |
+
+A shared "Approve" button doesn't decide what approval means and grants no right. Challenge each extraction with two capabilities that use it for different things: if the component has to change or to know which one it serves, a rule has leaked into it. Each extracted unit has a clear contract and its own browser checks; products compose it where it fits.
+
+**Extract one component at a time.** Take one existing component, show it in the gallery, test its real browser states, then connect it to the application flow through the public operation. Finish each step before the next component starts.
+
+| Practice | Rule | What counts as proof |
+|---|---|---|
+| Design process | Follow the [five steps](#design-with-the-people-who-use-it) below. | The record of each step. Evaluation by real people counts only when it took place. |
+| Component gallery | A small gallery shows each extracted component in each of its states, with synthetic data only: empty, filled, refused, no right, loading, failed, long text and narrow screen where they apply. Extend an existing gallery before making another (DP06). | A reviewer can open each state in a browser without the application, a database or an account. |
+| Browser behaviour | Test what only a browser shows: forms, navigation, partial updates, page scripts, keyboard use and responsive layouts. Reuse the existing browser scripts and gallery; build no parallel browser framework. Where nothing exists to reuse, use [Playwright](https://playwright.dev/python/docs/intro?fw-lang=python) from the test runner that is already there. Start in one engine, then cover Chromium, Firefox and WebKit for what a product supports. Keep the tests of HTTP answers and HTML; neither replaces the other. | An assertion in a real browser on the exact candidate. In the CI job that owns these checks a working browser is itself a required check: without one the job fails. Anywhere else a skipped run is reported as **unverified**, never as passed (DP34). |
+| Accessibility | The target is [WCAG 2.2](https://www.w3.org/TR/WCAG22/) level AA. Run automated checks, for example with axe-core, on each gallery state. Keep a review by a person with the keyboard and with assistive technology. | Both. A tool alone can't decide whether a page is accessible ([W3C](https://www.w3.org/WAI/test-evaluate/)). |
+| Visual comparison | Compare [screenshots](https://playwright.dev/docs/test-snapshots) only where a visual fault would matter. Pin browser, fonts and rendering environment. | A reviewed difference. A new reference picture is a changed expectation and gets an independent look. |
+
+#### Design with the people who use it
+
+This method is ours. It is informed by [ISO 9241-210](https://www.iso.org/standard/9241-210?browse=ics) on human-centred design, whose 2019 edition ISO lists as current. Agents follow the steps here and don't need the standard. **Claim no conformity with it or with a clause of it,** unless somebody with authorised access has checked the requirements concerned and that check is recorded.
+
+| Step | Do | Record in the assignment |
+|---|---|---|
+| 1. Users, context and task | Name the intended users, where and with what device they work, what they know, what gets in their way, and the one task in their words. | Each statement as observed, told by a user, or assumed. An assumption names how it can be checked. |
+| 2. Success | Set the criteria before the prototype: the task is completed, errors and recovery, help needed, time where it matters, and accessibility (WCAG 2.2 AA, keyboard, assistive technology). | A measurable target for each, and who approved it. A target isn't moved after the result is known (DP13). |
+| 3. Prototype | Make the smallest thing that can answer the open question: a sketch, a gallery state or a screen with synthetic data. Reuse existing components and patterns first. | What it is meant to find out, and what it leaves out. |
+| 4. Evaluate | Hold it against every criterion of step 2: automated checks, the browser, an independent reviewer, and real people when they are available. | For each criterion met, not met or open, and by whom or what. **Where no real person took part, write: "user evaluation: open".** An agent playing a user gives hypotheses and is named as such. |
+| 5. Iterate | Repair what the evaluation found, the cause first, and evaluate the affected criteria again. Stop when they are met or the owner accepts a named gap. | What changed and why, the new result, and what stays open. |
+
+Scale the record to the risk (DP18): a few lines for one button, more for a journey with money, rights or people who can't ask for help. Open user evaluation doesn't hold a component whose own contract is proven. It does hold the claim that people can use it, and it stands in the release decision at P5.4.
+
+Permission and refusal come from the capability. The browser test shows that the page passes them on: a hidden control that is called anyway is still refused, and a refusal never looks like success. Assess existing browser tests and galleries as assets first. Playwright and axe-core are tools of development, never part of Core or of an installed package; they pass the [two library gates](#existing-asset-and-evidence-assessment), with pinned versions, checked licences and an update owner.
+
 ## Principles of composability
 
 Apply these decisions to new work and material changes. At dispatch cite only the relevant IDs in the existing brief. At review challenge each with the affected consumer or a counterexample. An agent cannot turn a convenient default, one country's practice or a prior product into a platform requirement.
@@ -326,7 +366,7 @@ Apply the [recovery priority](#formal-acceptance-first) before using P4 authorit
 |---|---|---|
 | P5.1 · Select one journey | Owner chooses a product, intended users and a bounded outcome | Review the family boundary and approved member selections. Map every step, fact, denial and correction to a qualified capability or a named gap. Set measurable performance and recovery targets before implementation. |
 | P5.2 · Assemble headlessly | Required P4 contracts and policies are qualified and the journey is assigned | Validate the member selection, pin the plan, install, configure, migrate, grant minimum access, execute the complete journey, verify effects, upgrade, restore and repeat. Demonstrate that an unused module can be absent. |
-| P5.3 · Add callers individually | The headless journey passes and a caller has a concrete need | Web, API, mobile, import/export, worker, CLI and AI each reuse the same authorised operations where applicable. For mobile/API, declare supported client/server version pairs and prove compatibility. For mobile, also prove distribution/update, retirement, lost-device and local-data protections. Compare values, refusals, visible fields, state, audit and events. Test retries and delivery failures. Grant no extra authority to automation. Offline behavior remains optional and needs its own scope and evidence. |
+| P5.3 · Add callers individually | The headless journey passes and a caller has a concrete need | Apply [interface assets and browser proof](#interface-assets-and-browser-proof) to each caller with a screen. Web, API, mobile, import/export, worker, CLI and AI each reuse the same authorised operations where applicable. For mobile/API, declare supported client/server version pairs and prove compatibility. For mobile, also prove distribution/update, retirement, lost-device and local-data protections. Compare values, refusals, visible fields, state, audit and events. Test retries and delivery failures. Grant no extra authority to automation. Offline behavior remains optional and needs its own scope and evidence. |
 | P5.4 · Release decision | A specific release is requested | Verify the member receipt and family test results, protected hosted checks, artifact provenance, operational monitoring, measured targets, rollback and independent approval. Any migration needs its own reconciliation, preview, guarded switch and recovery plan. |
 
 No product order is implied. Existing deployments and data stay untouched. A deferred caller has no acceptance claim.
