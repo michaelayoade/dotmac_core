@@ -750,10 +750,12 @@ Reconsider when the first operation has gone through two callers with the shared
 **DEC-073 · 2 January 2027 · App administration, configuration and the integrator are three areas with their own boundaries.** Authority: the owner's direction in this session: [app administration and integrator](../../ROADMAP.md#app-administration-and-integrator).
 
 - **What the owner set:** the three areas with their responsibilities and boundaries; technical host configuration, provider connections and business policy kept apart, without one catch-all settings module; e-mail as a channel with the integrator, as identity or contact detail with that data, templates and triggers with the capability; the six journeys; connection management shared, each provider adapter qualified separately.
-- **The coordinator's additions, open to the owner's correction:** the acceptance evidence written out per journey and the Kernel rows each waits for; installing as the operator's step and enabling as the administrator's, as the [lifecycle](../product-line/LIFECYCLE.md) already has it; a connection stays a draft until its check passes; "unknown" as a delivery state of its own; the made-up provider; consent with the contact data; and the integrator as an optional module that a product may also run on its own.
+- **The coordinator's additions, open to the owner's correction:** the acceptance evidence written out per journey and the Kernel rows each waits for; installing as the operator's step and enabling as the administrator's, as the [lifecycle](../product-line/LIFECYCLE.md) already has it; a connection stays a draft until its check passes; "unknown" as a delivery state of its own; the made-up provider; and consent with the contact data.
 - **Scope:** no product, screen, connector or Kernel row is opened or changed, and nothing accepted is reopened. The inventory of existing applications stays outside this repository.
 
 (CP01, CP03, CP05, CP07, CP09, DP06, DP07, DP25)
+
+- **Corrected by the owner the same day:** the integrator is no optional module. It's part of every application, because that's how the application connects with external systems. This replaces the coordinator's reading in `2e751de`. Each connection and provider adapter stays optional. That no other module connects with an external system by itself, and that Kernel stays free of it, is the coordinator's reading of this.
 
 Reconsider when the first connection has gone through all six journeys with the made-up provider, or when an owner of a setting can't be named.
 

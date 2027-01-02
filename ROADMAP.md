@@ -200,7 +200,7 @@ Three composable areas that every product needs, each with its own boundary. The
 |---|---|---|
 | **App administration** | Application shell, organisation and workspace context, module catalogue and selection, users, grants, shared settings, audit, setup journeys | Host and Kernel contracts supply which modules are available and who has authority. A screen can't grant a right or activate a module by itself |
 | **Configuration** | Clear screens and a contract for each kind of setting | Three kinds, kept apart (below). Capability operations own business settings. There is no catch-all "Settings" module |
-| **Integrator** | Optional connections to providers: credentials by protected reference, connection check, webhook setup, channel configuration, delivery status, retry and reconciliation | Provider adapters stay optional. The capability owns the business meaning, when to send and what the message says. The integrator supplies and manages the external channel |
+| **Integrator** | Part of every application: the one way it connects with external systems, outgoing and incoming. Connections to providers: credentials by protected reference, connection check, webhook setup, channel configuration, delivery status, retry and reconciliation | Each provider adapter stays optional. The capability owns the business meaning, when to send and what the message says. The integrator supplies and manages the external channel. No other module connects with an external system by itself |
 
 ### Three kinds of configuration
 
@@ -234,7 +234,7 @@ Each journey gets its [map](#journey-to-screen-map) before its first screen, and
 | **Grant and revoke access** | The person sees what the grant allows before giving it. Nobody gives more than they hold, or gives themselves more. Revoking works at the next operation, for every caller, in open sessions and for work that is waiting. The last administrator can't be removed | K13c; K12d for recovery |
 | **Handle a failed delivery** | Pending, sent, failed and **unknown** are kept apart. Retry is bounded and uses the same identity. Unknown is settled with the provider before anything is sent again. Someone with the right sees what failed, why, and what can be done; the business record was never lost or changed by it | K18c; an adapter |
 | **Rotate or remove a connection** | The new credential is checked before the old one stops, and no message is lost or doubled meanwhile. Removal first shows which capabilities use the connection and what happens to waiting messages. Afterwards the credential is gone here, its withdrawal at the provider is done or named as open, and the history stays readable | K18c; an adapter |
-| **Work without a connector** | The product installs, starts and completes its journeys with no connector package present. A capability that wanted to send says "not sent: no channel", as its policy decides, and never reports it as sent. Adding the connector later needs no change to the capability | K19d |
+| **Work without a connector** | The product, with its integrator and no provider adapter at all, installs, starts and completes its journeys. A capability that wanted to send says "not sent: no channel", as its policy decides, and never reports it as sent. Adding the connector later needs no change to the capability | K19d |
 
 For all six: every change has an audit entry with who, what, from and to, without secrets; one tenant's administrator sees and changes nothing of another tenant; a repeat does nothing twice; and the outcome is the same from a screen, the API or the command line.
 
@@ -242,7 +242,7 @@ For all six: every change has an audit entry with who, what, from and to, withou
 
 - **Shared:** the screens and contracts to manage connections, the delivery status and its handling, and the generic parts of administration. They're tried with a made-up provider that can refuse, be slow, lose its answer and report twice.
 - **Each provider adapter on its own:** its package, version, licence and update owner ([two library gates](#existing-asset-and-evidence-assessment)), the same connector test set, and a check against the provider's own test environment. Without that check its readiness says "provider: unverified".
-- **The integrator is itself optional** and composed like any module. Kernel has none of it. Whether it also runs as an application of its own is chosen per product at P5, without another contract.
+- **The integrator is in every application;** only the connections and their adapters are chosen. An application without it isn't a supported product. It's still a module with a public contract: Kernel has none of it and knows no provider, and a capability can be tested by itself with a stand-in for the channel (CP04, CP05).
 
 **What may start now:** the inventory of existing administration, settings and connection pieces; the journey maps; the contracts; and the generic screen parts through the [asset catalogue](#asset-catalogue). **What waits:** everything that needs an operation named in the last column of the journeys.
 
