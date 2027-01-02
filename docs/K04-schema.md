@@ -55,8 +55,11 @@ has a metaclass of its own, such as `ABC`, and `order=True`.
 ## Values
 
 `schema.validate(given)` takes names with values, from wherever they come. `given` is
-copied once into a dictionary of our own, and only that is judged; what a mapping of the
-host raises while it is copied stays the host's.
+walked once, every name first and then every value, into a dictionary of our own, and
+only that is judged; what a mapping of the host raises while it is walked or asked stays
+the host's. TRUST.md's first row is about what is given, not about a fault in the
+program's own mapping. A text is taken by its letters alone: nothing of its class is asked. Where
+Python can't say that `given` is a mapping, it is `WrongType`.
 
 | Given | Answer |
 |---|---|
@@ -264,3 +267,54 @@ Declined: a name that is declared, and written again below without a value,
 is refused by our own check only; it changes nothing. Relative imports in our own
 check: they reach this package only from inside it, where `tools/architecture.py`
 refuses every one of them. Types with brackets came with K05.1b.
+
+## Reopened: D-133 (2 January 2027)
+
+An honest mapping with a key that can't be hashed, and an input that raises when it is asked what it is, got an exception
+instead of `WrongType`. The expected answers were written first, by somebody else
+([table](kernel-plan/evidence/D-133-table.md)), and the four open choices are decided in
+[DEC-067](engineering/DECISIONS.md). This section says what was done; it doesn't say that the row is accepted again.
+
+**Test impact, written before the code.** New: `tests/units/test_outside_input.py`, one case for each row of the table, and
+its line in `test_calls_inside.py`. No expectation of an earlier test is expected to change: the cases of `test_record.py`
+hold mappings with plain names, their errors and "looked at once" stay. The changed code, `_copied` and `_is_mapping` of
+`schema.py` and `is_data` of `same.py` with `problems`, stands under `record_from` (K05), the records of K06a to K08b, K15a
+and the tool of K05.1c: their unit tests are the check. Not covered by a case: E5 (a dictionary that grows while it is
+read), which the table leaves open, and G10 (a class that lies), which has no promise.
+
+**Red before the repair:** 40 cases on 3.12.15 and 39 on 3.13.16, and they are the rows that the table says differ today:
+K1 to K3 (the list), K5, K7, K9 to K12, K14, K15, K17, K18, G1, G4, G5 (3.12 only), G6 to G8, R1 where a key is no text,
+P1, P2, and the plain text of an unknown name (section 5). The other cases held before. Cases for `KeyboardInterrupt`,
+`SystemExit` and `GeneratorExit` came after the repair and hold on both.
+
+**The repair,** in `schema.py`: the question whether something is a mapping is asked under `Caught`; the names are walked
+once, all judged before any value is asked, and kept as plain text. No new name, no new fault type.
+
+**A limit near the recursion limit** (DEC-067, C): there an honest mapping may get `WrongType` where `RecursionError`
+came out before.
+
+**Planted** in the repaired program, each alone, judged by `tools/faults.py` over all unit tests: the table's eight and
+fourteen more, also those of `same.py` and `conformance.py`: 22 of 22 noticed by an assertion, on each version; after
+the review, with six more for what it found, each another mistake: 28 of 28 on each version.
+**Known faults** of the three modules, from their D-094 papers: 52 of 52 noticed on each version. 22 more rows, which
+the script could not replay, were planted by hand in today's form by the reviewer: 24 of 24 noticed on both versions.
+**Generated faults** of the three modules, one at a time, on 3.12.15: 466 of 466 noticed (schema 290, same 58,
+conformance 118; the last two again on `7c49378`, `schema.py` unchanged since).
+
+**Time,** best of seven, one computer, `Schema.validate`, before and after: a record of 2 fields 5.7 to 5.8 and 6.0
+microseconds on 3.12, 5.3 and 5.5 on 3.13; of 100 fields 247 to 250 and 249, 229 and 230 to 231. About 0.2 microseconds
+a call, which is the guard.
+
+**Start page:** D-129's words are in; printed as [0.1.md](releases/0.1.md) says, four pages on A4 and on Letter, before
+and after (the page rendered by python-markdown, not by the release tool).
+
+Kept outside the repository: `planted.py`, SHA-256 `5ab90722ecf9ee17da2aec6e214376394a120d229017131b8427a4a727526df7`; `known.py`, `a2ee147251dd9743e0bea7c1beba0126b3aa6ca2d56c88a0b2facd40b09fa26a`; `generated.py`,
+`fdf14f3c3d672270fd5f569e87f3a2ea95408bc9616daccfc1663d0c6056d40f`; `timing.py`, `2dd28dcfe3d317d1d55baf5a310440f15521f1b8c23e4b6f6f2baae83c2f2095`.
+
+**On GitHub:** run 53231987535 on `1c46533` was green and counted (GitHub's merge `840e9b6`; 2,074 of 2,074 per version,
+29 of 29 controls, 14 checks, closest to the limit 0.58). A later head needs its own.
+
+Not done here: the generated faults in full.
+
+**The 14 checks without faults,** on `7c49378` with these words, on 3.12.15 and then on 3.13.16: all pass, 100%
+coverage; 5039 and 5045 unit tests.

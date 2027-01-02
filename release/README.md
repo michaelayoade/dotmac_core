@@ -135,7 +135,7 @@ To let data choose it, put it into `Kinds` as above, or as a `KindWithSettings` 
 
 ## Wrong kinds
 
-A mistake in a kind is a typed answer too: another type, null where it wasn't taken, no proper answer or an `Exception` is `WrongType`. A kind that raises while it says what it is, or contradicts itself, is a `DefinitionError` when declared and a `TypeError` in `read_by`. A `DefinitionError(setting, rule)` from a `make` is that `WrongSetting`; any other `Exception` is a `WrongSetting` whose `setting` is `"settings"`.
+A mistake in a kind is a typed answer too: another type, null where it wasn't given or taken, no proper answer or an `Exception` is `WrongType`. A kind that raises while it says what it is, or contradicts itself, is a `DefinitionError` when declared and a `TypeError` in `read_by`. A `DefinitionError(setting, rule)` from a `make` is that `WrongSetting`; any other `Exception` is a `WrongSetting` whose `setting` is `"settings"`.
 
 ```python
 @dataclass(frozen=True)

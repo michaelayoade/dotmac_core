@@ -93,6 +93,7 @@ ROWS = {
         "test_world_context.py",
     ),
     "K15a": ("test_lifecycle.py", "test_world_lifecycle.py", "row_k15a.py"),
+    "D-133": ("test_outside_input.py",),
 }
 
 
