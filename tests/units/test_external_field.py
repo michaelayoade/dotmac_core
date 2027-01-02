@@ -11,6 +11,7 @@ from decimal import Decimal
 from enum import Enum
 from operator import contains, eq, ne
 from pathlib import Path
+from types import new_class
 from typing import ClassVar, NamedTuple, cast, override
 from uuid import UUID, uuid4
 
@@ -24,7 +25,7 @@ from dotmac_core.choice_field import ChoiceField
 from dotmac_core.date_field import DateField
 from dotmac_core.datetime_field import DateTimeField
 from dotmac_core.decimal_field import DecimalField
-from dotmac_core.declared import Declared, field
+from dotmac_core.declared import Declaration, Declared, field
 from dotmac_core.fields import (
     MISSING,
     Accepted,
@@ -1196,17 +1197,22 @@ def test_no_refusal_asks_a_kind_about_a_value_that_is_not_there() -> None:
     class Needed(Record):
         count: Declared[int] = field(Noting())
 
-    elsewhere = field(Noting())
+    # A declaration that no class statement made.
+    elsewhere: Declaration[int, int] = Declaration(Noting(), MISSING, None)
+
+    # No class statement may say this (tools/declarations.py): it is made as data.
+    def taken(names: dict[str, object]) -> None:
+        names["__annotations__"] = {"count": Declared[int]}
+        names["count"] = elsewhere
 
     def borrowed() -> type[Record]:
-        class Borrowed(Record):
-            count: Declared[int] = elsewhere
-
-        return Borrowed
+        return new_class("Borrowed", (Record,), exec_body=taken)
 
     def miswritten() -> type[Record]:
+        kind = cast("FieldType[str, object]", Noting())
+
         class Miswritten(Record):
-            count: Declared[str] = cast("Declared[str]", field(Noting()))
+            count: Declared[str] = field(kind)
 
         return Miswritten
 
