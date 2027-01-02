@@ -55,8 +55,10 @@ has a metaclass of its own, such as `ABC`, and `order=True`.
 ## Values
 
 `schema.validate(given)` takes names with values, from wherever they come. `given` is
-copied once into a dictionary of our own, and only that is judged; what a mapping of the
-host raises while it is copied stays the host's.
+walked once, every name first and then every value, into a dictionary of our own, and
+only that is judged; what a mapping of the host raises while it is walked or asked stays
+the host's. A text is taken by its letters alone: nothing of its class is asked. Where
+Python can't say that `given` is a mapping, it is `WrongType`.
 
 | Given | Answer |
 |---|---|
@@ -278,3 +280,30 @@ hold mappings with plain names, their errors and "looked at once" stay. The chan
 `schema.py` and `is_data` of `same.py` with `problems`, stands under `record_from` (K05), the records of K06a to K08b, K15a
 and the tool of K05.1c: their unit tests are the check. Not covered by a case: E5 (a dictionary that grows while it is
 read), which the table leaves open, and G10 (a class that lies), which has no promise.
+
+**Red before the repair:** 40 cases on 3.12.15 and 39 on 3.13.16, and they are the rows that the table says differ today:
+K1 to K3 (the list), K5, K7, K9 to K12, K14, K15, K17, K18, G1, G4, G5 (3.12 only), G6 to G8, R1 where a key is no text,
+P1, P2, and the plain text of an unknown name (section 5). The other cases held before. Cases for `KeyboardInterrupt`,
+`SystemExit` and `GeneratorExit` came after the repair and hold on both.
+
+**The repair,** in `schema.py`: the question whether something is a mapping is asked under `Caught`; the names are walked
+once, all judged before any value is asked, and kept as plain text. No new name, no new fault type.
+
+**Planted** in the repaired program, each alone, judged by `tools/faults.py` over all unit tests: the table's eight and
+fourteen more, also those of `same.py` and `conformance.py`: 22 of 22 noticed by an assertion, on each version.
+**Known faults** of the three modules, from their D-094 papers: 52 of 52 noticed on each version. 22 more rows were not
+replayed: 9 name code that is no longer there, 13 give no Python on the one line that the paper keeps.
+**Generated faults** of the three modules, one at a time, on 3.12.15: 465 of 465 noticed (schema 290, same 58,
+conformance 117).
+
+**Time,** best of seven, one computer, `Schema.validate`, before and after: a record of 2 fields 5.7 to 5.8 and 6.0
+microseconds on 3.12, 5.3 and 5.5 on 3.13; of 100 fields 247 to 250 and 249, 229 and 230 to 231. About 0.2 microseconds
+a call, which is the guard.
+
+**Start page:** D-129's words are in; printed as [0.1.md](releases/0.1.md) says, four pages on A4 and on Letter, before
+and after (the page rendered by python-markdown, not by the release tool).
+
+Kept outside the repository: `planted.py`, SHA-256 `93778b2855641387da5eba16d096ffc86dddb420194ad395247920adb4ba4ab7`; `known.py`, `a2ee147251dd9743e0bea7c1beba0126b3aa6ca2d56c88a0b2facd40b09fa26a`; `generated.py`,
+`8b5e6261f28e6917a9b15ba4080e7513aaac17002d5df2cefd9722a9e0098148`; `timing.py`, `2dd28dcfe3d317d1d55baf5a310440f15521f1b8c23e4b6f6f2baae83c2f2095`.
+
+Not done here: the generated faults in full, a run on GitHub, an independent review.
