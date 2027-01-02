@@ -106,13 +106,10 @@ def _check_needs(installed: Mapping[str, Module], on: frozenset[str]) -> None:
 
 def _reached(start: str, needed: Mapping[str, list[str]]) -> set[str]:
     """Give all that a module needs, by way of others too."""
-    found: set[str] = set()
-    waiting = list(needed[start])
-    while waiting:
-        one = waiting.pop()
-        if one not in found:
-            found.add(one)
-            waiting += needed[one]
+    found = set(needed[start])
+    # No way is longer than there are modules, so this always ends.
+    for _ in needed:
+        found |= {further for one in found for further in needed[one]}
     return found
 
 

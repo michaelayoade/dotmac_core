@@ -123,18 +123,21 @@ def _check_brought(
         raise DefinitionError(name, rule)
 
 
-def _order(one: Structure) -> tuple[str, str, str, str, str, int]:
+def _order(one: Structure) -> tuple[str, str, str, str, int]:
     """Key, link, kind and name; then what two of the same may differ in.
 
-    No other end is extended here, so only its revision is left of it.
+    A way back is called by its name, owned rows by the field of their order, and a
+    tree by its link. No other end is extended here, so only its revision is left.
     """
+    name = (
+        one.name
+        if isinstance(one, Reverse)
+        else one.order
+        if isinstance(one, Owned)
+        else one.by
+    )
     about = _described(one)
-    name, order, revision = "", "", 0
-    if isinstance(one, Reverse):
-        name, revision = one.name, one.doctype.revision
-    elif isinstance(one, Owned):
-        order = one.order
-    return about.key, one.by, type(one).__name__, name, order, revision
+    return about.key, one.by, type(one).__name__, name, one.doctype.revision
 
 
 def _doctype_key(one: Life) -> str:
