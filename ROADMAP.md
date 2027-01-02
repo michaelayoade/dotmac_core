@@ -103,12 +103,18 @@ Below the table stands the order of the screens and their number. **The number f
 
 | Readiness | It means | The map names |
 |---|---|---|
-| Qualified and reusable | Its contract, gallery states and browser checks passed on the version this journey installs | The evidence, with version and date |
+| Qualified and reusable | Its contract, gallery states, browser checks and automated accessibility checks passed on the version this journey installs | The evidence for each, with version and date, and the accessibility claim: **WCAG 2.2 AA: shown**, with the record of the review by a person, or **WCAG 2.2 AA: open** |
 | Exists, needs assessment | It's there, but its contract or evidence is missing, older than the version, or unverified | Who assesses it, and what would settle it |
 | Needs extraction or adaptation | It works in one place, or knows something that belongs to a capability | The source, what has to change, owner and next step |
 | New gap | Nothing usable exists | Owner, next step, and which steps of the journey wait for it |
 
-A component is never qualified because it's in use. The first screen starts when the components it needs are qualified, or when the map names the gap and the screen is built without it. The readiness is renewed when a component or its version changes.
+A component is never qualified because it's in use. "WCAG 2.2 AA: open" doesn't keep a component from being reused; it goes along with it into every screen and journey that uses it, and stands in the release decision. The readiness is renewed when a component or its version changes.
+
+**A missing component blocks what needs it.** Naming the gap in the map doesn't lift that:
+
+- **Prototype:** allowed with synthetic data, to answer an open question or to try the parts that don't need the missing component. It's marked as a prototype, and it's neither the screen nor proof of it.
+- **Build:** a screen is built once every component it requires is qualified. Other screens and components go on meanwhile (DP33). Leaving the component out is allowed only when the task truly doesn't need it; then the map changes first, and the step, its operation and its outcomes are still whole.
+- **Accept:** a screen is accepted with all its required components, and a journey with all its screens. Nothing is accepted "except for" a missing part.
 
 **The whole journey runs in a browser once its screens are composed:** from arriving to knowing that it counted, and through at least one refusal, one failure and one recovery, on the composed product with its installed versions. Checks of single components and screens don't replace it, and it doesn't replace them.
 
