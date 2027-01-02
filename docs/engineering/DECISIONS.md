@@ -771,9 +771,24 @@ Reconsider when the first connection has gone through all seven journeys with th
 
 - **Corrected after the inventory of existing applications:** a link alone doesn't show who was meant, so accepting needs a second thing; "sign out everywhere" includes this session; what withdrawing an identity and disabling an account do with keys; longer waits for three journeys. Four needs that no Kernel row offers (N1 to N4) are examined before the access rows join `main`. (CP02, CP04, DP04, DP13)
 
-**Open, for the design:** N1 to N4; whether a person who is both staff and customer is one account with two relations; the minimum for second factors and the supported factors, after the review of both sources.
+**Open, for the design:** whether a person who is both staff and customer is one account with two relations; the minimum for second factors and the supported factors, after the review of both sources.
 
 Reconsider when the design has checked both standards, or when a journey needs something from the Kernel that no row offers.
+
+**DEC-075 · 2 January 2027 · Four access needs go to later rows; K11a and K11b join as they are.** Problem: the journeys of DEC-074 need four things that no row offers. Once K11a and K11b are on `main`, their public shape is harder to change, so the access reviewer examined them first, on `d20da54`.
+
+| Need | Row, and the smallest change | What a careless solution would let through |
+|---|---|---|
+| N1 · strength and recency of proof | K16a: an operation states which issuers, or what age of proof, it takes, and takes no delegated work there. K14a, K16b and K16c ask again | Age counted from a renewal: a stolen session is renewed and counts as fresh |
+| N2 · inviting without being super administrator | K13c: one operation makes a *new* subject with its first identity, membership and roles, within what the inviter holds | The inviter ties an outside ID of their own to an administrator and signs in as them |
+| N3 · only a link and a code | K16a, by the rule of N1: this actor may call only operations that name its issuer. K13c: those act on the actor's own subject alone and end the link in the same commit | The link counts as a sign-in: whoever reads the mail does everything that person may |
+| N4 · ending one's own sessions | K13c: a person ends their own evidence, one or all | The request names an evidence ID, which is no secret, and ends somebody else's session |
+
+- **Decided:** K11a and K11b keep their shape. Tried on the code: what N1 needs can be added later without breaking the outside consumer (36 of 36 cases, the same 16 lines refused by both type checkers).
+- **Not decided here:** N2, N4 and the outside identity of N3 give people more than the accepted contract [K11.0](../K11.0-access.md) does. Each comes with a change to K11.0 and a review for access rights before K13c is designed. Until then the contract holds as it stands.
+- **For every row until then:** no new compulsory field in `Verified`, `Identity` or `Subject`, no new abstract method and no new `Reason`; those would break users.
+
+Authority: DEC-008, DEC-012. Principles: CP02, CP04, CP10, DP03, DP13. Reconsider at the design of K16a and K13c.
 
 ## Recording a material choice
 

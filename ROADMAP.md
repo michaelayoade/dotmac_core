@@ -239,14 +239,14 @@ Each gets its [map](#journey-to-screen-map) before its first screen and works wi
 
 For all of them: no password, code, token or recovery secret in a log, address, audit entry, export or error; every security change is audited with who, for whom and what; and the screens work by keyboard, with a password manager and with a screen reader.
 
-**Needs that no Kernel row offers yet,** found by the inventory. They're examined before the access rows join `main`, and decided in the [register](docs/engineering/DECISIONS.md); none is a reason to work around the Kernel:
+**Needs that no Kernel row offers yet,** found by the inventory. They were examined before the access rows join `main` ([DEC-075](docs/engineering/DECISIONS.md)): none changes K11a or K11b, each goes to a later row, and none is a reason to work around the Kernel:
 
-| Need | For |
-|---|---|
-| **N1** An operation can ask how strongly and how recently somebody proved who they are | Fresh proof before a sensitive act; the second factor for certain actions |
-| **N2** An administrator who isn't super administrator can invite a new person, within their own rights, and can't attach an identity to an existing one that way | Invite |
-| **N3** Somebody who holds only a link and its code acts for exactly that one account | Activate, recover |
-| **N4** A person ends their own sessions, one or all, and a sign-in at the same moment doesn't slip through | Devices, recovery |
+| Need | For | Goes to |
+|---|---|---|
+| **N1** An operation can ask how strongly and how recently somebody proved who they are | Fresh proof before a sensitive act; the second factor for certain actions | K16a; asked again by K14a, K16b, K16c |
+| **N2** An administrator who isn't super administrator can invite a new person, within their own rights, and can't attach an identity to an existing one that way | Invite | K13c, after a review for access rights |
+| **N3** Somebody who holds only a link and its code acts for exactly that one account | Activate, recover | K16a and K13c, after the same review |
+| **N4** A person ends their own sessions, one or all, and a sign-in at the same moment doesn't slip through | Devices, recovery | K13c, after the same review |
 
 Before the design, check the current text of NIST SP 800-63B and the OWASP ASVS, and record which requirements apply. They inform it; the roadmap claims no conformity with them. The design of this area gets the review for access rights before any code.
 
