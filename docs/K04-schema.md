@@ -295,7 +295,13 @@ came out before.
 
 **Planted** in the repaired program, each alone, judged by `tools/faults.py` over all unit tests: the table's eight and
 fourteen more, also those of `same.py` and `conformance.py`: 22 of 22 noticed by an assertion, on each version; after
-the review, with six more for what it found, each another mistake: 28 of 28 on each version.
+the review, with six more for what it found, each another mistake: 28 of 28 on each version;
+with twelve more, for D-135 and for the words "by its letters alone" (a text whose every special method raises): 40 of
+40 on each; with 31 more, one for each side of each sentence about what raises: 71 of 71 on each.
+
+**The sentences about what raises** are held in `tests/units/test_every_exception.py`, each asked of every built-in
+exception: this page's on a mapping and on a text taken by its letters alone, and K05.1c's on what is a refusal, what
+gives a line and what comes out.
 **Known faults** of the three modules, from their D-094 papers: 52 of 52 noticed on each version. 22 more rows, which
 the script could not replay, were planted by hand in today's form by the reviewer: 24 of 24 noticed on both versions.
 **Generated faults** of the three modules, one at a time, on 3.12.15: 466 of 466 noticed (schema 290, same 58,
@@ -308,7 +314,8 @@ a call, which is the guard.
 **Start page:** D-129's words are in; printed as [0.1.md](releases/0.1.md) says, four pages on A4 and on Letter, before
 and after (the page rendered by python-markdown, not by the release tool).
 
-Kept outside the repository: `planted.py`, SHA-256 `5ab90722ecf9ee17da2aec6e214376394a120d229017131b8427a4a727526df7`; `known.py`, `a2ee147251dd9743e0bea7c1beba0126b3aa6ca2d56c88a0b2facd40b09fa26a`; `generated.py`,
+Kept outside the repository: `planted.py`, SHA-256 `0fe96af527524b0249f00dd01b2f8c256390d21638ffc79846ab4264f50f5225`, which reads `every_plants.py`,
+`e24db6c96b615614722cc8ae91910aa268498e6917ded7f78ed85abbf5be47de`; `known.py`, `a2ee147251dd9743e0bea7c1beba0126b3aa6ca2d56c88a0b2facd40b09fa26a`; `generated.py`,
 `fdf14f3c3d672270fd5f569e87f3a2ea95408bc9616daccfc1663d0c6056d40f`; `timing.py`, `2dd28dcfe3d317d1d55baf5a310440f15521f1b8c23e4b6f6f2baae83c2f2095`.
 
 **On GitHub:** run 53231987535 on `1c46533` was green and counted (GitHub's merge `840e9b6`; 2,074 of 2,074 per version,
@@ -316,5 +323,5 @@ Kept outside the repository: `planted.py`, SHA-256 `5ab90722ecf9ee17da2aec6e2143
 
 Not done here: the generated faults in full.
 
-**The 14 checks without faults,** on `7c49378` with these words, on 3.12.15 and then on 3.13.16: all pass, 100%
-coverage; 5039 and 5045 unit tests.
+**The 14 checks without faults,** on 3.12.15 and then on 3.13.16, with `test_every_exception.py` in: all pass,
+100% coverage; 5331 and 5345 unit tests.
