@@ -839,7 +839,7 @@ Principles: DP13, DP19, DP39. Extends DEC-038. Reconsider when a record can't na
 **DEC-081 · 2 January 2027 · The review of DEC-070: its method goes to every new row, with three changes.** Problem: DEC-070 tried a better design of the proof on K19a and asks for a review at its first decision. K19a is accepted on its branch at `6c14bbc`.
 
 - **What was measured.** The table of promises, written before the code, found eighteen cases for which a likely mistake would have passed. Two blind samples then found 4 of 22 and 3 of 50 mistakes that no case noticed. The code was right in all seven. The full run found five generated faults (D-137), which the builder had expected by reading. From assignment to the last commit took two hours and a half. One row shows no cause, and it was a small one.
-- **Kept for each new row:** the counterexample of each promise before the code, by somebody other than the builder; the last measure of DEC-035, 50 mistakes by two authors of two models, limit 8; every miss closed by its cause. (DP10, DP11, DP34)
+- **Kept for each new row:** the counterexample of each promise before the code, by somebody other than the builder; the last measure of DEC-035, 50 mistakes by two authors of two models, limit 8; every miss closed by its cause. DEC-035's stricter rule for the access rows stays as it is. (DP10, DP11, DP34)
 - **Changed.** (1) The first sealed sample goes: the last measure and the table find what it found, and it cost a round. Whoever writes the table may still keep mistakes of their own. (2) The builder says before the first full run which generated faults will stay unnoticed, and repairs them first, so that the run is there to confirm. (3) Each rule about "all" is asked of none, of one and of more than one; each part of an order decides once by itself. (DP29, DP33)
 - **Rejected:** a library for generated input (no gap of K19a asked for it), and opening accepted rows by this (DP17).
 - **Consequence:** K19b and K19.1 may be assigned, tests first, on `work/k19a`; they are provisional until K19a has joined. (DP33)
@@ -849,7 +849,7 @@ Authority: the coordinator, by DEC-050 and the review that DEC-070 names. Affect
 **DEC-082 · 2 January 2027 · Core 0.2 is qualified internally.** The seven lines of [its page](../releases/0.2.md#4-ready-when) are met for commit `cb075f9` and wheel `9480900ed9e74767fb3823a20f2be050b6353ceb91c8525ff77313728d561091`; what was tried stands in [the evidence](../releases/0.2-evidence.md).
 
 - **Ground:** the full run on `main`, the count of DEC-080, two builders' equal digests, the outside author's consumer, a reader of all 32 files, a final reviewer who had built and read none of it, and a separate check against the roadmap (DEC-048).
-- **Accepted limits:** those under "Not proven" there, among them DEC-035's. None lets a wrong declaration through that the page promises to refuse.
+- **Accepted limits:** those under "Not proven" there, among them DEC-035's. None is known to let a wrong declaration through that the page promises to refuse.
 - **What follows:** K11a and K11b join `main` with a full run of their own, then K19a, then K19b and K19.1 on the same road. 0.3 begins with K19a; the access rows belong to 0.4 and join earlier, because they are ready and shared files change once.
 - **Not decided here:** publication, a tag or a release. They stay with the owner.
 
