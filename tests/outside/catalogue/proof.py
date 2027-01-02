@@ -4,8 +4,8 @@
 
 Stops unless dotmac_core lies in this environment's site-packages, was installed from
 exactly this wheel (pip's own record), its folder holds the wheel's files and no other
-(compiled files in __pycache__ aside), and unless PYTHONPATH and MYPYPATH are unset. Afterwards every loaded module of dotmac_core must
-be from there.
+(compiled files in __pycache__ aside), and unless PYTHONPATH and MYPYPATH are unset.
+Afterwards every loaded module of dotmac_core must be from there.
 Prints no path of this machine: locations are said from the environment's folder.
 """
 
@@ -67,7 +67,9 @@ def before(wheel: Path) -> str:
             if not one.is_dir() and "__pycache__" not in one.parts
         }
         differ = [
-            one for one in names & there if inside.read(one) != (SITE / one).read_bytes()
+            one
+            for one in names & there
+            if inside.read(one) != (SITE / one).read_bytes()
         ]
     for what, which in (
         ("added to the installed package", there - names),
