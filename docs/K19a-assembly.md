@@ -25,20 +25,33 @@ class Node(Record):  # in the package of sample
         Nullable(Link("measure.point", Ref[Record])), default=None
     )
 
+
 NODE = define("sample.node", 1, Node).doctype
 SAMPLE = Module(
-    name="sample", version=1, stores=True, doctypes=(NODE,), lives=(NoLifecycle(NODE),),
+    name="sample",
+    version=1,
+    stores=True,
+    doctypes=(NODE,),
+    lives=(NoLifecycle(NODE),),
     needs=(Needs(module="measure", lowest=1, highest=2, optional=True),),
 )
+
 
 class Point(Record):  # in the package of measure, which imports that of sample
     node: Declared[Ref[Node]] = field(Link("sample.node", Ref[Node]))
 
+
 POINT = define("measure.point", 1, Point).doctype
 MEASURE = Module(
-    name="measure", version=2, stores=True, doctypes=(POINT,), lives=(NoLifecycle(POINT),),
+    name="measure",
+    version=2,
+    stores=True,
+    doctypes=(POINT,),
+    lives=(NoLifecycle(POINT),),
     needs=(Needs(module="sample", lowest=1, highest=1, optional=False),),
-    structures=(Reverse(NODE, "points", POINT, by=Point.node),),  # sample.node.measure.points
+    structures=(
+        Reverse(NODE, "points", POINT, by=Point.node),
+    ),  # sample.node.measure.points
 )
 
 SMALL = Assembly((SAMPLE,), enabled=frozenset({"sample"}))  # in the program

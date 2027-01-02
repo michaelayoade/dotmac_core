@@ -16,10 +16,12 @@ What the text of a module imports: **K19.1**, [a paper of its own](K19.1-imports
 class Node(Record):  # in the package of sample
     name: Declared[str] = field(TextField(max_length=20))
 
+
 NODE = define("sample.node", 1, Node).doctype
 SAMPLE = Module(
     name="sample", version=1, stores=True, doctypes=(NODE,), lives=(NoLifecycle(NODE),)
 )
+
 
 class Size(Record):  # in the package of measure, which needn't import that of sample
     high: Declared[int | None] = field(Nullable(IntegerField()), default=None)
@@ -27,17 +29,23 @@ class Size(Record):  # in the package of measure, which needn't import that of s
         Nullable(Link("sample.node", Ref[Record])), default=None
     )
 
+
 MEASURE = Module(
-    name="measure", version=1, stores=True,
+    name="measure",
+    version=1,
+    stores=True,
     needs=(Needs(module="sample", lowest=1, highest=1, optional=True),),
     adds=(Adds(to="sample.node", fields=schema_of(Size)),),
 )
 
-TEXT = Nullable(TextField(max_length=8))  # a customer's field; its kind comes from Kinds
+TEXT = Nullable(
+    TextField(max_length=8)
+)  # a customer's field; its kind comes from Kinds
 SHADE = Schema("Shade", (Member("shade", TEXT, default=None),))
 
 ONE = Assembly(  # in the program
-    (SAMPLE, MEASURE), enabled=frozenset({"sample", "measure"}),
+    (SAMPLE, MEASURE),
+    enabled=frozenset({"sample", "measure"}),
     custom=(Adds(to="sample.node", fields=SHADE),),
 )
 TWO = Assembly((SAMPLE,), enabled=frozenset({"sample"}), custom=())
