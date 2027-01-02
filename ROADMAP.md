@@ -89,6 +89,31 @@ This method is ours. It is informed by [ISO 9241-210](https://www.iso.org/standa
 
 Scale the record to the risk (DP18): a few lines for one button, more for a journey with money, rights or people who can't ask for help. Open user evaluation doesn't hold a component whose own contract is proven. It does hold the claim that people can use it, and it stands in the release decision at P5.4. The same goes for the review by a person with the keyboard and assistive technology: without it, write "WCAG 2.2 AA: open", whatever the automated checks say. An agent can't be that person.
 
+#### Asset catalogue
+
+**Common components are ready before a journey needs them.** Existing applications and the shared package are inventoried, what is genuinely reusable is extracted into one tested catalogue, and the journey map then shows which qualified assets it uses and which gaps remain. The map is no reason to wait with common components.
+
+- **Ahead of demand:** common foundations and patterns: design foundation, forms, browse and search, record display, actions, feedback and recovery, navigation regions.
+- **Reuse and qualify only:** the generic presentation of specialised assets that already exist, such as charts, maps, report and document previews and calendars. Provider, business and geographic behaviour stays with its capability. A widget or chart type that nobody has isn't invented in advance.
+
+| Asset family | Usual home |
+|---|---|
+| Design foundation: tokens, type, colour, spacing, icons, themes, brand, responsive layout | Shared package |
+| Application shell and navigation | Web facet and product composition |
+| Forms and data entry, attachments, repeatable rows | Shared controls; meaning and validation with the capability |
+| Browse and search: lists, tables, filters, paging, saved views, bulk selection | Shared patterns; screens with the capability |
+| Record and relationship display | Shared presentation; meanings and data with the capability |
+| Actions and workflow: buttons, menus, confirmations, dialogs, steps | Shared interaction; available actions and decisions with the capability |
+| Feedback and recovery: loading, empty, denied, error, changed, partial, retry, background job | Shared states; the outcome comes from the capability |
+| Dashboards and analytics, with an accessible form of the data | Shared primitives; each product composes its own |
+| Reports and documents | Presentation shared; meaning and output with the capability |
+| Maps and geospatial | Shared frame; provider and geographic behaviour with the capability |
+| Scheduling and planning | Shared patterns where useful; rules with the capability |
+| Collaboration and communication | Generic presentation; meaning and delivery with the capability or the integrator |
+| Administration and setup | Capability and host screens from shared controls |
+
+A family is a checklist for the inventory, not an order to fill it. Each catalogued asset records: its contract, states and variants, owner and destination, source and version, gallery entry, browser evidence, readiness, and the journeys that use it, if any. For each, also: accessibility, responsive behaviour, language and format, privacy, performance, and whether user evaluation is open. A component only renders the action or the outcome that it receives.
+
 #### Journey-to-screen map
 
 **Every UI journey has one map, made after steps 1 and 2 and before its first screen is built.** It continues P5.1's map of steps to capabilities and shows how the task becomes pages, actions and reusable pieces. A component extracted by itself needs no map; the journey that uses it does. One row per step:
