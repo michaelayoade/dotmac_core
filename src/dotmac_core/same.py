@@ -31,7 +31,9 @@ class Data:
 
 def is_data(value: object) -> TypeGuard[Data]:
     """Say whether it is a value of a data class."""
-    return is_dataclass(value) and not isinstance(value, _CLASS)
+    # By its class alone: asking the value itself would run its ``__class__``.
+    kind = type(value)
+    return is_dataclass(kind) and not issubclass(kind, _CLASS)
 
 
 def is_tuple(value: object) -> TypeGuard[tuple[object, ...]]:
