@@ -174,7 +174,7 @@ An API, a command line, a mobile or web application, a worker, an import, an exp
 | Web | This section's shared rule and [interface assets and browser proof](#interface-assets-and-browser-proof) |
 | API, command line, mobile, import, export, AI | This section: the shared rule and the profile above |
 | Worker and schedule | The shared rule here. Claiming, retry, drain, readiness and monitoring: [production lifecycle](docs/product-line/LIFECYCLE.md). Delivery after commit and repeated events: [module design](docs/engineering/MODULE-DESIGN.md) and the [capability contract](docs/capability-plan/CONTRACT.md). No profile of its own |
-| Incoming webhook | The API profile, with the sender's proof of identity and the event's own ID as idempotency key |
+| Incoming webhook | The API profile, with the sender's proof of identity and the event's own ID as idempotency key. Its journey is in [app administration and integrator](#journeys-and-acceptance-evidence-1) |
 | A new kind of caller | None until its profile is written here |
 
 A profile applies when its caller is in scope. It orders nobody to build that caller.
@@ -232,7 +232,7 @@ Each gets its [map](#journey-to-screen-map) before its first screen and works wi
 | **Sign in** | Wrong name, wrong password and disabled account look the same from outside. Repeated attempts are slowed without letting a stranger lock somebody out. A session gets a new identifier at sign-in. An answer from the provider that is forged, old, repeated or meant for another application is refused | K11a; a verifier |
 | **Recover an account** | The answer never shows whether an account exists. The way back works once and briefly, doesn't skip the second factor, tells the person, and ends the old sessions. Losing everything goes through an authorised person with a reason and an audit entry | K13c; K12d for the last administrator |
 | **Second factor:** enrol, use, recover, remove | Enrolment counts only after one successful use. A used code doesn't work again. Recovery codes are shown once. Removal or replacement needs fresh proof and is reported to the person. Whoever helps somebody else can't sign in as them by it | K13c for helping others |
-| **Policy for the second factor** | The customer's administrator sets who must use one and for which actions, above a minimum that no setting can lower. Whoever has none yet is led to enrolment and gets nothing else meanwhile | K13c; the setting's own operation |
+| **Policy for the second factor** | The customer's administrator sets who must use one and for which actions, above a minimum that no setting can lower. Which minimum and which factors is settled in the design, after the two sources below. Whoever has none yet is led to enrolment and gets nothing else meanwhile | K13c; the setting's own operation |
 | **Session and its end** | It ends after idle time and after a maximum. Renewal replaces the old one, and use of a replaced one ends the chain. Expiry in the middle of a form loses no text and sends nothing twice. Each row of the table above is shown with two devices and two tenants | K11a, K11b |
 | **Devices and sessions** | The person sees their own sessions, recognises this one, and ends one or all others. An administrator with the right may end them, and it's audited. A device that was offline is refused, and clears its protected data at its next contact | K13c |
 | **Disable and remove access** | Work in progress, waiting work and delegations are refused from that moment. The last administrator can't be disabled. A provider that doesn't answer leaves the action visibly incomplete, and it's repeated, never shown as done | K13c, K16b; an adapter |
@@ -263,7 +263,7 @@ Three composable areas that every product needs, each with its own boundary. The
 |---|---|---|
 | **App administration** | Application shell, organisation and workspace context, module catalogue and selection, users ([their accounts and sessions](#identity-accounts-and-sessions)), grants, shared settings, audit, setup journeys | Host and Kernel contracts supply which modules are available and who has authority. A screen can't grant a right or activate a module by itself |
 | **Configuration** | Clear screens and a contract for each kind of setting | Three kinds, kept apart (below). Capability operations own business settings. There is no catch-all "Settings" module |
-| **Integrator** | Part of every application: the one way it connects with external systems, outgoing and incoming. Connections to providers: credentials by protected reference, connection check, webhook setup, channel configuration, delivery status, retry and reconciliation | Each provider adapter stays optional. The capability owns the business meaning, when to send and what the message says. The integrator supplies and manages the external channel. No other module connects with an external system by itself |
+| **Integrator** | Part of every application: the one way it connects with external systems, outgoing and incoming. Connections to providers: credentials by protected reference, connection check, webhook setup, channel configuration, delivery status, retry and reconciliation | Each provider adapter stays optional. The capability owns the business meaning, when to send and what the message says. The integrator supplies and manages the external channel. No other module connects with a third party or provider by itself. Host infrastructure is something else ([below](#provider-connection-or-host-infrastructure)) |
 
 ### Three kinds of configuration
 
@@ -274,6 +274,16 @@ Three composable areas that every product needs, each with its own boundary. The
 | **Business policy** | Rates, deadlines, limits, who must approve, whether a notice is sent | The capability; the customer's administrator, through its operations ([settings](docs/domain-plan/SETTINGS.md)) | Scoped, dated and versioned (CP01, CP08) |
 
 A shared settings screen may bring these together for the person. Each part is still read and written by its owner's operation, and says who owns it. A setting without a named owner isn't added.
+
+### Provider connection or host infrastructure
+
+| | Provider connection | Host infrastructure |
+|---|---|---|
+| **What it is** | A third party with an account, an interface and a will of its own: mail or message service, bank, payment service, identity provider, device platform, another application | What the installation itself runs on and keeps its own data in: database, queue, file storage, cache, clock, logs and monitoring, the secret store |
+| **Owner** | The integrator, with one adapter per provider | The host. Its adapters keep their [existing boundary](docs/engineering/MODULE-DESIGN.md) and are bound at assembly |
+| **Who manages it** | An administrator with the right for it, per tenant where the product allows | The operator, for the installation |
+
+Who runs it doesn't decide: rented file storage that only holds the application's own files is infrastructure. The same service is a provider connection when files are exchanged there with somebody else. In doubt, ask: does another party act on it or learn something from it as part of the business? Then it goes through the integrator.
 
 ### Where each part of sending belongs
 
@@ -296,14 +306,15 @@ Each journey gets its [map](#journey-to-screen-map) before its first screen, and
 | **Configure and verify a connection** | A connection is a draft until its check passes. The check has no business effect and says what it did prove: reachable, signed in, allowed to send. A wrong credential, a wrong account and an unreachable provider give different answers. A test message goes only to an address the administrator names | K16d; an adapter |
 | **Grant and revoke access** | The person sees what the grant allows before giving it. Nobody gives more than they hold, or gives themselves more. Revoking works at the next operation, for every caller, in open sessions and for work that is waiting. The last administrator can't be removed | K13c; K12d for recovery |
 | **Handle a failed delivery** | Pending, sent, failed and **unknown** are kept apart. Retry is bounded and uses the same identity. Unknown is settled with the provider before anything is sent again. Someone with the right sees what failed, why, and what can be done; the business record was never lost or changed by it | K18c; an adapter |
+| **Receive an inbound event or webhook** | The sender is verified on the unchanged message, with its time, before anything is read from it. Forged, altered, too old and too large ones are refused, and the refusal tells a stranger nothing. **The tenant comes from the connection it arrived on, never from the message.** It's stored before it's acknowledged. The same event twice, also at once or after a restart, has one effect; an older event after a newer one undoes nothing. It's then handed to the owning capability's operation, as a service with its own small rights, and that operation decides. An unknown kind, a disabled capability or a refusal is kept visibly with its reason, and can be offered again. After a rotation the old signature works only for the time agreed, and after removal not at all | K11a, K12a, K16c, K16d; an adapter |
 | **Rotate or remove a connection** | The new credential is checked before the old one stops, and no message is lost or doubled meanwhile. Removal first shows which capabilities use the connection and what happens to waiting messages. Afterwards the credential is gone here, its withdrawal at the provider is done or named as open, and the history stays readable | K18c; an adapter |
 | **Work without a connector** | The product, with its integrator and no provider adapter at all, installs, starts and completes its journeys. A capability that wanted to send says "not sent: no channel", as its policy decides, and never reports it as sent. Adding the connector later needs no change to the capability | K19d |
 
-For all six: every change has an audit entry with who, what, from and to, without secrets; one tenant's administrator sees and changes nothing of another tenant; a repeat does nothing twice; and the outcome is the same from a screen, the API or the command line.
+For all seven: every change has an audit entry with who, what, from and to, without secrets; one tenant's administrator sees and changes nothing of another tenant; a repeat does nothing twice; and the outcome is the same from a screen, the API or the command line.
 
 ### What is shared and what is qualified separately
 
-- **Shared:** the screens and contracts to manage connections, the delivery status and its handling, and the generic parts of administration. They're tried with a made-up provider that can refuse, be slow, lose its answer and report twice.
+- **Shared:** the screens and contracts to manage connections, the delivery status and its handling, and the generic parts of administration. They're tried with a made-up provider that can refuse, be slow, lose its answer, report twice or out of order, and send a forged event.
 - **Each provider adapter on its own:** its package, version, licence and update owner ([two library gates](#existing-asset-and-evidence-assessment)), the same connector test set, and a check against the provider's own test environment. Without that check its readiness says "provider: unverified".
 - **The integrator is in every application;** only the connections and their adapters are chosen. An application without it isn't a supported product. It's still a module with a public contract: Kernel has none of it and knows no provider, and a capability can be tested by itself with a stand-in for the channel (CP04, CP05).
 
