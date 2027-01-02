@@ -79,6 +79,13 @@ ROWS = {
         "row_k07b.py",
     ),
     "K08a": ("test_registry.py", "test_world_registry.py", "row_k08a.py"),
+    "K08b": (
+        "graph_other.py",
+        "row_k08b.py",
+        "test_graph.py",
+        "test_world_graph.py",
+        "test_world_graph_in.py",
+    ),
     "K11a": (
         "row_k11a.py",
         "hostile.py",
