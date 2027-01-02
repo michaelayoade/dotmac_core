@@ -49,8 +49,8 @@ MEASURE = Module(
 )
 MADE = Assembly((SAMPLE, MEASURE), enabled=frozenset({"sample", "measure"}))
 
-assert_type(CUSTOM, str)
-assert_type(KERNEL, str)
+custom: str = CUSTOM
+kernel: str = KERNEL
 assert_type(NEEDS.module, str)
 assert_type(NEEDS.lowest, int)
 assert_type(NEEDS.highest, int)
