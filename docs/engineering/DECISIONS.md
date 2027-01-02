@@ -757,6 +757,7 @@ Reconsider when the first operation has gone through two callers with the shared
 
 - **Corrected by the owner the same day:** the integrator is no optional module. It's part of every application, because that's how the application connects with external systems. This replaces the coordinator's reading in `2e751de`. Each connection and provider adapter stays optional. That Kernel stays free of it is the coordinator's reading of this.
 - **Added after the owner's review of `c15534a`:** a seventh journey for inbound events: verified sender, replay and duplicates, tenant binding, and dispatch through the owning capability's operation. And the line between the integrator, which owns connections with third parties and providers, and host infrastructure, whose adapters keep their boundary. The question that settles doubt (does another party act on it or learn from it as part of the business?), storing before acknowledging, and the rule for events out of order are the coordinator's. (CP03, CP06, CP09)
+- **Corrected after the inventory of existing applications:** providers that sign no time or not the message; verifying later than receiving; no connection switched on without a passed check; a new credential checked beside the old one. Who enables a module is whoever holds the right, as the lifecycle's "authorised owner"; that settles the difference in wording. (CP09, DP04)
 
 Reconsider when the first connection has gone through all seven journeys with the made-up provider, or when an owner of a setting can't be named.
 
@@ -768,7 +769,9 @@ Reconsider when the first connection has gone through all seven journeys with th
 
 (CP01, CP02, CP03, CP04, CP09, DP05, DP06, DP13, DP25)
 
-**Open, for the design:** the minimum for second factors and the supported factors, after the review of both sources.
+- **Corrected after the inventory of existing applications:** a link alone doesn't show who was meant, so accepting needs a second thing; "sign out everywhere" includes this session; what withdrawing an identity and disabling an account do with keys; longer waits for three journeys. Four needs that no Kernel row offers (N1 to N4) are examined before the access rows join `main`. (CP02, CP04, DP04, DP13)
+
+**Open, for the design:** N1 to N4; whether a person who is both staff and customer is one account with two relations; the minimum for second factors and the supported factors, after the review of both sources.
 
 Reconsider when the design has checked both standards, or when a journey needs something from the Kernel that no row offers.
 
