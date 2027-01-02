@@ -154,7 +154,7 @@ Permission and refusal come from the capability. The browser test shows that the
 
 ## Caller composability
 
-An API, a command line, a mobile application and a web page are callers of the same operations. They follow [module design and thin adapters](#module-design-and-thin-adapters); web screens also follow [interface assets and browser proof](#interface-assets-and-browser-proof). [DEC-072](docs/engineering/DECISIONS.md) records this section. It opens no product or caller by itself.
+An API, a command line, a mobile or web application, a worker, an import, an export and an AI assistant are callers of the same operations. They follow [module design and thin adapters](#module-design-and-thin-adapters); web screens also follow [interface assets and browser proof](#interface-assets-and-browser-proof). [DEC-072](docs/engineering/DECISIONS.md) records this section. It opens no product or caller by itself.
 
 **Every caller: one operation, one outcome.** For the same identity, input and starting state, each shipped entry point gives the same business outcome, refusal code, stored facts, audit entry and events. One shared table of cases proves it: written once for the operation, run through every caller that ships, with at least one allowed, one refused, one stale, one repeated and one failed case. What a caller adds is only its own: how it reads the input, shows the result, fails and recovers. It decides nothing and writes nothing by itself (CP03, CP04).
 
@@ -163,8 +163,23 @@ An API, a command line, a mobile application and a web page are callers of the s
 | **API** | Request and response with types; one error form with a stable code; authentication and tenant context; paging and sorting; idempotency key for each write that may be repeated; version, compatibility and deprecation | Error mapping, paging, authentication context, idempotency, rate limits, contract document and its check | Unknown and missing fields, wrong types, size limits, a lost answer then the same key, expired identity, a cursor after a change; an old supported client against the new server; the published document equals what runs |
 | **Command line** | Commands, options and defaults; output for people and a stable form for machines; exit codes by kind of outcome; what may safely be run again; configuration and its order; where secrets come from | Output and exit code mapping, configuration reading, secret input, confirmation, progress | Output to a file or pipe, interrupted halfway, run twice, missing configuration, no terminal for a question; no secret in arguments, output, log or history; every exit code is reached |
 | **Mobile** | Supported systems and devices; server versions it works with; session and its end; which data stays on the device and how it's protected; update, minimum version and retirement | Navigation, forms, lists, actions, feedback and recovery; secure storage, session, version check | On named simulators and real devices: lost connection while sending, killed and resumed, clock and language changed, lost device and sign-out, old version refused with words, upgrade with local data; the platform's own accessibility checks and a review by a person |
+| **Import** | File types, columns and their version; the operation each row calls; whole file or row by row, stated beforehand; who may import what; preview; how a row is recognised when the file comes again | Reading and limits, column mapping, preview, error report per row, progress and resume | The preview equals the result; the same file twice; a broken, huge or wrongly encoded file; a stop halfway and resuming; one refused row among good ones; a row that refers to another tenant or to nothing; rights taken away during the run |
+| **Export** | What is exported under which right; fields, formats, language and time zone; the moment the data is of; size limits; how long the file is kept | Writing formats, safe cells, generation status, download under the same right, expiry | Only what this person may see, hidden fields and counts included; a cell that would run as a formula; a very large set; data changing during the run; download after the right is gone; the file opens and reads back equal |
+| **AI** | Which operations it may use, each with its typed input; on whose behalf it acts, and with no more rights; what needs a person's confirmation; what data may reach which provider; limits on cost and repetition; what is kept | Tool descriptions made from the operation's contract, confirmation, redaction, limits, trace of each call | Text in a record or document that gives it orders; an operation it has no right to; a made-up record or value; the same call twice; provider away or slow; a confirmation that differs from what is then done; the application works with AI off |
 
-Rules for all three:
+**What governs each caller:**
+
+| Caller | Governed by |
+|---|---|
+| Web | This section's shared rule and [interface assets and browser proof](#interface-assets-and-browser-proof) |
+| API, command line, mobile, import, export, AI | This section: the shared rule and the profile above |
+| Worker and schedule | The shared rule here. Claiming, retry, drain, readiness and monitoring: [production lifecycle](docs/product-line/LIFECYCLE.md). Delivery after commit and repeated events: [module design](docs/engineering/MODULE-DESIGN.md) and the [capability contract](docs/capability-plan/CONTRACT.md). No profile of its own |
+| Incoming webhook | The API profile, with the sender's proof of identity and the event's own ID as idempotency key |
+| A new kind of caller | None until its profile is written here |
+
+A profile applies when its caller is in scope. It orders nobody to build that caller.
+
+Rules for all of them:
 
 - **Names and codes are shared, words are not.** An outcome has one code everywhere. Each caller chooses its words, its status number and its exit code from one table.
 - **Compatibility is stated and tested.** Each contract has a version, says what may change within it, and how long an old one is supported. A removed or narrowed part is a new version, announced first.
@@ -173,7 +188,9 @@ Rules for all three:
 - **Readiness, source, owner and destination** are recorded as in the [asset catalogue](#asset-catalogue). For these callers "qualified and reusable" means: the contract is written, the shared case table passes, and the evidence of its profile passed on the named version. Mobile also shows its accessibility claim as shown or open.
 - **The generic part is shared, the meaning stays with its capability.** Which package a shared part belongs to is decided at its extraction; a part for one caller never makes the others install it.
 
-**What may start now:** the inventory of existing pieces, and the contracts above. **What waits:** an adapter that needs an operation which isn't public and qualified yet waits for that contract (P4, P5.3). It builds no rule, query or write of its own meanwhile.
+**Common assets are qualified ahead of a journey,** as in the [asset catalogue](#asset-catalogue): the generic pieces that exist and that more than one consumer needs, such as the error form, paging, exit codes, secure storage or a preview. Each one has an owner, its source and version, a written contract, the proof of its profile, a readiness and the consumers it serves. **Nothing is made on speculation:** a piece without two consumers, existing or assigned, is recorded in the inventory and stays where it is until a second one needs it. A piece that stands on an unfinished operation waits with it; one that needs no operation doesn't.
+
+**What may start now:** the inventory of existing pieces, the contracts above, and qualifying the common assets that need no unfinished operation. **What waits:** an adapter that needs an operation which isn't public and qualified yet waits for that contract (P4, P5.3). It builds no rule, query or write of its own meanwhile.
 
 ## Principles of composability
 

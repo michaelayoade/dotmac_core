@@ -735,13 +735,15 @@ Review: when K19a has its first decision.
 
 Reconsider when the first extracted component has gone through all steps: what each step found, and what it cost.
 
-**DEC-072 · 2 January 2027 · One framework for API, command line and mobile.** Authority: the owner's direction in this session: [caller composability](../../ROADMAP.md#caller-composability).
+**DEC-072 · 2 January 2027 · One framework for all callers: API, command line, mobile, import, export and AI.** Authority: the owner's direction in this session: [caller composability](../../ROADMAP.md#caller-composability).
 
 - **What the owner set:** one framework with a profile each for API, command line and mobile; the same operation gives the same outcome, refusal, audit and events through every entry point; each adapter tests its own failure and recovery; offline stays optional. The inventory and the contracts may start now; an adapter waits for the public operation it needs.
 - **The coordinator's additions, open to the owner's correction:** one shared table of cases run through every caller, its five least cases, one outcome code with each caller's words and numbers from one table, and that which package takes a shared part is decided when it's extracted.
 - **Scope:** existing applications are read only. No product, caller or adapter is opened, and nothing accepted is reopened. The inventory stays outside this repository.
 
 (CP03, CP04, CP08, DP06, DP25, DP33, DP34)
+
+- **Closed after the owner's review of `b50865d`:** import, export and AI have profiles; a table names what governs web, worker, webhook and any new caller; and common caller assets are qualified ahead of a journey, with owner, source, contract, version and proof, without speculative ones. "Two consumers, existing or assigned" as the line between common and speculative is the coordinator's. (DP06, CP05)
 
 Reconsider when the first operation has gone through two callers with the shared table.
 
