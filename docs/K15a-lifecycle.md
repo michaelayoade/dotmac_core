@@ -18,7 +18,7 @@ may follow; it changes nothing itself.
     LIFE.after("ready", State.NEW)                              # Rejected((Blocked(("has_items",)),))
     LIFE.after("ready", State.NEW, frozenset({"has_items"}))    # Accepted(State.READY)
 
-    PLAIN = NoLifecycle(TAG)                                    # said, not forgotten
+    PLAIN = NoLifecycle(TAG)                                    # said by its author
 
 ## Signatures
 
@@ -54,12 +54,16 @@ may follow; it changes nothing itself.
 | the start is the default of that field | `sample.node: must have its start as the default of state` |
 | there is a move; without any, say `NoLifecycle` | `sample.node: must have a tuple of moves` |
 | a move goes between two states of this choice | `ready: must go from a state to a state of State` |
-| from one state, a code leads to one state | `ready: must leave NEW once` |
-| a code, and each need, is a name (K04); a need is there once | K04's message; `has_items: must be there once` |
+| from one state, a code leads to one state | `ready: must leave NEW once in sample.node, not both to READY and to NEW`, or `not again to READY` |
+| a code, and each need, is a name (K04); a need is there once | `a b: must be ASCII letters, digits and _, starting with a letter`; `has_items: must be there once` |
 
 - A move's code is judged as a name, then every need, and only then are needs counted: a
   wrong name is told before a need that is there twice.
 - A state's enumeration is called by its own short name, also one declared inside a class.
+- **A code that leaves one state twice:** the `setting` is the move's code. The text names
+  the DocType, the state that is left, and the state that each of the first two such moves
+  leads to, in the order of the moves. A third isn't named. A state is named by its
+  member's name (`NEW`), not its value. The order is promised; the wording isn't.
 
 `after` looks in this order, and gives the first fault:
 
@@ -77,8 +81,13 @@ may follow; it changes nothing itself.
   `type(member.field) is ChoiceField`, its start by `member.default is start`.
 - Two lifecycles are equal when DocType, field and moves are, the moves in the order in
   which they're declared: the order is something the author says.
+- Nothing compares a lifecycle with a registry or with another one: two for one DocType,
+  one about an older revision and a forgotten one aren't noticed here. With the same state
+  field, start and moves, lifecycles on plain and extended DocTypes give the same answers
+  but compare unequal.
 - `repr` shows key, state and moves, no schema: that would show the defaults.
 - One code may start from several states, and a move may end where it began.
+- A state that nothing reaches, or without a way out, isn't reported: it may be meant.
 - The state is an ordinary field with a type. The default makes every new record begin
   at the start, and `Value.given` (K04) shows when somebody said a state himself.
 
@@ -125,7 +134,7 @@ K06c, K06b (`check_doctype`), K06a (`AnyDocType`), K01.8, `shown` of `fields.py`
 | R1 | state: text, `Nullable`, a field of another record or of an extension |
 | R2 | no default, or another default than the start |
 | R3 | no moves, a list of moves, something else among them |
-| R4 | a code twice from one state, also with the same end |
+| R4 | a code twice from one state, with another end, with the same end, and three times: the text names the DocType, the state that is left, and the state that each of the first two such moves leads to, in the order of the moves, and no third; the `setting` is the code |
 | R5 | a start, and a move with one end or both, of another enumeration with equal values |
 | R6 | a wrong code or need: `""`, `a b`, `_a`, `None`; a need twice; needs as a list |
 | R7 | `after`: text `"new"`, `None`, a state of another enumeration; an unknown code, `None`; a move from elsewhere |
