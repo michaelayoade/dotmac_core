@@ -85,7 +85,26 @@ This method is ours. It is informed by [ISO 9241-210](https://www.iso.org/standa
 
 **Who decides the targets of step 2.** The designer of the assignment proposes them. QA checks, before the prototype, that each can be measured and would show a failure. For a shared component the coordinator decides, as [executive delegate](docs/engineering/README.md#executive-delegate). For a product's journey the owner decides, or the person whom the owner names as that product's product and design lead; until one is named it is the owner. The choice of product, users and journey, and accepting a target that wasn't met, stay with the owner. No target goes below a mandatory guarantee or below WCAG 2.2 AA.
 
+**Who decides what the evaluation shows.** The same person who decides the targets decides whether the claim "people can use this" is met or stays open. They need the record of a session with intended users: who took part by kind, which task, and the result against each target. Without that record it stays open, and no role can close it. The independent reviewer checks that the claim says no more than the record.
+
 Scale the record to the risk (DP18): a few lines for one button, more for a journey with money, rights or people who can't ask for help. Open user evaluation doesn't hold a component whose own contract is proven. It does hold the claim that people can use it, and it stands in the release decision at P5.4. The same goes for the review by a person with the keyboard and assistive technology: without it, write "WCAG 2.2 AA: open", whatever the automated checks say. An agent can't be that person.
+
+#### Journey-to-screen map
+
+**Every UI journey has one map, made after steps 1 and 2 and before its first screen is built.** It continues P5.1's map of steps to capabilities and shows how the task becomes pages, actions and reusable pieces. A component extracted by itself needs no map; the journey that uses it does. One row per step:
+
+| Journey step | Page or screen | Operation | Visible states | Components | Browser checks |
+|---|---|---|---|---|---|
+| What the person wants to get done here | The screen, and why this step needs one: new, or the same as the step before | The public operation that reads or decides, or a named gap | Allowed, refused, failed and recovered, each with what the person sees and can do next | Each one marked shared, capability-owned or product composition | The check that proves the row, or "unverified" |
+
+Below the table stands the order of the screens and their number. **The number follows from the task;** it's no target in itself. A screen without a step goes, and so does a step without an operation or a named gap.
+
+The same record answers these points, each with a check or "not applicable, because …":
+
+- **Navigation and continuity:** back and forward, a deep link opened fresh or without the right, cancel, unsaved work, an old page, and sending twice.
+- **Language and format:** dates, numbers and currencies come formatted for the chosen language and place, never by the component; long translated labels fit; right-to-left works where a product supports it. Which ones it supports is set at P5.
+- **Speed:** a measurable target where waiting or a large list matters: what is measured, with how many rows, on which device and connection, and the limit. Without such a need, say so.
+- **Source and destination:** for each asset taken from an existing application, where it comes from (file and commit), where it goes (shared package, capability UI, product composition, or it stays), what comes along and what is left behind.
 
 Permission and refusal come from the capability. The browser test shows that the page passes them on: a hidden control that is called anyway is still refused, and a refusal never looks like success. Assess existing browser tests and galleries as assets first. Playwright and axe-core are tools of development, never part of Core or of an installed package; they pass the [two library gates](#existing-asset-and-evidence-assessment), with pinned versions, checked licences and an update owner.
 
