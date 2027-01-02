@@ -396,14 +396,20 @@ def moves_refused() -> None:
         moves = list(good)
         moves[one] = gives(Move, "go", State.A, State.B)
         moves[two] = gives(Move, "go", State.A, after)
-        words = refusal("go", "must leave A once")
+        # The second of the three moves as they stand goes from A to B.
+        ends = "both to B and to " + after.name
+        if one == 1 or after is State.B:
+            ends = "again to B"
+        words = refusal("go", f"must leave A once in sample.multi, not {ends}")
         bad_one = partial(
             Lifecycle, the().MULTI, the().Multi.first, start=State.A, moves=tuple(moves)
         )
         again(words, bad_one, fine)
     for before, after in product(STATES, STATES):
         twice = (move_of("go", before, State.A), move_of("go", before, after))
-        words = refusal("go", f"must leave {before.name} once")
+        ends = "again to A" if after is State.A else f"both to A and to {after.name}"
+        rule = f"must leave {before.name} once in sample.multi, not {ends}"
+        words = refusal("go", rule)
         for at in range(len(good)):
             moves = (
                 *gives(
@@ -539,7 +545,8 @@ def odd_states() -> None:
     again(words, bad, good)
     twice = (*moves, gives(Move, "go", Odd.A, Odd.A))
     bad = partial(Lifecycle, the().ODD, the().Unhashed.state, start=Odd.A, moves=twice)
-    again(refusal("go", "must leave A once"), bad, good)
+    rule = "must leave A once in sample.odd, not both to B and to A"
+    again(refusal("go", rule), bad, good)
 
 
 def names_first() -> None:
@@ -606,7 +613,8 @@ def flags() -> None:
     call = partial(
         Lifecycle, the().FLAGGED, the().Flagged.state, start=Bits.OFF, moves=twice
     )
-    again(refusal("go", "must leave ONE once"), call, good)
+    rule = "must leave ONE once in sample.flagged, not both to OFF and to TWO"
+    again(refusal("go", rule), call, good)
 
 
 def two_wrong() -> None:
@@ -1112,12 +1120,16 @@ def crossed_wrong_states() -> None:
             asked += 1
         for one in choices:
             twice = (gives(Move, "on", one, start), gives(Move, "on", one, one))
+            ends = f"both to {name_of(start)} and to {name_of(one)}"
+            if one is start:
+                ends = f"again to {name_of(start)}"
+            rule = f"must leave {name_of(one)} once in sample.state, not {ends}"
             for count in (2, 3):
                 bad = partial(
                     make,
                     moves=(*moves, *gives(getitem, (*twice, *twice), slice(count))),
                 )
-                again(refusal("on", f"must leave {name_of(one)} once"), bad, good)
+                again(refusal("on", rule), bad, good)
     assert asked > len(groups) * len(lets_in.VALUES)
 
 
