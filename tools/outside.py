@@ -1,6 +1,6 @@
 """Prove a kind of field from another package against what is installed.
 
-Our package is built once. Two packages that know only its public contract are
+Our package is built once. Packages that know only its public contract are
 built and installed after it, one by one. Nothing of ours may change by that.
 """
 
@@ -27,9 +27,24 @@ if TYPE_CHECKING:
 
 ROOT: Final = Path(__file__).resolve().parent.parent
 OUTSIDE: Final = ROOT / "tests" / "outside"
-PACKAGES: Final = ("points", "pairs")
+#: What ``points``, ``pairs`` and their ``prove.py`` import of ours.
+KINDS: Final = (
+    "conformance",
+    "declared",
+    "fields",
+    "kinds",
+    "nullable",
+    "record",
+    "schema",
+    "text_field",
+)
+#: Each package from outside: the tests it runs, and the modules of ours it needs.
+PACKAGES: Final = {
+    "points": (9, (*KINDS, "integer_field")),
+    "pairs": (9, KINDS),
+    "modules": (2, ("assembly", "module")),
+}
 PROVED: Final = re.compile(r"Ran (\d+) tests? in .*\n\nOK\n$")
-TESTS: Final = 9
 #: One line of ``unittest -v``: a test that ran and passed.
 RAN: Final = re.compile(r"^(test_\w+) \(__main__\.Proof\.\1\) \.\.\. ok$", re.MULTILINE)
 SAID_BY: Final = re.compile(r"^python (\S+)$", re.MULTILINE)
@@ -147,7 +162,9 @@ def check_types(name: str, python: Path, work: Path) -> None:
     same("pyright", found, expected("pyright", wrong))
 
 
-def check_package(name: str, python: Path, made: Path) -> tuple[str, list[str]]:
+def check_package(
+    name: str, python: Path, made: Path, tests: int
+) -> tuple[str, list[str]]:
     """Let one package from outside prove itself, away from every source.
 
     Give the Python that ran its tests, and their names.
@@ -156,12 +173,13 @@ def check_package(name: str, python: Path, made: Path) -> tuple[str, list[str]]:
     work.mkdir()
     for file in ("app.py", "wrong.py"):
         shutil.copy(OUTSIDE / name / file, work)
-    shutil.copy(OUTSIDE / "prove.py", made)
+    own = OUTSIDE / name / "prove.py"
+    shutil.copy(own if own.exists() else OUTSIDE / "prove.py", made / "prove.py")
     (work / "pyrightconfig.json").write_text(json.dumps(SETTINGS))
     script = (made / "prove.py", f"outside_{name}", work, made / "env")
     _, said = run(python, "-I", *script, cwd=work)
     ran = PROVED.search(said)
-    same("tests that ran", int(ran[1]) if ran else said, TESTS)
+    same("tests that ran", int(ran[1]) if ran else said, tests)
     check_types(name, python, work)
     source = OUTSIDE / name / "src" / f"outside_{name}" / "__init__.py"
     for right in (source, work / "app.py"):
@@ -204,19 +222,33 @@ def prove(
     (installed,) = (made / "env").glob("lib/python*/site-packages/dotmac_core")
     run(python, "-I", "-c", LOAD, *modules, cwd=made)
     before = digest(wheel), digest(installed)
-    for name in PACKAGES:
+    proved, passed_over = 0, list[str]()
+    for name, (tests, needs) in PACKAGES.items():
+        # A name that is none of ours is a mistake in the list, not a smaller release.
+        unknown = [one for one in needs if f"dotmac_core.{one}" not in UNITS]
+        if unknown:
+            raise WrongError(name, f"no module of ours is {min(unknown)}")
+        # By the list alone: a failed import never decides it.
+        lacking = [one for one in needs if f"dotmac_core.{one}" not in modules]
+        if lacking:
+            print(f"{name}: not proved, no {min(lacking)} in this release")
+            passed_over.append(name)
+            continue
+        proved += 1
         source = made / f"source-{name}"
         shutil.copytree(OUTSIDE / name, source)
         run(*build, "-o", theirs, source, cwd=made)
         links = ("--find-links", ours, "--find-links", theirs)
         run(*install, *links, f"outside-{name}", cwd=made)
-        found = check_package(name, python, made)
+        found = check_package(name, python, made, tests)
         if seen is not None:
             seen[name] = found
         same("our package", (digest(wheel), digest(installed)), before)
     wheel_hash, installed_hash = before
-    said = f"{len(PACKAGES)} packages from outside; ours stayed the same"
-    return f"{said}\nwheel     {wheel_hash}\ninstalled {installed_hash}"
+    said = f"{proved} packages from outside; ours stayed the same"
+    said = f"{said}\nwheel     {wheel_hash}\ninstalled {installed_hash}"
+    # Last: ``check.py`` shows only the last line of a check that passed.
+    return f"{said}\nnot proved: {', '.join(passed_over)}" if passed_over else said
 
 
 def main(argv: Sequence[str] = ()) -> int:

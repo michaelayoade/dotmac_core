@@ -43,6 +43,7 @@ TYPED: Final = (
     "tests/typing_context.py",
     "tests/typing_structure.py",
     "tests/typing_graph.py",
+    "tests/typing_assembly.py",
 )
 CHECKS: Final[dict[str, tuple[tuple[str, ...], ...]]] = {
     "format": ((*PYTHON, "ruff", "format", "--check", "."),),

@@ -214,7 +214,7 @@ fixed order, whatever order was given,** for example that of the source names. T
 ## Outside
 
 - Who decides what may be absent: the needs of a module, K19a. Pointing to a module
-  that isn't in one's needs: K19b.
+  that isn't in one's needs: K19a; with an added link K19b.
 - Declaring such a field, and making or judging its record alone: allowed, as before (K04, K05.1a). Only a graph refuses it.
 - Using an inactive link in a new record: refused by K14b, at `Graph.inactive`.
 - **Revisions are looked at for structures only.** A link asks for none, since an ID

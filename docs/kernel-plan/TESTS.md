@@ -40,10 +40,12 @@ For an update, omit `note` to keep it, supply null to clear it, and send a wrong
 | Empty | Starts with only platform metadata. No business table, registration or web dependency. |
 | Sample only | Works alone. An input for `measure.point` is refused as unknown. |
 | Measure only | Required dependency missing. No partly activated module. |
-| Sample + measure, in either input order | Same resolved graph, rights, type keys and schema order under the declared ordering rule. |
+| Sample + measure, in either input order | Same resolved graph, type keys and schema order under the declared ordering rule; from K13a on the same rights. |
 | Two applications simultaneously | A contribution, right, disabled switch or pending event in one cannot modify the other. |
 | Sample + separate | Refusing the separate action leaves sample's read, update and list results identical. Run the same scenario for a multi-record action if implemented. |
-| Duplicate provider, conflicting field, namespace collision, bad version, dependency cycle or missing handler | Name the conflicting owners and fail before serving operations. Existing active graph stays usable. |
+| One module twice, one source that adds twice to one DocType, bad version, dependency cycle; from K16a on a missing handler | Name all that have a part and fail before serving operations. Existing active graph stays usable. |
+| The same field name from `measure` and from `custom`, and a later own field of that name | Right: each stands under its source, `measure.shade`, `custom.shade` and `shade`. Nobody is refused for a stranger's choice. |
+| Migration namespaces | Each is the name of its module, so two modules can't share one. Two modules of one name are one module twice: refused. |
 | Disable measure, restart, enable again | Fields and operations become inaccessible while disabled. Re-enabling restores stored values. Declared pending work is retained safely. |
 | Disable sample while measure depends on it | Refused with the dependency identified. No partial state change. |
 

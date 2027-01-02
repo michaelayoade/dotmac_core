@@ -18,6 +18,7 @@ import row_k08b
 import row_k11a
 import row_k11b
 import row_k15a
+import row_k19a
 from fixed import gives
 from rows import heard, how, public
 
@@ -37,6 +38,7 @@ ROWS = (
     row_k11a,
     row_k11b,
     row_k15a,
+    *row_k19a.ROWS,
 )
 #: Near misses and silence are asked for these.
 NEAR = (row_k08a,)

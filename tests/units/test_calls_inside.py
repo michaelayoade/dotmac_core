@@ -141,6 +141,7 @@ ROWS = {
         "test_world_lifecycle.py",
         "row_k15a.py",
     ),
+    "K19a": ("test_module.py", "test_assembly.py", "made_k19a.py", "row_k19a.py"),
     "D-133": (
         "test_outside_input.py",
         "test_every_exception.py",
