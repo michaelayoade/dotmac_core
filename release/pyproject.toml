@@ -1,7 +1,7 @@
-# Core 0.1 (docs/releases/0.1.md): the modules of the release, by name.
+# Core 0.2 (docs/releases/0.2.md): the modules of the release, by name.
 [project]
 name = "dotmac-core"
-version = "0.1.0"
+version = "0.2.0"
 description = "Typed, immutable records with validation and fields that others can add"
 readme = "README.md"
 requires-python = ">=3.12,<3.14"
@@ -33,4 +33,12 @@ build-backend = "hatchling.build"
 "../src/dotmac_core/conformance.py" = "dotmac_core/conformance.py"
 "../src/dotmac_core/same.py" = "dotmac_core/same.py"
 "../src/dotmac_core/unchangeable.py" = "dotmac_core/unchangeable.py"
+"../src/dotmac_core/doctype.py" = "dotmac_core/doctype.py"
+"../src/dotmac_core/snapshot.py" = "dotmac_core/snapshot.py"
+"../src/dotmac_core/description.py" = "dotmac_core/description.py"
+"../src/dotmac_core/link.py" = "dotmac_core/link.py"
+"../src/dotmac_core/structure.py" = "dotmac_core/structure.py"
+"../src/dotmac_core/registry.py" = "dotmac_core/registry.py"
+"../src/dotmac_core/graph.py" = "dotmac_core/graph.py"
+"../src/dotmac_core/lifecycle.py" = "dotmac_core/lifecycle.py"
 "../src/dotmac_core/py.typed" = "dotmac_core/py.typed"
