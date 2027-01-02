@@ -22,6 +22,7 @@ from graph_other import Tag as OtherTag
 from dotmac_core.declared import Declared, field
 from dotmac_core.doctype import AnyDocType, define
 from dotmac_core.fields import (
+    MISSING,
     Absence,
     Accepted,
     Field,
@@ -1701,6 +1702,117 @@ def test_r4a_two_records_of_one_name_in_one_module() -> None:
     assert refused((*all_of, seeker)) == wrong("sample.seeker.named", "sample.tag")
     assert refused((*all_of, sought)) == wrong("sample.sought.named", "sample.second")
     assert links(graph((*all_of, exact)))
+
+
+def added_to_node(*more: tuple[str, Field[object, object], object]) -> AnyDocType:
+    """Give ``sample.node`` with what ``alpha`` adds: name, kind and default."""
+
+    def build() -> Schema:
+        members = tuple(
+            Member(name, kind, default=default) for name, kind, default in more
+        )
+        return schema_of(Node()).extended("alpha", Schema("Extra", members))
+
+    return new_define("sample.node", 1, Node(), schema=gives(build)).doctype
+
+
+@pytest.mark.parametrize("state", ["absent", "there"])
+def test_each_rule_of_a_link_holds_for_an_added_field(state: str) -> None:
+    def build() -> tuple[Field[object, object], ...]:
+        needed = Link("measure.point", Ref[Point()])
+        other = Nullable(Link("measure.point", Ref[Tag()]))
+        astray = Nullable(Link("measure.pont", Ref[Record]))
+        return needed, Nullable(needed), other, astray
+
+    needed, near, other, astray = gives(build)
+    start = gives(Ref, measure_point(), UUID(int=7))
+    required = added_to_node(("near", needed, MISSING))
+    preset = added_to_node(("near", near, start))
+    wrongly = added_to_node(("near", other, None))
+    two = added_to_node(("near", near, None), ("far", other, None))
+    misspelt = added_to_node(("near", astray, None))
+    at = "sample.node.alpha.near"
+    cases: tuple[tuple[AnyDocType, str], ...]
+    if state == "absent":
+        rule = "since measure may be absent"
+        default = f"must not have a reference as its default, {rule}"
+        unlike = "must be described with one class, not those of "
+        cases = (
+            (required, told(at, f"must be optional, {rule}")),
+            (preset, told(at, default)),
+            (two, told("measure.point", f"{unlike}sample.node.alpha.far and {at}")),
+        )
+        here: tuple[AnyDocType, ...] = (the_item(),)
+    else:
+        cases = (
+            (wrongly, wrong(at, "measure.point")),
+            (misspelt, told(at, "must have its target measure.pont")),
+        )
+        here = (the_item(), measure_point())
+        near_of_alpha = (
+            "sample.node",
+            "alpha.near",
+            "measure.point",
+            Bond.LINK,
+            "",
+            "",
+        )
+        for one in (required, preset):
+            right = links(graph((one, *here)))
+            among = gives(lambda: near_of_alpha in right)  # noqa: B023  # called at once, in the loop
+            assert among
+    heard = [refused((one, *here), absent=("measure",)) for one, _ in cases]
+    assert heard == [words for _, words in cases]
+
+
+def test_r4a_a_second_record_of_one_name_under_the_key_of_another_module() -> None:
+    second = new_define("measure.second", 1, Doubled()).doctype
+    seeker = new_define("sample.seeker", 1, Seeker()).doctype
+    kinds = (the_node(), the_item(), the_tag(), second, seeker)
+    assert refused(kinds) == wrong("sample.seeker.named", "sample.tag")
+
+
+@pytest.mark.parametrize("state", ["absent", "there"])
+def test_r4b_an_added_field_that_quotes_the_name_of_the_record(state: str) -> None:
+    def build() -> tuple[object, ...]:
+        return tuple(
+            Nullable(Link(key, Ref["Node"])) for key in ("sample.node", "measure.node")
+        )
+
+    own, far = gives(build)
+    one = added_to_node(("near", own, None))
+    two = added_to_node(("near", far, None))
+    at = "sample.node.alpha.near"
+    beside = (new_define("measure.node", 1, OtherNode()).doctype,)
+    here = (the_item(), *(beside if state == "there" else ()))
+    assert refused((one, *here)) == wrong(at)
+    assert refused((two, *here), absent=("measure",)) == wrong(at, "measure.node")
+
+
+def test_g3_an_added_link_with_the_name_of_an_own_one_is_only_a_link() -> None:
+    def build() -> tuple[AnyDocType, AnyDocType]:
+        link = Nullable(Link("sample.node", Ref[Node()]))
+        made = []
+        for key, record, name in (
+            ("sample.item", Item(), "node"),
+            ("sample.node", Node(), "parent"),
+        ):
+            more = Schema("Extra", (Member(name, link, default=None),))
+            schema = schema_of(record).extended("alpha", more)
+            made.append(define(key, 1, record, schema=schema).doctype)
+        item, node = made
+        return item, node
+
+    made = graph(gives(build), (owned_item(), node_tree(), items_back()))
+    got = [gives(lambda: row[:2] + row[3:]) for row in links(made)]  # noqa: B023  # called at once, in the loop
+    assert got == [
+        ("sample.item", "node", Bond.OWNER, "position", "items"),
+        ("sample.item", "other", Bond.LINK, "", ""),
+        ("sample.item", "alpha.node", Bond.LINK, "", ""),
+        ("sample.node", "parent", Bond.PARENT, "", ""),
+        ("sample.node", "first", Bond.LINK, "", ""),
+        ("sample.node", "alpha.parent", Bond.LINK, "", ""),
+    ]
 
 
 def test_qa_6_r5_a_way_back_over_a_field_that_is_gone() -> None:
