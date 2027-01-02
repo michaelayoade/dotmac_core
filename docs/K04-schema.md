@@ -333,7 +333,7 @@ Not done here: the generated faults in full.
 on `8608001`, as GitHub's merge `c9ddaa1` (the same tree): green and counted by the coordinator, 2,075 of 2,075
 deliberate faults on each version, 29 of 29 controls, 14 checks, closest to the limit 0.57.
 
-**Review** of exactly `8608001`, by an independent reviewer: D-133 may be accepted once that run is green and counted.
+**Built** by a Claude Sonnet builder. **Review** of exactly `8608001`, by an independent reviewer: D-133 may be accepted once that run is green and counted.
 The final reviewer of Core 0.1 asked the repaired source (`1c46533`; `schema.py` hasn't changed since) 6,356 hostile
 questions on each version: always a typed answer, except what the mapping itself raises.
 
