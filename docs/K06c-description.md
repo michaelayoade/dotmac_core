@@ -96,8 +96,8 @@ K06b (`BESIDE`, `check_doctype`), K06a, K05.1a (`cannot_change`), K04.
 
 ## Tests
 
-`tests/units/test_description.py`, `tests/typing_description.py`,
-`tests/refused/description_wrong.py`
+`tests/units/test_description.py`, `tests/units/test_description_first_use.py`,
+`tests/typing_description.py`, `tests/refused/description_wrong.py`
 
 | Must succeed | |
 |---|---|

@@ -66,6 +66,7 @@ ROWS = {
     ),
     "K06a": ("test_doctype.py", "test_world_doctype.py", "row_k06a.py"),
     "K06b": ("test_snapshot.py", "test_world_snapshot.py", "row_k06b.py"),
+    "K06c": ("test_description_first_use.py",),
     "K07a": (
         "test_link.py",
         "test_world_link.py",
@@ -105,7 +106,12 @@ ROWS = {
         "test_context_paper.py",
         "test_world_context.py",
     ),
-    "K15a": ("test_lifecycle.py", "test_world_lifecycle.py", "row_k15a.py"),
+    "K15a": (
+        "test_lifecycle.py",
+        "test_lifecycle_first_use.py",
+        "test_world_lifecycle.py",
+        "row_k15a.py",
+    ),
     "D-133": (
         "test_outside_input.py",
         "test_every_exception.py",
