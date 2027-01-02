@@ -836,6 +836,16 @@ Principles: CP01, CP04, CP05, CP10, DP13. Extends DEC-073 and DEC-077. Reconside
 
 Principles: DP13, DP19, DP39. Extends DEC-038. Reconsider when a record can't name the test that failed.
 
+**DEC-081 · 2 January 2027 · The review of DEC-070: its method goes to every new row, with three changes.** Problem: DEC-070 tried a better design of the proof on K19a and asks for a review at its first decision. K19a is accepted on its branch at `6c14bbc`.
+
+- **What was measured.** The table of promises, written before the code, found eighteen cases for which a likely mistake would have passed. Two blind samples then found 4 of 22 and 3 of 50 mistakes that no case noticed. The code was right in all seven. The full run found five generated faults (D-137), which the builder had expected by reading. From assignment to the last commit took two hours and a half. One row shows no cause, and it was a small one.
+- **Kept for each new row:** the counterexample of each promise before the code, by somebody other than the builder; the last measure of DEC-035, 50 mistakes by two authors of two models, limit 8; every miss closed by its cause. (DP10, DP11, DP34)
+- **Changed.** (1) The first sealed sample goes: the last measure and the table find what it found, and it cost a round. Whoever writes the table may still keep mistakes of their own. (2) The builder says before the first full run which generated faults will stay unnoticed, and repairs them first, so that the run is there to confirm. (3) Each rule about "all" is asked of none, of one and of more than one; each part of an order decides once by itself. (DP29, DP33)
+- **Rejected:** a library for generated input (no gap of K19a asked for it), and opening accepted rows by this (DP17).
+- **Consequence:** K19b and K19.1 may be assigned, tests first, on `work/k19a`; they are provisional until K19a has joined. (DP33)
+
+Authority: the coordinator, by DEC-050 and the review that DEC-070 names. Affects K19b, K19.1 and every row not yet assigned. Review: at the pilot's fifth row.
+
 ## Recording a material choice
 
 The coordinator adds an entry when a decision affects multiple assignments, changes a shared contract or priority, introduces significant cost or risk, or needs an authorised decision. Link an existing decision record instead of repeating it. Give new entries the next unused DEC number. Preserve earlier entries and cross-link superseding decisions. Record a pending recommendation as pending. Do not treat it as permission to proceed.
