@@ -666,6 +666,8 @@ Reconsider if a count finds a fault that only these two files notice and that ca
 - **Join B:** K07b, K08b with its test, and K15a with D-124 and D-130, on the new `main`, as one candidate with one merge commit per row and one full run. Before it: A merged, K08a accepted, 0.1 qualified. After the run: the verdict for K08b, then K15a, recorded in the pull request, and only then the merge. If it's red, all three wait. The release tooling stays out.
 - **This changes two sentences of DEC-060,** both the coordinator's: K07b and K08b no longer go in pull requests of their own; and the renewed qualification of 0.1 holds once it is recorded on the pushed `work/coordinator`, while B brings the page to `main`. The owner's order stands: 0.1 qualified and every row of 0.2 accepted before 0.2 joins.
 
+*Later on 2 January 2027:* join A is merged (`233ab89`), and [D-133](../kernel-plan/DEFECTS.md) was found in the program itself while 0.1 was looked at again. So a **join A2** comes between A and B: the repair of K04 with its tests. It gives a new wheel, and all seven lines of 0.1 are made anew on it, line 6 and the second builder's digest too. The digest `c79da7af…` is history. The expected answers are written by somebody independent before the repair. Join B's preparation goes on, and takes A2 in before its run. The acceptances of K05.1a, K06a, K06c and K08a may stand on `work/coordinator` as 0.1's qualification may, until B brings them to `main`.
+
 `main` runs after each merge as well, so these are four full runs. Principles: DP13, DP17, DP33. Review: when B is merged.
 
 ## Recording a material choice
