@@ -126,20 +126,34 @@ type SchemaFault = Refused | UnknownField | WrongType
 
 
 def _is_mapping(given: object) -> TypeGuard[Mapping[object, object]]:
-    return isinstance(given, Mapping)
+    # Asking runs code of the host, its ``__class__`` too. Where that raises, Python
+    # can't say that it is a mapping, and no mapping's own code is running yet.
+    with Caught():
+        return isinstance(given, Mapping)
+    return False
 
 
 def _copied(given: object) -> dict[str, object] | None:
     """Copy names with values into our own dictionary; ``None`` for all else.
 
-    It is looked at once, here. What a mapping raises while it is copied is its own.
+    It is walked once, here: every name first, then every value. What the mapping
+    raises while it is walked or asked is its own.
     """
     if not _is_mapping(given):
         return None
-    # Asked entry by entry: a dictionary of the host may answer in its own way.
-    copy = {name: given[name] for name in given}
-    said = {name: one for name, one in copy.items() if is_text(name)}
-    return said if len(said) == len(copy) else None
+    # Walked by hand: ``list(given)`` would ask how long it is.
+    texts: list[str] = []
+    only_texts = True
+    for name in given:
+        if is_text(name):
+            texts.append(name)
+        else:
+            only_texts = False
+    if not only_texts:
+        return None
+    # Asked entry by entry: a dictionary of the host may answer in its own way. Kept
+    # under our own text, by its letters: a text of the host is asked nothing more.
+    return {str.__str__(name): given[name] for name in texts}
 
 
 def _told(fault: SchemaFault) -> list[str]:
