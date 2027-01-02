@@ -84,6 +84,7 @@ in `graph.links` of the third, with the same declarations. That is Q22 as well: 
         def __init__(self, installed: tuple[Module, ...], *, enabled: frozenset[str]) -> None: ...
         def presence(self, module: str) -> Presence: ...
 
+- **Structures that agree in key, link, kind and name.** For a `Reverse`, key and link are those of its source; kinds go by the name of their class. Then two ways back go by the sources that extend their other ends, as text, and last by the revision of that end, as a number. Two `Owned` that differ only in `order` go by the name of the order field. Two classes under one key and revision stay unordered: no `Assembly` takes them.
 - `enabled` goes in as names and comes out as modules in one order. A frozen set that is kept would show in its `repr` in which order it was filled (Q3).
 - Another choice is another `Assembly(old.installed, enabled=...)`. `replace` is Python's own error, as for a `Graph`. `replace` of a `Module` judges again.
 - `==`, `hash` and `repr` are those of a data class. `repr` shows names, versions, keys and revisions, and no default (D-030).
@@ -133,6 +134,8 @@ so the order given changes neither result nor message. **In rules 2 to 4 all tha
 | **it needs whom it points to** (DEC-065); the lowest module first, then the lowest link. To itself needs no need | `beta: must need measure to point there with beta.li.near` |
 | **who owns its rows (`Owned`) is in the module itself, or in one that it needs always,** the lowest first: `Owned` forbids a link that can be null, so the need is what its author can change | `beta: must need measure, not optionally, since beta.li.near says who owns each row` |
 | **any other link to a module that it needs optionally** can be null, and has no reference as its default; the lowest module first, then the lowest link | `sample.node.near: must be optional, since measure may be absent`; `sample.node.near: must not have a reference as its default, since measure may be absent` |
+
+In a `Needs`: the name, with the names that are kept, then the range, then `optional`. Among the needs of a `Module`, "itself" comes before "once".
 
 In a `Module` they are judged in this order: name, version, `stores`, needs, DocTypes, structures, lifecycles, references, quotes, the need to point, owners of rows, links that wait; what K19b adds has its place in the list there. **1b and on: the application.**
 
@@ -195,6 +198,15 @@ them. It covers a source that is no module, such as `custom`. Here nothing adds 
 | Q32 | nothing searches. To be proved by `tools/outside.py` with one more package |
 | Q33 | none asked: a DocType is compared by `is_same` |
 | **Q34** | **answered earlier** (DEC-021, 12): 1a, when `sample` is declared, in both its forms and with the messages above, so there is no state to ask about. With a required need both forms are right. That the graph is that of what is on, and not one of all that is installed, shows in Q5: the link is inactive |
+
+**Decided after the first tests:**
+
+| Case | Given | Answer |
+|---|---|---|
+| A106 | `Needs` for `custom`, 3 to 2; for `a b`, 3 to 2; for `sample`, 3 to 2, `optional=1` | `custom: must not be the name of a module`; K04's message; the range |
+| A107 | `alpha` with `sample` twice and `alpha` twice, in every order | `alpha: must not need itself` |
+| A108 | two ways back about one link with one name, the other ends in revisions 10 and 9, in both orders | one value, `hash` and `repr`; kept 9, 10 |
+| A109 | two `Owned` of one link, in the orders `rank` and `place`, given both ways | one value, `hash` and `repr`; kept `place`, `rank` |
 
 **Four more cases.** N1 to N3 were found while trying, N4 came with DEC-020:
 
@@ -275,6 +287,7 @@ cell once, with an example that tells it from its neighbour. What the table left
 
 `tests/units/test_module.py`, `tests/units/test_assembly.py`, `tests/typing_assembly.py`, `tests/refused/assembly_wrong.py`: [the cases written out](kernel-plan/evidence/K19a-cases.md) under their own numbers, with exact messages,
 and each pair of neighbouring rules. Q32 in `tests/outside`. Every assembly of a test is made by one helper, so that the `custom=()` of K19b changes one line.
+- **An outside package and a release that lacks a module** (comes with A30; no code yet). Each package lists the modules that it needs. `tools/outside.py` passes over one whose list names a module that the release hasn't, prints `not proved, no <module> in this release`, and doesn't count it. A failed import never decides it, and with all units nothing is passed over.
 - **"The lowest first" gets a case with two faults in every rule that says it,** in both orders: A62, A84.
 
 - **What the table of signatures needs** (DEC-033): `tests/units/row_k19a.py`, one table for `module` and one for `assembly`, written from this paper. A right use goes through `gives`, a refusal through `said` or `refuses`.
