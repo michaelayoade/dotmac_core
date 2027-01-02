@@ -55,7 +55,7 @@ Applies when existing UI is assessed or extracted, and to each authorised P5 cal
 
 | Who | Supplies |
 |---|---|
-| Shared component | Appearance, keyboard behaviour, disabled and loading states, accessibility. It knows no record, right, amount or domain lifecycle state, such as approved or overdue. It may render a presentation state that the screen passes to it: loading, disabled, empty, failed, refused or selected. |
+| Shared component | Appearance, keyboard behaviour, disabled and loading states, accessibility. It knows no record, right, amount or domain lifecycle state, such as approved or overdue. It may render a presentation state that the screen passes to it: loading, disabled, empty, failed, refused or selected. "No right" reaches it as disabled or refused, with the words to show. |
 | Capability or screen | The label, the action, and what the operation said is allowed or refused. |
 | Operation behind it | The decision. It authorises and performs, whatever the page showed. |
 
@@ -81,7 +81,7 @@ This method is ours. It is informed by [ISO 9241-210](https://www.iso.org/standa
 | 2. Success | Set the criteria before the prototype: the task is completed, errors and recovery, help needed, time where it matters, and accessibility (WCAG 2.2 AA, keyboard, assistive technology). | A measurable target for each, who proposed it and who decided it, by the roles below. A target isn't moved after the result is known (DP13). |
 | 3. Prototype | Make the smallest thing that can answer the open question: a sketch, a gallery state or a screen with synthetic data. Reuse existing components and patterns first. | What it is meant to find out, and what it leaves out. |
 | 4. Evaluate | Hold it against every criterion of step 2: automated checks, the browser, an independent reviewer, and real people when they are available. | For each criterion met, not met or open, and by whom or what. **Where no real person took part, write: "user evaluation: open".** An agent playing a user gives hypotheses and is named as such. |
-| 5. Iterate | Repair what the evaluation found, the cause first, and evaluate the affected criteria again. Stop when they are met or the owner accepts a named gap. | What changed and why, the new result, and what stays open. |
+| 5. Iterate | Repair what the evaluation found, the cause first, and evaluate the affected criteria again. Stop when they are met or the owner accepts a named gap. An accepted gap stays named as not met: it waives no mandatory guarantee and never counts as WCAG AA. | What changed and why, the new result, and what stays open. |
 
 **Who decides the targets of step 2.** The designer of the assignment proposes them. QA checks, before the prototype, that each can be measured and would show a failure. For a shared component the coordinator decides, as [executive delegate](docs/engineering/README.md#executive-delegate). For a product's journey the owner decides, or the person whom the owner names as that product's product and design lead; until one is named it is the owner. The choice of product, users and journey, and accepting a target that wasn't met, stay with the owner. No target goes below a mandatory guarantee or below WCAG 2.2 AA.
 
