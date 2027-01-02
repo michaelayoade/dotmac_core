@@ -160,6 +160,11 @@ class RecordError(ValueError):
         self.errors: Final = errors
 
 
+def whole_name(source: str, name: str) -> str:
+    """Give the name in the whole: what another source adds carries its name."""
+    return f"{source}.{name}" if source else name
+
+
 @final
 @dataclass(frozen=True, slots=True)
 class Member(KeepsIdentity):
@@ -189,7 +194,7 @@ class Member(KeepsIdentity):
     @property
     def key(self) -> str:
         """The name in the whole schema: that of an added field has its source."""
-        return f"{self.source}.{self.name}" if self.source else self.name
+        return whole_name(self.source, self.name)
 
     @property
     def value_type(self) -> type[object]:

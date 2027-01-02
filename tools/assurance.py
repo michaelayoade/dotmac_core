@@ -45,6 +45,7 @@ OWNERS = {
     "dotmac_core.snapshot": "K06b",
     "dotmac_core.description": "K06c",
     "dotmac_core.link": "K07a",
+    "dotmac_core.structure": "K07b",
     "dotmac_core.registry": "K08a",
     "dotmac_core._asking": "K11a",  # c1a040c: out of actor
     "dotmac_core._unpicklable": "K11a",  # 1258613, D-060: for K11a and K11b
