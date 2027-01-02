@@ -224,7 +224,8 @@ would hide what Q11 asks for. A higher end later breaks nobody.
 
 All of it in throwaway prototypes, 3.12.15 and 3.13.16; the tests of the repository weren't run. It is evidence for the paper, not for the row.
 
-- **On today's code,** `f53e5c4`, whose `src` is that of `f421bcb`: A9, A9a, A13, A41's `setting`, A47, A51 to A54, A57, A60 to A65 and A67 to A85, but for the last line of A62. Both versions gave the same answers.
+- **On `deece54`,** the [last reading](kernel-plan/evidence/K19a-promises.md) held fifty of the written cases, some in part. Since `f53e5c4` `graph.py` and `structure.py` are as they were, `lifecycle.py` has the words of D-124 and `schema.py` the repair of D-133.
+- **On `f53e5c4`,** whose `src` is that of `f421bcb`: A9, A9a, A13, A41's `setting`, A47, A51 to A54, A57, A60 to A65 and A67 to A85, but for the last line of A62. Both versions gave the same answers.
 - **Before that,** with K08b's own code (`41d9f73` on K07b's `d133dca`): every other answer in [the cases written out](kernel-plan/evidence/K19a-cases.md), but for A26 (imported there, not installed), A30, the new process of A21 and what type checkers say.
 - **The first prototype** (`a1522fe`, `e93e577`): Q1 to Q31, Q33, Q34, N1 to N4 with the faults in every order of the modules; 181 wrong objects for Q20; two threads for Q29. Both type checkers and the linter, without exceptions.
 - **Wrong designs, to see that the cases notice them:** optional needs in a circle fail Q22, one graph of all that is installed fails Q5, only the enabled judged fails Q15 when a module is off, an extended DocType let in fails Q27, the default not asked or required needs asked too fail Q34, an `Owner` without a registry fails Q15. For Q28 `sample.node` was extended by `alpha`, `beta` and `custom`: one graph for every order; by dependence the fields would have moved.
@@ -364,10 +365,10 @@ Accepted at `e0516c4`. No rule or message of the accepted text went away or got 
 | | Files | Owner |
 |---|---|---|
 | New | `module.py`, `assembly.py`, the tests above, `tests/units/row_k19a.py` | the builder of K19a |
-| Shared, a line or two each | `tools/architecture.py` (`UNITS`), `tools/assurance.py` (`OWNERS`), `tools/check.py` (`TYPED`), `tests/units/test_rows.py` (`ROWS`) | the coordinator joins them |
+| Shared, a line or two each | `tools/architecture.py` (`UNITS`), `tools/assurance.py` (`OWNERS`), `tools/check.py` (`TYPED`), `tests/units/test_rows.py` (`ROWS`), `tests/units/test_calls_inside.py` (`ROWS`, DEC-030) | the coordinator joins them |
 | Not touched | every accepted module; no expectation of an existing test changes | – |
 
-**Waits** for K15a, its own prerequisite, to be accepted again: [D-130](kernel-plan/DEFECTS.md) reopened it, and until then the hold on new assignments stands ([DEC-065](engineering/DECISIONS.md), last paragraph). Then for K08b to be accepted, from whose branch it starts. Until both, no code and no tests. Nothing of 0.3 joins `main` before 0.2 is qualified. Side by side with K19b: [there](K19b-extension.md#impact-and-what-can-be-built-side-by-side).
+**Opened** by [DEC-076](engineering/DECISIONS.md): K08b and K15a are accepted and on `main`, and the row starts from `main`. Nothing of 0.3 joins `main` before 0.2 is qualified. Side by side with K19b: [there](K19b-extension.md#impact-and-what-can-be-built-side-by-side).
 
 ## Nothing left to decide
 
