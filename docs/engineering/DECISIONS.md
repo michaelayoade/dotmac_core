@@ -759,6 +759,16 @@ Reconsider when the first operation has gone through two callers with the shared
 
 Reconsider when the first connection has gone through all six journeys with the made-up provider, or when an owner of a setting can't be named.
 
+**DEC-074 · 2 January 2027 · Identity, accounts and sessions are an area of their own.** Authority: the owner's direction in this session: [identity, accounts and sessions](../../ROADMAP.md#identity-accounts-and-sessions).
+
+- **What the owner set:** the area beside app administration and the integrator, with invites and activation, profile and contact verification, sign-in and recovery, second factors, sessions and devices, disablement and removal of access. Proof of identity with the host or its identity provider, sessions under the application's authority, memberships and grants on the Kernel's access path. Logging out ends one product's session; disabling an identity may also have to end the provider's sessions; "sign out everywhere" is a separate, explicit ability. Onboarding, preferences, notifications and help are inventoried without one common settings module.
+- **The coordinator's additions, open to the owner's correction:** the acceptance evidence per journey and the Kernel rows each waits for; withdrawing an identity and removing access as rows of their own beside those three; the connection to an identity provider with the integrator while the host's verifier judges the evidence; an invitation that can be handed over without a mail connection; a minimum for second factors that no setting lowers; the owners of the other surfaces; NIST SP 800-63B and OWASP ASVS as sources to check before the design.
+- **Scope:** [K11.0](../K11.0-access.md) is unchanged, and no Kernel row, product, screen or provider is opened or reopened. The inventory of existing applications stays outside this repository.
+
+(CP01, CP02, CP03, CP04, CP09, DP05, DP06, DP13, DP25)
+
+Reconsider when the design has checked both standards, or when a journey needs something from the Kernel that no row offers.
+
 ## Recording a material choice
 
 The coordinator adds an entry when a decision affects multiple assignments, changes a shared contract or priority, introduces significant cost or risk, or needs an authorised decision. Link an existing decision record instead of repeating it. Give new entries the next unused DEC number. Preserve earlier entries and cross-link superseding decisions. Record a pending recommendation as pending. Do not treat it as permission to proceed.

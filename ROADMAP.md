@@ -192,13 +192,76 @@ Rules for all of them:
 
 **What may start now:** the inventory of existing pieces, the contracts above, and qualifying the common assets that need no unfinished operation. **What waits:** an adapter that needs an operation which isn't public and qualified yet waits for that contract (P4, P5.3). It builds no rule, query or write of its own meanwhile.
 
+## Identity, accounts and sessions
+
+How a person gets into an application, stays in, and gets out again. It stands beside [app administration and integrator](#app-administration-and-integrator) and builds on the [access contract](docs/K11.0-access.md), which leaves passwords, sign-in pages, tokens and second factors to the host. [DEC-074](docs/engineering/DECISIONS.md) records this section. It opens no product, screen or provider by itself.
+
+### Who owns what
+
+| Part | Owner | Boundary |
+|---|---|---|
+| **Proof of identity:** password, passkey, second factor, recovery | The host, or the identity provider it chose | It proves who somebody is. It grants no right and no tenant |
+| **Account:** invited, active, disabled, and which identities belong to it | The application, through authorised operations on the Kernel's subjects and identities | An unknown person isn't made on the way in. Accounts are never joined because an e-mail address is the same |
+| **Session:** issue, renewal, end, list of devices | The application, whatever provider proved the identity | It says who is calling and until when. Rights aren't stored in it |
+| **Tenant membership, grants, delegation** | The Kernel's access path (K12a, K13a–c) | Judged at each operation, never at sign-in alone |
+| **Profile, contact data, preferences** | Identity or contact data; each capability for its own preferences | An address isn't proof of identity, and it counts as verified only after its own check |
+| **Connection to an identity provider, and sending codes and invitations** | The integrator: connection, credential reference, check, delivery | The host's verifier judges the evidence; the integrator never does |
+
+Kernel stays free of passwords, tokens, cookies and pages.
+
+### Ending access: five different things
+
+None of them happens silently as a side effect of another.
+
+| Action | What ends | What stays |
+|---|---|---|
+| **Log out** | This session of this application | Other devices, other applications, the session at the identity provider |
+| **Sign out everywhere** | All sessions of this person in this application. An ability of its own, which says what it covers | The account and its rights; other applications, unless it says otherwise |
+| **Remove access:** a grant or membership | That right or tenant, at the next operation, in open sessions and for waiting work | The session, and access elsewhere |
+| **Withdraw an identity** from an account | The sessions that came from that identity | The account, and sessions from its other identities |
+| **Disable an account** | Every session of it in this application, and its waiting and delegated work | Its records and history. If the identity itself is disabled at the provider, the provider's sessions are ended too, and the action is complete only when the provider has confirmed that |
+
+### Journeys and acceptance evidence
+
+Each gets its [map](#journey-to-screen-map) before its first screen and works without a screen first. Where a second caller ships, the [shared case table](#caller-composability) covers it.
+
+| Journey | It's accepted when | It waits for |
+|---|---|---|
+| **Invite and activate** | An invitation works once, for a limited time, for the person meant, and gives no more than the inviter may give. Used, expired, withdrawn and forwarded ones are refused. Two acceptances at once make one account. Without a mail connection the administrator can hand it over another way | K13c |
+| **Profile and verified contact** | A new address counts only after its own check, and the old one is told. Until then the old one stays in use. Changing an address changes no identity, right or account | K14c |
+| **Sign in** | Wrong name, wrong password and disabled account look the same from outside. Repeated attempts are slowed without letting a stranger lock somebody out. A session gets a new identifier at sign-in. An answer from the provider that is forged, old, repeated or meant for another application is refused | K11a; a verifier |
+| **Recover an account** | The answer never shows whether an account exists. The way back works once and briefly, doesn't skip the second factor, tells the person, and ends the old sessions. Losing everything goes through an authorised person with a reason and an audit entry | K13c; K12d for the last administrator |
+| **Second factor:** enrol, use, recover, remove | Enrolment counts only after one successful use. A used code doesn't work again. Recovery codes are shown once. Removal or replacement needs fresh proof and is reported to the person. Whoever helps somebody else can't sign in as them by it | K13c for helping others |
+| **Policy for the second factor** | The customer's administrator sets who must use one and for which actions, above a minimum that no setting can lower. Whoever has none yet is led to enrolment and gets nothing else meanwhile | K13c; the setting's own operation |
+| **Session and its end** | It ends after idle time and after a maximum. Renewal replaces the old one, and use of a replaced one ends the chain. Expiry in the middle of a form loses no text and sends nothing twice. Each row of the table above is shown with two devices and two tenants | K11a, K11b |
+| **Devices and sessions** | The person sees their own sessions, recognises this one, and ends one or all others. An administrator with the right may end them, and it's audited. A device that was offline is refused, and clears its protected data at its next contact | K13c |
+| **Disable and remove access** | Work in progress, waiting work and delegations are refused from that moment. The last administrator can't be disabled. A provider that doesn't answer leaves the action visibly incomplete, and it's repeated, never shown as done | K13c, K16b; an adapter |
+
+For all of them: no password, code, token or recovery secret in a log, address, audit entry, export or error; every security change is audited with who, for whom and what; and the screens work by keyboard, with a password manager and with a screen reader.
+
+Before the design, check the current text of NIST SP 800-63B and the OWASP ASVS, and record which requirements apply. They inform it; the roadmap claims no conformity with them. The design of this area gets the review for access rights before any code.
+
+### Other surfaces of the application
+
+Inventoried beside these, each with its own owner. They reuse the shell and shared components. They don't become one common settings module:
+
+| Surface | Owner |
+|---|---|
+| First steps of a new organisation or person | Product composition; each step is an operation of its capability |
+| Personal preferences: language, time zone, display, density | Contact or profile data. They change how something is shown, never a decision |
+| Notifications and activity | The capability says what happened and to whom it matters; the integrator delivers outside; one shared list shows only what this person may see now |
+| Notification choices | The person, within what the capability marks as compulsory |
+| Help and support | Product composition, with words per product |
+
+**What may start now:** the inventory of existing pieces, the journey maps and contracts, and the generic screen parts through the [asset catalogue](#asset-catalogue). **What waits:** everything that needs an operation named in the last column.
+
 ## App administration and integrator
 
 Three composable areas that every product needs, each with its own boundary. They follow [module design](#module-design-and-thin-adapters), [caller composability](#caller-composability) and [interface assets and browser proof](#interface-assets-and-browser-proof). [DEC-073](docs/engineering/DECISIONS.md) records this section. It opens no product, screen or connector by itself.
 
 | Area | Shared responsibility | Boundary |
 |---|---|---|
-| **App administration** | Application shell, organisation and workspace context, module catalogue and selection, users, grants, shared settings, audit, setup journeys | Host and Kernel contracts supply which modules are available and who has authority. A screen can't grant a right or activate a module by itself |
+| **App administration** | Application shell, organisation and workspace context, module catalogue and selection, users ([their accounts and sessions](#identity-accounts-and-sessions)), grants, shared settings, audit, setup journeys | Host and Kernel contracts supply which modules are available and who has authority. A screen can't grant a right or activate a module by itself |
 | **Configuration** | Clear screens and a contract for each kind of setting | Three kinds, kept apart (below). Capability operations own business settings. There is no catch-all "Settings" module |
 | **Integrator** | Part of every application: the one way it connects with external systems, outgoing and incoming. Connections to providers: credentials by protected reference, connection check, webhook setup, channel configuration, delivery status, retry and reconciliation | Each provider adapter stays optional. The capability owns the business meaning, when to send and what the message says. The integrator supplies and manages the external channel. No other module connects with an external system by itself |
 
@@ -525,7 +588,7 @@ Apply the [recovery priority](#formal-acceptance-first) before using P4 authorit
 |---|---|---|
 | P5.1 · Select one journey | Owner chooses a product, intended users and a bounded outcome | Review the family boundary and approved member selections. Map every step, fact, denial and correction to a qualified capability or a named gap. Set measurable performance and recovery targets before implementation. |
 | P5.2 · Assemble headlessly | Required P4 contracts and policies are qualified and the journey is assigned | Validate the member selection, pin the plan, install, configure, migrate, grant minimum access, execute the complete journey, verify effects, upgrade, restore and repeat. Demonstrate that an unused module can be absent. |
-| P5.3 · Add callers individually | The headless journey passes and a caller has a concrete need | Apply [caller composability](#caller-composability) to every caller, and [interface assets and browser proof](#interface-assets-and-browser-proof) to each web screen. Administration, settings and provider connections follow [app administration and integrator](#app-administration-and-integrator). Web, API, mobile, import/export, worker, CLI and AI each reuse the same authorised operations where applicable. For mobile/API, declare supported client/server version pairs and prove compatibility. For mobile, also prove distribution/update, retirement, lost-device and local-data protections. Compare values, refusals, visible fields, state, audit and events. Test retries and delivery failures. Grant no extra authority to automation. Offline behavior remains optional and needs its own scope and evidence. |
+| P5.3 · Add callers individually | The headless journey passes and a caller has a concrete need | Apply [caller composability](#caller-composability) to every caller, and [interface assets and browser proof](#interface-assets-and-browser-proof) to each web screen. Administration, settings and provider connections follow [app administration and integrator](#app-administration-and-integrator). Sign-in, accounts and sessions follow [identity, accounts and sessions](#identity-accounts-and-sessions). Web, API, mobile, import/export, worker, CLI and AI each reuse the same authorised operations where applicable. For mobile/API, declare supported client/server version pairs and prove compatibility. For mobile, also prove distribution/update, retirement, lost-device and local-data protections. Compare values, refusals, visible fields, state, audit and events. Test retries and delivery failures. Grant no extra authority to automation. Offline behavior remains optional and needs its own scope and evidence. |
 | P5.4 · Release decision | A specific release is requested | Verify the member receipt and family test results, protected hosted checks, artifact provenance, operational monitoring, measured targets, rollback and independent approval. Any migration needs its own reconciliation, preview, guarded switch and recovery plan. |
 
 No product order is implied. Existing deployments and data stay untouched. A deferred caller has no acceptance claim.
