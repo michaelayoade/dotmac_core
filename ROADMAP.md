@@ -284,6 +284,20 @@ Three composable areas that every product needs, each with its own boundary. The
 
 A shared settings screen may bring these together for the person. Each part is still read and written by its owner's operation, and says who owns it. A setting without a named owner isn't added.
 
+### One engine, composed into every application
+
+"The integrator" in this roadmap means the shared engine as it's composed into an application. There are three parts ([DEC-077](docs/engineering/DECISIONS.md)):
+
+| Part | It is | It has | It never has |
+|---|---|---|---|
+| **Engine** | One reusable module with one version line, built once. Every application installs the same one | Connections and their revisions, credential references, channel contracts, incoming and outgoing messages, repeats, retry, health, reconciliation, audit | A provider's name or format; a business rule; a second copy in an application |
+| **The application's part** | Composition and nothing more: it picks the adapters, binds capabilities to channels and gives the engine its storage and worker | Its own connections, credentials, messages and history, which no other application sees | Code of its own for retry, storage or checking a sender |
+| **Provider adapter** | A package of its own for each provider, optional and separately released | How the provider signs in, its format, its calls, its errors | The database, a capability, another adapter, or Kernel's insides |
+
+There is no central integrator that applications share. Calls to outside run in the application's worker, never while a person waits for a page. One provider account belongs to one application. Running the engine as a separate process is a choice at deployment, with the same engine and the same contract.
+
+**Built once, and in this order:** the engine's contract; the made-up provider and the test set that every adapter has to pass; the engine, step by step as the Kernel operations it stands on are qualified; then a real adapter, when a chosen journey needs it. The existing engine and adapters of the earlier platform are assessed as assets first (DP06).
+
 ### Provider connection or host infrastructure
 
 | | Provider connection | Host infrastructure |
@@ -450,7 +464,7 @@ State of 2 January 2027. **This table is the only place that says which work may
 | **2. Kernel rows** | K19a, tests first, on a branch of its own. K12a goes on in review | K11a and K11b join `main` once 0.2 is qualified. Nothing of 0.3 joins before that. K19b and K19.1 after K19a; K17a after K12a; every other row by [the queue](docs/kernel-plan/WORK.md) |
 | **3. Shared interface assets** ([catalogue](#asset-catalogue)) | Inventory, journey maps, contracts. Adapting and qualifying the shared components that exist or that two consumers need, with their generic states and made-up data | A screen: until all its components are qualified. A part that needs an unfinished operation |
 | **4. Callers** ([profiles](#caller-composability)) | The shared outcome contract: written, and reviewed before anything is built on it. Then the assets that need no Kernel operation, whole or the part that needs none, such as safe files, reading and mapping an import, configuration, secret input and the frame for plan and apply | Every adapter to an operation; recognising a record; the idempotency key until K16c. Names that rest on an open row are marked provisional and settled by that row |
-| **5. Administration, integrator, identity** ([1](#app-administration-and-integrator), [2](#identity-accounts-and-sessions)) | Inventory, journey maps, contracts, generic screen parts under line 3 | Everything that runs. The design of identity gets its review for access rights first |
+| **5. Administration, integrator, identity** ([1](#app-administration-and-integrator), [2](#identity-accounts-and-sessions)) | Inventory, journey maps, contracts, generic screen parts under line 3. For the integrator also the engine's contract and, once that's reviewed, the made-up provider with the adapters' test set | Every connection journey, by its Kernel rows. Each real adapter, until a chosen journey needs it. The design of identity gets its review for access rights first |
 | **6. Domain libraries** (P3) | Discovery of an approved question | A new library, until a real consumer is named. The four accepted discoveries found no need for one |
 | **7. First capability** (P4) | Nothing new: P4.1's contract is reviewed. Corrections to it may be made | P4.2: K19b accepted and its library qualified. Later steps by their own gates |
 | **8. Product and its journeys** (P5) | – | The owner chooses product, users and journey |

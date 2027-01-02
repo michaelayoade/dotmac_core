@@ -799,6 +799,15 @@ Authority: DEC-008, DEC-012. Principles: CP02, CP04, CP10, DP03, DP13. Reconside
 
 Authority: the owner's request in this session, DEC-008. Principles: DP08, DP17, DP25, DP33, DP34, DP39. Changes the limits of DEC-028 and DEC-036 on new assignments. Reconsider with each accepted row, qualified set or decision of the owner.
 
+**DEC-077 · 2 January 2027 · The integrator is one shared engine, composed into every application; adapters are separate.** Problem: DEC-073 makes the integrator part of every application, but didn't say whether that part is the engine itself or something that uses an engine elsewhere. An older record of the organisation, of August 2026, describes one engine, one central assembly as its only runtime, and separately released provider plugins.
+
+- **Facts:** the owner replaced the central runtime on 22 December 2026, for versions that aren't live yet: an application composes the engine and its adapters as ordinary modules, in its own database; calls to outside run in its worker. The owner confirmed on 2 January 2027 that it's part of every application. The older record wasn't changed then.
+- **Decided:** the [three parts](../../ROADMAP.md#one-engine-composed-into-every-application) as they stand in the roadmap. What stays of the older record: one engine with one version line, separately released adapters that hold only the provider's own side, and capabilities with a contract that knows no provider. What no longer holds: one central deployment as the only runtime, and that applications don't compose the engine.
+- **What this costs,** known and accepted by the owner on 22 December: sealed credentials are in the application's database and its backups, adapter code runs in the application's image, and who breaks into the web process can misuse a live connection, though not read its credential. The engine's design states how each is limited.
+- **Order:** contract, then the made-up provider with the test set, then the engine as its Kernel rows are qualified, then real adapters from chosen journeys. No real adapter is assigned by this.
+
+Authority: the owner's directions of 22 December 2026 and 2 January 2027; the wording is the coordinator's. Principles: CP03, CP04, CP05, CP10, DP06, DP07. Specifies DEC-073. Live systems are unchanged. Reconsider when the engine's contract has been reviewed.
+
 ## Recording a material choice
 
 The coordinator adds an entry when a decision affects multiple assignments, changes a shared contract or priority, introduces significant cost or risk, or needs an authorised decision. Link an existing decision record instead of repeating it. Give new entries the next unused DEC number. Preserve earlier entries and cross-link superseding decisions. Record a pending recommendation as pending. Do not treat it as permission to proceed.
