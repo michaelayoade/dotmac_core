@@ -1,5 +1,6 @@
 """One place that says what a kind of record holds."""
 
+import sys
 import weakref
 from collections.abc import Callable
 from dataclasses import dataclass
@@ -8,11 +9,12 @@ from decimal import Decimal
 from enum import Enum
 from functools import partial
 from operator import eq, ne
-from typing import ClassVar, final, override
+from typing import ClassVar, cast, final, override
 from uuid import UUID
 
 import pytest
-from fixed import anew, assert_fixed, gives, read, refuses
+from fixed import anew, assert_fixed, gives, read, refuses, said
+from unasked import Watch
 
 from dotmac_core.boolean_field import BooleanField
 from dotmac_core.choice_field import ChoiceField
@@ -22,6 +24,7 @@ from dotmac_core.decimal_field import DecimalField
 from dotmac_core.declared import Declared, field
 from dotmac_core.description import Constraint, Description, constraints_of
 from dotmac_core.doctype import (
+    AnyDocType,
     DocType,
     define,
 )
@@ -73,6 +76,19 @@ class Even(FieldType[int, Absence]):
     @property
     @override
     def value_type(self) -> type[int]:
+        self.asked.append("value_type")
+        return int
+
+    @property
+    @override
+    def basic(self) -> "Even":
+        self.asked.append("basic")
+        return self
+
+    @property
+    @override
+    def written_type(self) -> type[object]:
+        self.asked.append("written_type")
         return int
 
     @override
@@ -96,6 +112,17 @@ class Kept(FieldType[int, Absence]):
     @override
     def validate(self, value: object) -> Accepted[int] | Rejected[Absence]:
         return Accepted(value) if type(value) is int else absence(value)
+
+
+@pytest.fixture(autouse=True)
+def _no_kind_is_asked(monkeypatch: pytest.MonkeyPatch) -> None:
+    """K06c: "Making a description and reading it asks no kind and does no I/O"."""
+    watch = Watch(monkeypatch)
+    watch.way(sys.modules[__name__], "constraints_of")
+    for name in ("__post_init__", "fields", "beside", "__repr__", "__eq__", "__hash__"):
+        watch.way(Description, name)
+    for name in ("__post_init__", "__eq__", "__hash__", "__repr__"):
+        watch.way(Constraint, name)
 
 
 NODE = define("sample.node", 1, Node).doctype
@@ -272,6 +299,38 @@ def test_making_and_reading_one_asks_no_kind_anything() -> None:
     assert about == Description(doctype)
     assert repr(about)
     assert hash(about)
+    assert Even.asked == []
+
+
+def test_no_way_into_one_asks_a_kind_also_where_it_is_refused() -> None:
+    class Counting(Record):
+        count: Declared[int] = field(Even(most=4), default=2)
+
+    counted = define("sample.count", 1, Counting).doctype
+    apart = Description(define("sample.count", 1, Counting).doctype)
+    other = Description(define("sample.count", 2, Counting).doctype)
+    not_a_doctype: list[object] = [counted.schema, Counting]
+    not_a_member: list[object] = [counted.schema, counted]
+    Even.asked.clear()
+    about = gives(Description, counted)
+    equal = gives(about.__eq__, apart)
+    assert equal is True
+    unequal = gives(about.__eq__, other)
+    assert unequal is False
+    one_hash, other_hash = gives(hash, about), gives(hash, apart)
+    assert one_hash == other_hash
+    shown = gives(repr, about)
+    assert shown
+    assert len(about.fields) == 1
+    assert about.beside is BESIDE.members
+    limits = constraints_of(about.fields[0])
+    assert limits == (Constraint("most", 4),)
+    for one in not_a_doctype:
+        got = said(Description, cast("AnyDocType", one))
+        assert got == "DefinitionError: doctype: must be a DocType"
+    for one in not_a_member:
+        got = said(constraints_of, cast("Member", one))
+        assert got == "DefinitionError: member: must be a Member"
     assert Even.asked == []
 
 

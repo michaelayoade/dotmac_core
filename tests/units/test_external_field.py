@@ -1,6 +1,8 @@
 """A kind of field from another package, under the same check as our own."""
 
 import re
+import sys
+from collections import Counter
 from collections.abc import Callable
 from dataclasses import dataclass
 from dataclasses import field as setting
@@ -9,19 +11,21 @@ from decimal import Decimal
 from enum import Enum
 from operator import contains, eq, ne
 from pathlib import Path
-from typing import NamedTuple, cast, override
+from types import new_class
+from typing import ClassVar, NamedTuple, cast, override
 from uuid import UUID, uuid4
 
 import pytest
-from fixed import gives, refuses
+from fixed import gives, refuses, said
 from outside import OutOfRange, Point, PointField
+from unasked import Watch
 
 from dotmac_core.boolean_field import BooleanField
 from dotmac_core.choice_field import ChoiceField
 from dotmac_core.date_field import DateField
 from dotmac_core.datetime_field import DateTimeField
 from dotmac_core.decimal_field import DecimalField
-from dotmac_core.declared import Declared, field
+from dotmac_core.declared import Declaration, Declared, field
 from dotmac_core.fields import (
     MISSING,
     Accepted,
@@ -50,6 +54,20 @@ from dotmac_core.schema import (
 from dotmac_core.text_field import TextField
 from dotmac_core.uuid_field import UuidField
 from dotmac_core.values import Value, Values
+
+
+@pytest.fixture(autouse=True)
+def _no_kind_is_asked_about_missing(monkeypatch: pytest.MonkeyPatch) -> None:
+    """K05.1a: "a kind is never asked about a value that isn't there"."""
+    watch = Watch(monkeypatch, only_missing=True)
+    watch.way(sys.modules[__name__], "record_from")
+    watch.way(sys.modules[__name__], "part_of")
+    watch.way(type(Record), "__init__")
+    for name in ("__post_init__", "validate"):
+        watch.way(Member, name)
+    for name in ("__post_init__", "validate", "extended"):
+        watch.way(Schema, name)
+    watch.way(Values, "read_by")
 
 
 class State(Enum):
@@ -1037,3 +1055,201 @@ def test_what_is_no_exception_is_never_caught(how: type[BaseException]) -> None:
     kind = Raising(how)
     with pytest.raises(how):
         ask(kind, 1)
+
+
+@dataclass(frozen=True)
+class Noting(FieldType[int, object]):
+    """Notes every question: what it says of itself, and every value it is asked."""
+
+    asked: ClassVar[list[object]] = []
+
+    @property
+    @override
+    def value_type(self) -> type[int]:
+        self.asked.append("value_type")
+        return int
+
+    @property
+    @override
+    def written_type(self) -> type[object]:
+        self.asked.append("written_type")
+        return int
+
+    @property
+    @override
+    def basic(self) -> "Noting":
+        self.asked.append("basic")
+        return self
+
+    @override
+    def validate(self, value: object) -> Accepted[int] | Rejected[object]:
+        self.asked.append(value)
+        return Accepted(value) if type(value) is int else Rejected((WrongType(),))
+
+
+def declared_once(*, default: bool) -> Counter[object]:
+    """What a declaration asks: each thing once, null, and the default it has."""
+    once: list[object] = ["value_type", "written_type", "basic", None]
+    return Counter([*once, 7] if default else once)
+
+
+def test_declaring_asks_a_kind_each_thing_once_and_never_about_missing() -> None:
+    def needed() -> type[Record]:
+        class Needed(Record):
+            count: Declared[int] = field(Noting())
+
+        return Needed
+
+    def filled() -> type[Record]:
+        class Filled(Record):
+            count: Declared[int] = field(Noting(), default=7)
+
+        return Filled
+
+    Noting.asked.clear()
+    gives(Member, "count", Noting())
+    assert Counter(Noting.asked) == declared_once(default=False), Noting.asked
+    Noting.asked.clear()
+    gives(Member, "count", Noting(), default=7)
+    assert Counter(Noting.asked) == declared_once(default=True), Noting.asked
+    Noting.asked.clear()
+    gives(needed)
+    assert Counter(Noting.asked) == declared_once(default=False), Noting.asked
+    Noting.asked.clear()
+    gives(filled)
+    assert Counter(Noting.asked) == declared_once(default=True), Noting.asked
+
+
+def test_a_kind_is_never_asked_about_a_value_that_is_not_there() -> None:
+    class Needed(Record):
+        count: Declared[int] = field(Noting())
+
+    class Filled(Record):
+        count: Declared[int] = field(Noting(), default=7)
+
+    needed = gives(Member, "count", Noting())
+    filled = gives(Member, "count", Noting(), default=7)
+    lacking = gives(Schema, "Made", (needed,))
+    having = gives(Schema, "Made", (filled,))
+    bare = cast("Callable[[], object]", Needed)
+    refused = Rejected((IsMissing(),))
+    left_out = Rejected((Refused("count", (IsMissing(),)),))
+    Noting.asked.clear()
+
+    answer = gives(needed.validate, MISSING)
+    assert answer == refused
+    assert Noting.asked == []
+    answer = gives(lacking.validate, {})
+    assert answer == left_out
+    assert Noting.asked == []
+    refuses(RecordError, bare)
+    assert Noting.asked == []
+    answer = gives(record_from, Needed, {})
+    assert answer == left_out
+    assert Noting.asked == []
+
+    # A default that is taken is judged as a value is, and nothing else is asked.
+    answer = gives(filled.validate, MISSING)
+    assert answer == Accepted(7)
+    assert Noting.asked == [7]
+    Noting.asked.clear()
+    gives(having.validate, {})
+    assert Noting.asked == [7]
+    Noting.asked.clear()
+    gives(Filled)
+    assert Noting.asked == [7]
+    Noting.asked.clear()
+    gives(record_from, Filled, {})
+    assert Noting.asked == [7]
+
+
+@dataclass(frozen=True)
+class WrittenOtherwise(Noting):
+    """Says another written type than that of its values."""
+
+    @property
+    @override
+    def written_type(self) -> type[object]:
+        return str
+
+
+@dataclass(frozen=True)
+class WithoutBasic(Noting):
+    """Says that its basic field is a text."""
+
+    @property
+    @override
+    def basic(self) -> "Noting":
+        return cast("Noting", "none")
+
+
+@dataclass(frozen=True)
+class Unsaid(Noting):
+    """Raises when it is asked how it is written."""
+
+    @property
+    @override
+    def written_type(self) -> type[object]:
+        raise RuntimeError
+
+
+def test_no_refusal_asks_a_kind_about_a_value_that_is_not_there() -> None:
+    class Needed(Record):
+        count: Declared[int] = field(Noting())
+
+    # A declaration that no class statement made.
+    elsewhere: Declaration[int, int] = Declaration(Noting(), MISSING, None)
+
+    # No class statement may say this (tools/declarations.py): it is made as data.
+    def taken(names: dict[str, object]) -> None:
+        names["__annotations__"] = {"count": Declared[int]}
+        names["count"] = elsewhere
+
+    def borrowed() -> type[Record]:
+        return new_class("Borrowed", (Record,), exec_body=taken)
+
+    def miswritten() -> type[Record]:
+        kind = cast("FieldType[str, object]", Noting())
+
+        class Miswritten(Record):
+            count: Declared[str] = field(kind)
+
+        return Miswritten
+
+    member = gives(Member, "count", Noting())
+    made = gives(Schema, "Made", (member,))
+    longer = gives(made.extended, "hr", made)
+    record = gives(Needed, count=1)
+    own = "must be made by field(...) in this class itself"
+    named = "must be ASCII letters, digits and _, starting with a letter"
+    Noting.asked.clear()
+    heard = [
+        said(Member, "a", WrittenOtherwise()),
+        said(Member, "a", WithoutBasic()),
+        said(Member, "a", Unsaid()),
+        said(Member, "no name", Noting()),
+        said(borrowed),
+        said(miswritten),
+        said(Schema, "Made", (member, member)),
+        said(longer.extended, "hr", made),
+        said(record_from, Needed, {}, made),
+        said(part_of, record, "hr", Needed),
+    ]
+    assert heard == [
+        "DefinitionError: a: must be written as its own type",
+        "DefinitionError: a: must have a basic field that can't change",
+        "DefinitionError: a: must say what it is without raising",
+        f"DefinitionError: no name: {named}",
+        f"DefinitionError: count: {own}",
+        "DefinitionError: count: must have its type written as Declared[int]",
+        "DefinitionError: count: must be there once",
+        "DefinitionError: hr: is already a source",
+        "DefinitionError: Made: must be the schema of Needed, extended",
+        "DefinitionError: hr: is not a part declared by Needed",
+    ]
+    answer = gives(made.validate, 7)
+    assert answer == Rejected((WrongType(),))
+    same = gives(record.__eq__, gives(Needed, count=1))
+    assert same is True
+    about_missing = [one for one in Noting.asked if one is MISSING]
+    assert about_missing == []
