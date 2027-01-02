@@ -364,7 +364,7 @@ they were resolved or anything was run.**
   It also asks for every public name: `whole_name` is new, so the table of `schema`
   (`row_k05_data.py`) gets it, by hand. The names that 0.1 promises don't change.
 - Gates: `tools/architecture.py`, `assurance.py` and `check.py` gain the entries of the module.
-  `tools/release.py` builds 0.1, which does not hold it.
+  `tools/release.py` built 0.1 then, which does not hold it; it builds 0.2 now, which does.
 - Later: K08b calls `check_structures`, and is built on an older copy of this module.
 
 **A conflict names both sides (TESTS.md, DEC-043 4), written before its cases and code.**

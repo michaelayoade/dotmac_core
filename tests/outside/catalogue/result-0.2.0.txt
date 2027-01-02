@@ -1,0 +1,67 @@
+Outside catalogue consumer on the 0.2.0 wheel. Synthetic data only.
+Wheel dotmac_core-0.2.0-py3-none-any.whl, 66,233 bytes, SHA-256
+9480900ed9e74767fb3823a20f2be050b6353ceb91c8525ff77313728d561091, same before and after.
+Read: the page in the wheel's metadata, public names and docstrings. src is unchanged.
+
+proof.py now compares the two lists of files, both ways (compiled files in __pycache__
+aside). Seen on both versions: 28/28 equal, none added; with one file put into a throwaway
+environment it refuses and names it. It also still refuses another wheel, PYTHONPATH,
+MYPYPATH and an empty stand-in package beside the programs.
+
+                                          3.12.15    3.13.16
+rows shown                                10/10      10/10
+refusals with corrected twins             15/15      15/15
+wrong uses refused, mypy and pyright      24/24      24/24
+graphs recovered after a refusal          13/13      13/13
+recovery mutant fails                     yes        yes
+planted faults in the consumer            14/14, 5/5, 16/16 on both
+stand-in texts for conflicting-moves      14/14      14/14   (2 hold, 12 fail)
+two checker controls (marked lines)       fail       fail
+page examples run and type-check          yes        yes
+both checkers read dotmac_core from site-packages only; strict, no issues
+
+Mistakes planted in a copy of the installed package (package_plants.py; expectations in
+expected-package-plants.txt, committed before the first run). The same on both versions.
+
+needs-ignored          lifecycle
+wrong-move-fault       lifecycle
+version-stays          identity
+unknown-names-dropped  identity
+inactive-dropped       left_out, never_seen, recovery
+pointing-to-short      links
+way-back-unprefixed    links, order, left_out, never_seen
+find-raises            authors
+constraint-lost        types
+names-lost             two_owners, wrong_revision, other_class, conflicting_moves, recovery
+check-alone-accepts    two_owners, owner_circle, same_way_back, two_ways_back, recovery
+NOT NOTICED by the consumer's own cases: 5 of 16
+misspelt-is-absent     only the page's examples notice it. Expected unknown-target to:
+                       wrong, its misspelt target lies in a module that is there.
+one-need-only          no case leaves two needs unmet
+graphs-all-equal       no case compares two graphs that differ
+tenant-field-taken     no case declares a record with a field tenant or version
+start-not-default      no case gives a start that is not the default
+For each of the five a probe in package_plants.py is false without the plant and true
+with it, so the mistake is there. The type checkers were not run on the planted copies.
+The script was repaired after its first run (the tenant plant did not take effect); the
+list of expectations was not changed.
+
+Reading the page as a stranger
+  A state is named by its member's name: said now ("a state by its member's name, RIPE,
+  not its value"). The wheel now carries the page.
+  Guessed:
+  - which of UnknownState, UnknownMove and NotFromHere answers which case, and which
+    when two apply: only the names are listed. Seen: a value that is no state gives
+    UnknownState even with an unknown code; an unknown code gives UnknownMove; from a
+    wrong state, NotFromHere comes before Blocked.
+  - that a Connection has start and end: the page shows by, bond, reverse and target.
+  Needed a second reading: "the name of a class under two keys (the keys)" means that the
+  setting is the bare class name.
+
+Page against wheel: nothing found that the page says and the wheel does not do. Probed
+beyond the cases: fields tenant and version; a class under two keys; Owned by an optional
+link; a missing target before its way back; owned twice; a way back that is a field;
+start and default; what a Member says, written and quoted; equality under another order
+of giving; Ref[Bed] refused for Ref[Record] by both checkers; all 78 names listed as
+promised can be imported; Python bounds, no dependencies, MIT in the metadata.
+Not probed: which of two faults is told first; that nothing registers itself.

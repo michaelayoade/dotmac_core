@@ -29,4 +29,4 @@ Require strict mypy and Pyright acceptance and exact negative diagnostics, plus 
 
 Core 0.1 excludes persistence, identity, access, lifecycle execution, commands, events and public CRUD. Later targets qualify only their stated contracts. Real PostgreSQL proof uses the dedicated test server. Missing evidence blocks the affected target. Stage D release controls, publication and deployment require separate authorisation.
 
-Under DEC-036, K05.1b and K05.1c and their blocking prerequisites take priority when resources are scarce. Core 0.1 waits on no unrelated hold. DEC-028 permits only its definition and consumer as new assignments. Preserve DEC-035's sample limits, stricter access rule and stated qualifications. Target completion never clears an unresolved prerequisite.
+Core 0.1 is qualified internally. What may start now is in the [roadmap](../../ROADMAP.md#work-authorised-now). Preserve DEC-035's sample limits, stricter access rule and stated qualifications. Target completion never clears an unresolved prerequisite.

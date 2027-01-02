@@ -725,11 +725,116 @@ Review: when K19a has its first decision.
 - **Refined after the owner's review of the same day:** the order holds within a component; a shared component knows no domain lifecycle state but renders presentation states that it's given; and step 2 names who proposes, checks and decides the targets. Which role decides what is the coordinator's proposal on existing roles, with every product choice left to the owner.
 - **Settled by the owner on that fact:** "reuse the existing scripts and gallery; don’t build a parallel browser framework. Make browser availability a required check in the relevant CI job, and report a skipped run as unverified, never passed." That replaces Playwright with pytest as the first choice where scripts exist. The earlier UI package is stopped, so changing its own CI job waits until the owner opens that work; until then its skipped runs are read as unverified.
 - **Libraries:** the owner names Playwright and axe-core. The gates of DEC-054 still settle version, licence, update owner and where they are installed, before either joins a repository. (DP05)
+- **One journey-to-screen map for each UI journey, by the owner's direction:** step, page or screen, operation, visible states, components, browser checks, with the reason for each screen and a number of pages that follows from the task. The same handoff covers navigation and continuity, language and format, speed where it matters, the source and destination of each asset, and who decides that a claim about users stays open. That a component by itself needs no map, and that the decider of the targets also decides on the claim, are the coordinator's readings. (DP06, DP25)
+- **Refined after the owner's review of `0fb4276`:** the map records the readiness of each component (qualified and reusable with evidence; exists, needs assessment; needs extraction or adaptation; new gap with owner and next step); the whole journey runs in a browser after composition; browser proof is for web screens, and a native mobile interface names its own devices and accessibility checks. After the next review, of `516cca3`, two loopholes were closed: a named gap no longer lets a screen be built without a component it requires, only prototyped in its unaffected parts; and the readiness shows the accessibility evidence, with the claim marked shown or open. That an open claim travels with the component instead of blocking its reuse is the coordinator's reading. (DP13, DP25, DP33, DP34)
+- **A catalogue ahead of demand, by the owner's direction:** extract "genuinely reusable assets into a tested catalogue, and have them ready before a product journey needs them"; the journey map "shouldn’t be a reason to wait before preparing common components"; specialised assets are reused and qualified in their generic part, and "we don’t need to invent every possible widget or chart type in advance". The thirteen families are his checklist. His text also said that a family is built only when a journey needs it; read together, that holds for what nobody has yet, not for common foundations. That reading is the coordinator's. (DP06, DP25)
+- **Destination, in the owner's words:** "Reuse the existing app UI, move genuinely shared primitives into dotmac-ui", the earlier UI package. So no new library is made. The coordinator reads it as permission to change that package locally, on a branch of its own, and nothing else of the stopped products: no push, no release, no change to an application. (CP03, DP05)
 - **The coordinator's own additions, open to the owner's correction:** the challenge with two capabilities, one browser engine first, the list of gallery states, scaling the record to the risk, and that a step waiting only for a person doesn't stop other work.
 - **What the owner ordered beside this:** an inventory of the existing UI as candidate assets, and one slice that proves composition through the public boundary, the rest as a prioritised plan. Both are kept outside this repository. The slice is a private trial with made-up data: it is no P4 or P5 acceptance, chooses no product, and changes nothing in the stopped products. Where a public operation is missing, the gap is recorded and not built around. Core 0.2 goes first for people and machines.
 - **Scope:** it applies to the assessment of existing UI that runs now and to later callers. It opens no product and no screens of the Kernel, and it reopens nothing accepted.
 
 Reconsider when the first extracted component has gone through all steps: what each step found, and what it cost.
+
+**DEC-072 · 2 January 2027 · One framework for all callers: API, command line, mobile, import, export and AI.** Authority: the owner's direction in this session: [caller composability](../../ROADMAP.md#caller-composability).
+
+- **What the owner set:** one framework with a profile each for API, command line and mobile; the same operation gives the same outcome, refusal, audit and events through every entry point; each adapter tests its own failure and recovery; offline stays optional. The inventory and the contracts may start now; an adapter waits for the public operation it needs.
+- **The coordinator's additions, open to the owner's correction:** one shared table of cases run through every caller, its five least cases, one outcome code with each caller's words and numbers from one table, and that which package takes a shared part is decided when it's extracted.
+- **Scope:** existing applications are read only. No product, caller or adapter is opened, and nothing accepted is reopened. The inventory stays outside this repository.
+
+(CP03, CP04, CP08, DP06, DP25, DP33, DP34)
+
+- **Closed after the owner's review of `b50865d`:** import, export and AI have profiles; a table names what governs web, worker, webhook and any new caller; and common caller assets are qualified ahead of a journey, with owner, source, contract, version and proof, without speculative ones. "Two consumers, existing or assigned" as the line between common and speculative is the coordinator's. (DP06, CP05)
+
+Reconsider when the first operation has gone through two callers with the shared table.
+
+**DEC-073 · 2 January 2027 · App administration, configuration and the integrator are three areas with their own boundaries.** Authority: the owner's direction in this session: [app administration and integrator](../../ROADMAP.md#app-administration-and-integrator).
+
+- **What the owner set:** the three areas with their responsibilities and boundaries; technical host configuration, provider connections and business policy kept apart, without one catch-all settings module; e-mail as a channel with the integrator, as identity or contact detail with that data, templates and triggers with the capability; the six journeys; connection management shared, each provider adapter qualified separately.
+- **The coordinator's additions, open to the owner's correction:** the acceptance evidence written out per journey and the Kernel rows each waits for; installing as the operator's step and enabling as the administrator's, as the [lifecycle](../product-line/LIFECYCLE.md) already has it; a connection stays a draft until its check passes; "unknown" as a delivery state of its own; the made-up provider; and consent with the contact data.
+- **Scope:** no product, screen, connector or Kernel row is opened or changed, and nothing accepted is reopened. The inventory of existing applications stays outside this repository.
+
+(CP01, CP03, CP05, CP07, CP09, DP06, DP07, DP25)
+
+- **Corrected by the owner the same day:** the integrator is no optional module. It's part of every application, because that's how the application connects with external systems. This replaces the coordinator's reading in `2e751de`. Each connection and provider adapter stays optional. That Kernel stays free of it is the coordinator's reading of this.
+- **Added after the owner's review of `c15534a`:** a seventh journey for inbound events: verified sender, replay and duplicates, tenant binding, and dispatch through the owning capability's operation. And the line between the integrator, which owns connections with third parties and providers, and host infrastructure, whose adapters keep their boundary. The question that settles doubt (does another party act on it or learn from it as part of the business?), storing before acknowledging, and the rule for events out of order are the coordinator's. (CP03, CP06, CP09)
+- **Corrected after the inventory of existing applications:** providers that sign no time or not the message; verifying later than receiving; no connection switched on without a passed check; a new credential checked beside the old one. Who enables a module is whoever holds the right, as the lifecycle's "authorised owner"; that settles the difference in wording. (CP09, DP04)
+
+Reconsider when the first connection has gone through all seven journeys with the made-up provider, or when an owner of a setting can't be named.
+
+**DEC-074 · 2 January 2027 · Identity, accounts and sessions are an area of their own.** Authority: the owner's direction in this session: [identity, accounts and sessions](../../ROADMAP.md#identity-accounts-and-sessions).
+
+- **What the owner set:** the area beside app administration and the integrator, with invites and activation, profile and contact verification, sign-in and recovery, second factors, sessions and devices, disablement and removal of access. Proof of identity with the host or its identity provider, sessions under the application's authority, memberships and grants on the Kernel's access path. Logging out ends one product's session; disabling an identity may also have to end the provider's sessions; "sign out everywhere" is a separate, explicit ability. Onboarding, preferences, notifications and help are inventoried without one common settings module.
+- **The coordinator's additions, open to the owner's correction:** the acceptance evidence per journey and the Kernel rows each waits for; withdrawing an identity and removing access as rows of their own beside those three; the connection to an identity provider with the integrator while the host's verifier judges the evidence; an invitation that can be handed over without a mail connection; a minimum for second factors that no setting lowers; the owners of the other surfaces; NIST SP 800-63B and OWASP ASVS as sources to check before the design.
+- **Scope:** [K11.0](../K11.0-access.md) is unchanged, and no Kernel row, product, screen or provider is opened or reopened. The inventory of existing applications stays outside this repository.
+
+(CP01, CP02, CP03, CP04, CP09, DP05, DP06, DP13, DP25)
+
+- **Corrected after the inventory of existing applications:** a link alone doesn't show who was meant, so accepting needs a second thing; "sign out everywhere" includes this session; what withdrawing an identity and disabling an account do with keys; longer waits for three journeys. Four needs that no Kernel row offers (N1 to N4) are examined before the access rows join `main`. (CP02, CP04, DP04, DP13)
+
+**Open, for the design:** whether a person who is both staff and customer is one account with two relations; the minimum for second factors and the supported factors, after the review of both sources.
+
+Reconsider when the design has checked both standards, or when a journey needs something from the Kernel that no row offers.
+
+**DEC-075 · 2 January 2027 · Four access needs go to later rows; K11a and K11b join as they are.** Problem: the journeys of DEC-074 need four things that no row offers. Once K11a and K11b are on `main`, their public shape is harder to change, so the access reviewer examined them first, on `d20da54`.
+
+| Need | Row, and the smallest change | What a careless solution would let through |
+|---|---|---|
+| N1 · strength and recency of proof | K16a: an operation states which issuers, or what age of proof, it takes, and takes no delegated work there. K14a, K16b and K16c ask again | Age counted from a renewal: a stolen session is renewed and counts as fresh |
+| N2 · inviting without being super administrator | K13c: one operation makes a *new* subject with its first identity, membership and roles, within what the inviter holds | The inviter ties an outside ID of their own to an administrator and signs in as them |
+| N3 · only a link and a code | K16a, by the rule of N1: this actor may call only operations that name its issuer. K13c: those act on the actor's own subject alone and end the link in the same commit | The link counts as a sign-in: whoever reads the mail does everything that person may |
+| N4 · ending one's own sessions | K13c: a person ends their own evidence, one or all | The request names an evidence ID, which is no secret, and ends somebody else's session |
+
+- **Decided:** K11a and K11b keep their shape. Tried on the code: what N1 needs can be added later without breaking the outside consumer (36 of 36 cases, the same 16 lines refused by both type checkers).
+- **Not decided here:** N2, N4 and the outside identity of N3 give people more than the accepted contract [K11.0](../K11.0-access.md) does. Each comes with a change to K11.0 and a review for access rights before K13c is designed. Until then the contract holds as it stands.
+- **For every row until then:** no new compulsory field in `Verified`, `Identity` or `Subject`, no new abstract method and no new `Reason`; those would break users.
+
+Authority: DEC-008, DEC-012. Principles: CP02, CP04, CP10, DP03, DP13. Reconsider at the design of K16a and K13c.
+
+**DEC-076 · 2 January 2027 · One table says which work may start; the recovery of DEC-028 has ended.** Problem: the sections on callers, interface and identity let inventories and generic assets start, while the recovery rule still allowed only the definition and consumer of Core 0.1. The owner asked for one reading.
+
+- **Facts:** DEC-028 stopped new assignments until its nine rows were accepted again. They are: seven on `main`, with K15a accepted again after D-130, and K11a and K11b on their branch. Its condition, and that of the later correction about K15a, is met. Core 0.1 is qualified internally, all rows of 0.2 are accepted, and `main` at `deece54` passed its own full run.
+- **Decided:** [work authorised now](../../ROADMAP.md#work-authorised-now) is the only place that says what may start. The recovery limits are taken out of the roadmap, the release plan, the agents' instructions and the engineering guide. What DEC-028 and DEC-030 to DEC-035 say of evidence, samples and reacceptance stays.
+- **Order:** Core 0.2 first, then the Kernel queue. Shared interface and caller assets go on beside them, with capacity of their own, and give way when they would take it from Core.
+- **Unchanged:** the domain discoveries found no need for a library, so none starts without a real consumer. P4.1's contract is reviewed; P4.2 waits for K19b. Product, publication, release and existing applications stay with the owner.
+
+Authority: the owner's request in this session, DEC-008. Principles: DP08, DP17, DP25, DP33, DP34, DP39. Changes the limits of DEC-028 and DEC-036 on new assignments. Reconsider with each accepted row, qualified set or decision of the owner.
+
+**DEC-077 · 2 January 2027 · The integrator is one shared engine, composed into every application; adapters are separate.** Problem: DEC-073 makes the integrator part of every application, but didn't say whether that part is the engine itself or something that uses an engine elsewhere. An older record of the organisation, of August 2026, describes one engine, one central assembly as its only runtime, and separately released provider plugins.
+
+- **Facts:** the owner replaced the central runtime on 22 December 2026, for versions that aren't live yet: an application composes the engine and its adapters as ordinary modules, in its own database; calls to outside run in its worker. The owner confirmed on 2 January 2027 that it's part of every application. The older record wasn't changed then.
+- **Decided:** the [three parts](../../ROADMAP.md#one-engine-composed-into-every-application) as they stand in the roadmap. What stays of the older record: one engine with one version line, separately released adapters that hold only the provider's own side, and capabilities with a contract that knows no provider. What no longer holds: one central deployment as the only runtime, and that applications don't compose the engine.
+- **What this costs,** known and accepted by the owner on 22 December: sealed credentials are in the application's database and its backups, adapter code runs in the application's image, and who breaks into the web process can misuse a live connection, though not read its credential. The engine's design states how each is limited.
+- **Order:** contract, then the made-up provider with the test set, then the engine as its Kernel rows are qualified. Real adapters came last in the first version; that is corrected below.
+- **Corrected by the owner the same day:** qualifying an adapter isn't wiring a journey. Adapters with a known consumer are qualified beside the engine, once the connector contract and its test set are reviewed; only their composition and the journeys wait for Kernel rows. First lanes: network (RADIUS, RouterOS, UISP), payment (Paystack, Remita) and messages (Nextcloud Talk, WhatsApp, Facebook and Instagram); the owner named the consumers. Business decisions stay with the capability, and running applications stay untouched. The coordinator's first order had put every real adapter behind the engine, a dependency that wasn't there. (DP33, DP34, CP03)
+
+Authority: the owner's directions of 22 December 2026 and 2 January 2027; the wording is the coordinator's. Principles: CP03, CP04, CP05, CP10, DP06, DP07. Specifies DEC-073. Live systems are unchanged. Reconsider when the engine's contract has been reviewed.
+
+**DEC-078 · 2 January 2027 · K19a: four choices, and its sample stays sealed.** Independent QA read the paper against `main` at `deece54` before any test: no rule or message changes, and 20 cases are added (A86 to A105). It left four choices to the coordinator, and all four are taken as proposed:
+
+1. In rules 2 to 4 "the lowest name comes first" is about the name that stands before the rule, not the module that needs it.
+2. Structures are kept by key, link, kind and name; kinds by the name of their class.
+3. Two ways back whose other ends have one key, but are extended by different sources, are ordered by those sources as text. Otherwise the order given would show in the message.
+4. The same `Tree` twice in one `Module` is kept as given. Nothing is promised of it, and no case asks for it.
+
+**The sample of 22 mistakes stays sealed** until the tests are written; SHA-256 `082855e7a117379ea1ce639e3dc78d665d3c73ff35d3aa01aaac22881979131c`. Six of them passed every case that QA ran. That isn't a known finding in the sense of DEC-028: there is no code yet that could hold the mistake, and handing them over would take away the measure of DEC-070. The builder is told that six exist, not which. After the measure, each one that isn't noticed goes to the builder at once, as a gap of the row, and the row isn't accepted before it's closed.
+
+Principles: CP07, CP09, DP13. Reconsider 1 to 3 only with K19b's first added part.
+
+**DEC-079 · 2 January 2027 · What an administrator sees of a provider.** Problem: the roadmap had the steps of a connection, but not the screens: no directory, no contract between an adapter and its form, no place where a capability is bound to a connection. Builders would have made a page per provider.
+
+- **Decided by the owner:** five screens (directory and detail; connect and configure; set up and verify; use and binding; operate and recover). The integrator owns the frame and the behaviour; an adapter supplies its schema, its instructions, its capabilities and its own steps through a contract. Mapped before any provider page is built.
+- **Added by the coordinator, open to the owner's correction:** an adapter describes and never draws, so no markup or script of an adapter runs in an administrator's page; its steps come from kinds that the integrator knows; "verified" comes from the evidence and not from the adapter; two materially different adapters have to fit before the contract counts as general.
+- **Consequence:** the connector contract that was closed today stays as it is. The description for the form is a contract of its own beside it, so an adapter can be qualified without a screen, and a screen without a real provider.
+
+Principles: CP01, CP04, CP05, CP10, DP13. Extends DEC-073 and DEC-077. Reconsider when the first adapter needs a kind of step that isn't there.
+
+**DEC-080 · 2 January 2027 · Core 0.2's own tests and its fault count.** DEC-038 asks that the set's own tests notice the faults, without help from parts outside the set. The ordinary full run judges all 1,149 faults of the eight modules and `schema.py`, with the access tests beside them, and its record names the first test that failed.
+
+- **Counted from the record:** a fault whose first failing test belongs to 0.2. That test fails whether or not others stand beside it. On the run of main that was 1,117 of 1,149 on each Python; the pull request's own run decides.
+- **Judged again without the access tests:** every other one, 32 on each Python in that run, with a control for each module. Judging all 1,149 again would prove nothing more about the 1,117.
+- **The candidate is 0.2.0,** by section 1 of the page of 0.1. K11a, K11b, K12a, K17a and K19a aren't in it. `proof.py` and `package_plants.py` are instruments and aren't judged as consumer files; a test holds that no program uses them.
+
+Principles: DP13, DP19, DP39. Extends DEC-038. Reconsider when a record can't name the test that failed.
 
 ## Recording a material choice
 
