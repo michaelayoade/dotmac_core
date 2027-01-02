@@ -809,6 +809,17 @@ Authority: the owner's request in this session, DEC-008. Principles: DP08, DP17,
 
 Authority: the owner's directions of 22 December 2026 and 2 January 2027; the wording is the coordinator's. Principles: CP03, CP04, CP05, CP10, DP06, DP07. Specifies DEC-073. Live systems are unchanged. Reconsider when the engine's contract has been reviewed.
 
+**DEC-078 · 2 January 2027 · K19a: four choices, and its sample stays sealed.** Independent QA read the paper against `main` at `deece54` before any test: no rule or message changes, and 20 cases are added (A86 to A105). It left four choices to the coordinator, and all four are taken as proposed:
+
+1. In rules 2 to 4 "the lowest name comes first" is about the name that stands before the rule, not the module that needs it.
+2. Structures are kept by key, link, kind and name; kinds by the name of their class.
+3. Two ways back whose other ends have one key, but are extended by different sources, are ordered by those sources as text. Otherwise the order given would show in the message.
+4. The same `Tree` twice in one `Module` is kept as given. Nothing is promised of it, and no case asks for it.
+
+**The sample of 22 mistakes stays sealed** until the tests are written; SHA-256 `082855e7a117379ea1ce639e3dc78d665d3c73ff35d3aa01aaac22881979131c`. Six of them passed every case that QA ran. That isn't a known finding in the sense of DEC-028: there is no code yet that could hold the mistake, and handing them over would take away the measure of DEC-070. The builder is told that six exist, not which. After the measure, each one that isn't noticed goes to the builder at once, as a gap of the row, and the row isn't accepted before it's closed.
+
+Principles: CP07, CP09, DP13. Reconsider 1 to 3 only with K19b's first added part.
+
 ## Recording a material choice
 
 The coordinator adds an entry when a decision affects multiple assignments, changes a shared contract or priority, introduces significant cost or risk, or needs an authorised decision. Link an existing decision record instead of repeating it. Give new entries the next unused DEC number. Preserve earlier entries and cross-link superseding decisions. Record a pending recommendation as pending. Do not treat it as permission to proceed.
