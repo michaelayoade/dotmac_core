@@ -66,6 +66,10 @@ class Records(Directory):
     """Stands for the storage of a host."""
 
     @override
+    def ended(self, issuer: str, evidence_id: str) -> bool:
+        return False
+
+    @override
     def find(self, issuer: str, outside_id: str) -> tuple[Known, ...]:
         return ()
 
@@ -117,7 +121,10 @@ identity = Identity(
     issuer="badges.example",
     outside_id="ada",
     subject_id=subject.id,
+    needs_proof_after=None,
     withdrawn=False,
 )
+assert_type(identity.needs_proof_after, datetime | None)
 pair: Known = (identity, subject)
 assert_type(deepcopy(desk), Entry[Badge])
+assert_type(Records().ended("badges.example", "n-1"), bool)

@@ -15,6 +15,7 @@ from typing import Any, NamedTuple, override
 from uuid import UUID
 
 from fixed import assert_fixed, gives, read, refuses, said
+from lets_in_access import AFTER, whole_claims, whole_identity
 
 from dotmac_core.actor import (
     Actor,
@@ -50,6 +51,7 @@ class Claimed(Accepted[object]):
 
 def claims(**other: object) -> dict[str, object]:
     good: dict[str, object] = {
+        **whole_claims(),
         "issuer": ISSUER,
         "outside_id": "ada",
         "kind": ActorKind.USER,
@@ -77,6 +79,7 @@ def person(**other: object) -> Subject:
 
 def identity_parts(**other: object) -> dict[str, Any]:
     parts: dict[str, object] = {
+        **whole_identity(),
         "id": UUID(int=11),
         "issuer": ISSUER,
         "outside_id": "ada",
@@ -118,6 +121,10 @@ class Host(Verifier[str], Directory):
         self._fail("verifier")
         answer: Any = self.answer
         return answer
+
+    @override
+    def ended(self, issuer: str, evidence_id: str) -> bool:
+        return False
 
     @override
     def find(self, issuer: str, outside_id: str) -> tuple[Known, ...]:
@@ -216,13 +223,15 @@ def test_what_is_fixed_and_named() -> None:
         "EXPIRED",
         "UNKNOWN",
         "WITHDRAWN",
+        "TOO_OLD",
+        "ENDED",
         "INACTIVE",
         "OTHER_KIND",
     ]
     by_place: Any
     for by_place, parts in (
         (Subject, (ADA, ActorKind.USER, True)),
-        (Identity, (ADA, ISSUER, "ada", ADA, False)),
+        (Identity, (ADA, ISSUER, "ada", ADA, None, False)),
     ):
         got = said(by_place, *parts)
         assert got.startswith("TypeError: ")
@@ -233,7 +242,7 @@ def test_what_is_fixed_and_named() -> None:
 
 
 def test_what_verified_needs_and_refuses() -> None:
-    six = claims()
+    all_of_them = claims()
     for name in ("issuer", "outside_id", "evidence_id"):
         got = gives(getattr, verified(**{name: LONGEST}), name)
         got = gives(eq, got, LONGEST)
@@ -241,8 +250,8 @@ def test_what_verified_needs_and_refuses() -> None:
         for wrong in ("", f"{LONGEST}x", "a\nb", None, 1, b"a"):
             answer = gives(record_from, Verified, claims(**{name: wrong}))
             assert type(answer) is Rejected, (name, wrong)
-    for name in six:
-        left = {key: value for key, value in six.items() if key != name}
+    for name in all_of_them:
+        left = {key: value for key, value in all_of_them.items() if key != name}
         got = gives(record_from, Verified, left)
         assert type(got) is Rejected, name
     got = gives(record_from, Verified, {})
@@ -250,12 +259,12 @@ def test_what_verified_needs_and_refuses() -> None:
     got = gives(record_from, Verified, claims(kind="user"))
     assert type(got) is Rejected
     naive = NOW.replace(tzinfo=None)
-    for name in ("valid_from", "valid_until"):
+    for name in ("proved_since", "valid_from", "valid_until"):
         for wrong in (naive, NOW.astimezone(timezone(HOUR)), date(2026, 1, 1), 1):
             answer = gives(record_from, Verified, claims(**{name: wrong}))
             assert type(answer) is Rejected, (name, wrong)
     for extra in ({"role": "admin"}, {"role": "admin", "tenant": "a"}):
-        answer = gives(record_from, Verified, {**six, **extra})
+        answer = gives(record_from, Verified, {**all_of_them, **extra})
         assert type(answer) is Rejected, extra
 
 
@@ -304,13 +313,15 @@ def test_what_is_given_in_place_of_the_pairs() -> None:
     host, entry = desk()
     one, subject = gives(identity), gives(person)
     good = (one, subject)
+    # Beside a withdrawn identity of the pair, the one in use states a moment.
+    returned = (gives(identity, needs_proof_after=AFTER), subject)
     gone = (gives(identity, id=UUID(int=12), withdrawn=True), subject)
     older = (gives(identity, id=UUID(int=13), withdrawn=True), subject)
     for pairs, signs_in in (
         ((), False),
         ((good,), True),
-        ((gone, good), True),
-        ((gone, good, older), True),
+        ((gone, returned), True),
+        ((gone, returned, older), True),
     ):
         host.pairs = pairs
         answer = gives(entry.actor, "badge")

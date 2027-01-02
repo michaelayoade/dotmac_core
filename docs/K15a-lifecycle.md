@@ -114,8 +114,8 @@ K06c, K06b (`check_doctype`), K06a (`AnyDocType`), K01.8, `shown` of `fields.py`
 
 ## Tests
 
-`tests/units/test_lifecycle.py`, `tests/typing_lifecycle.py`,
-`tests/refused/lifecycle_wrong.py`
+`tests/units/test_lifecycle.py`, `tests/units/test_lifecycle_first_use.py`,
+`tests/typing_lifecycle.py`, `tests/refused/lifecycle_wrong.py`
 
 | Must succeed | |
 |---|---|

@@ -17,7 +17,7 @@ These cumulative internal qualification targets implement the [master roadmap](.
 
 Durable effects precede CRUD because mandatory effect wiring precedes reads and writes. Core 0.6 seeds its worker demonstration through a synthetic qualification harness, exposing no internal commands. For 0.5 and 0.6, absent a supported public consumer boundary, keep the target unqualified and reconsider combining it with the next set. Never bypass internal interfaces or widen APIs to pass.
 
-Each target is proved by its own tests: its new modules' generated faults are judged once by the test files that import nothing beyond the target ([DEC-038](../engineering/DECISIONS.md)).
+Each target is proved by its own tests: its new modules' generated faults are noticed by test cases that need nothing beyond the target ([DEC-038](../engineering/DECISIONS.md)). A fault whose first failing case is one of these counts from the record of the full run; every other one is judged again without the later parts (DEC-080).
 
 ## Qualify Core 0.1 first
 
@@ -29,4 +29,4 @@ Require strict mypy and Pyright acceptance and exact negative diagnostics, plus 
 
 Core 0.1 excludes persistence, identity, access, lifecycle execution, commands, events and public CRUD. Later targets qualify only their stated contracts. Real PostgreSQL proof uses the dedicated test server. Missing evidence blocks the affected target. Stage D release controls, publication and deployment require separate authorisation.
 
-Under DEC-036, K05.1b and K05.1c and their blocking prerequisites take priority when resources are scarce. Core 0.1 waits on no unrelated hold. DEC-028 permits only its definition and consumer as new assignments. Preserve DEC-035's sample limits, stricter access rule and stated qualifications. Target completion never clears an unresolved prerequisite.
+Core 0.1 and [0.2](../releases/0.2-evidence.md) are qualified internally. What may start now is in the [roadmap](../../ROADMAP.md#work-authorised-now). Preserve DEC-035's sample limits, stricter access rule and stated qualifications. Target completion never clears an unresolved prerequisite.

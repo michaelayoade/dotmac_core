@@ -7,6 +7,7 @@ worked out here from the paper, and each test counts what it went through.
 
 from collections.abc import Sequence
 from copy import deepcopy
+from dataclasses import replace
 from datetime import datetime
 from functools import partial
 from itertools import combinations, product
@@ -16,7 +17,17 @@ from uuid import UUID
 
 from fixed import anew, gives, namesake, read, said, told_apart
 from lets_in import HOW_MANY, IDS, VALUES
-from lets_in_access import MOMENTS, NOW, PEOPLE, TEXTS, entry, signed_in
+from lets_in_access import (
+    AFTER,
+    MOMENTS,
+    NOW,
+    PEOPLE,
+    TEXTS,
+    entry,
+    signed_in,
+    whole_claims,
+    whole_identity,
+)
 
 from dotmac_core.actor import (
     Actor,
@@ -55,6 +66,7 @@ def other(one: UUID) -> UUID:
 def verified(**other: object) -> Verified:
     """What a verifier finds: Ada's badge, with what the test changes."""
     parts: dict[str, object] = {
+        **whole_claims(),
         "issuer": "badges",
         "outside_id": "ada",
         "kind": USER,
@@ -81,11 +93,15 @@ def identity(
 ) -> Identity:
     return gives(
         Identity,
-        id=id_,
-        issuer=issuer,
-        outside_id=outside_id,
-        subject_id=subject_id,
-        withdrawn=withdrawn,
+        **whole_identity(
+            id=id_,
+            issuer=issuer,
+            outside_id=outside_id,
+            subject_id=subject_id,
+            # The one in use replaces the withdrawn ones beside it.
+            needs_proof_after=None if withdrawn else AFTER,
+            withdrawn=withdrawn,
+        ),
     )
 
 
@@ -110,6 +126,10 @@ class Host(Verifier[object], Directory):
     ) -> Accepted[Verified] | Rejected[EvidenceFault]:
         self.asked.append(("verify", evidence, now))
         return Accepted(self.found)
+
+    @override
+    def ended(self, issuer: str, evidence_id: str) -> bool:
+        return False
 
     @override
     def find(self, issuer: str, outside_id: str) -> tuple[Known, ...]:
@@ -341,8 +361,14 @@ def test_identity_ids_on_both_sides() -> None:
 def test_every_moment_on_both_sides() -> None:
     count = 0
     host, desk = door()
+    # Proof and identity as old as can be, so that the interval alone decides.
+    alone = gives(replace, identity(), needs_proof_after=None)
+    host.pairs = ((alone, subject()),)
     for now, start, end in product(MOMENTS.values(), repeat=3):
-        host.now, host.found = now, verified(valid_from=start, valid_until=end)
+        host.now, host.found = (
+            now,
+            verified(proved_since=MOMENTS["first"], valid_from=start, valid_until=end),
+        )
         host.asked.clear()
         if now < start:
             refused(desk, "NOT_YET_VALID")
@@ -455,11 +481,13 @@ def test_a_namesake_is_not_taken_for_the_class() -> None:
             "identity.withdrawn",
             partial(
                 Identity,
-                id=TWO,
-                issuer="badges",
-                outside_id="ada",
-                subject_id=ONE,
-                withdrawn=namesake(bool),
+                **whole_identity(
+                    id=TWO,
+                    issuer="badges",
+                    outside_id="ada",
+                    subject_id=ONE,
+                    withdrawn=namesake(bool),
+                ),
             ),
             "must be a bool",
         ),

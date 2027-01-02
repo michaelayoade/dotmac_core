@@ -364,6 +364,16 @@ class StandIn:
         return self.claimed
 
 
+class BuiltOnText(str):
+    """Is a name by its letters, and no plain text."""
+
+    __slots__ = ()
+
+
+class BuiltOnMember(Member):
+    """Has all that a member has, and is of another class."""
+
+
 def gone() -> object:
     return weakref.proxy(Thing())
 
@@ -398,8 +408,14 @@ def test_what_is_no_doctype_is_refused(make: Callable[[], object]) -> None:
 
 @pytest.mark.parametrize(
     "make",
-    [lambda: NODE, lambda: "name", lambda: StandIn(Member), *WRONG.values()],
-    ids=["doctype", "text", "stand-in", *WRONG],
+    [
+        lambda: NODE,
+        lambda: "name",
+        lambda: StandIn(Member),
+        lambda: BuiltOnMember("one", TextField(max_length=3)),
+        *WRONG.values(),
+    ],
+    ids=["doctype", "text", "stand-in", "built on it", *WRONG],
 )
 def test_what_is_no_member_is_refused(make: Callable[[], object]) -> None:
     value = make()
@@ -418,6 +434,7 @@ def test_what_is_no_member_is_refused(make: Callable[[], object]) -> None:
         (lambda: gone, "function"),
         (gone, "ProxyType"),
         (lambda: StandIn(str), "StandIn"),
+        (lambda: BuiltOnText("limit"), "limit"),
         (lambda: 10**5000, "int"),
         (Unshown, "Unshown"),
     ],
@@ -429,6 +446,7 @@ def test_what_is_no_member_is_refused(make: Callable[[], object]) -> None:
         "function",
         "gone",
         "stand-in",
+        "built on text",
         "long",
         "unshown",
     ],

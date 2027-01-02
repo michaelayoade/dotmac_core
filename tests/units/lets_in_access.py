@@ -11,7 +11,7 @@ from collections.abc import Mapping
 from dataclasses import dataclass, replace
 from datetime import UTC, datetime, timedelta
 from types import MappingProxyType
-from typing import Final, override
+from typing import Any, Final, override
 from uuid import UUID
 
 from fixed import gives
@@ -85,6 +85,44 @@ MOMENTS: Final[Mapping[str, datetime]] = MappingProxyType(
 )
 
 
+#: The parts that ``Verified`` and ``Identity`` need beyond those of K11a's first
+#: paper. A part that is newly needed is given here, once, for every test.
+#: When the holder of evidence proved who he is, long before every clock of a test
+#: but those at the first moments; and a moment before it, for an identity that
+#: replaces a withdrawn one.
+SINCE: Final = datetime(2000, 1, 1, tzinfo=UTC)
+AFTER: Final = datetime(1999, 1, 1, tzinfo=UTC)
+ADDED_CLAIMS: Final[Mapping[str, object]] = MappingProxyType({"proved_since": SINCE})
+ADDED_IDENTITY: Final[Mapping[str, object]] = MappingProxyType(
+    {"needs_proof_after": None}
+)
+
+
+def whole_claims(**other: object) -> dict[str, object]:
+    """Give what a verifier found, whole; a test says which part is another."""
+    parts: dict[str, object] = {
+        "issuer": "badges",
+        "outside_id": "ada",
+        "kind": ActorKind.USER,
+        "evidence_id": "session",
+        "valid_from": NOW,
+        "valid_until": LATER,
+    }
+    return {**parts, **ADDED_CLAIMS, **other}
+
+
+def whole_identity(**other: object) -> dict[str, Any]:
+    """Give the parts of a stored identity, whole, as ``whole_claims`` does."""
+    parts: dict[str, object] = {
+        "id": UUID(int=200),
+        "issuer": "badges",
+        "outside_id": "ada",
+        "subject_id": ADA,
+        "withdrawn": False,
+    }
+    return {**parts, **ADDED_IDENTITY, **other}
+
+
 def clock() -> datetime:
     return NOW
 
@@ -103,12 +141,14 @@ class Says(Verifier[str]):
     ) -> Accepted[Verified] | Rejected[EvidenceFault]:
         verified = gives(
             Verified,
-            issuer="badges",
-            outside_id=evidence,
-            kind=PEOPLE[evidence][1],
-            evidence_id="session",
-            valid_from=NOW,
-            valid_until=LATER,
+            **whole_claims(
+                issuer="badges",
+                outside_id=evidence,
+                kind=PEOPLE[evidence][1],
+                evidence_id="session",
+                valid_from=NOW,
+                valid_until=LATER,
+            ),
         )
         return gives(Accepted, verified)
 
@@ -120,6 +160,10 @@ class Stored(Directory):
     withdrawn: int = 0
 
     @override
+    def ended(self, issuer: str, evidence_id: str) -> bool:
+        return False
+
+    @override
     def find(
         self, issuer: str, outside_id: str
     ) -> tuple[tuple[Identity, Subject], ...]:
@@ -127,11 +171,15 @@ class Stored(Directory):
         subject = gives(Subject, id=subject_id, kind=kind, active=True)
         current = gives(
             Identity,
-            id=UUID(int=200),
-            issuer=issuer,
-            outside_id=outside_id,
-            subject_id=subject_id,
-            withdrawn=False,
+            **whole_identity(
+                id=UUID(int=200),
+                issuer=issuer,
+                outside_id=outside_id,
+                subject_id=subject_id,
+                # Who comes back proves anew: the live one then states a moment.
+                needs_proof_after=AFTER if self.withdrawn else None,
+                withdrawn=False,
+            ),
         )
         earlier = [
             gives(replace, current, id=UUID(int=201 + number), withdrawn=True)

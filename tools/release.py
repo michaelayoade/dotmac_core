@@ -1,21 +1,25 @@
-"""Build the wheel of Core 0.1 once, and judge that very file.
+"""Build the wheel of Core 0.2 once, and judge that very file.
 
-``docs/releases/0.1.md``, lines 3 to 5 of "Ready when". Run per candidate only;
-this is no part of the gate.
+``docs/releases/0.2.md``, lines 3 to 5 of "Ready when". Run per candidate only;
+this is no part of the gate. First fill the cache, for both Pythons: some of the
+locked tools have files of their own for each. What comes after works offline.
 
-    uv sync --locked --group release --no-install-project   # once, fills the cache
+    for python in 3.12.15 3.13; do
+        uv run --isolated --locked --only-group dev --only-group release \
+            --python $python python --version
+    done
     uv run --offline --isolated --locked --only-group release \
-        python tools/release.py build <folder>
+        --python 3.12.15 python tools/release.py build <folder>
     uv run --offline --isolated --locked --only-group release \
-        python tools/release.py check <wheel>
+        --python 3.12.15 python tools/release.py check <wheel>
 
 ``check`` clones the commit that is checked out and takes everything from the clone:
 this tool, its tests, the consumers and the start page. It judges a private copy of
 the wheel and never builds it again. It believes only what a step says it did.
 
-A consumer ``tests/outside/walks`` says what it shows: ``app.py`` prints one line
-``shown <row>`` for each row of section 2 of the paper, and ``fault <name>`` for
-each promised fault and refusal.
+Two consumers say what they show, a line for each row of section 2 of their paper:
+``tests/outside/walks``, that of 0.1 and unchanged, and ``tests/outside/catalogue``,
+whose ``wrong.py`` is only type-checked: refused at its marked lines and no other.
 
 What it is for: the check finds every mistake of ours and every wheel that isn't what
 the commit says; it doesn't defend against somebody who changes files on the same
@@ -46,7 +50,17 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Final, NamedTuple, cast
 
 from declarations import refusals
-from outside import CLEAN, SETTINGS, WrongError, digest, prove, run, success
+from outside import (
+    CLEAN,
+    SETTINGS,
+    WrongError,
+    digest,
+    prove,
+    read,
+    run,
+    same,
+    success,
+)
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Sequence
@@ -68,17 +82,26 @@ _COMPOUND: Final = (
     ast.TryStar,
     ast.Match,
 )
+#: What ends a line that both type checkers refuse.
+_MARK: Final = re.compile(r"# expect-mypy: ([\w-]+) expect-pyright: (\w+)$")
 #: A fence, also in a block quote or a list: only the plain ``python`` one counts.
 _FENCE: Final = re.compile(r"^[ \t>]*(?:(?:[-*+]|\d+[.)])[ \t]+)?(?:```|~~~)")
-WALKS: Final = ROOT / "tests" / "outside" / "walks"
+OUTSIDE: Final = ROOT / "tests" / "outside"
+WALKS: Final = OUTSIDE / "walks"
+CATALOGUE: Final = OUTSIDE / "catalogue"
+#: The commit of the qualified 0.1.0: what it promised stays, and what proves it.
+BEFORE: Final = "38c6dd57b7933eb5f1c675459259d0b8f9a4c2d3"
+KEPT: Final = tuple(
+    f"tests/outside/{o}" for o in ("walks", "points", "pairs", "prove.py")
+)
 RESULT: Final = "RESULT"
 GIT: Final = shutil.which("git") or "git"
 BUILD: Final = "build"
 PAGE: Final = "the page"
-CONSUMER: Final = "walks"
+CONSUMER: Final = "a consumer"
 FROZEN: Final = "the wheel"
 TESTS_OF_IT: Final = "the tests of the tool"
-VERSION: Final = "0.1.0"
+VERSION: Final = "0.2.0"
 WHEEL: Final = f"dotmac_core-{VERSION}-py3-none-any.whl"
 INFO: Final = f"dotmac_core-{VERSION}.dist-info"
 PYTHONS: Final = ("3.12", "3.13")
@@ -98,8 +121,8 @@ PROOFS: Final = sorted(
 )
 #: The page's examples, one for each thing a user does: rows of section 2 may share
 #: one. The headings are the page's own.
-EXAMPLES_AT_LEAST: Final = 5
-#: What the consumer says: the rows of section 2, and each fault and refusal.
+EXAMPLES_AT_LEAST: Final = 11
+#: What the consumer of 0.1 says: its rows, and each fault and refusal.
 WALKS_SHOW: Final = frozenset(
     f"shown {row}"
     for row in [
@@ -136,6 +159,70 @@ WALKS_SHOW: Final = frozenset(
         "DefinitionError",
     ]
 )
+#: What the consumer of 0.2 refuses. ``Graph`` makes all but two of these refusals, and
+#: after each of its own the application's graphs are made again.
+CATALOGUE_REFUSES: Final = frozenset(
+    [
+        "two-owners",
+        "owner-circle",
+        "unknown-target",
+        "wrong-revision",
+        "not-there",
+        "other-class",
+        "dangling-way-back",
+        "conflicting-moves",
+        "required-left-out",
+        "twice-there",
+        "default-left-out",
+        "same-way-back",
+        "two-ways-back",
+        "way-back-is-field",
+        "hidden-reference",
+    ]
+)
+CATALOGUE_SHOW: Final = (
+    frozenset(
+        f"shown {row}"
+        for row in [
+            "types",
+            "identity",
+            "links",
+            "rows",
+            "tree",
+            "authors",
+            "order",
+            "left-out",
+            "never-seen",
+            "lifecycle",
+        ]
+    )
+    | frozenset(f"refused {row}" for row in CATALOGUE_REFUSES)
+    | frozenset(
+        f"recovered {row}"
+        for row in CATALOGUE_REFUSES - {"conflicting-moves", "twice-there"}
+    )
+)
+
+
+class Consumer(NamedTuple):
+    """What the files beside a consumer's package are; any other is a file it uses."""
+
+    #: Each is run and has to load the package.
+    programs: tuple[str, ...]
+    #: Never run: both type checkers refuse its marked lines.
+    marked: tuple[str, ...] = ()
+    #: The author's own, not judged and not there for the programs.
+    instruments: tuple[str, ...] = ()
+
+
+CONSUMERS: Final = {
+    "walks": Consumer(("app.py",)),
+    # Both instruments take the package as a whole, to say which one is installed and to
+    # plant mistakes in a copy of it. The first also has a cast.
+    "catalogue": Consumer(
+        ("app.py", "recovery.py"), ("wrong.py",), ("proof.py", "package_plants.py")
+    ),
+}
 #: The tests of this tool by their full names; each has to pass for a candidate.
 TOOL_TESTS: Final = (
     "test_the_good_one_passes_and_is_built_twice_alike",
@@ -213,6 +300,8 @@ TOOL_TESTS: Final = (
     "test_a_changed_promise_is_seen[another field]",
     "test_a_changed_promise_is_seen[kinds swapped]",
     "test_a_changed_promise_is_seen[positional only]",
+    "test_a_changed_promise_is_seen[a parameter of 0.2]",
+    "test_a_changed_promise_is_seen[a type of a union of 0.2]",
     "test_a_surface_that_differs_from_the_promise_is_refused",
     "test_every_promised_name_stands_on_the_page",
     "test_a_file_beside_the_program_is_run_and_judged",
@@ -237,11 +326,38 @@ TOOL_TESTS: Final = (
     "test_words_that_only_look_loose_are_not_refused",
     "test_a_loose_file_of_the_consumer_is_refused[app.py]",
     "test_a_loose_file_of_the_consumer_is_refused[src/outside_walks/more.py]",
+    "test_a_step_that_is_missing_or_short_is_refused[catalogue]",
+    "test_the_catalogue_shows_every_row_of_its_paper",
+    "test_the_names_are_those_of_the_paper",
+    "test_both_programs_and_the_marked_file_of_the_catalogue_are_judged",
+    "test_a_spoiled_catalogue_is_refused[a cast elsewhere]",
+    "test_a_spoiled_catalogue_is_refused[a further file with a wrong type]",
+    "test_a_spoiled_catalogue_is_refused[a private name in the marked file]",
+    "test_a_spoiled_catalogue_is_refused[a second program without its package]",
+    "test_a_spoiled_catalogue_is_refused[a suppression in the marked file]",
+    "test_a_spoiled_catalogue_is_refused[proof used by a program]",
+    "test_a_spoiled_catalogue_is_refused[plants used by a program]",
+    "test_a_spoiled_catalogue_is_refused[no proof]",
+    "test_a_spoiled_catalogue_is_refused[no plants]",
+    "test_a_spoiled_catalogue_is_refused[no marked file]",
+    "test_a_spoiled_catalogue_is_refused[no second program]",
+    "test_a_marked_file_that_says_otherwise_is_refused[accepted where marked]",
+    "test_a_marked_file_that_says_otherwise_is_refused[another code of mypy]",
+    "test_a_marked_file_that_says_otherwise_is_refused[another rule of Pyright]",
+    "test_a_marked_file_that_says_otherwise_is_refused[nothing marked]",
+    "test_a_marked_file_that_says_otherwise_is_refused[only one checker named]",
+    "test_a_marked_file_that_says_otherwise_is_refused[refused without a mark]",
+    "test_a_marked_file_that_says_otherwise_is_refused[twice on a line]",
+    "test_a_marked_file_that_says_otherwise_is_refused[words after a mark]",
+    "test_what_0_1_promised_is_kept",
+    "test_a_changed_consumer_of_0_1_is_seen[walks/app.py]",
+    "test_a_changed_consumer_of_0_1_is_seen[points/new.py]",
+    "test_a_changed_consumer_of_0_1_is_seen[prove.py]",
 )
 #: What the one build is made with.
 BUILT_WITH: Final = {"python": "3.12.15", "uv": "0.12.23", "hatchling": "1.27.0"}
 
-#: Section 1 of the paper: the modules, and the names that each promises.
+#: Section 1 of both papers: the modules, and the names that each promises.
 PROMISED: Final = {
     "__init__": "",
     "schema": "Record Schema Member schema_of Refused UnknownField SchemaFault "
@@ -266,6 +382,15 @@ PROMISED: Final = {
     "conformance": "problems",
     "same": "",
     "unchangeable": "",
+    "doctype": "define DocType AnyDocType Defined",
+    "snapshot": "Ref Snapshot ID BESIDE",
+    "description": "Description Constraint constraints_of",
+    "link": "Link OnDelete LinkFault WrongTarget Pointer link_of",
+    "structure": "Owned Tree Reverse Structure check_structures",
+    "registry": "Registry Owner UnknownDocType",
+    "graph": "Graph Connection Inactive Bond",
+    "lifecycle": "Lifecycle NoLifecycle Life Move MoveFault UnknownState UnknownMove "
+    "NotFromHere Blocked",
 }
 MODULES: Final = tuple(
     "dotmac_core" if one == "__init__" else f"dotmac_core.{one}" for one in PROMISED
@@ -282,6 +407,7 @@ def must_show(examples: Sequence[str]) -> dict[str, list[str]]:
     return {
         "alone": sorted(MODULES),
         "walks": sorted(WALKS_SHOW),
+        "catalogue": sorted({*CATALOGUE_SHOW, *marks(CATALOGUE / "wrong.py")}),
         "points": PROOFS,
         "pairs": PROOFS,
         "examples": list(examples),
@@ -397,18 +523,20 @@ for kind in importlib.import_module("dotmac_core.kinds").BUILT_IN:
 print("python", "%d.%d.%d" % sys.version_info[:3])
 print("\\n".join(f"surface {line}" for line in sorted(lines)))
 """
-#: Runs the consumer, then says on which Python and whether its package was loaded.
+#: Runs a program, then says on which Python and whether its package was loaded.
 WALK: Final = """
 import os, runpy, sys
+program, name = sys.argv[1:]
+sys.argv = [program]
 sys.path.insert(0, os.getcwd())
 try:
-    runpy.run_path("app.py", run_name="__main__")
+    runpy.run_path(program, run_name="__main__")
 except SystemExit as done:
     if done.code:
         raise
-package = sys.modules.get("outside_walks")
+package = sys.modules.get(name)
 if package is not None and "site-packages" in str(package.__file__):
-    print("loaded outside_walks")
+    print("loaded", name)
 print("python", "%d.%d.%d" % sys.version_info[:3])
 """
 
@@ -554,6 +682,18 @@ def _exact(page: str) -> dict[str, str]:
     }
 
 
+def unkept(commit: str, before: str = BEFORE, repository: Path = ROOT) -> list[str]:
+    """Say what of 0.1 a commit changed: its consumers, and what it promised."""
+    asked = ("diff", "--name-only", "--no-renames", before, commit, "--", *KEPT)
+    changed = git(*asked, at=repository).decode().splitlines()
+    then, now = (
+        git("show", f"{one}:tools/surface.txt", at=repository).decode().splitlines()
+        for one in (before, commit)
+    )
+    wrong = [f"changed since 0.1: {one}" for one in changed]
+    return wrong + [f"no longer promised: {one}" for one in then if one not in now]
+
+
 def judge(wheel: Path, commit: str) -> list[str]:
     """Line 3: say everything that is in the wheel and should not be, or is not."""
     try:
@@ -646,21 +786,73 @@ def install(made: Path, wheel: Path) -> Path:
     return python
 
 
-def _typed(python: Path, work: Path, files: Sequence[str | Path]) -> None:
-    """Both checkers accept these files, and say that they saw them."""
+def _checkers(
+    python: Path, work: Path
+) -> tuple[tuple[str | Path, ...], tuple[str | Path, ...]]:
+    """Give how to ask mypy and Pyright, both strict, for what is installed."""
     (work / "pyrightconfig.json").write_text(json.dumps(SETTINGS))
     mypy = (sys.executable, "-m", "mypy", "--strict", "--cache-dir=/dev/null")
     judge = (*mypy, "--config-file=/dev/null", "--python-executable", python)
+    pyright = (sys.executable, "-m", "pyright", "-p", work, "--pythonpath", python)
+    return judge, (*pyright, "--outputjson")
+
+
+def _typed(python: Path, work: Path, files: Sequence[str | Path]) -> None:
+    """Both checkers accept these files, and say that they saw them."""
+    judge, pyright = _checkers(python, work)
     one = "file" if len(files) == 1 else "files"
     success(
         (*judge, *files), f"Success: no issues found in {len(files)} source {one}", work
     )
-    pyright = (sys.executable, "-m", "pyright", "-p", work, "--pythonpath", python)
-    said = run(*pyright, "--outputjson", *files, cwd=work)[0]
+    said = run(*pyright, *files, cwd=work)[0]
     load: Callable[[str], dict[str, dict[str, int]]] = json.loads
     summary = load(said)["summary"]
     if summary["errorCount"] or summary["filesAnalyzed"] < len(files):
         raise WrongError(pyright, f"not every file was judged: {summary}")
+
+
+def _marks(path: Path) -> list[tuple[int, str, str]]:
+    """Give each marked line: its number, and the code and rule that it names."""
+    # Two groups in the pattern: a code of mypy, and a rule of Pyright.
+    find: Callable[[str], list[tuple[str, str]]] = _MARK.findall
+    text = path.read_text("utf-8")
+    found = [
+        (number, code, rule)
+        for number, line in enumerate(text.splitlines(), 1)
+        for code, rule in find(line)
+    ]
+    if text.count("expect-") != 2 * len(found):
+        raise WrongError(path.name, "a mark that isn't whole")
+    if not found:
+        raise WrongError(path.name, "nothing is marked")
+    return found
+
+
+def marks(path: Path) -> list[str]:
+    """Give a line for each marked one, as ``consumer`` finds it refused."""
+    return [f"wrong {line}: {code}, {rule}" for line, code, rule in _marks(path)]
+
+
+def wrong_uses(python: Path, work: Path, name: str) -> list[str]:
+    """Both checkers refuse the marked lines, as often and for what they name."""
+    marked = _marks(work / name)
+    judge, pyright = _checkers(python, work)
+    # Both print these shapes; another one stops the step with an error.
+    printed = run(*judge, "-O", "json", name, cwd=work, code=1)[0].splitlines()
+    lines = [cast("dict[str, object]", read(line)) for line in printed]
+    by_mypy = [(one["line"], one["code"]) for one in lines]
+    same("mypy", Counter(by_mypy), Counter((line, code) for line, code, _ in marked))
+    told = read(run(*pyright, name, cwd=work, code=1)[0])
+    each = cast("dict[str, list[dict[str, object]]]", told)["generalDiagnostics"]
+    by_pyright = [
+        (
+            cast("dict[str, dict[str, int]]", one["range"])["start"]["line"] + 1,
+            one.get("rule"),
+        )
+        for one in each
+    ]
+    same("pyright", Counter(by_pyright), Counter((line, r) for line, _, r in marked))
+    return marks(work / name)
 
 
 def _python(said: str) -> str:
@@ -878,39 +1070,55 @@ def loosened(source: str) -> list[str]:
     return found
 
 
+def _judge(path: Path) -> None:
+    """Refuse a file of a consumer that looks away or takes what isn't promised."""
+    text = path.read_text("utf-8")
+    bare = "\n".join(_MARK.sub("", line) for line in text.splitlines())
+    if loose := loosened(bare):
+        raise WrongError(path.name, f"Any, cast or suppression: {loose}")
+    if private := unpromised(text):
+        raise WrongError(path.name, f"not a promised name: {private}")
+    if refused := refusals(text):
+        raise WrongError(path.name, f"declarations: {refused}")
+
+
 def consumer(python: Path, made: Path, source: Path = WALKS) -> Seen:
-    """Line 4: the consumer of the release installs, runs and passes the checkers."""
+    """Line 4: a consumer of the release installs, runs and passes the checkers."""
+    name = source.name
     if not source.is_dir():
-        raise WrongError(CONSUMER, f"{source.name}: the consumer is not there")
+        raise WrongError(CONSUMER, f"{name}: the consumer is not there")
     no_links(source)
-    work, theirs = made / "walks-work", made / "theirs-walks"
+    who, package = CONSUMERS[name], f"outside_{name}"
+    here = {one.name for one in source.glob("*.py")}
+    if gone := {*who.programs, *who.marked, *who.instruments} - here:
+        raise WrongError(CONSUMER, f"{name}: not there: {sorted(gone)}")
+    work, theirs = made / f"{name}-work", made / f"theirs-{name}"
     work.mkdir()
-    copied = made / "walks-source"
+    copied = made / f"{name}-source"
     shutil.copytree(source, copied)
     run(*consumer_build(), "-o", theirs, copied, cwd=made)
     where = ("--python", python, "--no-index", "--find-links", theirs)
-    run("uv", "pip", "install", "-q", *where, "outside-walks", cwd=made)
-    # The program and the files beside it; its package comes from the installation.
-    beside = sorted(source.glob("*.py"))
-    for one in beside:
-        shutil.copy(one, work)
-    said = run(python, "-I", "-c", WALK, cwd=work)[0]
-    if "loaded outside_walks" not in said.split("\n"):
-        raise WrongError(CONSUMER, "outside_walks was not loaded")
-    (package,) = python.parent.parent.glob("lib/python*/site-packages/outside_walks")
-    _typed(
-        python, work, [*(one.name for one in beside), *sorted(package.rglob("*.py"))]
-    )
-    for one in (*beside, *sorted((source / "src").rglob("*.py"))):
-        text = one.read_text("utf-8")
-        if loose := loosened(text):
-            raise WrongError(one.name, f"Any, cast or suppression: {loose}")
-        if private := unpromised(text):
-            raise WrongError(one.name, f"not a promised name: {private}")
-        if refused := refusals(text):
-            raise WrongError(one.name, f"declarations: {refused}")
-    found = sorted({*_lines(said, "shown "), *_lines(said, "fault ")})
-    return Seen(_python(said), found)
+    run("uv", "pip", "install", "-q", *where, f"outside-{name}", cwd=made)
+    # The programs and the files beside them; the package comes from the installation.
+    beside = sorted(here - {*who.marked, *who.instruments})
+    for one in (*beside, *who.marked):
+        shutil.copy(source / one, work)
+    said = ""
+    for program in who.programs:
+        told = run(python, "-I", "-c", WALK, program, package, cwd=work)[0]
+        if f"loaded {package}" not in told.split("\n"):
+            raise WrongError(CONSUMER, f"{program}: {package} was not loaded")
+        said += told
+    (installed,) = python.parent.parent.glob(f"lib/python*/site-packages/{package}")
+    _typed(python, work, [*beside, *sorted(installed.rglob("*.py"))])
+    for one in (*beside, *who.marked):
+        _judge(source / one)
+    for path in sorted((source / "src").rglob("*.py")):
+        _judge(path)
+    refused = [line for one in who.marked for line in wrong_uses(python, work, one)]
+    starts = ("shown ", "fault ", "refused ", "recovered ")
+    found = {line for start in starts for line in _lines(said, start)}
+    return Seen(_python(said), sorted({*found, *refused}))
 
 
 def consumer_build() -> tuple[str | Path, ...]:
@@ -940,9 +1148,15 @@ class _Proof:
         return python
 
     def walks(self) -> None:
-        shown = consumer(self.installed(), self.place)
+        self._consumer(WALKS)
+
+    def catalogue(self) -> None:
+        self._consumer(CATALOGUE)
+
+    def _consumer(self, source: Path) -> None:
+        shown = consumer(self.installed(), self.place, source)
         self.installed()
-        self.seen["walks"] = shown
+        self.seen[source.name] = shown
 
     def alone(self) -> None:
         frozen(self.copy, self.number)
@@ -986,6 +1200,7 @@ def observe(copy: Path, number: str) -> tuple[dict[str, Seen], list[str]]:
         work = _Proof(copy, number, Path(made).resolve())
         steps = (
             work.walks,
+            work.catalogue,
             work.alone,
             work.others,
             work.examples,
@@ -1094,6 +1309,11 @@ def judged(wheel: Path) -> int:
         wrong = judge(copy, commit)
         print("\n".join(["FAIL  line 3", *wrong] if wrong else ["pass  line 3"]))
         failed = bool(wrong)
+        if lost := unkept(commit):
+            failed = True
+            print("FAIL  0.1", *lost, sep="\n")
+        else:
+            print("pass  0.1: its consumers are unchanged and its promise stands")
         failed |= not _tool_tests()
         try:
             shown = headings(page_of(copy))

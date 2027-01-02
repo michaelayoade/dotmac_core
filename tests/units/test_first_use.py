@@ -22,6 +22,7 @@ from weakref import proxy
 
 import pytest
 from fixed import anew, assert_fixed, gives, said
+from lets_in_access import whole_claims, whole_identity
 
 from dotmac_core import schema
 from dotmac_core.actor import (
@@ -332,11 +333,13 @@ def test_a_subject_and_an_identity() -> None:
     assert read(subject, "kind", "active") == (ActorKind.SERVICE, False)
     identity = gives(
         Identity,
-        id=UUID(int=2),
-        issuer="i" * 512,
-        outside_id="outside",
-        subject_id=UUID(int=1),
-        withdrawn=True,
+        **whole_identity(
+            id=UUID(int=2),
+            issuer="i" * 512,
+            outside_id="outside",
+            subject_id=UUID(int=1),
+            withdrawn=True,
+        ),
     )
     assert type(identity) is Identity
     assert read(identity, "subject_id", "withdrawn") == (UUID(int=1), True)
@@ -369,6 +372,10 @@ class Knows(Directory):
     answer: object
 
     @override
+    def ended(self, issuer: str, evidence_id: str) -> bool:
+        return False
+
+    @override
     def find(self, issuer: str, outside_id: str) -> tuple[Known, ...]:
         return as_any(self.answer)
 
@@ -376,12 +383,14 @@ class Knows(Directory):
 def verified() -> Verified:
     return gives(
         Verified,
-        issuer="issuer",
-        outside_id="outside",
-        kind=ActorKind.SERVICE,
-        evidence_id="evidence",
-        valid_from=NOON,
-        valid_until=LATER,
+        **whole_claims(
+            issuer="issuer",
+            outside_id="outside",
+            kind=ActorKind.SERVICE,
+            evidence_id="evidence",
+            valid_from=NOON,
+            valid_until=LATER,
+        ),
     )
 
 
@@ -389,11 +398,13 @@ def known() -> tuple[Known, ...]:
     subject = gives(Subject, id=UUID(int=1), kind=ActorKind.SERVICE, active=True)
     identity = gives(
         Identity,
-        id=UUID(int=2),
-        issuer="issuer",
-        outside_id="outside",
-        subject_id=UUID(int=1),
-        withdrawn=False,
+        **whole_identity(
+            id=UUID(int=2),
+            issuer="issuer",
+            outside_id="outside",
+            subject_id=UUID(int=1),
+            withdrawn=False,
+        ),
     )
     return ((identity, subject),)
 
