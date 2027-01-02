@@ -370,6 +370,31 @@ def test_k17_a_text_without_a_hash_and_a_plain_one_with_its_letters() -> None:
     assert answer(Pairs(("name", "a"), (NoHash("name"), "b"))) == held("b")
 
 
+def _loud() -> type[str]:
+    """Make a text class of the host whose every special method raises.
+
+    What ``str`` has, so that a new Python brings its own, and what a class of a
+    text can add that a question about it would reach.
+    """
+
+    def raises(*_: object, **__: object) -> NoReturn:
+        boom("a text was asked")
+
+    has = {name for name in dir(str) if name.startswith("__")}
+    kept = {"__new__", "__init__", "__class__", "__doc__"}
+    kept |= {"__init_subclass__", "__subclasshook__"}
+    asked = (has - kept) | {"__bool__", "__reversed__", "__getattr__", "__index__"}
+    body: dict[str, object] = dict.fromkeys(asked, raises)
+    body |= {"__slots__": (), "__class__": property(raises)}
+    return type("Loud", (str,), body)
+
+
+def test_k19_nothing_of_the_class_of_a_text_is_asked() -> None:
+    loud = _loud()
+    assert answer(Pairs((loud("name"), "a"))) == held("a")
+    assert answer(Pairs(("name", "a"), (loud("zz"), "a"))) == UNKNOWN_ZZ
+
+
 def test_k18_a_name_that_cannot_be_shown_is_told() -> None:
     want = "RecordError: Example: zz UnknownField"
     got = said(Example(), **{"name": "a", NotShown("zz"): 1})
