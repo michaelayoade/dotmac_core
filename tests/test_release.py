@@ -561,6 +561,8 @@ def test_the_names_are_those_of_the_paper() -> None:
     lines = [one for one in promise.splitlines() if one.startswith("- `")]
     new = {one.split("`")[1]: one.partition("): ")[2].split("`")[1::2] for one in lines}
     assert len(new) == 8
+    # A later module, in this list and in the paper's, would pass all the rest.
+    assert len(release.PROMISED) == 27
     assert {module: release.PROMISED[module].split() for module in new} == new
 
 
@@ -574,6 +576,7 @@ CATALOGUE = {
     "wrong.py": WRONG,
     "check.py": "",
     "proof.py": "from typing import cast\nimport dotmac_core\n",
+    "package_plants.py": "import dotmac_core\n",
 }
 
 
@@ -597,14 +600,19 @@ def test_both_programs_and_the_marked_file_of_the_catalogue_are_judged(
 SPOILED: dict[str, tuple[dict[str, str | None], str]] = {
     "no second program": ({"recovery.py": None}, "not there: .*recovery"),
     "no marked file": ({"wrong.py": None}, "not there: .*wrong"),
-    "no instrument": ({"proof.py": None}, "not there: .*proof"),
+    "no proof": ({"proof.py": None}, "not there: .*proof"),
+    "no plants": ({"package_plants.py": None}, "not there: .*package_plants"),
     "a second program without its package": (
         {"recovery.py": "x: int = 1\n"},
         "outside_catalogue was not loaded",
     ),
-    "an instrument that a program uses": (
+    "proof used by a program": (
         {"app.py": f"{LOADS}import proof\n_ = proof\n"},
         "No module named 'proof'",
+    ),
+    "plants used by a program": (
+        {"recovery.py": f"{LOADS}import package_plants\n_ = package_plants\n"},
+        "No module named 'package_plants'",
     ),
     "a cast elsewhere": (
         {"check.py": "from typing import cast\n_ = cast\n"},
