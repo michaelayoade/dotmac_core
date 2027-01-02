@@ -630,6 +630,16 @@ Reconsider if a real module cannot meet its contract with these boundaries or th
 
 Reconsider when a real product profile is selected or evidence shows a lifecycle transition is not sufficiently specified.
 
+**DEC-063 · 2 January 2027 · Count current verified acceptance, preserve reopen history and bound repeated broad review.** Authority: the owner's approved direction in this session. Applies to [formal acceptance first](../../ROADMAP.md#formal-acceptance-first) and [Kernel review rounds](../kernel-plan/DELIVERY.md#review-rounds).
+
+- **Acceptance is current verified status, with history retained.** Report currently accepted rows over all rows in the named queue scope at the stated revision and date. Preserve reopening reasons and independent reacceptance. For the same reporting window show first acceptances, reopened rows and reaccepted rows separately, with row IDs and the queue denominator. Reacceptance adds no new capability.
+- **Separate defect and blocker measures.** Report new implementation defects over reviewed implementation rows, new test/tool/evidence defects over reviewed evidence-bearing rows, and unresolved blockers over rows in scope. Identify unique defect IDs, affected rows, severity and mandatory contract; disclose overlapping categories and missing denominators. Defect counts and affected-row counts are different measures.
+- **Block the affected claims.** Severity sets urgency; the contract violation or invalid proof determines the acceptance hold. Reopen only invalidated evidence and its affected dependent claims, retaining matching independent proof. Neither reporting changes nor review-round limits grant acceptance.
+- **Bound broad review, preserve material findings.** Three rounds cap repetition of broad review. After that, escalate the recurring root cause or contract question for a recorded architecture or specification decision and use targeted review with an explicit scope and closure condition. A renewed broad review needs that decision and a concrete reason. Apply this at the next decision for work already beyond three rounds. Never suppress a newly discovered material mandatory blocker or waive required proof because a round limit was reached.
+- **Scope:** these are reporting and review controls. They make no acceptance claim, change no release criterion and assert no Core 0.1 fault count. Use the existing queues and evidence records rather than creating a second acceptance ledger.
+
+Reconsider if reporting conflates current status with historical events, hides defect classes or permits repeated broad review without a root-cause decision.
+
 ## Recording a material choice
 
 The coordinator adds an entry when a decision affects multiple assignments, changes a shared contract or priority, introduces significant cost or risk, or needs an authorised decision. Link an existing decision record instead of repeating it. Give new entries the next unused DEC number. Preserve earlier entries and cross-link superseding decisions. Record a pending recommendation as pending. Do not treat it as permission to proceed.
