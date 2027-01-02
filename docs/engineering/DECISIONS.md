@@ -716,6 +716,15 @@ Reviewed 2 January 2027, with 0.1 qualified again: it stands, for the joins too.
 
 Review: when K19a has its first decision.
 
+**DEC-071 · 2 January 2027 · How interface assets are extracted and proven in a browser.** Authority: the owner's direction in this session, to be put into the master roadmap: [interface assets and browser proof](../../ROADMAP.md#interface-assets-and-browser-proof).
+
+- **What the owner set:** human-centred design, browser tests with Playwright and pytest beside the existing tests, WCAG 2.2 AA with automated checks and a review by people, a small gallery with synthetic data, screenshots only selectively, and one component at a time: gallery, browser states, application flow.
+- **One fact corrected while writing it:** the earlier UI package does have a gallery with synthetic data and browser checks with Playwright, as scripts of their own. They are skipped where no browser is installed. So they are assessed and reused first, and the gap to close is that a skipped check counts as open, and that the checks run where the others run. (DP04, DP06, DP34)
+- **Libraries:** the owner names Playwright and axe-core. The gates of DEC-054 still settle version, licence, update owner and where they are installed, before either joins a repository. (DP05)
+- **Scope:** it applies to the assessment of existing UI that runs now and to later callers. It opens no product and no screens of the Kernel, and it reopens nothing accepted.
+
+Reconsider when the first extracted component has gone through all steps: what each step found, and what it cost.
+
 ## Recording a material choice
 
 The coordinator adds an entry when a decision affects multiple assignments, changes a shared contract or priority, introduces significant cost or risk, or needs an authorised decision. Link an existing decision record instead of repeating it. Give new entries the next unused DEC number. Preserve earlier entries and cross-link superseding decisions. Record a pending recommendation as pending. Do not treat it as permission to proceed.
