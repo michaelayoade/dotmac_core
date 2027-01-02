@@ -5,7 +5,6 @@ kind breaks for it. The order of the lines isn't promised, so the lists are
 compared sorted, and none may stand twice.
 """
 
-import builtins
 import signal
 from collections.abc import Callable, Iterator
 from dataclasses import InitVar, dataclass, field, is_dataclass
@@ -15,11 +14,12 @@ from inspect import currentframe
 from itertools import product
 from operator import contains, eq, ne
 from types import FrameType
-from typing import ClassVar, final, override
+from typing import ClassVar, cast, final, override
 from uuid import UUID, SafeUUID
 
 import pytest
 from apart import apart, gives, several
+from builtin_exceptions import exception_classes, made
 
 #: The two large worlds ask once; what a kind breaks is asked twice in the others.
 from fixed import again, read
@@ -735,25 +735,12 @@ def _what_comes_out(raised: Exception, *, on_its_own: bool) -> Exception | None:
 
 
 def _other_builtin_exceptions() -> Iterator[Exception]:
-    """Make one of each built-in exception class that is no ordinary refusal.
-
-    From ``builtins``, so that a new Python brings its own.
-    """
+    """Make one of each built-in exception class that is no ordinary refusal."""
     refusals = (ArithmeticError, AssertionError, AttributeError, LookupError)
     ordinary = (*refusals, ReferenceError, TypeError, ValueError)
-    names: set[type[Exception]] = {
-        one
-        for one in vars(builtins).values()
-        if isinstance(one, type) and issubclass(one, Exception)
-    }
-    for of in sorted(names, key=lambda one: one.__name__):
-        if issubclass(of, ordinary):
-            continue
-        # A group needs what it groups; every other one is made from a text.
-        if issubclass(of, ExceptionGroup):
-            yield of("no number", [RuntimeError("no number")])
-        else:
-            yield of("no number")
+    for of in exception_classes():
+        if issubclass(of, Exception) and not issubclass(of, ordinary):
+            yield cast("Exception", made(of))
 
 
 @final
