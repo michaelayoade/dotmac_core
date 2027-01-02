@@ -784,3 +784,35 @@ def test_p2_a_fault_that_raises_when_compared_gives_a_line() -> None:
     found = gives(problems, CarelessField(), good=("a",), wrong=(1,))
     first = gives(lambda: found[0] == "nothing given: IsMissing is expected")
     assert first
+
+
+# ---- what is no ``Exception`` goes through every step
+
+
+class StopClass:
+    def __init__(self, raised: BaseException) -> None:
+        self.raised = raised
+
+    @property
+    @override
+    def __class__(self) -> type:
+        raise self.raised
+
+    @__class__.setter
+    def __class__(self, one: type) -> None:
+        raise RuntimeError
+
+
+STOPS: dict[str, Callable[[], BaseException]] = {
+    "KeyboardInterrupt": KeyboardInterrupt,
+    "SystemExit": SystemExit,
+    "GeneratorExit": GeneratorExit,
+}
+
+
+@pytest.mark.parametrize("given", [StopClass, GetRaises, IterRaises])
+@pytest.mark.parametrize("make", STOPS.values(), ids=STOPS)
+def test_what_is_no_exception_goes_through(
+    make: Callable[[], BaseException], given: Callable[[BaseException], object]
+) -> None:
+    comes_out(given, make())
