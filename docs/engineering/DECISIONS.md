@@ -820,6 +820,22 @@ Authority: the owner's directions of 22 December 2026 and 2 January 2027; the wo
 
 Principles: CP07, CP09, DP13. Reconsider 1 to 3 only with K19b's first added part.
 
+**DEC-079 · 2 January 2027 · What an administrator sees of a provider.** Problem: the roadmap had the steps of a connection, but not the screens: no directory, no contract between an adapter and its form, no place where a capability is bound to a connection. Builders would have made a page per provider.
+
+- **Decided by the owner:** five screens (directory and detail; connect and configure; set up and verify; use and binding; operate and recover). The integrator owns the frame and the behaviour; an adapter supplies its schema, its instructions, its capabilities and its own steps through a contract. Mapped before any provider page is built.
+- **Added by the coordinator, open to the owner's correction:** an adapter describes and never draws, so no markup or script of an adapter runs in an administrator's page; its steps come from kinds that the integrator knows; "verified" comes from the evidence and not from the adapter; two materially different adapters have to fit before the contract counts as general.
+- **Consequence:** the connector contract that was closed today stays as it is. The description for the form is a contract of its own beside it, so an adapter can be qualified without a screen, and a screen without a real provider.
+
+Principles: CP01, CP04, CP05, CP10, DP13. Extends DEC-073 and DEC-077. Reconsider when the first adapter needs a kind of step that isn't there.
+
+**DEC-080 · 2 January 2027 · Core 0.2's own tests and its fault count.** DEC-038 asks that the set's own tests notice the faults, without help from parts outside the set. The ordinary full run judges all 1,149 faults of the eight modules and `schema.py`, with the access tests beside them, and its record names the first test that failed.
+
+- **Counted from the record:** a fault whose first failing test belongs to 0.2. That test fails whether or not others stand beside it. On the run of main that was 1,117 of 1,149 on each Python; the pull request's own run decides.
+- **Judged again without the access tests:** every other one, 32 on each Python in that run, with a control for each module. Judging all 1,149 again would prove nothing more about the 1,117.
+- **The candidate is 0.2.0,** by section 1 of the page of 0.1. K11a, K11b, K12a, K17a and K19a aren't in it. `proof.py` and `package_plants.py` are instruments and aren't judged as consumer files; a test holds that no program uses them.
+
+Principles: DP13, DP19, DP39. Extends DEC-038. Reconsider when a record can't name the test that failed.
+
 ## Recording a material choice
 
 The coordinator adds an entry when a decision affects multiple assignments, changes a shared contract or priority, introduces significant cost or risk, or needs an authorised decision. Link an existing decision record instead of repeating it. Give new entries the next unused DEC number. Preserve earlier entries and cross-link superseding decisions. Record a pending recommendation as pending. Do not treat it as permission to proceed.

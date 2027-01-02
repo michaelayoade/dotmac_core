@@ -348,6 +348,30 @@ Each journey gets its [map](#journey-to-screen-map) before its first screen, and
 
 For all seven: every change has an audit entry with who, what, from and to, without secrets; one tenant's administrator sees and changes nothing of another tenant; a repeat does nothing twice; and the outcome is the same from a screen, the API or the command line.
 
+### What an administrator sees of a provider
+
+The journeys above say what must happen. This says which screens carry them, and who supplies what ([DEC-079](docs/engineering/DECISIONS.md)). **No provider page is built before these screens are mapped** and the contract between adapter and form has been reviewed.
+
+| Screen | It answers |
+|---|---|
+| **Directory and detail** | Which adapters are installed, what each supports, what setting one up takes, and whether it has been verified against its provider's test environment. "This adapter isn't installed" and "installed, but no connection yet" are two different states |
+| **Connect and configure** | Typed fields, needed values, secret fields, checks and steps that depend on an earlier answer, all from the adapter's declaration and drawn with the shared form parts. A draft can be saved unfinished. A credential is never shown again, only "set" or "not set", with when and by whom |
+| **Set up and verify** | Where the administrator finds each value; test or production, visible on every page of the connection; what a check proved, and what it didn't. **"Connected", "allowed to send" and "ready for this capability" are three statements**, and one never stands for another |
+| **Use and binding** | Which capabilities use this connection, by which channel and for which purpose. From the other side: which capability has no connection, and which has no fitting adapter at all. Binding, changing and ending a binding each show their effect first |
+| **Operate and recover** | Health, deliveries and incoming events with their states, the provider's errors in safe words, repeat or settle where that's allowed, replacing a credential, and what removal would touch |
+
+**One frame, and no page per provider.** The integrator owns the frame, the order of steps, the states, the refusals and the accessibility. An adapter supplies a **description**, and nothing that draws:
+
+| An adapter describes | It can't |
+|---|---|
+| its fields, which are needed, which are secret, which depend on which; its channels; where each value is found, as text with links to its provider's pages | bring markup, scripts, styles or a page of its own |
+| its steps, out of kinds the integrator knows: fill in, sign in at the provider and return, copy this address to the provider, enter a code, do something at the provider and confirm, check | invent a kind of step. One that's missing is added to the contract once, for all |
+| what its check proves and what it leaves open | call itself verified: that comes from its evidence, with provider, version and date |
+
+A key, a sign-in at the provider and an incoming address are therefore the same journey with other steps. Two materially different adapters have to fit it, an API key with callbacks and a sign-in at the provider, before the contract counts as general (CP04).
+
+**Its evidence:** each screen with its states in the [asset catalogue](#asset-catalogue) and the [browser proof](#interface-assets-and-browser-proof); the whole journey in a browser with the made-up provider, from an empty directory to a removed connection, including an unfinished draft, a check that fails, test mode taken for production, a credential looked for in page, address, log and answer, an unbound capability, and an administrator without the right. Also by keyboard alone. Until then no administration page counts as browser-tested.
+
 ### What is shared and what is qualified separately
 
 - **Shared:** the screens and contracts to manage connections, the delivery status and its handling, and the generic parts of administration. They're tried with a made-up provider that can refuse, be slow, lose its answer, report twice or out of order, and send a forged event.
@@ -477,7 +501,7 @@ State of 2 January 2027. **This table is the only place that says which work may
 | **2. Kernel rows** | K19a, tests first, on a branch of its own. K12a goes on in review | K11a and K11b join `main` once 0.2 is qualified. Nothing of 0.3 joins before that. K19b and K19.1 after K19a; K17a after K12a; every other row by [the queue](docs/kernel-plan/WORK.md) |
 | **3. Shared interface assets** ([catalogue](#asset-catalogue)) | Inventory, journey maps, contracts. Adapting and qualifying the shared components that exist or that two consumers need, with their generic states and made-up data | A screen: until all its components are qualified. A part that needs an unfinished operation |
 | **4. Callers** ([profiles](#caller-composability)) | The shared outcome contract: written, and reviewed before anything is built on it. Then the assets that need no Kernel operation, whole or the part that needs none, such as safe files, reading and mapping an import, configuration, secret input and the frame for plan and apply | Every adapter to an operation; recognising a record; the idempotency key until K16c. Names that rest on an open row are marked provisional and settled by that row |
-| **5. Administration, integrator, identity** ([1](#app-administration-and-integrator), [2](#identity-accounts-and-sessions)) | Inventory, journey maps, contracts, generic screen parts under line 3. For the integrator also the engine's contract and, once that's reviewed, the made-up provider with the adapters' test set. Adapters with a known consumer, in three lanes ([network, payment and messages](#one-engine-composed-into-every-application)): assessing the existing ones now, qualifying them once contract and test set are reviewed | Every connection journey and the composition of an adapter into an application, by their Kernel rows. An adapter without a known consumer. The design of identity gets its review for access rights first |
+| **5. Administration, integrator, identity** ([1](#app-administration-and-integrator), [2](#identity-accounts-and-sessions)) | Inventory, journey maps, contracts, generic screen parts under line 3. For the integrator also the [screens a provider needs](#what-an-administrator-sees-of-a-provider), mapped, with the contract between adapter and form; the engine's contract and, once that's reviewed, the made-up provider with the adapters' test set. Adapters with a known consumer, in three lanes ([network, payment and messages](#one-engine-composed-into-every-application)): assessing the existing ones now, qualifying them once contract and test set are reviewed | Every connection journey and the composition of an adapter into an application, by their Kernel rows. An adapter without a known consumer. The design of identity gets its review for access rights first |
 | **6. Domain libraries** (P3) | Discovery of an approved question | A new library, until a real consumer is named. The four accepted discoveries found no need for one |
 | **7. First capability** (P4) | Nothing new: P4.1's contract is reviewed. Corrections to it may be made | P4.2: K19b accepted and its library qualified. Later steps by their own gates |
 | **8. Product and its journeys** (P5) | – | The owner chooses product, users and journey |
