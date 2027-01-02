@@ -53,6 +53,8 @@ OWNERS = {
     "dotmac_core.actor": "K11a",
     "dotmac_core.context": "K11b",
     "dotmac_core.lifecycle": "K15a",
+    "dotmac_core.module": "K19a",
+    "dotmac_core.assembly": "K19a",
 }
 
 

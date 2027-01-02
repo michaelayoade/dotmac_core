@@ -39,6 +39,35 @@ UNITS: Final[dict[str, frozenset[str]]] = {
             "dotmac_core.structure",
         }
     ),
+    "dotmac_core.assembly": frozenset(
+        {
+            "collections.abc",
+            "dataclasses",
+            "enum",
+            "typing",
+            "dotmac_core.declared",
+            "dotmac_core.fields",
+            "dotmac_core.graph",
+            "dotmac_core.module",
+            "dotmac_core.registry",
+        }
+    ),
+    "dotmac_core.module": frozenset(
+        {
+            "collections.abc",
+            "dataclasses",
+            "typing",
+            "dotmac_core.declared",
+            "dotmac_core.doctype",
+            "dotmac_core.fields",
+            "dotmac_core.graph",
+            "dotmac_core.lifecycle",
+            "dotmac_core.link",
+            "dotmac_core.registry",
+            "dotmac_core.schema",
+            "dotmac_core.structure",
+        }
+    ),
     "dotmac_core.fields": frozenset(
         {"abc", "collections.abc", "dataclasses", "enum", "typing"}
     ),
