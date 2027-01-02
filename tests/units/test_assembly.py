@@ -387,7 +387,8 @@ def test_a24_what_the_arguments_were_built_from_may_change() -> None:
     assert_fixed(measure())
     assert_fixed(need("sample"))
     assert [one.name for one in Presence] == ["ABSENT", "INSTALLED", "ENABLED"]
-    refuses(AttributeError, setattr, Presence, "ABSENT", 1)
+    for name in ("ABSENT", "INSTALLED", "ENABLED"):
+        refuses(AttributeError, setattr, Presence, name, 1)
 
 
 def heard_record() -> type[Record]:
@@ -546,9 +547,40 @@ def test_a31_to_a42_refused_with_the_same_words_in_every_order(case: str) -> Non
         assert answered == words
 
 
-@pytest.mark.parametrize("case", CASES)
+def later_refusals() -> dict:
+    """A46, A50, A59 to A61: what is handed over, what is on, and the words."""
+    alpha = bare("alpha", need("sample", 1, 1))
+    maybe = bare("alpha", need("sample", 1, 1, optional=True))
+    beta = bare("beta", need("sample", 2, 2))
+    third = bare("beta", need("measure"))
+    absent = bare("alpha", need("measure", optional=True))
+    one_key = told("Node", "must have one key, not alpha.x and sample.node")
+    target = told("measure.point.x", "must have its target sample.nod")
+    lost = told("sample.node.last", "must have its target measure.point")
+    both = unfit("sample", 3, "alpha (1 to 1), beta (2 to 2)")
+    stranger_x = module("alpha", kind("alpha.x", Node()))
+    return {
+        "a46": ((sample(), stranger_x), (), one_key),
+        "a50": ((sample(), misspelt()), {"sample"}, target),
+        "a59": ((sample_last(), bare("measure")), None, lost),
+        "a60": ((sample(), alpha, beta), None, unfit("sample", 1, "beta (2 to 2)")),
+        "a60a": ((sample(3), alpha, beta), None, both),
+        "a60b": ((sample(3), maybe, beta), None, both),
+        "a60c": ((maybe, beta), None, installed("sample", "beta")),
+        "a61": ((bare("sample"), absent, third), None, installed("measure", "beta")),
+    }
+
+
+LATER = ["a46", "a50", "a59", "a60", "a60a", "a60b", "a60c", "a61"]
+
+
+def test_every_later_refusal_is_asked_again() -> None:
+    assert list(later_refusals()) == LATER
+
+
+@pytest.mark.parametrize("case", CASES + LATER)
 def test_a28_a_refusal_is_the_same_the_third_time(case: str) -> None:
-    given, on, words = refusals()[case]
+    given, on, words = {**refusals(), **later_refusals()}[case]
     first, second = refusal(*given, on=on), refusal(*given, on=on)
     assert (first, second) == (words, words)
     assembled(sample())
@@ -688,11 +720,6 @@ def test_a86_only_who_is_on_and_requires_it_is_named() -> None:
 
 
 def test_a87_two_faults_of_one_rule_the_lowest_first() -> None:
-    def in_every_order(words: str, *given: Module, on: object = None) -> None:
-        for order in permutations(given):
-            answered = refusal(*order, on=on)
-            assert answered == words
-
     twice = (bare("sample"), bare("sample"), bare("alpha"), bare("alpha"))
     in_every_order(once("alpha"), *twice)
     in_every_order(not_there("Gone"), bare("zeta"), on={"zeta", "gone", "Gone"})
@@ -712,30 +739,36 @@ def test_a87_two_faults_of_one_rule_the_lowest_first() -> None:
         in_every_order(words, *given, on=on)
 
 
+def in_every_order(words: str, *given: Module, on: object = None) -> None:
+    for order in permutations(given):
+        answered = refusal(*order, on=on)
+        assert answered == words
+
+
 def test_a88_the_earlier_rule_in_the_later_module() -> None:
-    answered = refusal(
+    in_every_order(
+        installed("gone", "beta"),
         bare("sample"),
         bare("alpha", need("sample", 2)),
         bare("beta", need("gone")),
         on=(),
     )
-    assert answered == installed("gone", "beta")
-    answered = refusal(
+    in_every_order(
+        unfit("separate", 1, "beta (2 to 2)"),
         bare("sample"),
         bare("separate"),
         bare("alpha", need("sample")),
         bare("beta", need("separate", 2)),
         on={"alpha"},
     )
-    assert answered == unfit("separate", 1, "beta (2 to 2)")
-    answered = refusal(
+    in_every_order(
+        enabled("sample", "zeta"),
         bare("alpha", need("beta")),
         bare("beta", need("alpha")),
         bare("sample"),
         bare("zeta", need("sample")),
         on={"alpha", "beta", "zeta"},
     )
-    assert answered == enabled("sample", "zeta")
 
 
 def test_a89_who_is_only_led_to_is_not_in_the_circle() -> None:
@@ -745,17 +778,14 @@ def test_a89_who_is_only_led_to_is_not_in_the_circle() -> None:
         bare("sample"),
     )
     for on in (None, (), {"sample"}):
-        answered = refusal(*given, on=on)
-        assert answered == circle("alpha", "beta")
+        in_every_order(circle("alpha", "beta"), *given, on=on)
     two = (
         bare("alpha", need("beta")),
         bare("beta", need("alpha"), need("measure")),
         bare("measure", need("sample")),
         bare("sample", need("measure")),
     )
-    for order in permutations(two):
-        answered = refusal(*order, on=())
-        assert answered == circle("alpha", "beta")
+    in_every_order(circle("alpha", "beta"), *two, on=())
 
 
 ENDS = (1, 2, 9, 10, 999999999)
@@ -836,29 +866,38 @@ def point_module(revision: int) -> Module:
 
 def test_a98_two_strangers_about_one_absent_doctype() -> None:
     alpha, beta = maybe_mark("alpha", 1), maybe_mark("beta", 1)
-    made = assembled(alpha, beta)
-    got = gives(
-        lambda: tuple((o.start.key, o.target, o.reverse) for o in made.graph.inactive)
-    )
-    assert got == (
-        ("alpha.mark", "measure.point", "alpha.notes"),
-        ("beta.mark", "measure.point", "beta.notes"),
-    )
+    for order in permutations((alpha, beta)):
+        made = assembled(*order)
+        got = absent_links(made)
+        assert got == (
+            ("alpha.mark", "measure.point", "alpha.notes"),
+            ("beta.mark", "measure.point", "beta.notes"),
+        )
     differ = told(
         "measure.point",
         "must be described in one revision, not 1, as measure.point.alpha.notes "
         "says, and 2, as measure.point.beta.notes says",
     )
     for on in (None, {"alpha"}, ()):
-        answered = refusal(alpha, maybe_mark("beta", 2), on=on)
-        assert answered == differ
+        in_every_order(differ, alpha, maybe_mark("beta", 2), on=on)
     there = told(
         "measure.point",
         "must be described in revision 2, not 1, as measure.point.alpha.notes says",
     )
     for on in (None, {"measure"}, ()):
-        answered = refusal(alpha, point_module(2), on=on)
-        assert answered == there
+        in_every_order(there, alpha, point_module(2), on=on)
+
+
+def absent_links(made: Assembly) -> tuple[tuple[str, str, str], ...]:
+    return gives(
+        lambda: tuple((o.start.key, o.target, o.reverse) for o in made.graph.inactive)
+    )
+
+
+def backs_of(made: Assembly) -> tuple[tuple[str, ...], tuple[object, ...]]:
+    return gives(
+        lambda: (tuple(o.reverse for o in made.graph.links), made.graph.inactive)
+    )
 
 
 def test_a98_only_the_ways_back_of_what_is_on() -> None:
@@ -868,13 +907,9 @@ def test_a98_only_the_ways_back_of_what_is_on() -> None:
         ({"sample", "beta"}, ("beta.notes",)),
         ({"sample"}, ()),
     ):
-        made = assembled(*given, on=on)
-        got = gives(
-            lambda: tuple(o.reverse for o in made.graph.links)  # noqa: B023
-        )
-        assert got == wanted
-        links = gives(lambda: made.graph.inactive)  # noqa: B023  # called at once
-        assert links == ()
+        for order in permutations(given):
+            got = backs_of(assembled(*order, on=on))
+            assert got == (wanted, ())
 
 
 @cache
@@ -917,13 +952,17 @@ def test_a100_the_words_of_the_lower_rows() -> None:
     target = told("sample.node.near", "must have its target sample.nod")
     both = lost_link(owned_twice=True)
     for on in (None, ()):
-        got = [refusal(given, on=on) for given in (twice_owned(), lost_link(), both)]
-        assert got == [owner, target, owner]
+        for given, words in zip(
+            (twice_owned(), lost_link(), both), (owner, target, owner), strict=True
+        ):
+            in_every_order(words, given, bare("zeta"), on=on)
         record = gives(lambda: both.doctypes[1].record)
-        alpha = module("alpha", kind("alpha.x", record))
-        answered = refusal(both, alpha, on=on)
+        x = kind("alpha.x", record)
+        alpha = module("alpha", x, needs=(need("sample"),))
         rule = "must have one key, not alpha.x and sample.node"
-        assert answered == told("Node", rule)
+        for order in permutations((both, alpha)):
+            answered = refusal(*order, on=on)
+            assert answered == told("Node", rule)
 
 
 def test_a101_two_assemblies_that_differ_in_one_part_are_not_equal() -> None:
@@ -957,12 +996,18 @@ def test_a102_declaring_assembling_and_refusing_ask_no_kind(
     one = module("sample", job, node, li, tr, structures=structures, lives=lives)
     made = assembled(one, bare("alpha", need("sample", optional=True)))
     assert presence(made, "sample") is Presence.ENABLED
-    assert declared("sample", job, node, lives=()) != "made"
-    assert declared("sample", job, job) != "made"
-    assert refusal(bare("alpha", need("sample", 2)), one) != "made"
+    answered = declared("sample", job, node, lives=())
+    assert answered == told("sample.job", "must have a lifecycle, or NoLifecycle")
+    answered = declared("sample", job, job)
+    assert answered == told("sample.job", "must be there once")
+    answered = refusal(bare("alpha", need("sample", 2)), one)
+    assert answered == unfit("sample", 1, "alpha (2 to 2)")
     alpha = module("alpha", kind("alpha.x", Node()))
-    assert refusal(sample(), alpha) != "made"
-    assert refusal(sample(), misspelt()) != "made"
+    answered = refusal(sample(), alpha)
+    rule = "must have one key, not alpha.x and sample.node"
+    assert answered == told("Node", rule)
+    answered = refusal(sample(), misspelt())
+    assert answered == told("measure.point.x", "must have its target sample.nod")
     again = assembled(one, on=())
     assert again is not made
 
@@ -1064,7 +1109,7 @@ class Places:
 
 
 #: The objects that can't stand in a frozen set.
-UNHASHABLE = {"list", "dict", "set", "gone", "unclassed"}
+UNHASHABLE = {"list", "dict", "set", "gone"}
 #: The names and numbers that a right object may stand for.
 NAMES = {"name"}
 NUMBERS = {"one"}

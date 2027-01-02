@@ -4,7 +4,8 @@ The names of the tests are those of the cases: A1 to A85 and L1 to L13 in
 ``docs/kernel-plan/evidence/K19a-cases.md``, A86 to A105 in ``K19a-promises.md``.
 """
 
-from functools import cache
+from collections.abc import Callable
+from functools import cache, partial
 from itertools import permutations
 from operator import eq
 
@@ -12,6 +13,7 @@ import pytest
 from fixed import assert_fixed, gives, read, said, told_apart
 from made_k19a import (
     Job,
+    Li,
     Mark,
     Node,
     NodeUp,
@@ -413,9 +415,8 @@ def old() -> AnyDocType:
     return extended("sample.node", Node(), "custom", "measure")
 
 
-@cache
-def near_mark(*, null: bool) -> AnyDocType:
-    """``alpha.mark`` whose link ``near`` to ``sample.node`` says ``Ref[Node]``."""
+def near_record(*, null: bool) -> type[Record]:
+    """A new class whose link ``near`` to ``sample.node`` says ``Ref[Node]``."""
     node = Node()
     link: object = gives(Link, "sample.node", Ref[node])
     written: object = Ref[node]
@@ -430,7 +431,12 @@ def near_mark(*, null: bool) -> AnyDocType:
 
         return Mark
 
-    return kind("alpha.mark", gives(build))
+    return gives(build)
+
+
+@cache
+def near_mark(*, null: bool) -> AnyDocType:
+    return kind("alpha.mark", near_record(null=null))
 
 
 def near_of(doctype: AnyDocType) -> object:
@@ -552,14 +558,8 @@ def test_a72_quotes_that_mean_the_own_file_are_right() -> None:
     assert links == [("sample.tr", "up", "sample.tr")]
     plain = kind("sample.item", quoting("sample.leaf", "Leaf", top="Item"))
 
-    def build() -> type[Record]:
-        class Leaf(Record):
-            __qualname__ = "Leaf"
-            at: Declared[int] = field(IntegerField())
-
-        return Leaf
-
-    leaf = kind("sample.leaf", gives(build))
+    number = ("at", int, gives(IntegerField), {})
+    leaf = kind("sample.leaf", record_with(number, qualname="Leaf"))
     both = assembled(module("sample", plain, leaf))
     links = gives(lambda: [(o.start.key, o.by, o.end.key) for o in both.graph.links])
     assert links == [("sample.item", "up", "sample.leaf")]
@@ -989,10 +989,8 @@ def test_a99_two_lives_and_a_forgotten_one() -> None:
 
 
 def test_a99_two_extended_ends_of_one_key_the_sources_decide() -> None:
-    mark, other = (
-        near_mark(null=False),
-        kind("alpha.other", near_mark(null=False).record),
-    )
+    mark = near_mark(null=False)
+    other = kind("alpha.other", near_record(null=False))
     by_custom = extended("sample.node", Node(), "custom")
     by_hr = extended("sample.node", Node(), "hr")
     ways = (
@@ -1091,6 +1089,217 @@ def test_a104_every_rule_asks_all_that_is_brought() -> None:  # noqa: PLR0915
     answered = declared("sample", a, b, good, waits, needs=needs)
     rule = "must be optional, since measure may be absent"
     assert answered == told("sample.z.two", rule)
+
+
+# A refusal when declared is the same the third time.
+
+
+def refused_declarations() -> list[tuple[Callable[[], str], str]]:
+    """One of each rule of a ``Needs`` and of a ``Module``, and its words."""
+    node = node_kind()
+    extra = kind("sample.extra", Thing())
+    wide = extended("sample.node", Node(), "hr")
+    point = kind("sample.point", Thing())
+    up = kind("sample.node", NodeUp())
+    mark = near_mark(null=False)
+    stray = way(node, "notes", mark_kind("alpha"), Mark("alpha").node)
+    back = way(old(), "marks", mark, near_of(mark))
+    held = lone("beta.h", home=home())
+    quoted = kind("alpha.fo", quoting("measure.point", "Point"))
+    pointed = li()
+    owned = (owned_by(pointed, "near"),)
+    maybe = (need("measure", optional=True),)
+    job = kind("sample.job", Job())
+    return [
+        (partial(said, Needs, module="a b", lowest=1, highest=1), not_a_name("a b")),
+        (
+            partial(said, Needs, module="custom", lowest=1, highest=1),
+            kept_name("custom"),
+        ),
+        (
+            partial(said, Needs, module="sample", lowest=0, highest=1),
+            told("sample", VERSIONS),
+        ),
+        (
+            partial(said, Needs, module="sample", lowest=1, highest=1, optional=1),
+            told("sample", "must be optional or not: True or False"),
+        ),
+        (partial(declared, "a b"), not_a_name("a b")),
+        (partial(declared, "kernel"), kept_name("kernel")),
+        (partial(declared, "sample", version=0), told("sample", VERSION)),
+        (partial(declared, "sample", stores=0), told("sample", STORES)),
+        (
+            partial(declared, "sample", needs=[]),
+            told("sample", "must have a tuple of needs"),
+        ),
+        (
+            partial(declared, "sample", needs=(need("sample"),)),
+            told("sample", "must not need itself"),
+        ),
+        (
+            partial(declared, "m", needs=(need("b"), need("b"))),
+            told("m", "must need b once"),
+        ),
+        (
+            partial(said, Module, name="sample", version=1, stores=True, doctypes=[]),
+            told("sample", "must have a tuple of DocTypes"),
+        ),
+        (
+            partial(declared, "measure", extra),
+            told("measure", "must not own sample.extra"),
+        ),
+        (
+            partial(declared, "sample", node, node),
+            told("sample.node", "must be there once"),
+        ),
+        (
+            partial(declared, "sample", extra, point),
+            told("Thing", "must have one key, not sample.extra and sample.point"),
+        ),
+        (
+            partial(declared, "sample", wide),
+            told("sample.node", "must come without the fields of hr"),
+        ),
+        (
+            partial(declared, "sample", structures=[]),
+            told("sample", "must have a tuple of structures"),
+        ),
+        (
+            partial(declared, "measure", structures=(stray,)),
+            told("measure", "must bring the alpha.mark that it describes"),
+        ),
+        (
+            partial(
+                declared, "alpha", mark, needs=(need("sample"),), structures=(back,)
+            ),
+            told("sample.node", OLD_RULE),
+        ),
+        (
+            partial(declared, "sample", up, lives=[]),
+            told("sample", "must have a tuple of lifecycles"),
+        ),
+        (
+            partial(declared, "alpha", lives=(no_life(job),)),
+            told("alpha", "must bring the sample.job that it describes"),
+        ),
+        (
+            partial(declared, "sample", job, lives=(no_life(job), no_life(job))),
+            told("sample.job", "must have one lifecycle"),
+        ),
+        (
+            partial(declared, "sample", job, lives=()),
+            told("sample.job", "must have a lifecycle, or NoLifecycle"),
+        ),
+        (partial(declared, "beta", held), told("beta.h.home", NOT_A_LINK)),
+        (
+            partial(declared, "alpha", quoted),
+            told(
+                "alpha.fo.up",
+                "must be written without quotes, since measure.point belongs "
+                "to measure",
+            ),
+        ),
+        (
+            partial(declared, "beta", pointed),
+            told("beta", "must need measure to point there with beta.li.near"),
+        ),
+        (
+            partial(declared, "beta", pointed, needs=maybe, structures=owned),
+            told(
+                "beta",
+                "must need measure, not optionally, since beta.li.near says who "
+                "owns each row",
+            ),
+        ),
+        (
+            partial(declared, "sample", sample_near("required"), needs=maybe),
+            told("sample.node.near", "must be optional, since measure may be absent"),
+        ),
+        (
+            partial(declared, "sample", sample_near("nullref"), needs=maybe),
+            told(
+                "sample.node.near",
+                "must not have a reference as its default, since measure may be absent",
+            ),
+        ),
+    ]
+
+
+def test_a28_a_refused_declaration_is_the_same_the_third_time() -> None:
+    cases = refused_declarations()
+    assert len(cases) == 29
+    for number, (bad, words) in enumerate(cases):
+        twice = (bad(), bad())
+        assert twice == (words, words), number
+        module("sample", node_kind())
+        third = bad()
+        assert third == words, number
+
+
+# What was decided after the tests were first written.
+
+
+def test_a106_in_a_need_the_name_comes_before_the_range() -> None:
+    answered = said(Needs, module="custom", lowest=3, highest=2)
+    assert answered == kept_name("custom")
+    answered = said(Needs, module="a b", lowest=3, highest=2)
+    assert answered == not_a_name("a b")
+    answered = said(Needs, module="sample", lowest=3, highest=2, optional=1)
+    assert answered == told("sample", VERSIONS)
+
+
+def test_a107_itself_is_told_before_once() -> None:
+    needs = (need("sample"), need("sample"), need("alpha"), need("alpha"))
+    for given in permutations(needs):
+        answered = declared("alpha", needs=given)
+        assert answered == told("alpha", "must not need itself")
+
+
+def one_value(first: Module, second: Module) -> None:
+    same = gives(eq, first, second)
+    assert same
+    numbers = (gives(hash, first), gives(hash, second))
+    assert numbers[0] == numbers[1]
+    shown = (gives(repr, first), gives(repr, second))
+    assert shown[0] == shown[1]
+
+
+def test_a108_two_ways_back_the_other_ends_revision_decides_last() -> None:
+    source = kind("sample.li", Li())
+    ways = [
+        way(kind("sample.node", Node(), revision), "lis", source, Li().node)
+        for revision in (10, 9)
+    ]
+    first, second = (
+        module("sample", source, structures=given) for given in permutations(ways)
+    )
+    one_value(first, second)
+    revisions = gives(lambda: [part.doctype.revision for part in first.structures])
+    assert revisions == [9, 10]
+
+
+def test_a109_two_owners_that_differ_in_the_order_field() -> None:
+    of_node = Node()
+    link = gives(Link, "sample.node", Ref[of_node])
+    number = gives(IntegerField)
+    record = record_with(
+        ("node", Ref[of_node], link, {}),
+        ("rank", int, number, {}),
+        ("place", int, number, {}),
+    )
+    rows = kind("sample.li", record)
+    held = gives(vars, record)
+    owners = [
+        gives(Owned, rows, by=held["node"], order=held[name])
+        for name in ("rank", "place")
+    ]
+    first, second = (
+        module("sample", node_kind(), rows, structures=given)
+        for given in permutations(owners)
+    )
+    one_value(first, second)
+    orders = gives(lambda: [part.order for part in first.structures])
+    assert orders == ["place", "rank"]
 
 
 # Lifecycles.
