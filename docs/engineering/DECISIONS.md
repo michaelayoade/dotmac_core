@@ -631,14 +631,15 @@ Reconsider if a real module cannot meet its contract with these boundaries or th
 
 Reconsider when a real product profile is selected or evidence shows a lifecycle transition is not sufficiently specified.
 
-**DEC-063 · 1 January 2027 · Two jobs of 0.2 may be prepared before K08b is accepted (widens DEC-028, point 1, and DEC-040 for these two only).** Authority: the owner's direction of 1 January 2027 that 0.2 is prepared in parallel; the coordinator, by the master roadmap (DEC-050). The conformity check at dispatch asked for it in writing.
+**DEC-063 · 2 January 2027 · Count current verified acceptance, preserve reopen history and bound repeated broad review.** Authority: the owner's approved direction in this session. Applies to [formal acceptance first](../../ROADMAP.md#formal-acceptance-first) and [Kernel review rounds](../kernel-plan/DELIVERY.md#review-rounds).
 
-- **Which:** the repair of D-124 in K15a with the agreed sentences in the papers, and the release tooling of 0.2. The outside consumer was open already (DEC-040).
-- **How:** each on a branch and in a folder of its own, from K08b's `2eb9dab`, marked provisional, with an independent prediction of the tests before the code, a reviewer who built none of it, and files that no other job changes. Nothing joins or relies on them until K08b is accepted; then each is reconciled with the accepted revision. What doesn't fit is thrown away with its branch. (ROADMAP, Contract-ready; DP11, DP33)
-- **Access and K08b go first:** their builders, reviewers and computing time aren't taken. No replay of these two jobs runs beside one of theirs. (DP08)
-- **K15a stays accepted.** D-124 is wording (P4), and no accepted row stands on it. For the changed file it needs its changed expectations judged by somebody else, its known and generated faults again, a review and the hosted run, before the candidate of 0.2. (DP13, DP17)
+- **Acceptance is current verified status, with history retained.** Report currently accepted rows over all rows in the named queue scope at the stated revision and date. Preserve reopening reasons and independent reacceptance. For the same reporting window show first acceptances, reopened rows and reaccepted rows separately, with row IDs and the queue denominator. Reacceptance adds no new capability.
+- **Separate defect and blocker measures.** Report new implementation defects over reviewed implementation rows, new test/tool/evidence defects over reviewed evidence-bearing rows, and unresolved blockers over rows in scope. Identify unique defect IDs, affected rows, severity and mandatory contract; disclose overlapping categories and missing denominators. Defect counts and affected-row counts are different measures.
+- **Block the affected claims.** Severity sets urgency; the contract violation or invalid proof determines the acceptance hold. Reopen only invalidated evidence and its affected dependent claims, retaining matching independent proof. Neither reporting changes nor review-round limits grant acceptance.
+- **Bound broad review, preserve material findings.** Three rounds cap repetition of broad review. After that, escalate the recurring root cause or contract question for a recorded architecture or specification decision and use targeted review with an explicit scope and closure condition. A renewed broad review needs that decision and a concrete reason. Apply this at the next decision for work already beyond three rounds. Never suppress a newly discovered material mandatory blocker or waive required proof because a round limit was reached.
+- **Scope:** these are reporting and review controls. They make no acceptance claim, change no release criterion and assert no Core 0.1 fault count. Use the existing queues and evidence records rather than creating a second acceptance ledger.
 
-No other new assignment starts by this.
+Reconsider if reporting conflates current status with historical events, hides defect classes or permits repeated broad review without a root-cause decision.
 
 **DEC-064 · 1 January 2027 · A test file that looks at every row isn't split for a release (DEC-038, point 1).** Authority: the coordinator, by the master roadmap (DEC-050), on the question of the author of 0.2's definition. Branches and messages of that day before this line call it DEC-062, the number that the owner's decision has.
 
@@ -657,7 +658,7 @@ Reconsider if a count finds a fault that only these two files notice and that ca
 
 *Later the same day: the hold of DEC-028 (1) and DEC-060 ends.* K11a and K11b are accepted on their branch (`work/access-closing`, code `ec6a174`, run 53206170461), and with them the nine rows are accepted again. Both decisions asked for acceptance, not for the join. `main` shows the two as Reopened until they join (DEC-057), and nobody builds on access from `main`. New assignments follow the queue again: K19a once K08b is accepted and its paper has had its last reading, from K08b's accepted branch; K19b after K19a. 0.2 goes first for people and machines, and nothing of 0.3 joins `main` before 0.2 is qualified. K17a stays paused until K12a is accepted. (DP08, DP17, DP33)
 
-*Corrected the same evening:* K15a, one of the nine, is reopened by [D-130](../kernel-plan/DEFECTS.md): a test of it had gone blind. Until it is accepted again the hold on new assignments stands, and by the owner's words nothing of 0.2 joins `main`. The two jobs of DEC-063 and this repair go on; what DEC-063 says of K15a was about D-124 alone. (DP13, DP17)
+*Corrected the same evening:* K15a, one of the nine, is reopened by [D-130](../kernel-plan/DEFECTS.md): a test of it had gone blind. Until it is accepted again the hold on new assignments stands, and by the owner's words nothing of 0.2 joins `main`. The two jobs of DEC-068 and this repair go on; what DEC-068 says of K15a was about D-124 alone. (DP13, DP17)
 
 **DEC-066 · 2 January 2027 · Two joins after D-130 to D-132.** Authority: the coordinator, by the master roadmap (DEC-050), after the conformity checker's answer. Asked: in which order the missing tests of K05.1a, K06a, K06c, K08a, K08b and K15a reach `main`, with no proof left out and no run made twice.
 
@@ -683,6 +684,25 @@ Reconsider if a count finds a fault that only these two files notice and that ca
 - **Join A2 may carry the accepted rows of join A to `main`:** their tests are there already. DEC-066 allowed them to wait for B; it didn't forbid them to come sooner.
 
 Replaces: in DEC-066, that D-129 stays out of the next wheel of 0.1. Review: when 0.1 is qualified again.
+
+**DEC-068 · 1 January 2027 · Two jobs of 0.2 may be prepared before K08b is accepted (widens DEC-028, point 1, and DEC-040 for these two only).** Authority: the owner's direction of 1 January 2027 that 0.2 is prepared in parallel; the coordinator, by the master roadmap (DEC-050). The conformity check at dispatch asked for it in writing.
+
+- **Which:** the repair of D-124 in K15a with the agreed sentences in the papers, and the release tooling of 0.2. The outside consumer was open already (DEC-040).
+- **How:** each on a branch and in a folder of its own, from K08b's `2eb9dab`, marked provisional, with an independent prediction of the tests before the code, a reviewer who built none of it, and files that no other job changes. Nothing joins or relies on them until K08b is accepted; then each is reconciled with the accepted revision. What doesn't fit is thrown away with its branch. (ROADMAP, Contract-ready; DP11, DP33)
+- **Access and K08b go first:** their builders, reviewers and computing time aren't taken. No replay of these two jobs runs beside one of theirs. (DP08)
+- **K15a stays accepted.** D-124 is wording (P4), and no accepted row stands on it. For the changed file it needs its changed expectations judged by somebody else, its known and generated faults again, a review and the hosted run, before the candidate of 0.2. (DP13, DP17)
+
+No other new assignment starts by this. Commits, messages and pages before 2 January's merge call this decision DEC-063, the number that the owner's decision has.
+
+**DEC-069 · 2 January 2027 · How DEC-063 is applied to Core 0.1 and the two joins.** Authority: the coordinator, by the master roadmap (DEC-050), under the owner's DEC-063.
+
+- **Core 0.1 is treated as past three broad rounds.** The recurring cause is named and decided in DEC-067: the program met input that its own steps choke on, and no table said beforehand what comes out. D-130 to D-132 had a second cause, tests that couldn't see a question being asked; that is now counted in shared helpers.
+- **The reviews that are left are targeted.** Scope: the repair of D-133 and D-134, the accepted rows that stand on it, the tests and sentences changed since `a59f791`, and the seven lines of 0.1 on the new wheel. What was proven on `a59f791` and hasn't changed is reused and named as such. (DP17)
+- **They close when** each answer of the table of D-133 holds on the built wheel, the count of DEC-038 on the new tree leaves no fault unnoticed or unexplained, and the seven lines are met. No new broad search for hostile input holds 0.1 up. (DP19)
+- **A material fault that somebody does find still counts,** in any round, and holds the claims it touches. (DP13)
+- **Reports** give the accepted rows over the whole queue at a named revision, with first acceptances, reopened and reaccepted rows apart, and faults of the program apart from faults of tests and papers. Reaccepted rows aren't called new progress.
+
+Review: when 0.1 is qualified.
 
 ## Recording a material choice
 
