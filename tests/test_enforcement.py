@@ -150,7 +150,10 @@ def _passing_over(
     printed = io.StringIO()
     with contextlib.redirect_stdout(printed):
         said = outside.prove(made, None, modules)
-    return proved, [*printed.getvalue().splitlines(), said.splitlines()[0]]
+    # All that is said, but for the two hashes; the last line is what check.py shows.
+    ours = ("wheel ", "installed ")
+    shown = [one for one in said.splitlines() if not one.startswith(ours)]
+    return proved, [*printed.getvalue().splitlines(), *shown]
 
 
 _ALL = tuple(architecture.UNITS)
@@ -189,7 +192,9 @@ def test_a_package_is_passed_over_only_if_the_release_lacks_what_it_needs(
 ) -> None:
     got = _passing_over(monkeypatch, tmp_path, modules)
     said = f"{len(proved)} packages from outside; ours stayed the same"
-    assert got == (proved, [*passed_over, said])
+    names = ", ".join(one.partition(":")[0] for one in passed_over)
+    last = [f"not proved: {names}"] if passed_over else []
+    assert got == (proved, [*passed_over, said, *last])
 
 
 def test_a_listed_module_that_is_none_of_ours_stops_the_run(

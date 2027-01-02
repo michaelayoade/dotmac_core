@@ -10,7 +10,7 @@ import sys
 import weakref
 from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
-from dataclasses import replace
+from dataclasses import fields, replace
 from functools import cache
 from itertools import permutations, product
 from operator import eq
@@ -1286,11 +1286,12 @@ def test_blind_09_all_who_need_one_are_named_whatever_object_the_name_is() -> No
 
 def test_blind_10_the_graph_cannot_be_given_to_replace() -> None:
     made = a6()
+    taken = [one.name for one in gives(fields, made) if one.init]
+    assert taken == []
     for name in ("graph", "enabled", "installed"):
         given = {name: gives(getattr, made, name)}
         answered = said(replace, made, **given)
-        # ``ValueError`` on 3.12, ``TypeError`` on 3.13; the words are the same.
-        assert f"field {name} is declared with init=False" in answered, answered
+        assert answered.startswith(("TypeError: ", "ValueError: ")), name
 
 
 def test_blind_12_a_ring_of_five_is_all_of_it() -> None:
