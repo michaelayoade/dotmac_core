@@ -1,13 +1,12 @@
 """Build the wheel of Core 0.2 once, and judge that very file.
 
 ``docs/releases/0.2.md``, lines 3 to 5 of "Ready when". Run per candidate only;
-this is no part of the gate. First fill the cache, for both Pythons: the tools have
-files of their own for each, and Pyright fetches a part when it first runs. What
-comes after works offline.
+this is no part of the gate. First fill the cache, for both Pythons: some of the
+locked tools have files of their own for each. What comes after works offline.
 
     for python in 3.12.15 3.13; do
         uv run --isolated --locked --only-group dev --only-group release \
-            --python $python python -m pyright --version
+            --python $python python --version
     done
     uv run --offline --isolated --locked --only-group release \
         --python 3.12.15 python tools/release.py build <folder>
