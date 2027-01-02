@@ -747,6 +747,16 @@ Reconsider when the first extracted component has gone through all steps: what e
 
 Reconsider when the first operation has gone through two callers with the shared table.
 
+**DEC-073 · 2 January 2027 · App administration, configuration and the integrator are three areas with their own boundaries.** Authority: the owner's direction in this session: [app administration and integrator](../../ROADMAP.md#app-administration-and-integrator).
+
+- **What the owner set:** the three areas with their responsibilities and boundaries; technical host configuration, provider connections and business policy kept apart, without one catch-all settings module; e-mail as a channel with the integrator, as identity or contact detail with that data, templates and triggers with the capability; the six journeys; connection management shared, each provider adapter qualified separately.
+- **The coordinator's additions, open to the owner's correction:** the acceptance evidence written out per journey and the Kernel rows each waits for; installing as the operator's step and enabling as the administrator's, as the [lifecycle](../product-line/LIFECYCLE.md) already has it; a connection stays a draft until its check passes; "unknown" as a delivery state of its own; the made-up provider; consent with the contact data; and the integrator as an optional module that a product may also run on its own.
+- **Scope:** no product, screen, connector or Kernel row is opened or changed, and nothing accepted is reopened. The inventory of existing applications stays outside this repository.
+
+(CP01, CP03, CP05, CP07, CP09, DP06, DP07, DP25)
+
+Reconsider when the first connection has gone through all six journeys with the made-up provider, or when an owner of a setting can't be named.
+
 ## Recording a material choice
 
 The coordinator adds an entry when a decision affects multiple assignments, changes a shared contract or priority, introduces significant cost or risk, or needs an authorised decision. Link an existing decision record instead of repeating it. Give new entries the next unused DEC number. Preserve earlier entries and cross-link superseding decisions. Record a pending recommendation as pending. Do not treat it as permission to proceed.

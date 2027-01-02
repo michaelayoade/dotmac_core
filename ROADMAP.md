@@ -110,7 +110,7 @@ Scale the record to the risk (DP18): a few lines for one button, more for a jour
 | Maps and geospatial | Shared frame; provider and geographic behaviour with the capability |
 | Scheduling and planning | Shared patterns where useful; rules with the capability |
 | Collaboration and communication | Generic presentation; meaning and delivery with the capability or the integrator |
-| Administration and setup | Capability and host screens from shared controls |
+| Administration and setup | Capability and host screens from shared controls; see [app administration and integrator](#app-administration-and-integrator) |
 
 A family is a checklist for the inventory, not an order to fill it. Each catalogued asset records: its contract, states and variants, owner and destination, source and version, gallery entry, browser evidence, readiness, and the journeys that use it, if any. For each, also: accessibility, responsive behaviour, language and format, privacy, performance, and whether user evaluation is open. A component only renders the action or the outcome that it receives.
 
@@ -191,6 +191,60 @@ Rules for all of them:
 **Common assets are qualified ahead of a journey,** as in the [asset catalogue](#asset-catalogue): the generic pieces that exist and that more than one consumer needs, such as the error form, paging, exit codes, secure storage or a preview. Each one has an owner, its source and version, a written contract, the proof of its profile, a readiness and the consumers it serves. **Nothing is made on speculation:** a piece without two consumers, existing or assigned, is recorded in the inventory and stays where it is until a second one needs it. A piece that stands on an unfinished operation waits with it; one that needs no operation doesn't.
 
 **What may start now:** the inventory of existing pieces, the contracts above, and qualifying the common assets that need no unfinished operation. **What waits:** an adapter that needs an operation which isn't public and qualified yet waits for that contract (P4, P5.3). It builds no rule, query or write of its own meanwhile.
+
+## App administration and integrator
+
+Three composable areas that every product needs, each with its own boundary. They follow [module design](#module-design-and-thin-adapters), [caller composability](#caller-composability) and [interface assets and browser proof](#interface-assets-and-browser-proof). [DEC-073](docs/engineering/DECISIONS.md) records this section. It opens no product, screen or connector by itself.
+
+| Area | Shared responsibility | Boundary |
+|---|---|---|
+| **App administration** | Application shell, organisation and workspace context, module catalogue and selection, users, grants, shared settings, audit, setup journeys | Host and Kernel contracts supply which modules are available and who has authority. A screen can't grant a right or activate a module by itself |
+| **Configuration** | Clear screens and a contract for each kind of setting | Three kinds, kept apart (below). Capability operations own business settings. There is no catch-all "Settings" module |
+| **Integrator** | Optional connections to providers: credentials by protected reference, connection check, webhook setup, channel configuration, delivery status, retry and reconciliation | Provider adapters stay optional. The capability owns the business meaning, when to send and what the message says. The integrator supplies and manages the external channel |
+
+### Three kinds of configuration
+
+| Kind | Examples | Owner, and who changes it | Rule |
+|---|---|---|---|
+| **Technical host configuration** | Installed modules and versions, storage, addresses, limits of the installation | The host; its operator, through the [production lifecycle](docs/product-line/LIFECYCLE.md) | An administration screen may show it. It never changes it |
+| **Provider connection** | Which provider, account, sender, webhook, the reference to its credential | The integrator; an administrator with the right for it | The value of a credential is entered or replaced, never shown again, and appears in no log, audit entry, export or receipt |
+| **Business policy** | Rates, deadlines, limits, who must approve, whether a notice is sent | The capability; the customer's administrator, through its operations ([settings](docs/domain-plan/SETTINGS.md)) | Scoped, dated and versioned (CP01, CP08) |
+
+A shared settings screen may bring these together for the person. Each part is still read and written by its owner's operation, and says who owns it. A setting without a named owner isn't added.
+
+### Where each part of sending belongs
+
+| Part | Belongs to |
+|---|---|
+| An e-mail address or phone number as somebody's identity or contact detail, and consent to use it | Identity or contact data |
+| Trigger, recipient, template and content, such as an invoice or a service notice | The capability that owns the task |
+| Sending through a provider, attempts, delivery status, bounces | The integrator |
+| What an outcome means, such as "invoice sent" or "customer warned" | The capability, from the status that the integrator reports |
+
+The capability asks for a channel through a small contract of its own and knows no provider. The integrator knows no invoice, ticket or notice. Nothing is sent before the business change is committed.
+
+### Journeys and acceptance evidence
+
+Each journey gets its [map](#journey-to-screen-map) before its first screen, and works without a screen first.
+
+| Journey | It's accepted when | It waits for |
+|---|---|---|
+| **Install or enable a module** | Absent, installed and enabled are shown as three different things. Installing is the operator's step; enabling and disabling go through the authorised operation. A missing requirement is refused with its name, and nothing is half enabled. After disabling, its operations are gone for every caller, while records and pending work survive and return | K19a–c |
+| **Configure and verify a connection** | A connection is a draft until its check passes. The check has no business effect and says what it did prove: reachable, signed in, allowed to send. A wrong credential, a wrong account and an unreachable provider give different answers. A test message goes only to an address the administrator names | K16d; an adapter |
+| **Grant and revoke access** | The person sees what the grant allows before giving it. Nobody gives more than they hold, or gives themselves more. Revoking works at the next operation, for every caller, in open sessions and for work that is waiting. The last administrator can't be removed | K13c; K12d for recovery |
+| **Handle a failed delivery** | Pending, sent, failed and **unknown** are kept apart. Retry is bounded and uses the same identity. Unknown is settled with the provider before anything is sent again. Someone with the right sees what failed, why, and what can be done; the business record was never lost or changed by it | K18c; an adapter |
+| **Rotate or remove a connection** | The new credential is checked before the old one stops, and no message is lost or doubled meanwhile. Removal first shows which capabilities use the connection and what happens to waiting messages. Afterwards the credential is gone here, its withdrawal at the provider is done or named as open, and the history stays readable | K18c; an adapter |
+| **Work without a connector** | The product installs, starts and completes its journeys with no connector package present. A capability that wanted to send says "not sent: no channel", as its policy decides, and never reports it as sent. Adding the connector later needs no change to the capability | K19d |
+
+For all six: every change has an audit entry with who, what, from and to, without secrets; one tenant's administrator sees and changes nothing of another tenant; a repeat does nothing twice; and the outcome is the same from a screen, the API or the command line.
+
+### What is shared and what is qualified separately
+
+- **Shared:** the screens and contracts to manage connections, the delivery status and its handling, and the generic parts of administration. They're tried with a made-up provider that can refuse, be slow, lose its answer and report twice.
+- **Each provider adapter on its own:** its package, version, licence and update owner ([two library gates](#existing-asset-and-evidence-assessment)), the same connector test set, and a check against the provider's own test environment. Without that check its readiness says "provider: unverified".
+- **The integrator is itself optional** and composed like any module. Kernel has none of it. Whether it also runs as an application of its own is chosen per product at P5, without another contract.
+
+**What may start now:** the inventory of existing administration, settings and connection pieces; the journey maps; the contracts; and the generic screen parts through the [asset catalogue](#asset-catalogue). **What waits:** everything that needs an operation named in the last column of the journeys.
 
 ## Principles of composability
 
@@ -471,7 +525,7 @@ Apply the [recovery priority](#formal-acceptance-first) before using P4 authorit
 |---|---|---|
 | P5.1 · Select one journey | Owner chooses a product, intended users and a bounded outcome | Review the family boundary and approved member selections. Map every step, fact, denial and correction to a qualified capability or a named gap. Set measurable performance and recovery targets before implementation. |
 | P5.2 · Assemble headlessly | Required P4 contracts and policies are qualified and the journey is assigned | Validate the member selection, pin the plan, install, configure, migrate, grant minimum access, execute the complete journey, verify effects, upgrade, restore and repeat. Demonstrate that an unused module can be absent. |
-| P5.3 · Add callers individually | The headless journey passes and a caller has a concrete need | Apply [caller composability](#caller-composability) to every caller, and [interface assets and browser proof](#interface-assets-and-browser-proof) to each web screen. Web, API, mobile, import/export, worker, CLI and AI each reuse the same authorised operations where applicable. For mobile/API, declare supported client/server version pairs and prove compatibility. For mobile, also prove distribution/update, retirement, lost-device and local-data protections. Compare values, refusals, visible fields, state, audit and events. Test retries and delivery failures. Grant no extra authority to automation. Offline behavior remains optional and needs its own scope and evidence. |
+| P5.3 · Add callers individually | The headless journey passes and a caller has a concrete need | Apply [caller composability](#caller-composability) to every caller, and [interface assets and browser proof](#interface-assets-and-browser-proof) to each web screen. Administration, settings and provider connections follow [app administration and integrator](#app-administration-and-integrator). Web, API, mobile, import/export, worker, CLI and AI each reuse the same authorised operations where applicable. For mobile/API, declare supported client/server version pairs and prove compatibility. For mobile, also prove distribution/update, retirement, lost-device and local-data protections. Compare values, refusals, visible fields, state, audit and events. Test retries and delivery failures. Grant no extra authority to automation. Offline behavior remains optional and needs its own scope and evidence. |
 | P5.4 · Release decision | A specific release is requested | Verify the member receipt and family test results, protected hosted checks, artifact provenance, operational monitoring, measured targets, rollback and independent approval. Any migration needs its own reconciliation, preview, guarded switch and recovery plan. |
 
 No product order is implied. Existing deployments and data stay untouched. A deferred caller has no acceptance claim.
