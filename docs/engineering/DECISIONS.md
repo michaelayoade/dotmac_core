@@ -604,9 +604,10 @@ Apply these as mandatory pass/fail criteria in Gate 2 and at every later depende
 
 - **Qualified: commit `a59f791`, wheel `c79da7af854e5d06c4e8ffeca11e70042d865ff27a06b21b706826ac3f576291`.** All seven lines are met for that one commit and digest. `main` may move on; a repair of 0.1 starts from its commit. (DP13, DP17, DP32)
 - **Suspended, 2 January 2027.** K05.1a is reopened by [D-131](../kernel-plan/DEFECTS.md): a promise of 0.1 had no test that proves it. No fault in the program or in the wheel was found. Line 1 of the seven no longer holds, so 0.1 isn't qualified until the test is in, its row is accepted again and all seven lines have been looked at again on the new commit. Nothing of 0.2 joins `main` before that, by the owner's words. (DP13, DP17)
+- **Qualified again, 2 January 2027: commit `38c6dd5`, wheel `b2d6b9587ada6edb88792a5fbd737cd31b4281a9c414d4ada2f56d3755cc020b`.** After the suspension D-133, D-134 and D-135 were found and repaired too. All seven lines are met anew for this one commit and digest, and the conformity checker has nothing more to ask. It holds once it is recorded on the pushed `work/coordinator` (DEC-066), which replaces "with the merge of the pull request" above. The wheel `c79da7af…` is discarded. Join B may now merge when its own proof is complete. (DP13, DP17, DP32, DP36)
 - **Nothing is published by it.** The place, the name, the account, the question of the rights and a tried way to upload and withdraw stay the owner's. (DP36)
 - **Line 6 means private addresses.** The address of the public source repository may stand on the start page. (DP37)
-- **0.2 may join `main` once each of its rows is accepted,** as the owner said on 1 January: "Join or qualify 0.2 only after Core 0.1 is qualified and every 0.2 row is accepted." Only K08b isn't yet; it is accepted on its branch first. Then K07b joins, then K08b, each in a pull request of its own. 0.2 qualifies when its consumer demonstrates it; then its definition, consumer and wheel. (DEC-036, DEC-040, DP39)
+- **0.2 may join `main` once each of its rows is accepted,** as the owner said on 1 January: "Join or qualify 0.2 only after Core 0.1 is qualified and every 0.2 row is accepted." K08b and K15a aren't yet; they join with K07b as join B (DEC-066). 0.2 qualifies when its consumer demonstrates it; then its definition, consumer and wheel. (DEC-036, DEC-040, DP39)
 - **Access (K11a, K11b) joins after 0.2 is qualified** (DEC-057), with the fault tool in five parts (DEC-059); K12a after that (DEC-041).
 - **K19a and K19b stay papers until K11a and K11b are accepted again** (DEC-028, 1). Their papers get the independent reading meanwhile. K17a stays paused. (DP08, DP11)
 
@@ -683,7 +684,7 @@ Reconsider if a count finds a fault that only these two files notice and that ca
 - **How TRUST.md's first row is read:** as about what is given, not about a fault in the program's own mapping. K04 has always said that what such a mapping raises is its own. It's the coordinator's reading; the page is the owner's, who has been told and hasn't confirmed it.
 - **Join A2 may carry the accepted rows of join A to `main`:** their tests are there already. DEC-066 allowed them to wait for B; it didn't forbid them to come sooner.
 
-Replaces: in DEC-066, that D-129 stays out of the next wheel of 0.1. Review: when 0.1 is qualified again.
+Replaces: in DEC-066, that D-129 stays out of the next wheel of 0.1. Reviewed 2 January 2027, with 0.1 qualified again: it stands.
 
 **DEC-068 · 1 January 2027 · Two jobs of 0.2 may be prepared before K08b is accepted (widens DEC-028, point 1, and DEC-040 for these two only).** Authority: the owner's direction of 1 January 2027 that 0.2 is prepared in parallel; the coordinator, by the master roadmap (DEC-050). The conformity check at dispatch asked for it in writing.
 
@@ -702,7 +703,7 @@ No other new assignment starts by this. Commits, messages and pages before 2 Jan
 - **A material fault that somebody does find still counts,** in any round, and holds the claims it touches. (DP13)
 - **Reports** give the accepted rows over the whole queue at a named revision, with first acceptances, reopened and reaccepted rows apart, and faults of the program apart from faults of tests and papers. Reaccepted rows aren't called new progress.
 
-Review: when 0.1 is qualified.
+Reviewed 2 January 2027, with 0.1 qualified again: it stands, for the joins too. The targeted reviews found D-135, which a green run with every generated fault noticed had passed.
 
 **DEC-070 · 2 January 2027 · pytest stays; the design of the proof gets better.** Authority: the owner's assessment in this session; the coordinator applies it by the master roadmap (DEC-050). Cause: D-130, D-131, D-132 and D-135. Every line was covered and every generated fault noticed, and still a likely mistake passed, because no case asked for it.
 
