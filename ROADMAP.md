@@ -67,7 +67,7 @@ A shared "Approve" button doesn't decide what approval means and grants no right
 |---|---|---|
 | Design process | Follow the [five steps](#design-with-the-people-who-use-it) below. | The record of each step. Evaluation by real people counts only when it took place. |
 | Component gallery | A small gallery shows each extracted component in each of its states, with synthetic data only: empty, filled, refused, no right, loading, failed, long text and narrow screen where they apply. Extend an existing gallery before making another (DP06). | A reviewer can open each state in a browser without the application, a database or an account. |
-| Browser behaviour | Test what only a browser shows: forms, navigation, partial updates, page scripts, keyboard use and responsive layouts. Reuse the existing browser scripts and gallery; build no parallel browser framework. Where nothing exists to reuse, use [Playwright](https://playwright.dev/python/docs/intro?fw-lang=python) from the test runner that is already there. Start in one engine, then cover Chromium, Firefox and WebKit for what a product supports. Keep the tests of HTTP answers and HTML; neither replaces the other. | An assertion in a real browser on the exact candidate. In the CI job that owns these checks a working browser is itself a required check: without one the job fails. Anywhere else a skipped run is reported as **unverified**, never as passed (DP34). |
+| Browser behaviour | Test what only a browser shows: forms, navigation, partial updates, page scripts, keyboard use and responsive layouts. Reuse the existing browser scripts and gallery; build no parallel browser framework. Where nothing exists to reuse, use [Playwright](https://playwright.dev/python/docs/intro?fw-lang=python) from the test runner that is already there. Start in one engine, then cover Chromium, Firefox and WebKit for what a product supports. Keep the tests of HTTP answers and HTML; neither replaces the other. This is for web screens. Where a native mobile interface is chosen, its own assignment names the simulators and real devices, the system versions and the platform's accessibility checks; a browser run proves nothing about it. | An assertion in a real browser on the exact candidate. In the CI job that owns these checks a working browser is itself a required check: without one the job fails. Anywhere else a skipped run is reported as **unverified**, never as passed (DP34). |
 | Accessibility | The target is [WCAG 2.2](https://www.w3.org/TR/WCAG22/) level AA. Run automated checks, for example with axe-core, on each gallery state. Keep a review by a person with the keyboard and with assistive technology. | Both. A tool alone can't decide whether a page is accessible ([W3C](https://www.w3.org/WAI/test-evaluate/)). |
 | Visual comparison | Compare [screenshots](https://playwright.dev/docs/test-snapshots) only where a visual fault would matter. Pin browser, fonts and rendering environment. | A reviewed difference. A new reference picture is a changed expectation and gets an independent look. |
 
@@ -95,9 +95,22 @@ Scale the record to the risk (DP18): a few lines for one button, more for a jour
 
 | Journey step | Page or screen | Operation | Visible states | Components | Browser checks |
 |---|---|---|---|---|---|
-| What the person wants to get done here | The screen, and why this step needs one: new, or the same as the step before | The public operation that reads or decides, or a named gap | Allowed, refused, failed and recovered, each with what the person sees and can do next | Each one marked shared, capability-owned or product composition | The check that proves the row, or "unverified" |
+| What the person wants to get done here | The screen, and why this step needs one: new, or the same as the step before | The public operation that reads or decides, or a named gap | Allowed, refused, failed and recovered, each with what the person sees and can do next | Each one marked shared, capability-owned or product composition, with its readiness | The check that proves the row, or "unverified" |
 
 Below the table stands the order of the screens and their number. **The number follows from the task;** it's no target in itself. A screen without a step goes, and so does a step without an operation or a named gap.
+
+**Readiness of each component,** so that it's known before building whether the needed parts are there:
+
+| Readiness | It means | The map names |
+|---|---|---|
+| Qualified and reusable | Its contract, gallery states and browser checks passed on the version this journey installs | The evidence, with version and date |
+| Exists, needs assessment | It's there, but its contract or evidence is missing, older than the version, or unverified | Who assesses it, and what would settle it |
+| Needs extraction or adaptation | It works in one place, or knows something that belongs to a capability | The source, what has to change, owner and next step |
+| New gap | Nothing usable exists | Owner, next step, and which steps of the journey wait for it |
+
+A component is never qualified because it's in use. The first screen starts when the components it needs are qualified, or when the map names the gap and the screen is built without it. The readiness is renewed when a component or its version changes.
+
+**The whole journey runs in a browser once its screens are composed:** from arriving to knowing that it counted, and through at least one refusal, one failure and one recovery, on the composed product with its installed versions. Checks of single components and screens don't replace it, and it doesn't replace them.
 
 The same record answers these points, each with a check or "not applicable, because …":
 
