@@ -307,3 +307,6 @@ Kept outside the repository: `planted.py`, SHA-256 `93778b2855641387da5eba16d096
 `8b5e6261f28e6917a9b15ba4080e7513aaac17002d5df2cefd9722a9e0098148`; `timing.py`, `2dd28dcfe3d317d1d55baf5a310440f15521f1b8c23e4b6f6f2baae83c2f2095`.
 
 Not done here: the generated faults in full, a run on GitHub, an independent review.
+
+**The 14 checks without faults,** on `a0a609d`, on 3.12.15 and then on 3.13.16: all pass, 100% coverage; 5032 and 5038
+unit tests.
