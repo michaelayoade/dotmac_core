@@ -51,6 +51,16 @@ At the applicable stage, require headless public-consumer proof, capability and 
 
 Applies when existing UI is assessed or extracted, and to each authorised P5 caller. [DEC-071](docs/engineering/DECISIONS.md) records it. It opens no screen work, product or caller by itself.
 
+**Reuse the presentation and the interaction pattern; each capability keeps its meaning and its authority.** What is extracted are primitives and patterns: buttons, forms, tables, notices, empty and error states, navigation. No generic component holds a product's rules (CP03, CP04).
+
+| Who | Supplies |
+|---|---|
+| Shared component | Appearance, keyboard behaviour, disabled and loading states, accessibility. It knows no record, right, state or amount. |
+| Capability or screen | The label, the action, and what the operation said is allowed or refused. |
+| Operation behind it | The decision. It authorises and performs, whatever the page showed. |
+
+A shared "Approve" button doesn't decide what approval means and grants no right. Challenge each extraction with two capabilities that use it for different things: if the component has to change or to know which one it serves, a rule has leaked into it. Each extracted unit has a clear contract and its own browser checks; products compose it where it fits.
+
 **Extract one component at a time.** Take one existing component, show it in the gallery, test its real browser states, then connect it to the application flow through the public operation. Finish each step before the next component starts.
 
 | Practice | Rule | What counts as proof |
