@@ -790,6 +790,15 @@ Reconsider when the design has checked both standards, or when a journey needs s
 
 Authority: DEC-008, DEC-012. Principles: CP02, CP04, CP10, DP03, DP13. Reconsider at the design of K16a and K13c.
 
+**DEC-076 · 2 January 2027 · One table says which work may start; the recovery of DEC-028 has ended.** Problem: the sections on callers, interface and identity let inventories and generic assets start, while the recovery rule still allowed only the definition and consumer of Core 0.1. The owner asked for one reading.
+
+- **Facts:** DEC-028 stopped new assignments until its nine rows were accepted again. They are: seven on `main`, with K15a accepted again after D-130, and K11a and K11b on their branch. Its condition, and that of the later correction about K15a, is met. Core 0.1 is qualified internally, all rows of 0.2 are accepted, and `main` at `deece54` passed its own full run.
+- **Decided:** [work authorised now](../../ROADMAP.md#work-authorised-now) is the only place that says what may start. The recovery limits are taken out of the roadmap, the release plan, the agents' instructions and the engineering guide. What DEC-028 and DEC-030 to DEC-035 say of evidence, samples and reacceptance stays.
+- **Order:** Core 0.2 first, then the Kernel queue. Shared interface and caller assets go on beside them, with capacity of their own, and give way when they would take it from Core.
+- **Unchanged:** the domain discoveries found no need for a library, so none starts without a real consumer. P4.1's contract is reviewed; P4.2 waits for K19b. Product, publication, release and existing applications stay with the owner.
+
+Authority: the owner's request in this session, DEC-008. Principles: DP08, DP17, DP25, DP33, DP34, DP39. Changes the limits of DEC-028 and DEC-036 on new assignments. Reconsider with each accepted row, qualified set or decision of the owner.
+
 ## Recording a material choice
 
 The coordinator adds an entry when a decision affects multiple assignments, changes a shared contract or priority, introduces significant cost or risk, or needs an authorised decision. Link an existing decision record instead of repeating it. Give new entries the next unused DEC number. Preserve earlier entries and cross-link superseding decisions. Record a pending recommendation as pending. Do not treat it as permission to proceed.
