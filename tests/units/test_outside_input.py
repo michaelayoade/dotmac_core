@@ -816,3 +816,123 @@ def test_what_is_no_exception_goes_through(
     make: Callable[[], BaseException], given: Callable[[BaseException], object]
 ) -> None:
     comes_out(given, make())
+
+
+# ---- found by the review of the repair
+
+
+@pytest.mark.parametrize("raised", [KeyError, OSError])
+def test_g4_any_exception_while_it_is_asked_what_it_is(
+    raised: type[Exception],
+) -> None:
+    assert answer(_says_class(raised)) == W
+
+
+class Part(dict[object, object]):
+    """A part of a value, to which a weak reference can be made."""
+
+
+def living_part() -> object:
+    one = Part()
+    _KEPT.append(one)
+    return weakref.proxy(one)
+
+
+@dataclass(frozen=True)
+class AnswersGone(BoxField):
+    """Answers with a new value, whose part is gone."""
+
+    @override
+    def validate(self, value: object) -> Accepted[Box] | Rejected[object]:
+        if type(value) is not Box:
+            return absence(value)
+        gone = Box(dead_proxy())
+        return Accepted(Box(gone) if type(value.held) is Box else gone)
+
+
+@pytest.mark.parametrize("deep", [False, True], ids=["a part", "deeper"])
+def test_p3_an_answer_with_something_gone_inside_is_another_value(
+    *, deep: bool
+) -> None:
+    good = Box(Box(living_part())) if deep else Box(living_part())
+    kind = AnswersGone()
+    found = gives(problems, kind, good=(good,), wrong=("x",))
+    told = gives(lambda: "good value 1: changed" in found)
+    assert told
+
+
+@dataclass(frozen=True)
+class Gone:
+    raises: ClassVar[type[BaseException]] = ReferenceError
+
+    @override
+    def __eq__(self, other: object) -> bool:
+        raise self.raises
+
+    __hash__ = object.__hash__
+
+
+@dataclass(frozen=True, eq=False)
+class Interrupted(Gone):
+    raises: ClassVar[type[BaseException]] = KeyboardInterrupt
+
+
+@dataclass(frozen=True)
+class FaultField(CarelessField):
+    fault: type[Gone] = Gone
+
+    @override
+    def validate(self, value: object) -> Accepted[str] | Rejected[object]:
+        if type(value) is str:
+            return Accepted(value)
+        return Rejected((self.fault(),))
+
+
+def test_p4_a_fault_that_raises_reference_error_when_compared() -> None:
+    found = gives(problems, FaultField(), good=("a",), wrong=(1,))
+    told = gives(lambda: "nothing given: IsMissing is expected" in found)
+    assert told
+
+
+def test_p5_an_interrupt_from_a_comparison_comes_out() -> None:
+    call = partial(problems, FaultField(Interrupted), good=("a",), wrong=(1,))
+    got: BaseException | None = None
+    try:
+        call()
+    except BaseException as raised:  # noqa: BLE001  # its class is asserted
+        got = raised
+    assert type(got) is KeyboardInterrupt
+
+
+@dataclass(frozen=True)
+class Reads:
+    held: Part
+
+    def __post_init__(self) -> None:
+        len(self.held)
+
+
+@dataclass(frozen=True)
+class ReadsField(FieldType[Reads, object]):
+    @property
+    @override
+    def value_type(self) -> type[Reads]:
+        return Reads
+
+    @override
+    def validate(self, value: object) -> Accepted[Reads] | Rejected[object]:
+        return Accepted(value) if type(value) is Reads else absence(value)
+
+
+def test_p6_a_class_that_reads_a_part_that_is_gone_refuses() -> None:
+    part = Part()
+    good = Reads(cast("Part", weakref.proxy(part)))
+    del part
+    gc.collect()
+    found = gives(problems, ReadsField(), good=(good,), wrong=("x",))
+    told = gives(
+        lambda: (
+            "good value 1: can't be tried with something else inside: Reads" in found
+        )
+    )
+    assert told
