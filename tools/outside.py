@@ -27,8 +27,9 @@ if TYPE_CHECKING:
 
 ROOT: Final = Path(__file__).resolve().parent.parent
 OUTSIDE: Final = ROOT / "tests" / "outside"
-#: What ``points`` and ``pairs`` import of ours.
+#: What ``points``, ``pairs`` and their ``prove.py`` import of ours.
 KINDS: Final = (
+    "conformance",
     "declared",
     "fields",
     "kinds",
@@ -39,7 +40,7 @@ KINDS: Final = (
 )
 #: Each package from outside: the tests it runs, and the modules of ours it needs.
 PACKAGES: Final = {
-    "points": (9, (*KINDS, "conformance", "integer_field")),
+    "points": (9, (*KINDS, "integer_field")),
     "pairs": (9, KINDS),
     "modules": (2, ("assembly", "module")),
 }
@@ -221,12 +222,17 @@ def prove(
     (installed,) = (made / "env").glob("lib/python*/site-packages/dotmac_core")
     run(python, "-I", "-c", LOAD, *modules, cwd=made)
     before = digest(wheel), digest(installed)
-    proved = 0
+    proved, passed_over = 0, list[str]()
     for name, (tests, needs) in PACKAGES.items():
+        # A name that is none of ours is a mistake in the list, not a smaller release.
+        unknown = [one for one in needs if f"dotmac_core.{one}" not in UNITS]
+        if unknown:
+            raise WrongError(name, f"no module of ours is {min(unknown)}")
         # By the list alone: a failed import never decides it.
         lacking = [one for one in needs if f"dotmac_core.{one}" not in modules]
         if lacking:
             print(f"{name}: not proved, no {min(lacking)} in this release")
+            passed_over.append(name)
             continue
         proved += 1
         source = made / f"source-{name}"
@@ -240,7 +246,9 @@ def prove(
         same("our package", (digest(wheel), digest(installed)), before)
     wheel_hash, installed_hash = before
     said = f"{proved} packages from outside; ours stayed the same"
-    return f"{said}\nwheel     {wheel_hash}\ninstalled {installed_hash}"
+    said = f"{said}\nwheel     {wheel_hash}\ninstalled {installed_hash}"
+    # Last: ``check.py`` shows only the last line of a check that passed.
+    return f"{said}\nnot proved: {', '.join(passed_over)}" if passed_over else said
 
 
 def main(argv: Sequence[str] = ()) -> int:
