@@ -10,9 +10,18 @@ from itertools import product
 from operator import getitem
 from typing import Any, override
 
+import pytest
 from fixed import gives, read, refuses, said
-from hostile import HELD, RAISED, Hostile, kept_nothing, shown
-from lets_in_access import ADA, NOW, Says, Stored, clock
+from hostile import HELD, OF_PYTHON, RAISED, Hostile, kept_nothing, shown
+from lets_in_access import (
+    ADA,
+    NOW,
+    Says,
+    Stored,
+    clock,
+    whole_claims,
+    whole_identity,
+)
 
 from dotmac_core.actor import (
     ActorKind,
@@ -60,24 +69,47 @@ def places(raised: Callable[[], Exception]) -> dict[str, tuple[str, Any]]:
     class FindAnswers(Stored):
         find = fail
 
+    class EndedIsReached(Stored):
+        ended = property(fail)  # type: ignore[assignment]
+
+    class EndedAnswers(Stored):
+        ended = fail
+
     return {
         "the clock": ("clock", made(time=fail)),
         "looking verify up": ("verifier", made(verifier=VerifyIsReached())),
         "calling verify": ("verifier", made(verifier=VerifyAnswers())),
         "looking find up": ("directory", made(directory=FindIsReached())),
         "calling find": ("directory", made(directory=FindAnswers())),
+        "looking ended up": ("directory", made(directory=EndedIsReached())),
+        "calling ended": ("directory", made(directory=EndedAnswers())),
     }
 
 
-def test_no_exception_of_a_host_reaches_the_caller() -> None:
+def test_no_exception_of_a_host_reaches_the_caller(
+    capfd: pytest.CaptureFixture[str], caplog: pytest.LogCaptureFixture
+) -> None:
+    classes = {one.__name__ for one in OF_PYTHON}
+    assert classes >= {"OSError", "ConnectionError", "TimeoutError", "MemoryError"}
     count = 0
     for name, raised in RAISED.items():
-        for place, (part, desk) in places(raised).items():
+        asked: list[int] = []
+
+        def counted(raised: Callable[[], Exception] = raised) -> Exception:
+            asked.append(1)  # noqa: B023  # used at once
+            return raised()
+
+        for place, (part, desk) in places(counted).items():
+            asked.clear()
             error = refuses(EntryError, desk.actor, "ada")
             kept_nothing(error, part)
+            # A part that failed isn't asked again.
+            assert len(asked) == 1, (name, place)
             count += 1
-            assert count, (name, place)
-    assert count == 9 * 5
+    assert count == len(RAISED) * 7
+    printed = capfd.readouterr()
+    leaked = HELD in f"{printed.out}{printed.err}{caplog.text}"
+    assert not leaked
 
 
 def test_the_issuer_is_asked_when_the_entry_is_made_and_never_again() -> None:
@@ -112,12 +144,17 @@ class Finds(Directory):
         self.answer = answer
 
     @override
+    def ended(self, issuer: str, evidence_id: str) -> bool:
+        return False
+
+    @override
     def find(self, issuer: str, outside_id: str) -> Any:
         return self.answer
 
 
 def good_identity(**other: object) -> Identity:
     parts: dict[str, Any] = {
+        **whole_identity(),
         "id": ADA,
         "issuer": "badges",
         "outside_id": "ada",
@@ -184,6 +221,7 @@ def test_evidence_is_handed_on_and_never_looked_into() -> None:
         record_from,
         Verified,
         {
+            **whole_claims(),
             "issuer": "badges",
             "outside_id": "ada",
             "kind": ActorKind.USER,
@@ -203,7 +241,7 @@ def test_evidence_is_handed_on_and_never_looked_into() -> None:
 def test_each_abstract_part_is_left_out_once() -> None:
     hosts: dict[type, dict[str, object]] = {
         Verifier: {"issuer": vars(Says)["issuer"], "verify": vars(Says)["verify"]},
-        Directory: {"find": vars(Stored)["find"]},
+        Directory: {"find": vars(Stored)["find"], "ended": vars(Stored)["ended"]},
     }
     count = 0
     for base, parts in hosts.items():
@@ -220,7 +258,7 @@ def test_each_abstract_part_is_left_out_once() -> None:
             refused = got.startswith("TypeError: ") and f"'{left_out}'" in got
             assert refused, (left_out, got)
             count += 1
-    assert count == 3
+    assert count == 4
 
 
 #: Empty, or only white space: no text of one line.
@@ -235,6 +273,7 @@ def test_no_text_may_be_empty_whatever_state_holds_it() -> None:
             got = said(
                 Identity,
                 **{
+                    **whole_identity(),
                     "id": ADA,
                     "issuer": "badges",
                     "outside_id": "ada",
@@ -247,6 +286,7 @@ def test_no_text_may_be_empty_whatever_state_holds_it() -> None:
             count += 1
         for name in ("issuer", "outside_id", "evidence_id"):
             claims = {
+                **whole_claims(),
                 "issuer": "badges",
                 "outside_id": "ada",
                 "kind": ActorKind.USER,
@@ -282,6 +322,7 @@ def test_what_is_stored_is_judged_the_same_in_every_state() -> None:
     count = 0
     for withdrawn, (name, (value, rule)) in product((False, True), wrong.items()):
         parts: dict[str, object] = {
+            **whole_identity(),
             "id": ADA,
             "issuer": "badges",
             "outside_id": "ada",

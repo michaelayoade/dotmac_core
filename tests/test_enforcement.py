@@ -12,6 +12,7 @@ from collections.abc import Callable, Iterator
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import FrozenInstanceError, dataclass
 from pathlib import Path
+from typing import cast
 
 import pytest
 
@@ -301,6 +302,9 @@ WRONG = MODULE.replace("= 1", "= 2")
 STOPS = "import thing\n\nassert thing.LIMIT == 1\n\n\ndef test_nothing():\n    pass\n"
 FAILS = "def test_limit():\n    import thing\n\n    assert thing.limit() == 1\n"
 PASSES = "def test_nothing():\n    pass\n"
+#: Of the module, and asks nothing of it.
+OWN_PASSES = "def test_own():\n    import thing\n"
+STOPS_NOW = "raise ValueError\n"
 NOT_RAISED = """
 import pytest
 
@@ -518,6 +522,8 @@ def _made_up(
         (units / f"test_{number}.py").write_text(text, "utf-8")
     monkeypatch.setattr(faults, "ROOT", tmp_path)
     monkeypatch.setattr(faults, "SOURCE", source)
+    # A made-up suite has no file by the names of the tree's parts: one part.
+    monkeypatch.setattr(faults, "PARTS", (("",),), raising=False)
     return source / "thing.py"
 
 
@@ -659,7 +665,7 @@ def test_a_run_may_take_what_the_same_tests_took_without_a_fault(
 def test_the_baseline_says_how_long_it_took(monkeypatch: pytest.MonkeyPatch) -> None:
     clock = iter([100.0, 117.5])
     monkeypatch.setattr(faults, "monotonic", lambda: next(clock))
-    monkeypatch.setattr(faults, "_run", lambda *_: (_report("t"), 0))
+    monkeypatch.setattr(faults, "_run", lambda *_, **__: (_report("t"), 0))
     base = faults.baseline()
     assert (base.why, base.seconds) == ("", 17.5)
     # Two runs that passed the same tests say the same, however long they took.
@@ -790,7 +796,7 @@ def test_the_baseline_wants_each_collected_test_once(
     ran: tuple[str, ...], why: str, monkeypatch: pytest.MonkeyPatch, *, stopped: bool
 ) -> None:
     report = _report(*ran, collected=2, stopped=stopped)
-    monkeypatch.setattr(faults, "_run", lambda *_: (report, 0))
+    monkeypatch.setattr(faults, "_run", lambda *_, **__: (report, 0))
     assert faults.baseline().why.endswith(why)
     assert bool(faults.baseline().why) is bool(why)
 
@@ -1143,7 +1149,7 @@ def test_a_file_that_does_not_load_still_leads_to_the_second_run(
         faulty: str,
         options: tuple[str, ...],
         seconds: int,
-        **more: frozenset[str],
+        **more: faults.Baseline,
     ) -> object:
         asked.append(options)
         return real(where, faulty, options, seconds, **more)
@@ -1366,7 +1372,8 @@ def _full(
     path: Path, faulty: str, counts: frozenset[str] = frozenset()
 ) -> tuple[list[str], faults.Seen]:
     options = faults.RUNS[-1][0]
-    ran = faults._run(path, faulty, options, 30, counts=counts)  # noqa: SLF001
+    of = faults.Baseline("", counts)
+    ran = faults._run(path, faulty, options, 30, of=of)  # noqa: SLF001
     assert ran is not None
     started = [
         str(one["test"]).removeprefix("tests/units/").partition(".py")[0]
@@ -2577,6 +2584,386 @@ def test_every_module_has_exactly_one_control(
     monkeypatch.setattr(faults, "controls", lambda: made)
     assert faults.main() == 1
     assert "not one control for every module" in capsys.readouterr().out
+
+
+def _split(monkeypatch: pytest.MonkeyPatch, *starts: str) -> None:
+    parts = tuple((start,) for start in starts)
+    monkeypatch.setattr(faults, "PARTS", parts, raising=False)
+
+
+def _made_up_parts(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, **suite: str
+) -> Path:
+    """Make test files by name, each the only file of its part, in this order."""
+    files = {f"{name}.py": text for name, text in suite.items()}
+    path = _with_files(tmp_path, monkeypatch, files)
+    _split(monkeypatch, *suite)
+    return path
+
+
+def _main_rows(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> tuple[int, str, dict[str, dict[str, object]]]:
+    """Run the tool; give its answer, what it printed and the rows of ``thing``."""
+    record = tmp_path / "record"
+    answer = faults.main(str(record))
+    rows = _rows(record) if record.exists() else []
+    kept = {
+        str(row.get("fault", "control")): row
+        for row in rows
+        if row["file"] == "thing.py"
+    }
+    return answer, capsys.readouterr().out, kept
+
+
+def _every_test_file() -> list[str]:
+    units = faults.ROOT / "tests" / "units"
+    found = {*units.rglob("test_*.py"), *units.rglob("*_test.py")}
+    return sorted(one.relative_to(faults.ROOT).as_posix() for one in found)
+
+
+def test_every_test_file_of_the_tree_is_in_exactly_one_part() -> None:
+    parts = faults.files()
+    assert len(parts) == 5
+    assert all(parts)
+    assert sorted(one for part in parts for one in part) == _every_test_file()
+
+
+def test_a_file_of_the_other_pytest_name_is_in_a_part(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _with_files(tmp_path, monkeypatch, {"test_a.py": PASSES, "b_test.py": PASSES})
+    _split(monkeypatch, "test_", "")
+    assert faults.files() == [["tests/units/test_a.py"], ["tests/units/b_test.py"]]
+
+
+def test_a_file_is_of_the_part_with_its_longest_start(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The order of the parts is that of their runs, not of who takes a file."""
+    names = ("test_a.py", "test_a_b.py", "test_c.py")
+    _with_files(tmp_path, monkeypatch, dict.fromkeys(names, PASSES))
+    _split(monkeypatch, "", "test_a", "test_a_b")
+    held = [[f"tests/units/{one}"] for one in ("test_c.py", "test_a.py", "test_a_b.py")]
+    assert faults.files() == held
+
+
+def test_a_file_in_no_part_is_no_evidence(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    _with_files(tmp_path, monkeypatch, {"test_a.py": FAILS, "test_b.py": PASSES})
+    _split(monkeypatch, "test_a")
+    assert faults.main() == 1
+    said = capsys.readouterr().out
+    assert said == "no evidence: tests/units/test_b.py is in 0 parts\n"
+
+
+def test_a_file_in_two_parts_is_no_evidence(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    _with_files(tmp_path, monkeypatch, {"test_a.py": FAILS, "test_b.py": PASSES})
+    a, b = "tests/units/test_a.py", "tests/units/test_b.py"
+    monkeypatch.setattr(faults, "files", lambda: [[a, b], [b]], raising=False)
+    assert faults.main() == 1
+    assert capsys.readouterr().out == f"no evidence: {b} is in 2 parts\n"
+
+
+def test_an_empty_part_is_no_baseline_and_never_the_whole_suite(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    _with_files(tmp_path, monkeypatch, {"test_a.py": FAILS, "test_b.py": PASSES})
+    _split(monkeypatch, "test_a", "test_z", "")
+    assert faults.main() == 1
+    said = capsys.readouterr().out
+    assert said == "no passing baseline: no test file (part 2 of 3)\n"
+
+
+def test_a_fault_that_only_the_last_part_notices_is_noticed(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    _made_up_parts(
+        tmp_path, monkeypatch, test_a=OWN_PASSES, test_b=OWN_PASSES, test_c=FAILS
+    )
+    answer, _, rows = _main_rows(tmp_path, capsys)
+    control = rows.pop("control")
+    assert answer == 0
+    assert {row["outcome"] for row in rows.values()} == {"noticed"}
+    assert {row["test"] for row in rows.values()} == {
+        "tests/units/test_c.py::test_limit"
+    }
+    # A control is clean only when all parts let it pass.
+    assert (control["outcome"], len(cast("list[object]", control["runs"]))) == (
+        "not noticed",
+        3,
+    )
+
+
+def test_a_control_that_fails_in_one_part_only_spoils_the_run(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    path = _made_up_parts(
+        tmp_path, monkeypatch, test_a=OWN_PASSES, test_b=READS_A_COMMENT
+    )
+    path.write_text("# why\n" + MODULE, "utf-8")
+    answer, said, rows = _main_rows(tmp_path, capsys)
+    control = rows["control"]
+    assert answer == 1
+    assert "no evidence: the control of thing.py: noticed" in said
+    assert control["test"] == "tests/units/test_b.py::test_reads"
+    assert len(cast("list[object]", control["runs"])) == 2
+
+
+@pytest.mark.parametrize(
+    ("first", "runs"),
+    [(OWN_PASSES, 2), (RAISES, 3)],
+    ids=["after one that passed", "after one that raised"],
+)
+def test_a_part_that_runs_too_long_is_never_noticed(
+    first: str, runs: int, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    path = _made_up_parts(
+        tmp_path, monkeypatch, test_a=first, test_b=SLOW, test_c=FAILS
+    )
+    bases = faults.baselines()
+    monkeypatch.setattr(faults, "RUNS", ((("-qx",), 5), (("-q",), 5)))
+    monkeypatch.setattr(faults, "SLOWER", 0)
+    seen = faults.outcome(path, WRONG, *bases)
+    # The third part would notice it; in neither case does a run come to it.
+    assert (seen.outcome, len(seen.runs)) == ("ran too long", runs)
+
+
+#: Of the module; with the fault its process ends, the first time or every time.
+DIES_ONCE = """
+import os
+from pathlib import Path
+
+def test_once():
+    import thing
+
+    if thing.limit() != 1:
+        seen = Path(__file__).with_name("seen_{0}")
+        first = not seen.exists()
+        seen.write_text("")
+        if first:
+            os._exit(1)
+        assert {1}
+"""
+#: Ends the run, or the process, while the file is loaded: no load failure.
+AT_LOAD = (
+    "import thing\n\nif thing.LIMIT != 1:\n    {0}\n\n\ndef test_none():\n    pass\n"
+)
+BROKE_AROUND = SETUP.replace("def test_one(one):", "def test_around(one):")
+
+
+def _of_parts(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, *suite: str
+) -> faults.Seen:
+    names = ("test_a", "test_b", "test_c")[: len(suite)]
+    files = dict(zip(names, suite, strict=True))
+    path = _made_up_parts(tmp_path, monkeypatch, **files)
+    bases = faults.baselines()
+    assert [one.why for one in bases] == [""] * len(suite)
+    return faults.outcome(path, WRONG, *bases)
+
+
+def _failed_in(part: str) -> str:
+    return f"tests/units/{part}.py::test_limit"
+
+
+# What one part breaks or hangs, no assertion of another part makes up for.
+@pytest.mark.parametrize(
+    ("suite", "expected", "runs"),
+    [
+        ((GONE, FAILS), "no report", 2),
+        ((STOPPED, FAILS), "cut short", 2),
+        ((VANISHES, FAILS), "no tests", 2),
+        ((STOPS, GONE, FAILS), "no report", 3),
+        ((DIES_ONCE.format("a", "True"), FAILS), "no report", 2),
+        ((AT_LOAD.format("raise KeyboardInterrupt"), FAILS), "cut short", 2),
+        ((AT_LOAD.format("raise SystemExit(3)"), FAILS), "cut short", 2),
+        ((AT_LOAD.format("__import__('os')._exit(1)"), FAILS), "no report", 2),
+    ],
+    ids=[
+        "its process dies",
+        "it is interrupted",
+        "its tests are gone",
+        "it dies in the second run",
+        "it dies once, then passes",
+        "it is interrupted while loading",
+        "it exits while loading",
+        "it dies while loading",
+    ],
+)
+def test_a_part_that_is_lost_is_never_overruled(
+    suite: tuple[str, ...],
+    expected: str,
+    runs: int,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    seen = _of_parts(tmp_path, monkeypatch, *suite)
+    assert (seen.outcome, len(seen.runs)) == (expected, runs)
+
+
+def test_a_part_that_dies_once_and_then_asserts_is_noticed_and_says_so(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Today's rule for one and the same fault: the second run of that part."""
+    suite = (DIES_ONCE.format("a", "False"), PASSES)
+    seen = _of_parts(tmp_path, monkeypatch, *suite)
+    assert (seen.outcome, seen.test, len(seen.runs)) == (
+        "noticed",
+        "tests/units/test_a.py::test_once",
+        2,
+    )
+    assert "| first run: no report, tests/units/test_a.py::test_once" in seen.said
+
+
+# A part that didn't load, or that raised, doesn't keep an assertion from counting:
+# today's rule, where one run of all tests goes on after a file that didn't load.
+@pytest.mark.parametrize(
+    "broken",
+    [STOPS, RAISES, BROKE_AROUND],
+    ids=["does not load", "raises", "breaks around a test"],
+)
+def test_a_part_that_fails_otherwise_does_not_stop_another_from_noticing(
+    broken: str, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    seen = _of_parts(tmp_path, monkeypatch, broken, FAILS)
+    # The quick run ends at the first part; both are then run again.
+    assert (seen.outcome, seen.test, len(seen.runs)) == (
+        "noticed",
+        _failed_in("test_b"),
+        3,
+    )
+
+
+# A run ends at the first assertion: what comes after it isn't run, as today.
+@pytest.mark.parametrize("later", [GONE, SLOW], ids=["would die", "would hang"])
+def test_a_part_after_the_one_that_notices_is_not_run(
+    later: str, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    seen = _of_parts(tmp_path, monkeypatch, FAILS, later)
+    assert (seen.outcome, len(seen.runs)) == ("noticed", 1)
+
+
+@pytest.mark.parametrize(
+    ("suite", "expected", "runs"),
+    [
+        ((RAISES, OWN_PASSES), "raised", 3),
+        ((OWN_PASSES, RAISES), "raised", 4),
+        ((STOPS, RAISES), "raised", 3),
+        ((RAISES, STOPS), "raised", 3),
+        ((STOPS, OWN_PASSES), "did not load", 3),
+        ((GONE, RAISES), "no report", 2),
+        ((RAISES, GONE), "no report", 3),
+    ],
+    ids=[
+        "raised, then passed",
+        "passed, then raised",
+        "not loaded, then raised",
+        "raised, then not loaded",
+        "not loaded, then passed",
+        "died, then raised",
+        "raised, then died",
+    ],
+)
+def test_not_noticed_only_when_every_part_lets_it_pass(
+    suite: tuple[str, str],
+    expected: str,
+    runs: int,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    path = _made_up_parts(tmp_path, monkeypatch, test_a=suite[0], test_b=suite[1])
+    seen = faults.outcome(path, WRONG, *faults.baselines())
+    assert (seen.outcome, len(seen.runs)) == (expected, runs)
+
+
+def test_the_modules_own_part_goes_first_then_the_others_in_their_order(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _made_up_parts(
+        tmp_path,
+        monkeypatch,
+        test_a=PASSES,
+        test_b="import dotmac_core.thing\n",
+        test_c=PASSES,
+        test_d_thing="import dotmac_core.thing\n",
+    )
+    target = faults.SOURCE / "dotmac_core" / "thing.py"
+    asked: list[tuple[str, int]] = []
+
+    def run(*given: object, **more: object) -> tuple[list[dict[str, object]], int]:
+        (name,) = cast("faults.Baseline", more["of"]).tests
+        asked.append((name.removeprefix("tests/units/"), cast("int", given[-1])))
+        return _report("t"), 0
+
+    monkeypatch.setattr(faults, "_run", run)
+    bases = [
+        faults.Baseline("", frozenset({"t"}), seconds, tests=(f"tests/units/{name}",))
+        for name, seconds in (
+            ("test_a.py", 20.0),
+            ("test_b.py", 1.0),
+            ("test_c.py", 10.0),
+            ("test_d_thing.py", 25.0),
+        )
+    ]
+    assert faults.outcome(target, WRONG, *bases).outcome == "not noticed"
+    # The others as they are given, which is the order of the parts, whatever
+    # their baselines took here; each run's limit is four times its own.
+    assert asked == [
+        ("test_d_thing.py", 100),
+        ("test_a.py", 80),
+        ("test_b.py", 30),
+        ("test_c.py", 40),
+    ]
+
+
+#: Of the module; with the fault its tests are gone the first time, not the second.
+GONE_ONCE = """
+from pathlib import Path
+
+import thing
+
+seen = Path(__file__).with_name("seen")
+if thing.LIMIT == 1 or seen.exists():
+
+    def test_limit():
+        assert thing.LIMIT == 1
+else:
+    seen.write_text("")
+"""
+
+
+def test_a_part_whose_tests_are_gone_once_and_then_assert_says_so(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    seen = _of_parts(tmp_path, monkeypatch, GONE_ONCE, PASSES)
+    assert (seen.outcome, len(seen.runs)) == ("noticed", 2)
+    assert "| first run: no tests" in seen.said
+
+
+def test_a_part_without_a_passing_baseline_stops_the_run_and_is_named(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    _made_up_parts(tmp_path, monkeypatch, test_a=PASSES, test_b=STOPS_NOW)
+    assert faults.main() == 1
+    said = capsys.readouterr().out
+    assert said.startswith("no passing baseline: ")
+    assert said.endswith("(part 2 of 2)\n")
 
 
 def test_a_list_without_a_fault_proves_nothing(

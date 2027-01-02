@@ -40,6 +40,8 @@ class Verified(Record):
     outside_id: Declared[str] = field(_LINE)
     kind: Declared[ActorKind] = field(ChoiceField(choices=ActorKind))
     evidence_id: Declared[str] = field(_LINE)
+    #: When the holder proved who they are, to begin this session or get this key.
+    proved_since: Declared[datetime] = field(_MOMENT)
     valid_from: Declared[datetime] = field(_MOMENT)
     valid_until: Declared[datetime] = field(_MOMENT)
 
@@ -85,6 +87,11 @@ def _check_line(setting: str, value: object) -> None:
         raise DefinitionError(setting, "must be one line of at most 512 characters")
 
 
+def _check_moment_or_none(setting: str, value: object) -> None:
+    if value is not None and isinstance(_MOMENT.validate(value), Rejected):
+        raise DefinitionError(setting, "must be a datetime in UTC, or None")
+
+
 def _check_bool(setting: str, value: object) -> None:
     # The text "false" would count as true.
     if type(value) is not bool:
@@ -122,6 +129,8 @@ class Identity:
     issuer: str
     outside_id: str
     subject_id: UUID
+    #: Proof counts only if it is later; ``None``: no such moment applies.
+    needs_proof_after: datetime | None
     withdrawn: bool
 
     def __post_init__(self) -> None:
@@ -130,6 +139,7 @@ class Identity:
         _check_line("identity.issuer", self.issuer)
         _check_line("identity.outside_id", self.outside_id)
         _check_id("identity.subject_id", self.subject_id)
+        _check_moment_or_none("identity.needs_proof_after", self.needs_proof_after)
         _check_bool("identity.withdrawn", self.withdrawn)
 
 
@@ -143,6 +153,10 @@ class Directory(ABC):
     def find(self, issuer: str, outside_id: str) -> tuple[Known, ...]:
         """Give every identity that the pair ever had, with its subject."""
 
+    @abstractmethod
+    def ended(self, issuer: str, evidence_id: str) -> bool:
+        """Say whether this session or key of the issuer was ended."""
+
 
 class Reason(Enum):
     """Why nobody is signed in: for the refusal record, not for the caller."""
@@ -154,6 +168,8 @@ class Reason(Enum):
     EXPIRED = auto()
     UNKNOWN = auto()
     WITHDRAWN = auto()
+    TOO_OLD = auto()
+    ENDED = auto()
     INACTIVE = auto()
     OTHER_KIND = auto()
 
@@ -230,6 +246,14 @@ def _found_by(answer: object) -> Verified | None:
     raise DefinitionError(setting, "must answer with a Verified")
 
 
+def _said_so(answer: object) -> bool:
+    # Nothing is read as a yes or a no.
+    if type(answer) is not bool:
+        setting = "directory"
+        raise DefinitionError(setting, "must answer ended with a bool")
+    return answer
+
+
 def _is_known(one: object) -> TypeGuard[Known]:
     return (
         is_tuple(one)
@@ -266,29 +290,44 @@ def _subject_of(found: Verified, known: tuple[Known, ...]) -> Subject | None:
     return subjects.pop() if len(subjects) == 1 else None
 
 
-def _judged(
+def _in_use(
     found: Verified, known: tuple[Known, ...]
 ) -> tuple[Identity, Subject] | Reason:
-    """Say which identity and subject act, or why nobody does."""
+    """Say which identity the evidence reaches, or why it reaches none."""
     subject = _subject_of(found, known)
     if subject is None:
         return Reason.UNKNOWN
     current = [identity for identity, _ in known if not identity.withdrawn]
     if len(current) != 1:
         return Reason.UNKNOWN if current else Reason.WITHDRAWN
+    (identity,) = current
+    wrong = _proof_for(found, identity, alone=len(known) == 1)
+    return (identity, subject) if wrong is None else wrong
+
+
+def _proof_for(found: Verified, identity: Identity, *, alone: bool) -> Reason | None:
+    """Judge the proof by the moment that the identity in use states, and it alone."""
+    moment = identity.needs_proof_after
+    # A withdrawn one may state a moment written too far ahead by mistake: it never
+    # changes, so comparing with it would shut out its pair for good.
+    if moment is None:
+        # No moment beside a withdrawn identity of the pair contradicts itself.
+        return None if alone else Reason.UNKNOWN
+    return None if moment < found.proved_since else Reason.TOO_OLD
+
+
+def _unfit(found: Verified, subject: Subject) -> Reason | None:
+    """Say why this subject doesn't act for this evidence, if it doesn't."""
     if not subject.active:
         return Reason.INACTIVE
-    if subject.kind is not found.kind:
-        return Reason.OTHER_KIND
-    (identity,) = current
-    return identity, subject
+    return None if subject.kind is found.kind else Reason.OTHER_KIND
 
 
 def _wrong_for(found: Verified, issuer: str, now: datetime) -> Reason | None:
     """Say why the evidence doesn't hold at this entry and moment, if it doesn't."""
     if found.issuer != issuer:
         return Reason.WRONG_ISSUER
-    if now < found.valid_from:
+    if now < found.valid_from or now < found.proved_since:
         return Reason.NOT_YET_VALID
     return None if now < found.valid_until else Reason.EXPIRED
 
@@ -389,14 +428,28 @@ class Entry[E]:
         wrong = _wrong_for(found, self.issuer, now)
         if wrong is not None:
             return _nobody(wrong)
+        judged = self._judged(found)
+        if isinstance(judged, Reason):
+            return _nobody(judged)
+        return Accepted(_made_by(self._mark, found, *judged))
+
+    def _judged(self, found: Verified) -> tuple[Identity, Subject] | Reason:
+        """Ask the directory, and say which identity and subject act, or why not."""
         pairs = _asked(
             lambda: self._directory.find(found.issuer, found.outside_id),
             EntryError("directory"),
         )
-        judged = _judged(found, _known_by(pairs))
-        if isinstance(judged, Reason):
-            return _nobody(judged)
-        return Accepted(_made_by(self._mark, found, *judged))
+        reached = _in_use(found, _known_by(pairs))
+        if isinstance(reached, Reason):
+            return reached
+        ended = _asked(
+            lambda: self._directory.ended(found.issuer, found.evidence_id),
+            EntryError("directory"),
+        )
+        if _said_so(ended):
+            return Reason.ENDED
+        unfit = _unfit(found, reached[1])
+        return reached if unfit is None else unfit
 
     def made(self, actor: object) -> bool:
         """Say whether this very entry made the actor."""

@@ -30,6 +30,7 @@ MEMBERS = {
         "outside_id",
         "kind",
         "evidence_id",
+        "proved_since",
         "valid_from",
         "valid_until",
     },
@@ -39,9 +40,16 @@ MEMBERS = {
     "Clock": set(),
     "Verifier": {"issuer", "verify"},
     "Subject": {"id", "kind", "active"},
-    "Identity": {"id", "issuer", "outside_id", "subject_id", "withdrawn"},
+    "Identity": {
+        "id",
+        "issuer",
+        "outside_id",
+        "subject_id",
+        "needs_proof_after",
+        "withdrawn",
+    },
     "Known": set(),
-    "Directory": {"find"},
+    "Directory": {"find", "ended"},
     "Reason": {
         "MISSING",
         "REFUSED",
@@ -50,6 +58,8 @@ MEMBERS = {
         "EXPIRED",
         "UNKNOWN",
         "WITHDRAWN",
+        "TOO_OLD",
+        "ENDED",
         "INACTIVE",
         "OTHER_KIND",
     },
@@ -70,7 +80,7 @@ HOW = {
     "Forged": "",
     "IssuedInFuture": "",
     "Subject": "*id *kind *active",
-    "Identity": "*id *issuer *outside_id *subject_id *withdrawn",
+    "Identity": "*id *issuer *outside_id *subject_id *needs_proof_after *withdrawn",
     "NotSignedIn": "reason",
     "Actor": "/seal",
     "EntryError": "part",
@@ -79,6 +89,7 @@ HOW = {
     "Entry.made": "actor",
     "Verifier.verify": "self evidence now",
     "Directory.find": "self issuer outside_id",
+    "Directory.ended": "self issuer evidence_id",
 }
 
 
@@ -88,6 +99,23 @@ def shaped(call: Callable[..., object], view: Callable[[object], object]) -> obj
     @wraps(call)
     def seen(*args: object, **kwargs: object) -> object:
         return view(call(*args, **kwargs))
+
+    return seen
+
+
+def unanswered(call: Callable[..., object]) -> object:
+    """Give a call of a base with no answer to give, with its own signature.
+
+    The paper says nothing of what the base does when it is called itself: a body
+    that answers nothing and one that raises ``NotImplementedError`` both hold.
+    """
+
+    @wraps(call)
+    def seen(*args: object, **kwargs: object) -> object:
+        try:
+            return call(*args, **kwargs)
+        except NotImplementedError:
+            return None
 
     return seen
 
@@ -125,6 +153,7 @@ def right(w: SimpleNamespace) -> dict[str, tuple[object, dict[str, object]]]:
         "issuer": "badges",
         "outside_id": "ada",
         "subject_id": subject["id"],
+        "needs_proof_after": None,
         "withdrawn": False,
     }
     host = {"verifier": Says(), "directory": Stored(), "clock": clock}
@@ -149,5 +178,9 @@ def right(w: SimpleNamespace) -> dict[str, tuple[object, dict[str, object]]]:
         "Directory.find": (
             shaped(Directory.find, as_it_is),
             {"self": Stored(), "issuer": "badges", "outside_id": "ada"},
+        ),
+        "Directory.ended": (
+            unanswered(Directory.ended),
+            {"self": Stored(), "issuer": "badges", "evidence_id": "session"},
         ),
     }
