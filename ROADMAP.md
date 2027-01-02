@@ -61,7 +61,7 @@ Applies when existing UI is assessed or extracted, and to each authorised P5 cal
 
 A shared "Approve" button doesn't decide what approval means and grants no right. Challenge each extraction with two capabilities that use it for different things: if the component has to change or to know which one it serves, a rule has leaked into it. Each extracted unit has a clear contract and its own browser checks; products compose it where it fits.
 
-**The order is fixed within each component.** Take an existing component, show it in the gallery, test its real browser states, then connect it to the application flow through the public operation. Each step is finished before the next one of that component starts. Independent components go through these steps side by side when their contracts and owners are separate and no two of them change the same files (DP14, DP30, DP33).
+**The order is fixed within each component.** Take an existing component, show it in the gallery, test its real browser states, then connect it to the application flow through the public operation. Each step is finished before the next one of that component starts; a step that waits only for a person is recorded as open and doesn't stop other work (DP33). Independent components go through these steps side by side when their contracts and owners are separate and no two of them change the same files (DP14, DP30, DP33).
 
 | Practice | Rule | What counts as proof |
 |---|---|---|
@@ -85,7 +85,7 @@ This method is ours. It is informed by [ISO 9241-210](https://www.iso.org/standa
 
 **Who decides the targets of step 2.** The designer of the assignment proposes them. QA checks, before the prototype, that each can be measured and would show a failure. For a shared component the coordinator decides, as [executive delegate](docs/engineering/README.md#executive-delegate). For a product's journey the owner decides, or the person whom the owner names as that product's product and design lead; until one is named it is the owner. The choice of product, users and journey, and accepting a target that wasn't met, stay with the owner. No target goes below a mandatory guarantee or below WCAG 2.2 AA.
 
-Scale the record to the risk (DP18): a few lines for one button, more for a journey with money, rights or people who can't ask for help. Open user evaluation doesn't hold a component whose own contract is proven. It does hold the claim that people can use it, and it stands in the release decision at P5.4.
+Scale the record to the risk (DP18): a few lines for one button, more for a journey with money, rights or people who can't ask for help. Open user evaluation doesn't hold a component whose own contract is proven. It does hold the claim that people can use it, and it stands in the release decision at P5.4. The same goes for the review by a person with the keyboard and assistive technology: without it, write "WCAG 2.2 AA: open", whatever the automated checks say. An agent can't be that person.
 
 Permission and refusal come from the capability. The browser test shows that the page passes them on: a hidden control that is called anyway is still refused, and a refusal never looks like success. Assess existing browser tests and galleries as assets first. Playwright and axe-core are tools of development, never part of Core or of an installed package; they pass the [two library gates](#existing-asset-and-evidence-assessment), with pinned versions, checked licences and an update owner.
 
