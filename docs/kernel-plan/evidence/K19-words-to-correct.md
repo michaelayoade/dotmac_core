@@ -42,4 +42,6 @@ D-082 said that they change when next opened; they still say "K19", and the row 
 
 ## Done since the last list
 
+2 January 2027, with the close of K19a: rows 2, 3, 4 and 7 of TESTS.md (T02), the row `ModuleSpec` of ARCHITECTURE.md and the line of K08b-graph.md. Rows 1, 5 and 6 of TESTS.md and the others stay.
+
 The queue says that the import of an optional need stands in a function. Whether a module with DocTypes may say `stores=False` is decided (DEC-052). That 0.3's consumer runs `check_imports` stands in the K19b paper.
