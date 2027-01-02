@@ -325,3 +325,21 @@ Not done here: the generated faults in full.
 
 **The 14 checks without faults,** on 3.12.15 and then on 3.13.16, with `test_every_exception.py` in: all pass,
 100% coverage; 5331 and 5345 unit tests.
+
+### Decision after D-133
+
+**Accepted again on 2 January 2027, with the merge of pull request 13 to `main` (`38c6dd5`),** base `233ab89`, candidate
+`8608001`. It stands on run [53247919363](https://github.com/michaelayoade/dotmac_core/actions/runs/53247919363)
+on `8608001`, as GitHub's merge `c9ddaa1` (the same tree): green and counted by the coordinator, 2,075 of 2,075
+deliberate faults on each version, 29 of 29 controls, 14 checks, closest to the limit 0.57.
+
+**Review** of exactly `8608001`, by an independent reviewer: D-133 may be accepted once that run is green and counted.
+The final reviewer of Core 0.1 asked the repaired source (`1c46533`; `schema.py` hasn't changed since) 6,356 hostile
+questions on each version: always a typed answer, except what the mapping itself raises.
+
+**Rows that stand on it** (K05, K05.1a, K05.1b, K06a, K06b, K06c, K07a, K08a) were judged one by one by the reviewer: no
+promise, answer or assumption of theirs changes. **Prevention of D-130:** every new catch was watched during all unit
+tests; no older test rests on an exception that it now swallows.
+
+How [TRUST.md](TRUST.md)'s first row is read here is the coordinator's reading, which the owner has been told and hasn't
+confirmed ([DEC-067](engineering/DECISIONS.md)).
