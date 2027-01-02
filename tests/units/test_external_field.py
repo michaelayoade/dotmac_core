@@ -15,7 +15,7 @@ from typing import ClassVar, NamedTuple, cast, override
 from uuid import UUID, uuid4
 
 import pytest
-from fixed import gives, refuses
+from fixed import gives, refuses, said
 from outside import OutOfRange, Point, PointField
 from unasked import Watch
 
@@ -64,7 +64,7 @@ def _no_kind_is_asked_about_missing(monkeypatch: pytest.MonkeyPatch) -> None:
     watch.way(type(Record), "__init__")
     for name in ("__post_init__", "validate"):
         watch.way(Member, name)
-    for name in ("validate", "extended"):
+    for name in ("__post_init__", "validate", "extended"):
         watch.way(Schema, name)
     watch.way(Values, "read_by")
 
@@ -1160,3 +1160,90 @@ def test_a_kind_is_never_asked_about_a_value_that_is_not_there() -> None:
     Noting.asked.clear()
     gives(record_from, Filled, {})
     assert Noting.asked == [7]
+
+
+@dataclass(frozen=True)
+class WrittenOtherwise(Noting):
+    """Says another written type than that of its values."""
+
+    @property
+    @override
+    def written_type(self) -> type[object]:
+        return str
+
+
+@dataclass(frozen=True)
+class WithoutBasic(Noting):
+    """Says that its basic field is a text."""
+
+    @property
+    @override
+    def basic(self) -> "Noting":
+        return cast("Noting", "none")
+
+
+@dataclass(frozen=True)
+class Unsaid(Noting):
+    """Raises when it is asked how it is written."""
+
+    @property
+    @override
+    def written_type(self) -> type[object]:
+        raise RuntimeError
+
+
+def test_no_refusal_asks_a_kind_about_a_value_that_is_not_there() -> None:
+    class Needed(Record):
+        count: Declared[int] = field(Noting())
+
+    elsewhere = field(Noting())
+
+    def borrowed() -> type[Record]:
+        class Borrowed(Record):
+            count: Declared[int] = elsewhere
+
+        return Borrowed
+
+    def miswritten() -> type[Record]:
+        class Miswritten(Record):
+            count: Declared[str] = cast("Declared[str]", field(Noting()))
+
+        return Miswritten
+
+    member = gives(Member, "count", Noting())
+    made = gives(Schema, "Made", (member,))
+    longer = gives(made.extended, "hr", made)
+    record = gives(Needed, count=1)
+    own = "must be made by field(...) in this class itself"
+    named = "must be ASCII letters, digits and _, starting with a letter"
+    Noting.asked.clear()
+    heard = [
+        said(Member, "a", WrittenOtherwise()),
+        said(Member, "a", WithoutBasic()),
+        said(Member, "a", Unsaid()),
+        said(Member, "no name", Noting()),
+        said(borrowed),
+        said(miswritten),
+        said(Schema, "Made", (member, member)),
+        said(longer.extended, "hr", made),
+        said(record_from, Needed, {}, made),
+        said(part_of, record, "hr", Needed),
+    ]
+    assert heard == [
+        "DefinitionError: a: must be written as its own type",
+        "DefinitionError: a: must have a basic field that can't change",
+        "DefinitionError: a: must say what it is without raising",
+        f"DefinitionError: no name: {named}",
+        f"DefinitionError: count: {own}",
+        "DefinitionError: count: must have its type written as Declared[int]",
+        "DefinitionError: count: must be there once",
+        "DefinitionError: hr: is already a source",
+        "DefinitionError: Made: must be the schema of Needed, extended",
+        "DefinitionError: hr: is not a part declared by Needed",
+    ]
+    answer = gives(made.validate, 7)
+    assert answer == Rejected((WrongType(),))
+    same = gives(record.__eq__, gives(Needed, count=1))
+    assert same is True
+    about_missing = [one for one in Noting.asked if one is MISSING]
+    assert about_missing == []
