@@ -217,8 +217,11 @@ class Consumer(NamedTuple):
 
 CONSUMERS: Final = {
     "walks": Consumer(("app.py",)),
-    # It asks for the package as a whole and has a cast; this tool sees to what it does.
-    "catalogue": Consumer(("app.py", "recovery.py"), ("wrong.py",), ("proof.py",)),
+    # Both instruments take the package as a whole, to say which one is installed and to
+    # plant mistakes in a copy of it. The first also has a cast.
+    "catalogue": Consumer(
+        ("app.py", "recovery.py"), ("wrong.py",), ("proof.py", "package_plants.py")
+    ),
 }
 #: The tests of this tool by their full names; each has to pass for a candidate.
 TOOL_TESTS: Final = (
@@ -332,8 +335,10 @@ TOOL_TESTS: Final = (
     "test_a_spoiled_catalogue_is_refused[a private name in the marked file]",
     "test_a_spoiled_catalogue_is_refused[a second program without its package]",
     "test_a_spoiled_catalogue_is_refused[a suppression in the marked file]",
-    "test_a_spoiled_catalogue_is_refused[an instrument that a program uses]",
-    "test_a_spoiled_catalogue_is_refused[no instrument]",
+    "test_a_spoiled_catalogue_is_refused[proof used by a program]",
+    "test_a_spoiled_catalogue_is_refused[plants used by a program]",
+    "test_a_spoiled_catalogue_is_refused[no proof]",
+    "test_a_spoiled_catalogue_is_refused[no plants]",
     "test_a_spoiled_catalogue_is_refused[no marked file]",
     "test_a_spoiled_catalogue_is_refused[no second program]",
     "test_a_marked_file_that_says_otherwise_is_refused[accepted where marked]",
