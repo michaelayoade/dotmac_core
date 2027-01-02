@@ -670,6 +670,17 @@ Reconsider if a count finds a fault that only these two files notice and that ca
 
 `main` runs after each merge as well, so these are four full runs. Principles: DP13, DP17, DP33. Review: when B is merged.
 
+**DEC-067 · 2 January 2027 · What a mapping of the host may raise, and what never comes out (D-133, D-134; K04, K05, K05.1c).** Authority: the coordinator, by the master roadmap (DEC-050). Evidence: a table of expected answers, written by somebody independent before the repair; it joins the evidence with it.
+
+- **The line.** Only the mapping's own code is the host's: going through it, its next name, and `[name]`, once it is known to be a mapping. What these raise comes out as the very same object. Every other step is the core's and raises no `Exception`: asking whether it is a mapping, judging a name, putting it in a dictionary, looking it up, and writing it in a message. (CP02, DP13)
+- **(A) A text of the host's own class is judged by its letters alone.** Its hash, its `==` and its text are never asked. So a text without a hash is taken, not refused: K04 gives `WrongType` only to what is no text. The price: a text that equals in any case is taken today, and then no longer. No page promises it, and two strangers now get one answer. (CP02, CP05, DP03, DP13)
+- **(B) First all names, then the values.** Where a name is no text, no value is asked, and the answer doesn't depend on the order. (CP05, DP13)
+- **(C) Where Python itself can't say that something is a mapping, it is `WrongType`,** also for an odd dictionary: one refusal too many, but a typed one. No second way to ask is added. (DP03, DP19)
+- **(D) Two exceptions in `problems` are repaired with it.** They're small and loud, but the paper says that it "gives every rule that a kind breaks", the wheel is made anew anyway, and a known finding would stand in the way of line 7. (DP13, DP18)
+- **D-129's half sentence comes along,** for the same reason: the start page is in the wheel.
+
+Replaces: in DEC-066, that D-129 stays out of the next wheel of 0.1. Review: when 0.1 is qualified again.
+
 ## Recording a material choice
 
 The coordinator adds an entry when a decision affects multiple assignments, changes a shared contract or priority, introduces significant cost or risk, or needs an authorised decision. Link an existing decision record instead of repeating it. Give new entries the next unused DEC number. Preserve earlier entries and cross-link superseding decisions. Record a pending recommendation as pending. Do not treat it as permission to proceed.
