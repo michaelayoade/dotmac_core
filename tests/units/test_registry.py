@@ -24,6 +24,7 @@ from fixed import (
     refuses,
     said,
 )
+from unasked import Watch
 
 from dotmac_core.choice_field import ChoiceField
 from dotmac_core.decimal_field import DecimalField
@@ -43,6 +44,17 @@ from dotmac_core.registry import Owner, Registry, UnknownDocType
 from dotmac_core.schema import Member, Record, Schema, schema_of
 from dotmac_core.snapshot import Ref
 from dotmac_core.text_field import TextField
+
+
+@pytest.fixture(autouse=True)
+def _no_kind_is_asked(monkeypatch: pytest.MonkeyPatch) -> None:
+    """K08a: "Nothing is asked of a kind, and nothing is read"."""
+    watch = Watch(monkeypatch)
+    for name in ("__post_init__", "__repr__", "__eq__", "__hash__"):
+        watch.way(Owner, name)
+        watch.way(Registry, name)
+    for name in ("doctypes", "__getitem__", "find"):
+        watch.way(Registry, name)
 
 
 @cache
@@ -255,6 +267,19 @@ class Counting(FieldType[int, Absence]):
     @property
     @override
     def value_type(self) -> type[int]:
+        self.asked.append("value_type")
+        return int
+
+    @property
+    @override
+    def basic(self) -> "Counting":
+        self.asked.append("basic")
+        return self
+
+    @property
+    @override
+    def written_type(self) -> type[object]:
+        self.asked.append("written_type")
         return int
 
     @override
@@ -286,6 +311,52 @@ def test_no_kind_is_asked_anything() -> None:
     assert answer
     answer = gives(repr, here)
     assert answer
+    assert Counting.asked == []
+
+
+def test_no_way_into_a_registry_asks_a_kind_also_where_it_is_refused() -> None:
+    def counted() -> type[Record]:
+        class Count(Record):
+            count: Declared[int] = field(Counting(), default=2)
+
+        return Count
+
+    record, second = gives(counted), gives(counted)
+    kind = kind_of("sample.count", 1, record)
+    owner = owner_of("sample", kind)
+    doubled = owner_of("sample", kind, kind_of("sample.count", 2, second))
+    # Made apart, so equal ones are compared by what they hold, not by identity.
+    apart = registry_of(owner_of("sample", kind_of("sample.count", 1, record)))
+    other = registry_of(owner_of("sample", kind_of("sample.count", 2, record)))
+    Counting.asked.clear()
+    here = registry_of(owner)
+    got = [said(Registry, (owner, owner)), said(Registry, (doubled,))]
+    assert got == [
+        refusal("sample: must be an owner once"),
+        refusal("sample.count: must be there once"),
+    ]
+    by_class = gives(getitem, here, record)
+    assert by_class.doctype is kind
+    missing = said(getitem, here, second)
+    assert missing == refusal("Count: must be in the registry")
+    found = gives(here.find, "sample.count")
+    right = gives(found.__eq__, accepted(kind))
+    assert right is True
+    lost = gives(here.find, "sample.other")
+    right = gives(lost.__eq__, unknown("sample.other"))
+    assert right is True
+    equal = gives(here.__eq__, apart)
+    assert equal is True
+    differs = gives(here.__ne__, apart)
+    assert differs is False
+    equal = gives(here.__eq__, other)
+    assert equal is False
+    differs = gives(here.__ne__, other)
+    assert differs is True
+    one_hash, other_hash = gives(hash, here), gives(hash, apart)
+    assert one_hash == other_hash
+    shown = gives(repr, here)
+    assert shown
     assert Counting.asked == []
 
 
@@ -905,27 +976,35 @@ def test_what_only_resembles_a_class_is_named_by_what_it_is(
 
 
 class Prying:
-    """Fails when it is asked for its text, its hash or whether it is equal."""
+    """Notes and fails when asked for its text, its hash or whether it is equal."""
+
+    asked: ClassVar[list[str]] = []
 
     @override
     def __str__(self) -> str:
+        Prying.asked.append("__str__")
         raise RuntimeError
 
     @override
     def __repr__(self) -> str:
+        Prying.asked.append("__repr__")
         raise RuntimeError
 
     @override
     def __eq__(self, other: object) -> bool:
+        Prying.asked.append("__eq__")
         raise RuntimeError
 
     @override
     def __hash__(self) -> int:
+        Prying.asked.append("__hash__")
         raise RuntimeError
 
 
 def test_find_asks_nothing_of_what_is_no_text() -> None:
+    Prying.asked.clear()
     found = gives(gives(declared).HERE.find, Prying())
+    assert Prying.asked == []
     wanted = unknown("")
     same = gives(eq, found, wanted)
     assert same is True

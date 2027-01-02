@@ -62,6 +62,7 @@ from dotmac_core.schema import (
     check_kind,
     extends,
     schema_of,
+    whole_name,
 )
 from dotmac_core.text_field import (
     ForbiddenCharacter,
@@ -172,6 +173,7 @@ def schema(w: SimpleNamespace) -> Right:
         "Schema.part": plain(w.extended.part, source="hr"),
         "schema_of": plain(schema_of, record=w.record),
         "extends": plain(extends, schema=w.extended, own=w.schema),
+        "whole_name": plain(whole_name, source="hr", name="count"),
     }
 
 
@@ -350,6 +352,7 @@ ROWS = (
             "extends": set(),
             "Record": set(),
             "schema_of": set(),
+            "whole_name": set(),
         },
         {
             "check_kind": "name kind",
@@ -362,6 +365,7 @@ ROWS = (
             "Schema.part": "source",
             "schema_of": "record",
             "extends": "schema own",
+            "whole_name": "source name",
         },
         schema,
     ),

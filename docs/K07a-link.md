@@ -69,7 +69,7 @@ is told first isn't promised.
 | the target is a key as in K06a | `node: must be an owner and a name` |
 | the second is `Ref[...]` with a record class or its name | `sample.node: must be written as Ref[...]` |
 | the rule is an `OnDelete` | `sample.node: must have a supported rule for deleting` |
-| the declaration says the same `Ref[...]`, with `| None` for `Nullable` | K04's `must have its type written as ...` |
+| the declaration says the same `Ref[...]`, with `| None` for `Nullable` | `node: must have its type written as ...`. The setting is the field name. The message shows the expected declaration |
 | `link_of` and `may_be_null` take a `Member` | `member: must be a Member` |
 
 `written_type` is the very `Ref[...]` that was given: it is kept, not built again.
@@ -88,10 +88,11 @@ is told first isn't promised.
   `Ref[Node]` isn't `Ref["Node"]`.
 - `Ref[Record]` says that the class shows only when the program runs. An application
   offers a link to data that way: `ReadyKind("sample.node_link", Link("sample.node",
-  Ref[Record]))`. It is filled by `record_from`. In a constructor both type checkers
-  refuse a `Ref[Node]`, since a `Ref` is exact: one that was named before, and a
-  `Ref(define(..., Node).doctype, ...)` made in that same call. When it runs, a reference
-  to another key is refused (`WrongTarget`).
+  Ref[Record]))`. It is filled by `record_from`, or in code: after a successful `found =
+  HERE.find(key)` (K08a), use `Ref(HERE[found.value.record].doctype, identity)`. In a
+  constructor both type checkers refuse a `Ref[Node]`, since a `Ref` is exact: one that
+  was named before, and a `Ref(define(..., Node).doctype, ...)` made in that same call.
+  When it runs, a reference to another key is refused (`WrongTarget`).
 - `link_of` and `may_be_null` look at the class of the field, `type(member.field)`, and ask
   no kind anything: not `validate`, and not `basic` of a kind from outside.
 - **Known limit:** a link to a record class without a hash has no hash itself, as everywhere

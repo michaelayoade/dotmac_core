@@ -12,7 +12,9 @@ import row_k05_kinds
 import row_k06a
 import row_k06b
 import row_k07a
+import row_k07b
 import row_k08a
+import row_k08b
 import row_k11a
 import row_k11b
 import row_k15a
@@ -29,7 +31,9 @@ ROWS = (
     row_k06a,
     row_k06b,
     row_k07a,
+    row_k07b,
     row_k08a,
+    row_k08b,
     row_k11a,
     row_k11b,
     row_k15a,
