@@ -32,7 +32,7 @@ itself in it.
 |---|---|
 | it is made of a tuple of owners, which may be empty | `owners: must be a tuple of owners` |
 | **an owner is there once** | `sample: must be an owner once` |
-| an owner has a name (any that K04 allows, a Python keyword too) and a tuple of DocTypes | K04's message; `sample: must have a tuple of DocTypes` |
+| an owner has a name (any that K04 allows, a Python keyword too) and a tuple of DocTypes | `a b: must be ASCII letters, digits and _, starting with a letter`; `sample: must have a tuple of DocTypes` |
 | a DocType stands with the owner in its key | `measure: must not own sample.node` |
 | a key is there once, whatever its revision | `sample.node: must be there once` |
 | a class has one key, whatever its revision or extension | `Node: must have one key, not other.node and sample.node` |

@@ -21,7 +21,7 @@ It grows one accepted unit at a time.
 | K01.9 | [Null](docs/K01.9-null.md) | accepted with K04 |
 | K02 | Constraints | met by K01: required, length, range and precision are settings of the fields |
 | K03 | Validation | met by K01: every field answers `Accepted` or `Rejected` with typed faults |
-| K04 | [Schema](docs/K04-schema.md) | reopened, [D-133](docs/kernel-plan/DEFECTS.md); before: accepted |
+| K04 | [Schema](docs/K04-schema.md) | accepted |
 | K05 | [Record](docs/K05-record.md) | accepted |
 For all rows after K05 use the [live queue](docs/kernel-plan/WORK.md) and its linked reports. Earlier decisions may be superseded. Run `python3.12 -B tools/assurance.py` to check current state and dependency impact. The [field, schema and record freeze](docs/kernel-plan/evidence/K05.1c.md#freeze) describes the contract. Consult the queue before relying on the evidence.
 

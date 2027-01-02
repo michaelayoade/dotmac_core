@@ -11,7 +11,7 @@ from enum import Enum, Flag
 from functools import cache
 from operator import eq, ne
 from types import SimpleNamespace
-from typing import ClassVar, final, override
+from typing import ClassVar, cast, final, override
 
 import pytest
 from fixed import (
@@ -33,6 +33,7 @@ from dotmac_core.fields import (
     Absence,
     Accepted,
     DefinitionError,
+    Field,
     FieldType,
     Rejected,
     absence,
@@ -239,14 +240,27 @@ def test_an_extended_schema_and_a_second_lifecycle() -> None:
 @final
 @dataclass(frozen=True)
 class Counting(FieldType[int, Absence]):
-    """A kind that keeps count of what it is asked."""
+    """A kind that notes every question it is asked."""
 
     asked: ClassVar[list[object]] = []
 
     @property
     @override
     def value_type(self) -> type[int]:
+        self.asked.append("value_type")
         return int
+
+    @property
+    @override
+    def written_type(self) -> type[int]:
+        self.asked.append("written_type")
+        return int
+
+    @property
+    @override
+    def basic(self) -> Field[object, object]:
+        self.asked.append("basic")
+        return super().basic
 
     @override
     def validate(self, value: object) -> Accepted[int] | Rejected[Absence]:
@@ -255,28 +269,81 @@ class Counting(FieldType[int, Absence]):
 
 
 def test_no_kind_is_asked_anything() -> None:
-    def declare_count() -> type[Record]:
+    def declare_count() -> tuple[type[Record], Declared[State], Declared[int]]:
         class Count(Record):
+            before: Declared[int] = field(Counting(), default=1)
             state: Declared[State] = field(
                 ChoiceField(choices=State), default=State.NEW
             )
             count: Declared[int] = field(Counting(), default=2)
 
-        return Count
+        # Taken here, where the type checkers still know their types.
+        return Count, Count.state, Count.count
 
-    Count = gives(declare_count)  # noqa: N806 - a class
+    record, own_state, count = gives(declare_count)
 
-    kind = gives(define, "sample.count", 1, Count).doctype
+    kind = gives(define, "sample.count", 1, record).doctype
+    assert Counting.asked
     Counting.asked.clear()
-    life = gives(Lifecycle, kind, Count.state, start=State.NEW, moves=(the().CORRECT,))
-    got = gives(life.after, "correct", State.READY)
-    assert got
+
+    go = gives(Move, "go", State.NEW, State.READY, needs=("x",))
+    wrong_state = cast("Declared[State]", count)
+    no_tuple = cast("tuple[Move[State, State], ...]", [go])
+    elsewhere = cast("Move[State, State]", gives(Move, "go", State.NEW, Other.READY))
+    refusal = "DefinitionError: sample.count: must have"
+    not_a_state = f"{refusal} a choice of its own as its state"
+    not_the_start = f"{refusal} its start as the default of state"
+    not_moves = f"{refusal} a tuple of moves"
+    twice = (
+        "DefinitionError: go: must leave NEW once in sample.count, not again to READY"
+    )
+    not_of_state = "DefinitionError: go: must go from a state to a state of State"
+    heard = [
+        said(Lifecycle, kind, state, start=start, moves=moves)
+        for state, start, moves in (
+            (wrong_state, State.NEW, (go,)),
+            (own_state, State.DONE, (go,)),
+            (own_state, State.NEW, ()),
+            (own_state, State.NEW, no_tuple),
+            (own_state, State.NEW, (go, go)),
+            (own_state, State.NEW, (elsewhere,)),
+        )
+    ]
+    words = [not_a_state, not_the_start, not_moves, not_moves, twice, not_of_state]
+    assert heard == words
+
+    life = gives(Lifecycle, kind, own_state, start=State.NEW, moves=(go,))
+    met = frozenset({"x"})
+    answers = [
+        gives(life.after, "go", State.NEW, met),
+        gives(life.after, "go", State.NEW),
+        gives(life.after, "go", State.DONE),
+        gives(life.after, "on", State.NEW),
+        gives(life.after, "go", "new"),
+    ]
+    expected = [
+        gives(Accepted, State.READY),
+        gives(Rejected, (gives(Blocked, ("x",)),)),
+        gives(Rejected, (gives(NotFromHere),)),
+        gives(Rejected, (gives(UnknownMove),)),
+        gives(Rejected, (gives(UnknownState),)),
+    ]
+    each = gives(eq, answers, expected)
+    assert each
+
+    none = gives(NoLifecycle, kind)
     same = gives(eq, life, copy(life))
     assert same
-    got_2 = gives(hash, life)
-    assert got_2
-    got_3 = gives(repr, life)
-    assert got_3
+    same_2 = gives(eq, none, copy(none))
+    assert same_2
+    unlike = gives(eq, life, none)
+    assert not unlike
+    gives(hash, life)
+    gives(hash, none)
+    shown = gives(repr, life)
+    assert shown
+    shown_2 = gives(repr, none)
+    assert shown_2
     assert Counting.asked == []
 
 
@@ -388,6 +455,20 @@ def test_states_are_told_apart_by_which_they_are() -> None:
         DefinitionError, Lifecycle, kind, the().Odd.state, start=Alike.B, moves=(go,)
     )
     assert str(heard) == "sample.odd: must have its start as the default of state"
+
+
+def test_the_earlier_end_is_named_by_which_it_is() -> None:
+    kind = gives(define, "sample.odd", 1, the().Odd).doctype
+    # The first leaves another state, which says that it is this one.
+    moves = (
+        gives(Move, "go", Alike.B, Alike.A),
+        gives(Move, "go", Alike.A, Alike.B),
+        gives(Move, "go", Alike.A, Alike.A),
+    )
+    heard = refuses(
+        DefinitionError, Lifecycle, kind, the().Odd.state, start=Alike.A, moves=moves
+    )
+    assert str(heard) == "go: must leave A once in sample.odd, not both to B and to A"
 
 
 class Bits(Flag):
@@ -681,14 +762,82 @@ def test_a_move_goes_between_states_of_this_choice(
         assert str(heard) == rule
 
 
-@pytest.mark.parametrize("after", [State.READY, State.DONE])
-def test_a_code_leaves_a_state_once(after: State) -> None:
+@pytest.mark.parametrize(
+    ("after", "ends"),
+    [
+        (State.READY, "not again to READY"),
+        (State.DONE, "not both to READY and to DONE"),
+    ],
+)
+def test_a_code_leaves_a_state_once(after: State, ends: str) -> None:
     moves = (
         gives(Move, "end", State.NEW, State.READY),
         gives(Move, "end", State.NEW, after),
     )
     heard = refuses(DefinitionError, unjudged, the().CORRECT, *moves)
-    assert str(heard) == "end: must leave NEW once"
+    assert str(heard) == f"end: must leave NEW once in sample.node, {ends}"
+    assert isinstance(heard, DefinitionError)
+    assert heard.setting == "end"
+
+
+def test_one_move_given_twice_leaves_its_state_twice() -> None:
+    move = gives(Move, "end", State.NEW, State.READY)
+    heard = refuses(DefinitionError, unjudged, move, move)
+    rule = "must leave NEW once in sample.node, not again to READY"
+    assert str(heard) == f"end: {rule}"
+
+
+def test_the_same_end_with_other_needs_is_the_same_end() -> None:
+    one = gives(Move, "end", State.NEW, State.READY)
+    other = gives(Move, "end", State.NEW, State.READY, needs=("has_items",))
+    heard = refuses(DefinitionError, unjudged, one, other)
+    assert str(heard) == "end: must leave NEW once in sample.node, not again to READY"
+
+
+#: The first fault in the order of the moves, each move judged whole before the next.
+FIRST_FAULTS: list[tuple[Callable[[], tuple[Move[State, State], ...]], str]] = [
+    (
+        lambda: (
+            gives(Move, "go", State.NEW, State.READY),
+            gives(Move, "on", State.READY, State.DONE),
+            gives(Move, "on", State.READY, State.NEW),
+            gives(Move, "go", State.NEW, State.DONE),
+        ),
+        "on: must leave READY once in sample.node, not both to DONE and to NEW",
+    ),
+    (
+        lambda: (
+            gives(Move, "go", State.NEW, State.READY),
+            gives(Move, "go", State.NEW, State.DONE),
+            gives(Move, "on", State.READY, cast("State", Other.NEW)),
+        ),
+        "go: must leave NEW once in sample.node, not both to READY and to DONE",
+    ),
+    (
+        lambda: (
+            gives(Move, "go", State.NEW, State.READY),
+            gives(Move, "on", State.READY, cast("State", Other.NEW)),
+            gives(Move, "go", State.NEW, State.DONE),
+        ),
+        "on: must go from a state to a state of State",
+    ),
+    (
+        lambda: (
+            gives(Move, "go", State.NEW, State.READY),
+            gives(Move, "go", State.NEW, cast("State", Other.NEW)),
+        ),
+        "go: must go from a state to a state of State",
+    ),
+]
+
+
+@pytest.mark.parametrize(("make", "words"), FIRST_FAULTS)
+def test_the_first_fault_of_the_moves_is_told(
+    make: Callable[[], tuple[Move[State, State], ...]], words: str
+) -> None:
+    moves = gives(make)
+    heard = refuses(DefinitionError, unjudged, *moves)
+    assert str(heard) == words
 
 
 NAME = "must be ASCII letters, digits and _, starting with a letter"
@@ -987,7 +1136,8 @@ def test_the_name_of_a_state_is_not_asked_of_it() -> None:
     assert "ONE -> TWO" in got_2
     again = gives(Move, "go", Shy.ONE, Shy.ONE)
     said = str(refuses(DefinitionError, unjudged_shy, kind, (go, again)))
-    assert said == "go: must leave ONE once"
+    rule = "must leave ONE once in sample.vague, not both to TWO and to ONE"
+    assert said == f"go: {rule}"
 
 
 def life_of(kind: DocType[Record], moves: tuple[Move[Shy, Shy], ...]) -> Lifecycle[Shy]:
@@ -1141,9 +1291,13 @@ def test_a_code_read_from_data_finds_its_move() -> None:
 @final
 @dataclass(frozen=True)
 class Unasked(FieldType[State, Absence]):
-    """A kind from outside that is no choice and fails once it is told to."""
+    """A kind from outside that is no choice and fails once it is told to.
+
+    It notes what it is asked first: the core takes its failure as an answer.
+    """
 
     armed: ClassVar[list[bool]] = []
+    noted: ClassVar[list[object]] = []
 
     @property
     @override
@@ -1153,6 +1307,7 @@ class Unasked(FieldType[State, Absence]):
     @override
     def validate(self, value: object) -> Accepted[State] | Rejected[Absence]:
         if self.armed:
+            self.noted.append(value)
             raise RuntimeError
         return Accepted(value) if type(value) is State else absence(value)
 
@@ -1160,15 +1315,18 @@ class Unasked(FieldType[State, Absence]):
 def test_nothing_is_asked_of_a_kind_to_find_the_state() -> None:
     def declare_custom() -> type[Record]:
         class Custom(Record):
+            before: Declared[State] = field(Unasked(), default=State.DONE)
             state: Declared[State] = field(Unasked(), default=State.NEW)
 
         return Custom
 
     record = gives(declare_custom)
     kind = gives(define, "sample.custom", 1, record).doctype
+    Unasked.noted.clear()
     Unasked.armed.append(True)
     heard = said(Lifecycle, kind, record.state, start=State.NEW, moves=(the().READY,))
     Unasked.armed.clear()
+    assert Unasked.noted == []
     words = "sample.custom: must have a choice of its own as its state"
     assert heard == f"DefinitionError: {words}"
 

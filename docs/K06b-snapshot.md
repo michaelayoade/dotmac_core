@@ -40,9 +40,9 @@ Where several of these are broken at once, which is told first isn't promised.
 |---|---|
 | a text between the brackets of `Ref[...]` is a `str`, of no class of its own (D-095) | `Ref: must be written with a record class or its name` |
 | the first is a `DocType` | `doctype: must be a DocType` |
-| a snapshot is made by `Ref.at`, not by its class | `snapshot: must be made by Ref.at` |
+| a snapshot is made by `Ref.at`, not by `Snapshot()` | `snapshot: must be made by Ref.at`; with an argument Python's own `TypeError` |
 | `ID.validate` accepts the ID | `sample.node: must have a UUID as its ID` |
-| `expect`, and a snapshot: the reference is of this DocType | `sample.tag: must be a reference to sample.node` |
+| `expect`, and a snapshot: the reference is of this DocType | `sample.tag: must be a reference to sample.node`: first what the reference points to, then what was asked |
 | the version is one that its member of `BESIDE` accepts, after `next` too | `sample.node: must have a version from 1` |
 | the record is of the class of the DocType, and `is_same` finds its schema that of the DocType | `sample.node: must have a record of this DocType` |
 

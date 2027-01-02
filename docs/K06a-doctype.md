@@ -18,6 +18,8 @@ With fields from elsewhere, the assembly gives the extended schema:
 
 ## Made in two steps
 
+`src/dotmac_core/doctype.py`, so `from dotmac_core.doctype import define`
+
     define(key, revision, record, *, schema=None) -> Defined[R]
 
     class Defined[R: Record]:    # final, frozen; holds only this
@@ -35,21 +37,22 @@ Behind `.doctype` that can't happen (D-041). The registry (K08a) gives the same 
 | a kind is made by `define`, not by its class | `doctype: must be made by define` |
 | a `Defined` takes a DocType only | `doctype: must be a DocType` |
 
-- `DocType()`, `DocType(key, revision, record)`, keyword calls, `dataclasses.replace(doctype, ...)`
-  and `copy.replace` of Python 3.13 end in Python's own `TypeError`: nothing fits but one
-  value, and that one is refused as above. Both type checkers refuse every call that gives
+- Exactly one positional argument and no keywords gives `DefinitionError` with setting
+  `doctype`. Other calls give Python's `TypeError`; so do `dataclasses.replace(doctype,
+  ...)` and `copy.replace` of Python 3.13. Both type checkers refuse every call that gives
   it something; an unpacked empty list of `Never` passes them and gives nothing. No call
   ever makes a kind.
-- `replace` of a `Defined` is refused when it runs, with Python's own `TypeError` or
-  `ValueError`: Pyright doesn't look at what it is given.
+- `replace` of a `Defined` is refused when it runs, by Python: without a change with
+  `TypeError`, with another `doctype` with `ValueError` on 3.12 and `TypeError` on 3.13.
+  Pyright doesn't look at what it is given.
 
 | Rule | Otherwise `DefinitionError` |
 |---|---|
-| the key is `owner.name`, each ASCII letters, digits and `_`, starting with a letter | `must be an owner and a name` |
-| the revision is a whole number from 1 | `must have a whole number from 1` |
-| the record is a class made on `Record`, with fields | `must have a record with fields` |
-| the record has no field called `tenant` or `version`: only the application says those, beside a record, so a client can never send one as a value. A field of another source has its source in front, `hr.version`, and may | `must not be a field of a record` |
-| the schema is that of the record, or that one extended | `must have the schema of Node, extended` |
+| the key is `owner.name`, each ASCII letters, digits and `_`, starting with a letter | `node: must be an owner and a name`. An invalid text key is its own setting; `None` and a whole number are named as written, anything else by its class: a list gives `list`. So does a whole number that Python can't print: `int` |
+| the revision is a whole number from 1 | `sample.node: must have a whole number from 1` |
+| the record is a class made on `Record`, with fields | `sample.node: must have a record with fields` |
+| the record has no field called `tenant` or `version`: only the application says those, beside a record, so a client can never send one as a value. A field of another source has its source in front, `hr.version`, and may | `sample.node.version: must not be a field of a record` |
+| the schema is that of the record, or that one extended | `sample.node: must have the schema of Node, extended` |
 
 - It never changes, and is equal to another one with the same four things. Schemas are
   the same as `record_from` takes them: same class, equal, and shown alike.
@@ -57,7 +60,7 @@ Behind `.doctype` that can't happen (D-041). The registry (K08a) gives the same 
 - Making one with `define` reads nothing, asks no kind anything and registers nothing: two applications can each have their
   own. Finding one by its key comes with K08a.
 - `NODE.checked(record)` gives the record back if it is one of this kind, by class and
-  schema; otherwise `must have a record of this DocType`.
+  schema; otherwise `sample.node: must have a record of this DocType`.
 - **It is exact about its record**, for both type checkers: a `DocType[Tag]` is no
   `DocType[Record]`. So `save(TAG, Node(...))` is refused in every function that takes a
   kind and a record. What holds kinds of different records, such as a registry, takes
@@ -70,8 +73,10 @@ Behind `.doctype` that can't happen (D-041). The registry (K08a) gives the same 
 - **Limit:** a wide type that the author writes at the declaration itself,
   `made: Defined[Record] = define("sample.tag", 1, Tag)`, is accepted by both checkers;
   what is then done with `made.doctype` is judged by the core when it runs.
-- The key and the revision are the program's own. They are never made from the name of
-  a class or a module.
+- The key and the revision are the program's own. They are never made from the name of a
+  class or a module. A released revision never changes (the author's rule, unchecked).
+  Changing the record's own definition requires a new revision. Extensions may differ at
+  the same revision.
 
 ## Small world (DEC-023, D-094)
 
