@@ -3,8 +3,8 @@
     python proof.py WHEEL PROGRAM.py
 
 Stops unless dotmac_core lies in this environment's site-packages, was installed from
-exactly this wheel (pip's own record) and holds the wheel's files, and unless
-PYTHONPATH and MYPYPATH are unset. Afterwards every loaded module of dotmac_core must
+exactly this wheel (pip's own record), its folder holds the wheel's files and no other
+(compiled files in __pycache__ aside), and unless PYTHONPATH and MYPYPATH are unset. Afterwards every loaded module of dotmac_core must
 be from there.
 Prints no path of this machine: locations are said from the environment's folder.
 """
@@ -56,19 +56,32 @@ def before(wheel: Path) -> str:
     if file is None or not Path(file).resolve().is_relative_to(SITE):
         refuse("dotmac_core is not the one in site-packages")
     with zipfile.ZipFile(wheel) as inside:
-        names = [one for one in inside.namelist() if one.startswith("dotmac_core/")]
-        differ = [
+        names = {
             one
-            for one in names
-            if not (SITE / one).is_file()
-            or inside.read(one) != (SITE / one).read_bytes()
+            for one in inside.namelist()
+            if one.startswith("dotmac_core/") and not one.endswith("/")
+        }
+        there = {
+            one.relative_to(SITE).as_posix()
+            for one in (SITE / "dotmac_core").rglob("*")
+            if not one.is_dir() and "__pycache__" not in one.parts
+        }
+        differ = [
+            one for one in names & there if inside.read(one) != (SITE / one).read_bytes()
         ]
-    if differ or not names:
-        refuse(f"installed files differ from the wheel: {differ}")
+    for what, which in (
+        ("added to the installed package", there - names),
+        ("missing from the installed package", names - there),
+        ("installed files that differ from the wheel", set(differ)),
+    ):
+        if which:
+            refuse(f"{what}: {sorted(which)}")
+    if not names:
+        refuse("the wheel holds no file of dotmac_core")
     where = (SITE / "dotmac_core").relative_to(Path(sys.prefix).resolve())
     return (
         f"PROOF dotmac-core {installed.version} at {where.as_posix()}, installed from "
-        f"wheel sha256 {digest}, {len(names)} of {len(names)} files equal"
+        f"wheel sha256 {digest}, {len(names)} of {len(names)} files equal, none added"
     )
 
 
