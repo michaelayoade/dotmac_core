@@ -213,6 +213,14 @@ def _unheard[T, F](answer: Accepted[T] | Rejected[F] | NoAnswer) -> str:
     return _unfit(answer.errors) if isinstance(answer, Rejected) else ""
 
 
+def _is_unchanged(answered: object, value: object) -> bool:
+    """Say whether a good value came back as it was; not where a part is gone."""
+    try:
+        return is_same(answered, value)
+    except ReferenceError:  # a gone part can't be compared
+        return False
+
+
 def _good_problems[T, F](
     kind: FieldType[T, F], value: T, named: tuple[type[object], ...]
 ) -> Iterator[str]:
@@ -221,7 +229,7 @@ def _good_problems[T, F](
         yield _told(answer)
     elif isinstance(answer, Rejected):
         yield "refused"
-    elif not is_same(answer.value, value):
+    elif not _is_unchanged(answer.value, value):
         yield "changed"
     elif not cannot_change(answer.value):
         yield "can change"
