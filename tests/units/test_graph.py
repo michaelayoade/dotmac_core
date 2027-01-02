@@ -348,6 +348,15 @@ def registry(*doctypes: AnyDocType, bare: Iterable[str] = ()) -> Registry:
     return new_registry(owned_by(*doctypes, bare=bare))
 
 
+def unasked[**P, T](call: Callable[P, T], /, *args: P.args, **kwargs: P.kwargs) -> T:
+    """Call, and hold that no kind of the core is asked anything meanwhile."""
+    with pytest.MonkeyPatch.context() as patch:
+        asked = count_the_kinds(patch)
+        answer = call(*args, **kwargs)
+    assert asked == []
+    return answer
+
+
 def graph(
     doctypes: tuple[AnyDocType, ...],
     structures: tuple[Structure, ...] = (),
@@ -355,7 +364,7 @@ def graph(
 ) -> Graph:
     """Make a graph that has to be made."""
     here = registry(*doctypes)
-    made = gives(Graph, here, structures, frozenset(absent))
+    made = unasked(gives, Graph, here, structures, frozenset(absent))
     assert type(made) is Graph, "a right composition has a graph"
     return made
 
@@ -367,7 +376,7 @@ def refused(
 ) -> str:
     """Say why there is no graph."""
     here = registry(*doctypes)
-    return said(Graph, here, structures, frozenset(absent))
+    return unasked(said, Graph, here, structures, frozenset(absent))
 
 
 def told(where: str, rule: str) -> str:
@@ -5083,11 +5092,11 @@ def counted_class() -> type[Record]:
     return gives(build)
 
 
-def count_the_links(monkeypatch: pytest.MonkeyPatch) -> list[str]:
-    """Note each of the four questions to a ``Link`` and to a ``Nullable``.
+def count_the_kinds(monkeypatch: pytest.MonkeyPatch) -> list[str]:
+    """Note each of the four questions to the kinds of the core that are used here.
 
-    The field of a link that is found is one of these, so no outside kind can
-    count what is asked there.
+    An outside kind can't count what is asked of a link that is found, and the
+    cases of ``graph`` and ``refused`` declare the core's own kinds.
     """
     asked: list[str] = []
 
@@ -5105,7 +5114,7 @@ def count_the_links(monkeypatch: pytest.MonkeyPatch) -> list[str]:
 
         return validate
 
-    for one in (Link, Nullable):
+    for one in (Link, Nullable, IntegerField, TextField):
         for name in ("value_type", "written_type", "basic"):
             was = inspect.getattr_static(one, name)
             monkeypatch.setattr(one, name, noted(name, was))
@@ -5155,7 +5164,7 @@ def test_g11_no_kind_is_asked_on_any_way(monkeypatch: pytest.MonkeyPatch) -> Non
     absent = frozenset({"far"})
     Counting().asked.clear()
     Hidden().asked.clear()
-    of_links = count_the_links(monkeypatch)
+    of_built_in = count_the_kinds(monkeypatch)
 
     made = gives(Graph, here, structures, absent)
 
@@ -5203,6 +5212,24 @@ def test_g11_no_kind_is_asked_on_any_way(monkeypatch: pytest.MonkeyPatch) -> Non
         told("doctype", "must be a DocType"),
     ]
 
+    refusals = [
+        said(Graph, "sample", structures, absent),
+        said(Graph, here, structures, {"far"}),
+        said(Graph, here, structures, frozenset({"a b"})),
+        said(Graph, here, list(structures), absent),
+        said(made.pointing_to, twin),
+        said(made.pointing_to, lost),
+    ]
+    names = told("may_be_absent", "must be a frozen set of names")
+    assert refusals == [
+        told("registry", "must be a Registry"),
+        names,
+        names,
+        told("structures", "must be a tuple of structures"),
+        told("sample.counted", "must be in the registry"),
+        told("sample.lost", "must be in the registry"),
+    ]
+
     again = gives(Graph, here, structures, absent)
     plain = gives(Graph, here, (), absent)
     same = gives(lambda: (made == again, made == plain, hash(made) == hash(again)))
@@ -5212,4 +5239,43 @@ def test_g11_no_kind_is_asked_on_any_way(monkeypatch: pytest.MonkeyPatch) -> Non
         gives(repr, one)
     assert Counting().asked == []
     assert Hidden().asked == []
-    assert of_links == []
+    assert of_built_in == []
+
+
+def test_g11_no_kind_is_asked_of_added_fields_beside_quotes() -> None:
+    def build() -> tuple[type[Record], type[Record], type[Record], type[Record]]:
+        class Added(Record):
+            kind: Declared[str] = field(Counting()(), default="x")
+
+        class Inner(Record):
+            up: Declared[Ref["Inner"] | None] = field(
+                Nullable(Link("sample.inner", Ref["Inner"])), default=None
+            )
+
+        class Outer(Record):
+            __qualname__ = "Outer"  # written as a class at the top level is
+            up: Declared[Ref["Outer"] | None] = field(
+                Nullable(Link("sample.outer", Ref["Outer"])), default=None
+            )
+
+        class Astray(Record):
+            up: Declared[Ref["Outer"] | None] = field(
+                Nullable(Link("sample.astray", Ref["Outer"])), default=None
+            )
+
+        return Added, Inner, Outer, Astray
+
+    Added, Inner, Outer, Astray = gives(build)  # noqa: N806
+
+    def extended(key: str, record: type[Record]) -> AnyDocType:
+        more = gives(lambda: schema_of(record).extended("alpha", schema_of(Added)))
+        return new_define(key, 1, record, schema=more).doctype
+
+    inner = extended("sample.inner", Inner)
+    outer = extended("sample.outer", Outer)
+    astray = extended("sample.astray", Astray)
+    Counting().asked.clear()
+    made = graph((inner, outer))
+    assert len(made.links) == 2
+    assert refused((astray,)) == wrong("sample.astray.up", "sample.astray")
+    assert Counting().asked == []
