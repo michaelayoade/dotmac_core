@@ -15,6 +15,7 @@ from weakref import proxy
 import pytest
 from apart import authored
 from fixed import anew, assert_fixed, gives, is_key, neighbours, read, said
+from unasked import Watch
 
 from dotmac_core.declared import Declared, field
 from dotmac_core.doctype import (
@@ -36,6 +37,12 @@ from dotmac_core.integer_field import IntegerField
 from dotmac_core.record import record_from, values_of
 from dotmac_core.schema import Record, Schema, schema_of
 from dotmac_core.text_field import TextField
+
+
+@pytest.fixture(autouse=True)
+def _no_kind_is_asked(monkeypatch: pytest.MonkeyPatch) -> None:
+    """K06a: "Making one with `define` reads nothing, asks no kind anything"."""
+    Watch(monkeypatch).way(sys.modules[__name__], "define")
 
 
 def _declare() -> SimpleNamespace:
@@ -64,6 +71,19 @@ def _declare() -> SimpleNamespace:
         @property
         @override
         def value_type(self) -> type[object]:
+            self.asked.append("value_type")
+            return type(self.allowed)
+
+        @property
+        @override
+        def basic(self) -> "Exact[T]":
+            self.asked.append("basic")
+            return self
+
+        @property
+        @override
+        def written_type(self) -> type[object]:
+            self.asked.append("written_type")
             return type(self.allowed)
 
         @override
@@ -80,6 +100,10 @@ def _declare() -> SimpleNamespace:
 
     class Counting(Record):
         count: Declared[int] = field(Exact(1), default=1)
+
+    class Tenanted(Record):
+        only: Declared[int] = field(Exact(1), default=1)
+        tenant: Declared[int] = field(Exact(1), default=1)
 
     class Versioned(Record):
         version: Declared[int] = field(IntegerField())
@@ -101,6 +125,7 @@ def _declare() -> SimpleNamespace:
         Number=Number,
         Truth=Truth,
         Counting=Counting,
+        Tenanted=Tenanted,
         Versioned=Versioned,
         Owned=Owned,
         MoreSchema=MoreSchema,
@@ -174,6 +199,26 @@ def test_making_one_asks_no_kind_anything() -> None:
     own().Exact.asked.clear()
     gives(define, "sample.count", 1, own().Counting)
     gives(define, "sample.count", 1, own().Counting, schema=schema)
+    assert own().Exact.asked == []
+
+
+def test_refusing_one_asks_no_kind_anything() -> None:
+    counted = gives(schema_of, own().Counting)
+    own().Exact.asked.clear()
+    got = [
+        said(define, "sample", 1, own().Counting),
+        said(define, "sample.count", 0, own().Counting),
+        said(define, "sample.count", 1, Record, schema=counted),
+        said(define, "sample.count", 1, own().Tenanted),
+        said(define, "sample.node", 1, own().Node, schema=counted),
+    ]
+    assert got == [
+        "DefinitionError: sample: must be an owner and a name",
+        "DefinitionError: sample.count: must have a whole number from 1",
+        "DefinitionError: sample.count: must have a record with fields",
+        "DefinitionError: sample.count.tenant: must not be a field of a record",
+        "DefinitionError: sample.node: must have the schema of Node, extended",
+    ]
     assert own().Exact.asked == []
 
 

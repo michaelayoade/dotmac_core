@@ -603,6 +603,7 @@ Apply these as mandatory pass/fail criteria in Gate 2 and at every later depende
 **DEC-060 · 1 January 2027 · Core 0.1 is qualified internally, and 0.2 is next (the review that DEC-040 asks for).** Authority: the coordinator, by the master roadmap (DEC-050). Evidence: [the page of 0.1](../releases/0.1-evidence.md) and the conformity check. It holds with the merge of the pull request that brings that page to `main`; before that it is a proposal.
 
 - **Qualified: commit `a59f791`, wheel `c79da7af854e5d06c4e8ffeca11e70042d865ff27a06b21b706826ac3f576291`.** All seven lines are met for that one commit and digest. `main` may move on; a repair of 0.1 starts from its commit. (DP13, DP17, DP32)
+- **Suspended, 2 January 2027.** K05.1a is reopened by [D-131](../kernel-plan/DEFECTS.md): a promise of 0.1 had no test that proves it. No fault in the program or in the wheel was found. Line 1 of the seven no longer holds, so 0.1 isn't qualified until the test is in, its row is accepted again and all seven lines have been looked at again on the new commit. Nothing of 0.2 joins `main` before that, by the owner's words. (DP13, DP17)
 - **Nothing is published by it.** The place, the name, the account, the question of the rights and a tried way to upload and withdraw stay the owner's. (DP36)
 - **Line 6 means private addresses.** The address of the public source repository may stand on the start page. (DP37)
 - **0.2 may join `main` once each of its rows is accepted,** as the owner said on 1 January: "Join or qualify 0.2 only after Core 0.1 is qualified and every 0.2 row is accepted." Only K08b isn't yet; it is accepted on its branch first. Then K07b joins, then K08b, each in a pull request of its own. 0.2 qualifies when its consumer demonstrates it; then its definition, consumer and wheel. (DEC-036, DEC-040, DP39)
@@ -619,6 +620,53 @@ Apply these as mandatory pass/fail criteria in Gate 2 and at every later depende
 - **Scope:** apply to new module work and material boundary changes under current authority. The guide creates no new queue assignment, waiver or retroactive reopening; no ISO conformity is claimed.
 
 Reconsider if a real module cannot meet its contract with these boundaries or the stage evidence proves insufficient.
+
+**DEC-062 · 1 January 2027 · Close the production-composability documentation gaps without advancing implementation stages.** Authority: the owner’s direction to close the identified gaps on the master plan. Applies to the [production lifecycle contract](../../docs/product-line/LIFECYCLE.md), [thin-module framework](MODULE-DESIGN.md) and linked P4/P5 plans.
+
+- **Policy ownership is consistent:** the authorised customer administrator owns and activates live business policy and effective dates through capability operations. The host binds qualified mechanisms, providers, grants and technical configuration; it does not select live business policy. P4.2 uses immutable synthetic descriptors only; persisted, authorised policy activation starts at P4.3.
+- **P5 caller lifecycle includes mobile:** mobile and API wire contracts name supported client/server version pairs and compatibility evidence. Mobile-specific signing/distribution, updates, retirement, lost-device and local-data controls apply only when mobile is selected. Offline synchronization is not implied. CLI and other existing callers remain in scope.
+- **One lifecycle contract connects stages:** product receipt, installation/bootstrap, runtime readiness, deployment and rollback, migration, module disable/resume, cross-store recovery, operator journeys and retirement each name owner, preconditions, observed success, failure/recovery path and evidence. Product-specific RPO/RTO, drain, retention and provider decisions remain explicit inputs at their due P5 gates.
+- **Preserve effect semantics:** no remote provider I/O before commit; database changes and durable intent commit together; at-least-once publication keeps stable identity, bounded retry and reconciliation, with no exactly-once promise. Disabled modules do not silently discard committed pending work.
+- **Scope and status:** these are design and acceptance requirements, not claims of a running production system. P4/P5 remain subject to existing prerequisites. The documents create no implementation assignment, release/deployment authority or Core 0.1 reopening.
+
+Reconsider when a real product profile is selected or evidence shows a lifecycle transition is not sufficiently specified.
+
+**DEC-063 · 1 January 2027 · Two jobs of 0.2 may be prepared before K08b is accepted (widens DEC-028, point 1, and DEC-040 for these two only).** Authority: the owner's direction of 1 January 2027 that 0.2 is prepared in parallel; the coordinator, by the master roadmap (DEC-050). The conformity check at dispatch asked for it in writing.
+
+- **Which:** the repair of D-124 in K15a with the agreed sentences in the papers, and the release tooling of 0.2. The outside consumer was open already (DEC-040).
+- **How:** each on a branch and in a folder of its own, from K08b's `2eb9dab`, marked provisional, with an independent prediction of the tests before the code, a reviewer who built none of it, and files that no other job changes. Nothing joins or relies on them until K08b is accepted; then each is reconciled with the accepted revision. What doesn't fit is thrown away with its branch. (ROADMAP, Contract-ready; DP11, DP33)
+- **Access and K08b go first:** their builders, reviewers and computing time aren't taken. No replay of these two jobs runs beside one of theirs. (DP08)
+- **K15a stays accepted.** D-124 is wording (P4), and no accepted row stands on it. For the changed file it needs its changed expectations judged by somebody else, its known and generated faults again, a review and the hosted run, before the candidate of 0.2. (DP13, DP17)
+
+No other new assignment starts by this.
+
+**DEC-064 · 1 January 2027 · A test file that looks at every row isn't split for a release (DEC-038, point 1).** Authority: the coordinator, by the master roadmap (DEC-050), on the question of the author of 0.2's definition. Branches and messages of that day before this line call it DEC-062, the number that the owner's decision has.
+
+- **`test_rows.py` and `test_first_use.py` stay whole.** They look at all modules together, those of access too. A release's own count leaves them out, as it leaves out every file that imports something later.
+- **That is the stricter count:** the release's own files have to notice each generated fault without them. What passes still gets a test in a file of its own row or a stated reason. No promise and no test is dropped. (DP13, DP17)
+- **Why not split:** two copies of one table could come apart, and the hosted run needs the whole one. (CP05, DP08, DP33)
+
+Reconsider if a count finds a fault that only these two files notice and that can't be tested in its own row.
+
+**DEC-065 · 1 January 2027 · Four points of the papers of K19a and K19b (Core 0.3).** Authority: the coordinator, by the master roadmap (DEC-050), on the independent reading of `f2cfbed`. Its verdict: both papers hold, no redesign; corrections before the tests are written.
+
+- **The Kernel keeps one owner name from the start: `kernel`,** refused for a module in the same way as `custom`. The row of K19c brings a DocType of the Kernel's own; a module that had the name by then would become wrong without having changed. Giving a name free later breaks nobody. (CP05, DP39)
+- **A module has to need whom its own links point to, and that is checked in K19a already.** It looks at one module and needs no addition of another. What a module adds to somebody else's DocType stays in K19b. The two queue rows say so. (CP03, CP05)
+- **Different approved settings for each application aren't the Kernel's in 0.3.** The customer's administrator sets business policy through the capability's own operations, and the host binds the technical part (DEC-062). K19a and K19b prove that two assemblies don't reach each other; the proof with two sets of settings comes with the first capability (P4). (CP03, DP07)
+- **K19.1, the check of imports, gets a paper of its own.** It is a row of its own (DEC-043, 3) and can be wrong by itself. (DP11)
+
+*Later the same day: the hold of DEC-028 (1) and DEC-060 ends.* K11a and K11b are accepted on their branch (`work/access-closing`, code `ec6a174`, run 53206170461), and with them the nine rows are accepted again. Both decisions asked for acceptance, not for the join. `main` shows the two as Reopened until they join (DEC-057), and nobody builds on access from `main`. New assignments follow the queue again: K19a once K08b is accepted and its paper has had its last reading, from K08b's accepted branch; K19b after K19a. 0.2 goes first for people and machines, and nothing of 0.3 joins `main` before 0.2 is qualified. K17a stays paused until K12a is accepted. (DP08, DP17, DP33)
+
+*Corrected the same evening:* K15a, one of the nine, is reopened by [D-130](../kernel-plan/DEFECTS.md): a test of it had gone blind. Until it is accepted again the hold on new assignments stands, and by the owner's words nothing of 0.2 joins `main`. The two jobs of DEC-063 and this repair go on; what DEC-063 says of K15a was about D-124 alone. (DP13, DP17)
+
+**DEC-066 · 2 January 2027 · Two joins after D-130 to D-132.** Authority: the coordinator, by the master roadmap (DEC-050), after the conformity checker's answer. Asked: in which order the missing tests of K05.1a, K06a, K06c, K08a, K08b and K15a reach `main`, with no proof left out and no run made twice.
+
+- **Join A:** the tests of K05.1a, K06a, K06c and K08a, whose rows are on `main` already, in one pull request. They bring nothing new of 0.2. Each row has its own review and verdict, K05.1a first. If a later row turns the run red, it leaves that pull request (0.1.md, section 4).
+- **Then 0.1 is looked at again,** all seven lines on the new commit: one build and one check; the digest has to be `c79da7af…`, otherwise all seven are made anew. The final reviewer confirms line 7. D-129 stays out of A, because the start page is in the wheel.
+- **Join B:** K07b, K08b with its test, and K15a with D-124 and D-130, on the new `main`, as one candidate with one merge commit per row and one full run. Before it: A merged, K08a accepted, 0.1 qualified. After the run: the verdict for K08b, then K15a, recorded in the pull request, and only then the merge. If it's red, all three wait. The release tooling stays out.
+- **This changes two sentences of DEC-060,** both the coordinator's: K07b and K08b no longer go in pull requests of their own; and the renewed qualification of 0.1 holds once it is recorded on the pushed `work/coordinator`, while B brings the page to `main`. The owner's order stands: 0.1 qualified and every row of 0.2 accepted before 0.2 joins.
+
+`main` runs after each merge as well, so these are four full runs. Principles: DP13, DP17, DP33. Review: when B is merged.
 
 ## Recording a material choice
 
